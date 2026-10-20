@@ -4,9 +4,11 @@ import {
   asNodeTree,
   assertCan,
   getPublicMediaById,
+  normalizeUuid,
   recordAudit,
   SYSTEM_ACTOR_ID,
   validation,
+  versionsAwaitingPublish,
   type DbOrTx,
   type PublishCheck,
   type SaveCheck,
@@ -14,6 +16,7 @@ import {
 } from '@shadestack/plugin-sdk/server'
 import { compileStyles, emptyStyleSheet, styleReferences, themeVariables, validateStyles, type LocalStyle, type StyleSheet } from '@shadestack/styles'
 import { idsIn } from '@shadestack/tree'
+import { PAGES } from '../shared/collections'
 import { websitePages, websitePagesVersions } from './collections.generated.sql'
 import { readThemeTokens } from './theme'
 import { websiteLocalStyles, websiteStyles } from './website.sql'
@@ -25,9 +28,10 @@ import { websiteLocalStyles, websiteStyles } from './website.sql'
  * never stored, so the theme screen stays where the theme is changed.
  * - Saving runs `validateStyles` and stores the copy it gives back.
  * - Saving a page removes, in the save's transaction, the local styles of its nodes that are gone
- *   (`styleReferences(…).orphanLocalStyles`): in neither its working copy nor its published version, so a draft never
- *   takes styling off the live site, and a new node given a removed node's id never gets them back. Publishing a page
- *   removes those its new published version dropped; saving the styles stores none of nodes that are gone; deleting a
+ *   (`styleReferences(…).orphanLocalStyles`): in neither its working copy, its published version nor a version a
+ *   release, a schedule or a review holds to publish (`versionsAwaitingPublish`), so a draft never takes styling off
+ *   the live site or off a version about to go live, and a new node given a removed node's id never gets them back.
+ *   Publishing a page removes those its new published version dropped that nothing else has; saving the styles stores none of nodes that are gone; deleting a
  *   page removes all of its own (on delete cascade).
  * - Publishing a page runs `compileStyles` over the whole sheet and keeps the CSS it gives (`website_styles.compiled_css`).
  */
@@ -66,8 +70,8 @@ export async function getStyles(ctx: ServiceContext): Promise<StyleSheet> {
  * - The theme's collection is the theme's: what is sent under `theme` is replaced by the current theme's variables.
  * - `validateStyles` on the whole sheet (VALIDATION with its issues); the copy it gives back is what is stored, never
  *   the caller's object. Local styles only of pages that exist (VALIDATION for another tree id), and only of nodes the
- *   page still shows (its working copy or its published version): those of nodes that are gone (a stale sheet) are
- *   left out, so they never reattach to a new node given that id.
+ *   page still shows (its working copy, its published version or a version waiting to be published): those of nodes
+ *   that are gone (a stale sheet) are left out, so they never reattach to a new node given that id.
  * - In one transaction: the sheet, and every local style replaced. Audited `website.styles.update`. Nothing goes live
  *   until a page is published, which compiles the styles.
  */
@@ -100,19 +104,26 @@ export async function saveStyles(ctx: ServiceContext, input: unknown): Promise<S
 }
 
 /**
- * The ids of the nodes a page still shows: those of its working copy (`working`, or the stored one) and of its
- * published version (`published`, or the stored one). A node is gone only when neither has it: removing a node in a
- * draft leaves its styling on the live page until the page is published without it.
+ * The ids of the nodes a page still shows, or may show once a version waiting for it goes live: those of its working
+ * copy (`working`, or the stored one), of its published version (`published`, or the stored one), and of every version
+ * a release, a schedule or a review holds to publish (`versionsAwaitingPublish`), since each goes live as it was kept.
+ * A node is gone only when none of them has it: removing a node in a draft leaves its styling on the live page, and on
+ * a version waiting to go live, until the page is published without it and nothing waits with it.
  */
 async function shownNodeIds(tx: DbOrTx, pageId: string, given: { working?: unknown, published?: unknown } = {}): Promise<Set<string>> {
   const ids = new Set<string>()
   const add = (content: unknown) => void idsIn(asNodeTree(content).nodes, ids)
   const [row] = await tx.select({ content: websitePages.content, publishedVersionId: websitePages.publishedVersionId }).from(websitePages).where(eq(websitePages.id, pageId))
   add('working' in given ? given.working : row?.content)
+  const waiting = await versionsAwaitingPublish(tx, PAGES, pageId)
   if ('published' in given) add(given.published)
-  else if (row?.publishedVersionId) {
-    const [version] = await tx.select({ content: websitePagesVersions.content }).from(websitePagesVersions).where(eq(websitePagesVersions.id, row.publishedVersionId))
-    add(version?.content)
+  else if (row?.publishedVersionId) waiting.push(row.publishedVersionId)
+  // Version ids are uuids; one that isn't (a row written past the services) names no version.
+  const versions = [...new Set(waiting.flatMap(id => normalizeUuid(id) ?? []))]
+  if (versions.length) {
+    const kept = await tx.select({ content: websitePagesVersions.content }).from(websitePagesVersions)
+      .where(and(eq(websitePagesVersions.parentId, pageId), inArray(websitePagesVersions.id, versions)))
+    for (const version of kept) add(version.content)
   }
   return ids
 }
@@ -133,8 +144,9 @@ async function removeOrphanStyles(tx: DbOrTx, pageId: string, shown: ReadonlySet
 
 /**
  * Saving a page: the local styles of its nodes that are gone go, in the save's transaction (the manifest's save check
- * for `website-pages`), as `styleReferences` finds them. Gone means in neither the version being saved nor the
- * published one, so a draft never takes styling off the live site. A new page has none yet.
+ * for `website-pages`), as `styleReferences` finds them. Gone means in neither the version being saved, the published
+ * one nor one waiting to be published (`shownNodeIds`), so a draft never takes styling off the live site or off a
+ * version a release, a schedule or a review is about to put live. A new page has none yet.
  */
 export const localStylesSaveCheck: SaveCheck = async (tx, { id, data }) => {
   if (!id) return []
@@ -145,7 +157,8 @@ export const localStylesSaveCheck: SaveCheck = async (tx, { id, data }) => {
 /**
  * Publishing a page compiles the site's styles (`compileStyles`, decision 0062), in the publish's transaction: styles
  * that don't compile refuse the publish with their issues, and the CSS it gives is kept for the site. First the local
- * styles of the page's nodes that are in neither the version being published nor its working copy go. Background images
+ * styles of the page's nodes that are in neither the version being published, its working copy nor a version waiting
+ * to be published go. Background images
  * resolve to the media library's addresses, read as the plugin (its `uses` has `media.read`), so a publisher who may
  * not read the media library still gets them. It runs last of the page's checks and locks the styles' row only for
  * its own upsert, so a page whose accessibility check takes long never holds up other publishes.

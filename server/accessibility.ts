@@ -4,15 +4,19 @@ import {
   asNodeTree,
   blockTreeRules,
   checkAccessibilityOnServer,
+  conflict,
   getBlock,
   isAvailable,
   readSiteSettings,
   reportError,
   type DbOrTx,
   type NodeTree,
-  type PublishCheck
+  type PublishCheck,
+  type PublishPrecheck,
+  type ServerAccessibilityResult
 } from '@shadestack/plugin-sdk/server'
 import { describeComponent, validateTree, walkNodes, type ComponentInterface, type ComponentLookup } from '@shadestack/tree'
+import type { StyleSheet } from '@shadestack/styles'
 import { readStyleSheet } from './styles'
 import { websiteAccessibility, websiteComponents } from './website.sql'
 
@@ -23,9 +27,13 @@ import { websiteAccessibility, websiteComponents } from './website.sql'
  *    property gone, now interactive inside a link) refuses the publish;
  * 2. `checkAccessibility` on the server, in a worker thread with a 30-second budget, with the page, the component
  *    library (library components by their trees; the registered blocks as code components, `code: true` from the
- *    registry, never inferred from a missing tree), the styles and the site's languages. Errors refuse the publish with
- *    their issues; warnings are kept with the page (`website_accessibility`) and shown beside it. A run past the
- *    budget, or one that stopped (`internal`, a worker that failed), doesn't publish and goes to the error log.
+ *    registry, never inferred from a missing tree), the styles it reads (`stylesFor`) and the site's languages. Errors
+ *    refuse the publish with their issues; warnings are kept with the page (`website_accessibility`) and shown beside
+ *    it. A run past the budget, or one that stopped (`internal`, a worker that failed), doesn't publish and goes to the
+ *    error log. It runs before the publish's transaction (the manifest's `publishPrechecks`), so it holds no
+ *    connection or row lock while it runs or waits for a worker; in the transaction its result counts only while the
+ *    page, its components, the styles it reads and the languages are what it checked: otherwise CONFLICT (core's,
+ *    when the page was saved meanwhile).
  * The editor's own run is advisory (in a Web Worker, editor plan C1); only this one decides.
  */
 
@@ -51,17 +59,20 @@ async function libraryOf(db: DbOrTx): Promise<Map<string, { tree: NodeTree, inte
 /** The page's issues under the publish's paths. */
 const issuesOf = (issues: readonly { message: string }[], max = 20) => issues.slice(0, max).map(issue => ({ path: 'data.content', message: issue.message }))
 
-export const accessibilityPublishCheck: PublishCheck = async (tx, { id, data }, ctx) => {
-  const tree = asNodeTree(data.content)
-  const library = await libraryOf(tx)
+type CheckInput = Parameters<typeof checkAccessibilityOnServer>[1]
+
+/**
+ * What the check needs of a page, read from `db`: 1. the page against the library as it is now (`validateTree`), whose
+ * issues refuse it; then the check's input, with the component library, the styles and the site's languages.
+ */
+async function inputOf(db: DbOrTx, id: string, content: unknown): Promise<{ issues: { path: string, message: string }[] } | { input: CheckInput }> {
+  const tree = asNodeTree(content)
+  const library = await libraryOf(db)
   const blocks = blockTreeRules()
-  // 1. The page against the library as it is now.
   const lookup: ComponentLookup = name => library.get(name)?.interface ?? blocks.components?.(name)
   const checked = validateTree(tree, { ...blocks, components: lookup })
-  if (!checked.ok) return issuesOf(checked.issues.map(issue => ({ message: `The page doesn't fit its components as they are now: ${issue.message}` })))
-
-  // 2. Accessibility, in a worker thread with its budget.
-  const { languages } = await readSiteSettings(tx)
+  if (!checked.ok) return { issues: issuesOf(checked.issues.map(issue => ({ message: `The page doesn't fit its components as they are now: ${issue.message}` }))) }
+  const { languages } = await readSiteSettings(db)
   const components: Record<string, { tree?: NodeTree, code?: boolean, treeId?: string, defaults?: Record<string, unknown> }> = {}
   for (const name of componentNames(tree)) {
     const own = library.get(name)
@@ -69,13 +80,70 @@ export const accessibilityPublishCheck: PublishCheck = async (tx, { id, data }, 
     if (own) components[name] = { tree: own.tree, treeId: name, defaults: own.defaults as never }
     else if (getBlock(name) && isAvailable(name)) components[name] = { code: true }
   }
-  const result = await checkAccessibilityOnServer(ctx, {
-    page: { id, tree },
-    layout: { main: true },
-    components: components as never,
-    styles: await readStyleSheet(tx),
-    languages: { default: languages.default, others: languages.others.map(other => other.code) }
-  }, { timeoutMs: accessibilityBudget.ms })
+  return {
+    input: {
+      page: { id, tree },
+      layout: { main: true },
+      components: components as never,
+      styles: stylesFor(await readStyleSheet(db), [id, ...Object.keys(components)]),
+      languages: { default: languages.default, others: languages.others.map(other => other.code) }
+    }
+  }
+}
+
+/**
+ * The part of the sheet the check reads for a page: its global parts, and the local styles only of the trees it renders
+ * (the page's own, and its components' by their tree ids). Another page's local styles never style it, so a publish of
+ * that page (which removes its orphan local styles, as in a release with both) or a style save for it doesn't change
+ * what this page's check checked, and so never makes its publish refuse with CONFLICT.
+ */
+function stylesFor(sheet: StyleSheet, trees: readonly string[]): StyleSheet {
+  const { local, ...global } = sheet
+  const own = Object.fromEntries(trees.flatMap(tree => local && Object.hasOwn(local, tree) ? [[tree, local[tree]!] as const] : []))
+  return Object.keys(own).length ? { ...global, local: own } : global
+}
+
+/** The input as one string, its objects' keys in order, to compare what was checked with what is published. */
+function canonical(value: unknown): string {
+  return JSON.stringify(value, (_key, item: unknown) => item && typeof item === 'object' && !Array.isArray(item)
+    ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+    : item)
+}
+
+/** What the precheck gives the check: the input it checked, and how the check ended. */
+interface Prechecked { input: string, result: ServerAccessibilityResult }
+const isPrechecked = (value: unknown): value is Prechecked => !!value && typeof value === 'object' && typeof (value as Prechecked).input === 'string' && !!(value as Prechecked).result
+
+/**
+ * 2. Accessibility, in a worker thread with its budget, before the publish's transaction (the manifest's
+ * `publishPrechecks`): on the version being published, with the library, styles and languages as they are now, so a
+ * check that runs or waits for a worker for up to 30 seconds holds no connection and no row lock. A page that doesn't
+ * fit its components isn't checked: the check in the transaction refuses it.
+ */
+export const accessibilityPrecheck: PublishPrecheck = async ({ id, data }, ctx): Promise<Prechecked | null> => {
+  const prepared = await inputOf(ctx.db, id, data.content)
+  if ('issues' in prepared) return null
+  return { input: canonical(prepared.input), result: await checkAccessibilityOnServer(ctx, prepared.input, { timeoutMs: accessibilityBudget.ms }) }
+}
+
+/**
+ * The check in the publish's transaction: 1. again, against the library as it is now; 2. the precheck's result, only
+ * while what it checked is what is published (CONFLICT when the components, the styles it reads (`stylesFor`) or the
+ * languages changed meanwhile: publish again). Without a precheck (a check called on its own) it runs the check itself.
+ */
+export const accessibilityPublishCheck: PublishCheck = async (tx, { id, data, prechecked }, ctx) => {
+  const prepared = await inputOf(tx, id, data.content)
+  if ('issues' in prepared) return prepared.issues
+  let result: ServerAccessibilityResult
+  // Null: the precheck found the page didn't fit its components, which it does now; they changed meanwhile.
+  if (prechecked === null || (isPrechecked(prechecked) && prechecked.input !== canonical(prepared.input))) {
+    throw conflict('The page\'s components, styles or languages changed while it was being checked: publish it again')
+  }
+  if (isPrechecked(prechecked)) {
+    result = prechecked.result
+  } else {
+    result = await checkAccessibilityOnServer(ctx, prepared.input, { timeoutMs: accessibilityBudget.ms })
+  }
   if (result.status === 'timeout') {
     await reportError(ctx, new Error(`The accessibility check of page ${id} took longer than ${result.timeoutMs} ms`), 'accessibility check')
     return [{ path: 'data.content', message: `The accessibility check took longer than ${Math.round(result.timeoutMs / 1000)} seconds, so the page isn't published: make it smaller, or try again` }]

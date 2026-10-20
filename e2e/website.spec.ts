@@ -36,6 +36,34 @@ test('edits pages as entries of its collection, with the site\'s own paths kept 
   expect(checked.checkedAt).not.toBeNull()
 })
 
+test('publishes a release of two pages when the first one dropped a styled node', async ({ page }) => {
+  // Each page's accessibility check runs before the release's transaction; in it, the first page's publish removes
+  // its orphan local style, which must not count as a change of what the second page's check checked.
+  const spacer = (id: string) => ({ id, type: 'spacer', variant: 'space', props: { size: 'md' } })
+  const stamp = Date.now()
+  const create = async (title: string, content: unknown[]) => {
+    const created = await page.request.post('/api/collections/website-pages', { data: { data: { title, slug: `${title.toLowerCase()}-${stamp}`, content } } })
+    expect(created.status()).toBe(201)
+    return await created.json() as { id: string, data: Record<string, unknown>, meta: { latestVersionId: string } }
+  }
+  const a = await create('Eerste', [spacer('x'), spacer('n')])
+  expect((await page.request.post(`/api/collections/website-pages/${a.id}/publish`, { data: {} })).ok()).toBe(true)
+  const red = { rules: [{ declarations: { color: { kind: 'color', hex: '#b91c1c' } } }] }
+  const sheet = await (await page.request.get(`${api}/styles`)).json() as { local?: Record<string, unknown> }
+  expect((await page.request.put(`${api}/styles`, { data: { ...sheet, local: { ...sheet.local, [a.id]: { x: red, n: red } } } })).ok()).toBe(true)
+  const current = await (await page.request.get(`/api/collections/website-pages/${a.id}`)).json() as typeof a
+  expect((await page.request.put(`/api/collections/website-pages/${a.id}`, { data: { data: { ...current.data, content: [spacer('x')] }, baseVersionId: current.meta.latestVersionId } })).ok()).toBe(true)
+  const b = await create('Tweede', [spacer('y')])
+
+  const release = await (await page.request.post('/api/releases', { data: { name: `Twee pagina's ${stamp}` } })).json() as { id: string }
+  for (const id of [a.id, b.id]) expect((await page.request.post(`/api/releases/${release.id}/items`, { data: { collection: 'website-pages', id } })).status()).toBe(201)
+  const published = await page.request.post(`/api/releases/${release.id}/publish`, { data: {} })
+  expect(published.status(), await published.text()).toBe(200)
+  for (const id of [a.id, b.id]) expect((await (await page.request.get(`/api/collections/website-pages/${id}`)).json()).meta.status).toBe('published')
+  // The dropped node's style went with the publish; the kept one's stayed.
+  expect(Object.keys((await (await page.request.get(`${api}/styles`)).json() as { local: Record<string, object> }).local[a.id]!)).toEqual(['x'])
+})
+
 test('edits, resets and saves the theme, and keeps editors to reading it', async ({ page, browser, request }) => {
   await page.goto('/plugins/website/theme')
   await expect(page.getByRole('heading', { name: 'Theme' }).first()).toBeVisible()
@@ -179,8 +207,9 @@ test('previews a page only with a Preview address, and frames only that address 
   const link = await (await page.request.post(`${api}/pages/${id}/preview`, { data: {} })).json() as { url: string }
   expect(link.url).toMatch(/^http:\/\/localhost:4321\/preview\?token=/)
   // The admin may frame the Preview address (frame-src), and nothing else.
-  const admin = await page.request.get('/')
-  expect(admin.headers()['content-security-policy']).toContain("frame-src 'self' http://localhost:4321;")
+  // The API re-reads the framed origins at most every 10 seconds.
+  await expect.poll(async () => (await page.request.get('/')).headers()['content-security-policy'], { timeout: 15_000, intervals: [500] })
+    .toContain("frame-src 'self' http://localhost:4321;")
 })
 
 test('takes build reports from the site\'s build token only', async ({ page }) => {

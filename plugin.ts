@@ -2,7 +2,7 @@ import { definePlugin, type PublishCheck, type SaveCheck } from '@shadestack/plu
 import * as z from 'zod'
 import { WEBSITE_ACTIONS } from './shared/actions'
 import { FOOTER, NAVIGATION, PAGES, POSTS, websiteCollections } from './shared/collections'
-import { accessibilityPublishCheck } from './server/accessibility'
+import { accessibilityPrecheck, accessibilityPublishCheck } from './server/accessibility'
 import { collectionTables } from './server/collections.generated.sql'
 import { siteRebuild } from './server/deploys'
 import { websiteTools } from './server/mcp'
@@ -69,8 +69,10 @@ export default definePlugin({
 
   collections: websiteCollections,
   saveChecks: { [PAGES]: allSaveChecks(pageSaveCheck, localStylesSaveCheck) },
-  // The styles compile last: they lock the styles' one row, so only once the accessibility check (up to 30 seconds) passed.
+  // The styles compile last: they lock the styles' one row, so only once the page passed its other checks.
   publishChecks: { [PAGES]: allPublishChecks(templatePublishCheck, accessibilityPublishCheck, compileStylesPublishCheck) },
+  // The accessibility check's worker run, before the publish's transaction: it holds no lock or connection while it runs.
+  publishPrechecks: { [PAGES]: accessibilityPrecheck },
 
   db: {
     tables: websiteTables,
