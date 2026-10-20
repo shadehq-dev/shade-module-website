@@ -37,8 +37,8 @@ const PreviewQuery = z.object({ token: z.string().min(1).max(2000) })
 /**
  * Website editing as an official plugin (decision 0059): pages, navigation, footer and posts as its collections, the
  * theme, the site's styles, redirects, item templates and item pages (decision 0021), previews and the site's deploys.
- * Its part of the read API serves the site at the addresses SHADE's site and the framework packages read
- * (`/api/v1/content/pages` …). Install it for clients with a site; an instance without one has none of it.
+ * Its part of the read API serves the site under the plugin's prefix, where SHADE's site and the framework packages
+ * read it (`/api/v1/content/website/pages` …). Install it for clients with a site; an instance without one has none of it.
  */
 export default definePlugin({
   name: 'website',

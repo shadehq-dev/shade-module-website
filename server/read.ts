@@ -38,9 +38,9 @@ import { readClientCss, readThemeTokens } from './theme'
 
 /*
  * The website's read models (decision 0059), the plugin's part of the read API (the manifest's `read`): its pages, the
- * layout and theme in the site data, redirects, the theme's and the styles' CSS, and drafts for /preview. Served at the
- * addresses SHADE's site and the framework packages read (`/api/v1/content/pages` …), in the shapes core keeps for them
- * (`PublicPage`, `PublicSiteData`). They run as the plugin's reader, behind a read or build token: they read what the
+ * layout and theme in the site data, redirects, the theme's and the styles' CSS, and drafts for /preview. Served
+ * under the plugin's prefix, where SHADE's site and the framework packages read them (`/api/v1/content/website/pages`
+ * …), in the shapes core keeps for them (`PublicPage`, `PublicSiteData`). They run as the plugin's reader, behind a read or build token: they read what the
  * manifest's `uses` lists, and never serve drafts except through a preview token this plugin signed.
  *
  * Languages (decision 0015): the default language lives at `/<slug>`, every visible other language at `/<code>/<slug>`.

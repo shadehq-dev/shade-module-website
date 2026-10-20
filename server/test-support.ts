@@ -41,7 +41,7 @@ export interface WebsiteTest {
   core: (role?: 'admin' | 'editor' | 'ai' | null, extra?: Partial<ServiceContext>) => ServiceContext
   /** A read token's context, as the read API's middleware makes it (the read model runs as the plugin's reader). */
   token: (extra?: Partial<ServiceContext>) => ServiceContext
-  /** A read model as the read API answers it (`/api/v1/content<path>`). */
+  /** One of the plugin's read models as the read API answers it, by its path under the prefix (`/api/v1/content/website<path>`). */
   read: <T>(path: string, query?: Record<string, string>) => Promise<T>
   drop: () => Promise<void>
 }
@@ -98,7 +98,8 @@ export async function websiteTest(options: { settings?: Record<string, unknown>,
     ctx,
     core,
     token,
-    read: async <T>(path: string, query: Record<string, string> = {}) => await readPluginModel(token(), path, query) as T,
+    // As the read API serves them: under the plugin's prefix, /api/v1/content/website/….
+    read: async <T>(path: string, query: Record<string, string> = {}) => await readPluginModel(token(), `/website${path}`, query) as T,
     drop: async () => {
       setPluginSwitch([], [])
       clearCollections()

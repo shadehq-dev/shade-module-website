@@ -30,5 +30,5 @@ test('gives the site its redirects and its theme', async ({ page }) => {
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--client-check').trim())).toBe('yes')
   const { api } = JSON.parse(readFileSync(PREVIEW_FILE, 'utf8')) as { api: string }
   // Its read models answer a read token only.
-  expect((await page.request.get(`${api}/api/v1/content/theme.css`)).status()).toBe(401)
+  expect((await page.request.get(`${api}/api/v1/content/website/theme.css`)).status()).toBe(401)
 })

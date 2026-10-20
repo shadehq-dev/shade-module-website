@@ -25,8 +25,9 @@ lands, pages are edited as entries, with the blocks field's editor.
   `onAddressesMoved`) or a plugin with item pages is switched off (`onPluginSwitch`); never chains or loops.
 - **Deploys** (`/plugins/website/deploys`): every rebuild calls the site's deploy webhook (a secret setting) and is
   logged; the site's builder reports back with its build token (`POST /api/plugins/website/deploys/report`).
-- **The read API**: `/api/v1/content/pages`, `/pages/by-slug`, `/preview`, `/redirects`, `/theme.css`, `/styles.css`,
-  and the site data's `theme`, `fontFaces`, `navigation`, `footer`, `links` and `clientCss`, as SHADE's site and the
+- **The read API**, under the plugin's prefix `/api/v1/content/website`: `/pages`, `/pages/by-slug`, `/preview`,
+  `/redirects`, `/theme.css`, `/styles.css` (`/api/v1/content/website/pages` …; no aliases at the old unprefixed
+  addresses, as nothing was released), and the site data's `theme`, `fontFaces`, `navigation`, `footer`, `links` and `clientCss`, as SHADE's site and the
   framework packages read them.
 - **MCP tools** for AI clients: list and read pages and the layout, draft pages and change their blocks one at a time,
   translate a block. Never publishing.
