@@ -1,0 +1,173 @@
+import { and, eq, inArray } from 'drizzle-orm'
+import {
+  actAsPlugin,
+  asNodeTree,
+  assertCan,
+  getPublicMediaById,
+  recordAudit,
+  SYSTEM_ACTOR_ID,
+  validation,
+  type DbOrTx,
+  type PublishCheck,
+  type SaveCheck,
+  type ServiceContext
+} from '@shadestack/plugin-sdk/server'
+import { compileStyles, emptyStyleSheet, styleReferences, themeVariables, validateStyles, type LocalStyle, type StyleSheet } from '@shadestack/styles'
+import { idsIn } from '@shadestack/tree'
+import { websitePages, websitePagesVersions } from './collections.generated.sql'
+import { readThemeTokens } from './theme'
+import { websiteLocalStyles, websiteStyles } from './website.sql'
+
+/*
+ * The site's styles (decisions 0062, 0059), kept beside the trees: breakpoints, container queries, variables and
+ * classes in `website_styles`, each node's local styles in `website_local_styles`, by tree id (the page's id) and node
+ * id. The theme's tokens are the default variables (`themeVariables`): its collection `theme` always comes first and is
+ * never stored, so the theme screen stays where the theme is changed.
+ * - Saving runs `validateStyles` and stores the copy it gives back.
+ * - Saving a page removes, in the save's transaction, the local styles of its nodes that are gone
+ *   (`styleReferences(…).orphanLocalStyles`): in neither its working copy nor its published version, so a draft never
+ *   takes styling off the live site, and a new node given a removed node's id never gets them back. Publishing a page
+ *   removes those its new published version dropped; saving the styles stores none of nodes that are gone; deleting a
+ *   page removes all of its own (on delete cascade).
+ * - Publishing a page runs `compileStyles` over the whole sheet and keeps the CSS it gives (`website_styles.compiled_css`).
+ */
+
+const ROW_ID = 1
+const THEME_COLLECTION = 'theme'
+
+const userIdOf = (ctx: ServiceContext) => (ctx.actor && ctx.actor.id !== SYSTEM_ACTOR_ID ? ctx.actor.id : null)
+
+/** The whole sheet as validation and the compiler see it: the theme's variables first, then the stored sheet, then every local style. */
+export async function readStyleSheet(db: DbOrTx): Promise<StyleSheet> {
+  const [[row], local, theme] = await Promise.all([
+    db.select().from(websiteStyles).where(eq(websiteStyles.id, ROW_ID)),
+    db.select().from(websiteLocalStyles),
+    readThemeTokens(db)
+  ])
+  const stored = row?.sheet ?? emptyStyleSheet()
+  const byTree: Record<string, Record<string, LocalStyle>> = {}
+  for (const style of local) (byTree[style.treeId] ??= {})[style.nodeId] = style.style as LocalStyle
+  return {
+    ...stored,
+    variables: [themeVariables(theme), ...stored.variables.filter(collection => collection.id !== THEME_COLLECTION)],
+    ...(local.length ? { local: byTree } : {})
+  }
+}
+
+/** The site's styles, for the editor. Permission `website.styles.read`. */
+export async function getStyles(ctx: ServiceContext): Promise<StyleSheet> {
+  assertCan(ctx.actor, 'website.styles.read')
+  return readStyleSheet(ctx.db)
+}
+
+/**
+ * Replaces the site's styles (the editor sends the whole sheet).
+ * - Permission `website.styles.update`.
+ * - The theme's collection is the theme's: what is sent under `theme` is replaced by the current theme's variables.
+ * - `validateStyles` on the whole sheet (VALIDATION with its issues); the copy it gives back is what is stored, never
+ *   the caller's object. Local styles only of pages that exist (VALIDATION for another tree id), and only of nodes the
+ *   page still shows (its working copy or its published version): those of nodes that are gone (a stale sheet) are
+ *   left out, so they never reattach to a new node given that id.
+ * - In one transaction: the sheet, and every local style replaced. Audited `website.styles.update`. Nothing goes live
+ *   until a page is published, which compiles the styles.
+ */
+export async function saveStyles(ctx: ServiceContext, input: unknown): Promise<StyleSheet> {
+  assertCan(ctx.actor, 'website.styles.update')
+  const theme = themeVariables(await readThemeTokens(ctx.db))
+  const sent = input && typeof input === 'object' && !Array.isArray(input) ? input as Partial<StyleSheet> : {}
+  const candidate = { ...sent, variables: [theme, ...(Array.isArray(sent.variables) ? sent.variables.filter(collection => collection?.id !== THEME_COLLECTION) : [])] }
+  const result = validateStyles(candidate)
+  if (!result.ok) throw validation('Invalid styles', result.issues.map(issue => ({ path: issue.path, message: issue.message })))
+  const { local, ...sheet } = result.styles
+  const trees = Object.keys(local ?? {})
+  await ctx.db.transaction(async (tx) => {
+    const known = trees.length ? new Set((await tx.select({ id: websitePages.id }).from(websitePages).where(inArray(websitePages.id, trees))).map(row => row.id)) : new Set<string>()
+    const unknown = trees.filter(tree => !known.has(tree))
+    if (unknown.length) throw validation('Invalid styles', unknown.map(tree => ({ path: `local.${tree}`, message: 'Local styles belong to a page of the site' })))
+    for (const tree of trees) {
+      const nodes = local![tree]!
+      for (const orphan of orphansOf(tree, Object.keys(nodes), await shownNodeIds(tx, tree))) delete nodes[orphan]
+    }
+    const stored = { ...sheet, variables: sheet.variables.filter(collection => collection.id !== THEME_COLLECTION) }
+    await tx.insert(websiteStyles).values({ id: ROW_ID, sheet: stored, updatedBy: userIdOf(ctx) })
+      .onConflictDoUpdate({ target: websiteStyles.id, set: { sheet: stored, updatedBy: userIdOf(ctx), updatedAt: new Date() } })
+    await tx.delete(websiteLocalStyles)
+    const rows = Object.entries(local ?? {}).flatMap(([treeId, nodes]) => Object.entries(nodes).map(([nodeId, style]) => ({ treeId, nodeId, style: style as { rules: unknown[] } })))
+    for (let at = 0; at < rows.length; at += 500) await tx.insert(websiteLocalStyles).values(rows.slice(at, at + 500))
+    await recordAudit(tx, ctx, { action: 'website.styles.update', targetType: 'styles', summary: 'Changed the site\'s styles', meta: { classes: sheet.classes.length, localStyles: rows.length } })
+  })
+  return readStyleSheet(ctx.db)
+}
+
+/**
+ * The ids of the nodes a page still shows: those of its working copy (`working`, or the stored one) and of its
+ * published version (`published`, or the stored one). A node is gone only when neither has it: removing a node in a
+ * draft leaves its styling on the live page until the page is published without it.
+ */
+async function shownNodeIds(tx: DbOrTx, pageId: string, given: { working?: unknown, published?: unknown } = {}): Promise<Set<string>> {
+  const ids = new Set<string>()
+  const add = (content: unknown) => void idsIn(asNodeTree(content).nodes, ids)
+  const [row] = await tx.select({ content: websitePages.content, publishedVersionId: websitePages.publishedVersionId }).from(websitePages).where(eq(websitePages.id, pageId))
+  add('working' in given ? given.working : row?.content)
+  if ('published' in given) add(given.published)
+  else if (row?.publishedVersionId) {
+    const [version] = await tx.select({ content: websitePagesVersions.content }).from(websitePagesVersions).where(eq(websitePagesVersions.id, row.publishedVersionId))
+    add(version?.content)
+  }
+  return ids
+}
+
+/** The local styles of `pageId` whose nodes are gone (`styleReferences`), of those named. */
+function orphansOf(pageId: string, nodes: readonly string[], shown: ReadonlySet<string>): string[] {
+  if (!nodes.length) return []
+  const sheet: StyleSheet = { ...emptyStyleSheet(), local: { [pageId]: Object.fromEntries(nodes.map(node => [node, { rules: [] }])) } }
+  return styleReferences(sheet, { classes: [], trees: [{ treeId: pageId, nodeIds: [...shown] }] }).orphanLocalStyles.map(orphan => orphan.nodeId)
+}
+
+/** Removes the stored local styles of a page's nodes that are gone, in `tx`. */
+async function removeOrphanStyles(tx: DbOrTx, pageId: string, shown: ReadonlySet<string>): Promise<void> {
+  const stored = await tx.select({ nodeId: websiteLocalStyles.nodeId }).from(websiteLocalStyles).where(eq(websiteLocalStyles.treeId, pageId))
+  const orphans = orphansOf(pageId, stored.map(row => row.nodeId), shown)
+  if (orphans.length) await tx.delete(websiteLocalStyles).where(and(eq(websiteLocalStyles.treeId, pageId), inArray(websiteLocalStyles.nodeId, orphans)))
+}
+
+/**
+ * Saving a page: the local styles of its nodes that are gone go, in the save's transaction (the manifest's save check
+ * for `website-pages`), as `styleReferences` finds them. Gone means in neither the version being saved nor the
+ * published one, so a draft never takes styling off the live site. A new page has none yet.
+ */
+export const localStylesSaveCheck: SaveCheck = async (tx, { id, data }) => {
+  if (!id) return []
+  await removeOrphanStyles(tx, id, await shownNodeIds(tx, id, { working: data.content }))
+  return []
+}
+
+/**
+ * Publishing a page compiles the site's styles (`compileStyles`, decision 0062), in the publish's transaction: styles
+ * that don't compile refuse the publish with their issues, and the CSS it gives is kept for the site. First the local
+ * styles of the page's nodes that are in neither the version being published nor its working copy go. Background images
+ * resolve to the media library's addresses, read as the plugin (its `uses` has `media.read`), so a publisher who may
+ * not read the media library still gets them. It runs last of the page's checks and locks the styles' row only for
+ * its own upsert, so a page whose accessibility check takes long never holds up other publishes.
+ */
+export const compileStylesPublishCheck: PublishCheck = async (tx, { id, data }, ctx) => {
+  await removeOrphanStyles(tx, id, await shownNodeIds(tx, id, { published: data.content }))
+  const sheet = await readStyleSheet(tx)
+  const imageIds = new Set<string>()
+  JSON.stringify(sheet, (key, value: unknown) => {
+    if (key === 'mediaId' && typeof value === 'string') imageIds.add(value)
+    return value
+  })
+  const media = imageIds.size ? await getPublicMediaById(actAsPlugin(Object.create(ctx, { db: { value: tx } }) as ServiceContext), [...imageIds]) : {}
+  const result = compileStyles(sheet, { resolveMedia: id => (media as Record<string, { url: string }>)[id]?.url ?? null })
+  if (!result.ok) return result.issues.slice(0, 20).map(issue => ({ path: `styles.${issue.path}`, message: `The site's styles don't compile: ${issue.message}` }))
+  await tx.insert(websiteStyles).values({ id: ROW_ID, sheet: emptyStyleSheet(), compiledCss: result.css, compiledAt: new Date() })
+    .onConflictDoUpdate({ target: websiteStyles.id, set: { compiledCss: result.css, compiledAt: new Date() } })
+  return []
+}
+
+/** The CSS the last publish compiled, for the read API (`/styles.css`). */
+export async function compiledStylesCss(db: DbOrTx): Promise<string> {
+  const [row] = await db.select({ css: websiteStyles.compiledCss }).from(websiteStyles).where(eq(websiteStyles.id, ROW_ID))
+  return row?.css ?? ''
+}

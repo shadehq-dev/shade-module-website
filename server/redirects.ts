@@ -1,0 +1,213 @@
+import { and, count, desc, eq, ilike, inArray, ne, or, sql } from 'drizzle-orm'
+import {
+  assertCan,
+  conflict,
+  languagesOf,
+  likePattern,
+  normalizeUuid,
+  notFound,
+  pageOf,
+  parseInput,
+  publicAddresses,
+  readSiteSettings,
+  recordAudit,
+  requestRebuild,
+  SYSTEM_ACTOR_ID,
+  toIso,
+  validation,
+  type AddressMove,
+  type DbOrTx,
+  type Paginated,
+  type ServiceContext
+} from '@shadestack/plugin-sdk/server'
+import type * as z from 'zod'
+import { PAGES } from '../shared/collections'
+import { CreateRedirectInput, RedirectListQuery, RedirectPath, type Redirect } from '../shared/redirects'
+import { websiteRedirects } from './website.sql'
+
+/*
+ * Redirects (decisions 0012, 0059). Paths are normalised (no trailing slash). There are no chains: whenever a path gets
+ * a redirect, redirects pointing at it are pointed further, and a path that is an address again loses its redirect.
+ * They follow core's moves (`onAddressesMoved`: a page or item page that moved redirects from its old path) and the
+ * plugin switch (`onPluginSwitch`: a switched-off plugin's item pages, for as long as it is off).
+ */
+
+type Row = typeof websiteRedirects.$inferSelect
+
+/** Site paths that are no addresses of entries: the account page, in any language. */
+const SITE_ROUTE = /^(\/[a-z]{2}(-[a-z]{2})?)?\/account$/
+
+const toRedirect = (row: Row, live?: Set<string>): Redirect => ({
+  id: row.id,
+  from: row.fromPath,
+  to: row.toPath,
+  status: row.status as 301 | 302,
+  source: row.source as Redirect['source'],
+  note: row.note,
+  targetOffline: !!live && row.toPath.startsWith('/') && !live.has(row.toPath) && !SITE_ROUTE.test(row.toPath),
+  createdAt: toIso(row.createdAt)
+})
+
+const userIdOf = (ctx: ServiceContext) => (ctx.actor && ctx.actor.id !== SYSTEM_ACTOR_ID ? ctx.actor.id : null)
+
+/** The context with the system as actor: every public address is public, whoever asks. */
+const asSystem = (ctx: ServiceContext) => Object.create(ctx, { actor: { value: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'System' } } }) as ServiceContext
+
+/** The paths of every published page and item page, in every language. */
+async function livePaths(ctx: ServiceContext): Promise<Set<string>> {
+  return new Set((await publicAddresses(asSystem(ctx), languagesOf(await readSiteSettings(ctx.db)))).map(address => address.path))
+}
+
+/**
+ * Redirects, newest first; `search` matches either path. Each says whether its target is a site path without a
+ * published page (`targetOffline`). Permission: `website.redirects.read`.
+ */
+export async function listRedirects(ctx: ServiceContext, query: z.input<typeof RedirectListQuery>): Promise<Paginated<Redirect>> {
+  assertCan(ctx.actor, 'website.redirects.read')
+  const parsed = parseInput(RedirectListQuery, query)
+  const where = parsed.search
+    ? or(ilike(websiteRedirects.fromPath, likePattern(parsed.search)), ilike(websiteRedirects.toPath, likePattern(parsed.search)))
+    : undefined
+  const { limit, offset } = pageOf(parsed)
+  const [rows, [total]] = await Promise.all([
+    ctx.db.select().from(websiteRedirects).where(where).orderBy(desc(websiteRedirects.createdAt)).limit(limit).offset(offset),
+    ctx.db.select({ value: count() }).from(websiteRedirects).where(where)
+  ])
+  const live = rows.length ? await livePaths(ctx) : new Set<string>()
+  return { items: rows.map(row => toRedirect(row, live)), total: total?.value ?? 0, page: parsed.page, perPage: parsed.perPage }
+}
+
+/** Every redirect, for the site build (the read API's `/redirects`, `site.read`). */
+export async function listPublicRedirects(ctx: ServiceContext): Promise<{ from: string, to: string, status: 301 | 302 }[]> {
+  assertCan(ctx.actor, 'site.read')
+  const rows = await ctx.db.select().from(websiteRedirects).orderBy(websiteRedirects.fromPath)
+  return rows.map(row => ({ from: row.fromPath, to: row.toPath, status: row.status as 301 | 302 }))
+}
+
+/**
+ * Adds or replaces the redirect of `from`, inside the caller's transaction, keeping the set chain-free: redirects to
+ * `from` now go to `to` directly. Refuses loops (`to` redirecting back to `from`).
+ */
+export async function putRedirect(
+  tx: DbOrTx,
+  ctx: ServiceContext,
+  input: { from: string, to: string, status: 301 | 302, source: Redirect['source'], note?: string | null }
+): Promise<Row> {
+  if (input.from === input.to) throw validation('Invalid input', [{ path: 'to', message: 'A path cannot redirect to itself' }])
+  const [onward] = await tx.select().from(websiteRedirects).where(eq(websiteRedirects.fromPath, input.to))
+  if (onward?.toPath === input.from) throw conflict(`${input.to} already redirects to ${input.from}`)
+  const to = onward ? onward.toPath : input.to
+  const [row] = await tx.insert(websiteRedirects)
+    .values({ fromPath: input.from, toPath: to, status: input.status, source: input.source, note: input.note ?? null, createdBy: userIdOf(ctx) })
+    .onConflictDoUpdate({ target: websiteRedirects.fromPath, set: { toPath: to, status: input.status, source: input.source, note: input.note ?? null, createdBy: userIdOf(ctx), createdAt: new Date() } })
+    .returning()
+  // No chains: what pointed at `from` now points where `from` goes. For a plugin being switched off, the old target
+  // (its item page) is remembered, so switching it on again can put it back.
+  await tx.update(websiteRedirects)
+    .set({ toPath: to, ...(input.source === 'plugin' ? { repointedFrom: sql`coalesce(${websiteRedirects.repointedFrom}, ${input.from})` } : {}) })
+    .where(and(eq(websiteRedirects.toPath, input.from), ne(websiteRedirects.id, row!.id)))
+  return row!
+}
+
+/**
+ * Adds a redirect by hand. Permission: `website.redirects.manage`. Replaces an existing one for the same path (that is
+ * how the screen edits one). VALIDATION when a published page lives at `from`: the site would ignore the redirect.
+ * Audit `website.redirects.manage`; the site rebuilds.
+ */
+export async function createRedirect(ctx: ServiceContext, input: z.input<typeof CreateRedirectInput>): Promise<Redirect> {
+  assertCan(ctx.actor, 'website.redirects.manage')
+  const parsed = parseInput(CreateRedirectInput, input)
+  const live = await livePaths(ctx)
+  if (live.has(parsed.from)) throw validation('Invalid input', [{ path: 'from', message: 'A published page lives at this path: change or unpublish the page first' }])
+  const row = await ctx.db.transaction(async (tx) => {
+    const saved = await putRedirect(tx, ctx, { ...parsed, source: 'manual' })
+    await recordAudit(tx, ctx, { action: 'website.redirects.manage', targetType: 'redirect', targetId: saved.id, summary: `Redirected ${saved.fromPath} to ${saved.toPath}` })
+    return saved
+  })
+  requestRebuild(ctx, `Redirect ${row.fromPath}`)
+  return toRedirect(row, live)
+}
+
+/** Removes a redirect. Permission: `website.redirects.manage`. NOT_FOUND. Audited; the site rebuilds. */
+export async function deleteRedirect(ctx: ServiceContext, id: string): Promise<void> {
+  assertCan(ctx.actor, 'website.redirects.manage')
+  const key = normalizeUuid(id)
+  const row = await ctx.db.transaction(async (tx) => {
+    const [deleted] = key ? await tx.delete(websiteRedirects).where(eq(websiteRedirects.id, key)).returning() : []
+    if (!deleted) throw notFound('Redirect not found')
+    await recordAudit(tx, ctx, { action: 'website.redirects.manage', targetType: 'redirect', targetId: deleted.id, summary: `Removed the redirect of ${deleted.fromPath}` })
+    return deleted
+  })
+  requestRebuild(ctx, `Redirect ${row.fromPath} removed`)
+}
+
+/** `/` + slug, normalised like a redirect path. */
+export const pagePath = (slug: string) => RedirectPath.parse(slug ? `/${slug}` : '/')
+
+// ─── following core's moves and the plugin switch ────────────────────────────────────────────────
+
+/**
+ * Moved addresses (decision 0012; core's `onAddressesMoved`, after a publish): a page or item page that moved gets a
+ * redirect from its old path (301), unless something else is public there now; a path that is an address again keeps
+ * no redirect. Covers translated slugs, renamed items and a template whose item address changed alike. Runs as the
+ * system: the redirects follow the site, whoever published.
+ */
+export async function followMoves(ctx: ServiceContext, moves: readonly AddressMove[], live: readonly string[]): Promise<number> {
+  const system = asSystem(ctx)
+  const livePathSet = new Set(live)
+  let added = 0
+  await ctx.db.transaction(async (tx) => {
+    for (const move of moves) {
+      await tx.delete(websiteRedirects).where(eq(websiteRedirects.fromPath, move.to))
+      if (move.from === null || livePathSet.has(move.from)) continue
+      const [existing] = await tx.select().from(websiteRedirects).where(and(eq(websiteRedirects.fromPath, move.from), eq(websiteRedirects.toPath, move.to)))
+      if (existing) continue
+      const isPage = move.collection === PAGES
+      const redirect = await putRedirect(tx, system, { from: move.from, to: move.to, status: 301, source: isPage ? 'page' : 'item', note: move.title })
+      await recordAudit(tx, system, { action: 'website.redirects.manage', targetType: 'redirect', targetId: redirect.id, summary: `Redirected ${move.from} to ${move.to} (${isPage ? 'page' : 'item'} moved)`, meta: { [isPage ? 'pageId' : 'itemId']: move.id } })
+      added++
+    }
+  })
+  if (added) requestRebuild(ctx, 'Redirects for moved pages')
+  return added
+}
+
+/** The note on redirects a plugin's switch-off made (its item pages), so switching it on removes exactly those. */
+export const pluginRedirectNote = (name: string) => `Plugin ${name} is off`
+
+/**
+ * Another plugin was switched (decision 0011; core's `onPluginSwitch`, after the switch):
+ * - off with `redirectItemsTo`: every public item page of its collections redirects there (302) while it is off; a path
+ *   that redirects to itself is left alone;
+ * - on: the redirects its switch-off made go, and those that pointed at its item pages before point there again.
+ * Audited `website.redirects.manage` as the admin who switched it; the site rebuilds.
+ */
+export async function followPluginSwitch(ctx: ServiceContext, event: { plugin: string, enabled: boolean, redirectItemsTo: string | null, itemPaths: readonly string[] }): Promise<void> {
+  const { plugin } = event
+  if (!event.enabled) {
+    const to = event.redirectItemsTo
+    const paths = to ? event.itemPaths.filter(path => path !== to) : []
+    if (!paths.length) return
+    await ctx.db.transaction(async (tx) => {
+      const redirectIds: string[] = []
+      for (const path of paths) redirectIds.push((await putRedirect(tx, ctx, { from: path, to: to!, status: 302, source: 'plugin', note: pluginRedirectNote(plugin) })).id)
+      await recordAudit(tx, ctx, { action: 'website.redirects.manage', targetType: 'redirect', summary: `Redirected ${paths.length} item page(s) of the ${plugin} plugin to ${to}`, meta: { plugin, redirectIds } })
+    })
+    requestRebuild(ctx, `Plugin ${plugin} switched off`)
+    return
+  }
+  const changed = await ctx.db.transaction(async (tx) => {
+    // Its item pages are back: the redirects made when it was switched off go (decision 0011).
+    const removed = await tx.delete(websiteRedirects)
+      .where(and(eq(websiteRedirects.source, 'plugin'), eq(websiteRedirects.note, pluginRedirectNote(plugin))))
+      .returning({ id: websiteRedirects.id, fromPath: websiteRedirects.fromPath })
+    if (!removed.length) return false
+    // Redirects that pointed at those item pages before (re-pointed to keep the set chain-free) point there again.
+    const restored = await tx.update(websiteRedirects).set({ toPath: sql`${websiteRedirects.repointedFrom}`, repointedFrom: null })
+      .where(inArray(websiteRedirects.repointedFrom, removed.map(row => row.fromPath)))
+      .returning({ id: websiteRedirects.id })
+    await recordAudit(tx, ctx, { action: 'website.redirects.manage', targetType: 'redirect', summary: `Removed ${removed.length} redirect(s) of the ${plugin} plugin's item pages`, meta: { plugin, redirectIds: removed.map(row => row.id), restoredIds: restored.map(row => row.id) } })
+    return true
+  })
+  if (changed) requestRebuild(ctx, `Plugin ${plugin} switched on`)
+}

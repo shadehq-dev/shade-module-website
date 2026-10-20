@@ -1,0 +1,195 @@
+import { createServer, type Server } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { fileURLToPath } from 'node:url'
+import { expect, test, type APIRequestContext } from '@playwright/test'
+
+/*
+ * The website plugin in the admin (decision 0059), against SHADE's test instance with the plugin installed as a
+ * package: switched on, its pages edited as entries, its theme, custom CSS and web fonts, redirects, deploys and the
+ * Preview address, each on its own screen under /plugins/website.
+ */
+
+const api = '/api/plugins/website'
+
+/** The plugin's settings, as the Plugins screen saves them. */
+const settings = (request: APIRequestContext, values: Record<string, unknown>) => request.put('/api/plugins/catalog/website/settings', { data: { values } })
+
+test.beforeAll(async ({ request }) => {
+  expect((await request.put('/api/plugins/catalog/website/enabled', { data: { enabled: true } })).ok()).toBe(true)
+})
+
+test('edits pages as entries of its collection, with the site\'s own paths kept free', async ({ page }) => {
+  const slug = `over-ons-${Date.now()}`
+  const created = await page.request.post('/api/collections/website-pages', { data: { data: { title: 'Over ons', slug, content: [] } } })
+  expect(created.status()).toBe(201)
+  const { id } = await created.json() as { id: string }
+  // A path the site uses itself is refused, whichever route saves it.
+  const reserved = await page.request.post('/api/collections/website-pages', { data: { data: { title: 'Account', slug: 'account', content: [] } } })
+  expect(reserved.status()).toBe(422)
+  expect(JSON.stringify(await reserved.json())).toContain('is used by the site itself')
+
+  await page.goto(`/collections/website-pages/${id}`)
+  await expect(page.getByLabel('Title').first()).toHaveValue('Over ons')
+  // Published, it is checked for accessibility: the panel beside it says so.
+  expect((await page.request.post(`/api/collections/website-pages/${id}/publish`, { data: {} })).ok()).toBe(true)
+  const checked = await (await page.request.get(`${api}/pages/${id}/accessibility`)).json() as { checkedAt: string | null }
+  expect(checked.checkedAt).not.toBeNull()
+})
+
+test('edits, resets and saves the theme, and keeps editors to reading it', async ({ page, browser, request }) => {
+  await page.goto('/plugins/website/theme')
+  await expect(page.getByRole('heading', { name: 'Theme' }).first()).toBeVisible()
+  const width = page.getByLabel('Container width')
+  await width.fill('1100')
+  await width.press('Tab')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByText('Theme saved').first()).toBeVisible()
+  expect((await (await page.request.get(`${api}/theme`)).json()).containerWidth).toBe(1100)
+
+  await page.getByRole('button', { name: 'Reset to defaults' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Reset', exact: true }).click()
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect.poll(async () => (await (await page.request.get(`${api}/theme`)).json()).containerWidth).not.toBe(1100)
+
+  // An editor reads the theme; changing it is an admin's.
+  const email = `theme-editor-${Date.now()}@shade.test`
+  const password = `pw-${crypto.randomUUID()}`
+  expect((await request.post('/api/users', { data: { email, name: 'Theme Editor', role: 'editor', password } })).ok()).toBe(true)
+  const context = await browser.newContext({ storageState: { cookies: [], origins: [] } })
+  const editor = await context.newPage()
+  await editor.goto('/login')
+  await editor.getByLabel('Email').fill(email)
+  await editor.getByLabel('Password').fill(password)
+  await editor.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await expect(editor).not.toHaveURL(/\/login/)
+  const theme = await editor.request.get(`${api}/theme`)
+  expect(theme.ok()).toBe(true)
+  expect((await editor.request.put(`${api}/theme`, { data: await theme.json() })).status()).toBe(403)
+  await context.close()
+})
+
+test('lets an admin write custom CSS that never closes its style element', async ({ page }) => {
+  await page.goto('/plugins/website/theme')
+  const field = page.getByRole('textbox', { name: 'CSS' })
+  await field.fill('.site-header { border-bottom: 2px solid var(--color-primary); }')
+  await page.getByRole('button', { name: 'Save CSS' }).click()
+  await expect(page.getByText('Custom CSS saved').first()).toBeVisible()
+  expect((await (await page.request.get(`${api}/theme/css`)).json()).css).toContain('.site-header')
+
+  await field.fill('a{}</style><script>alert(1)</script>')
+  await page.getByRole('button', { name: 'Save CSS' }).click()
+  await expect(page.getByText('Must not contain </style')).toBeVisible()
+  expect((await page.request.put(`${api}/theme/css`, { data: { css: '' } })).ok()).toBe(true)
+})
+
+test('adds a self-hosted web font to the theme, which the library then keeps', async ({ page }) => {
+  await page.goto('/plugins/website/theme')
+  const fonts = page.getByTestId('web-fonts')
+  await fonts.getByRole('button', { name: 'Add a web font' }).click()
+  const library = page.getByRole('dialog', { name: 'Choose file' })
+  await library.locator('input[type="file"]').setInputFiles(fileURLToPath(new URL('fixtures/test-font.woff2', import.meta.url)))
+  await library.getByRole('button', { name: 'test-font.woff2' }).first().click()
+  await library.getByRole('button', { name: 'Use file' }).click()
+
+  await expect(fonts.getByLabel('Family')).toHaveValue('test-font')
+  await fonts.getByLabel('Family').fill('Voorbeeld Sans')
+  await page.getByLabel('Body', { exact: true }).fill('"Voorbeeld Sans", system-ui, sans-serif')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByText('Theme saved').first()).toBeVisible()
+  const theme = await (await page.request.get(`${api}/theme`)).json() as { webFonts: { family: string, mediaId: string }[] }
+  expect(theme.webFonts).toEqual([expect.objectContaining({ family: 'Voorbeeld Sans', weight: 'variable', style: 'normal' })])
+  const mediaId = theme.webFonts[0]!.mediaId
+
+  // In use by the theme (the plugin tells the library, decision 0059): it will not delete it. Removed, it can go.
+  expect((await page.request.delete(`/api/media/${mediaId}`)).status()).toBe(409)
+  await fonts.getByRole('button', { name: 'Remove Voorbeeld Sans' }).click()
+  await page.getByRole('button', { name: 'Reset to defaults' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Reset', exact: true }).click()
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect.poll(async () => ((await (await page.request.get(`${api}/theme`)).json()) as { webFonts: unknown[] }).webFonts).toEqual([])
+  expect((await page.request.delete(`/api/media/${mediaId}`)).ok()).toBe(true)
+})
+
+test('adds and removes a redirect', async ({ page }) => {
+  const from = `/oud-${Date.now()}`
+  await page.goto('/plugins/website/redirects')
+  await page.getByRole('button', { name: 'New redirect' }).click()
+  const modal = page.getByRole('dialog', { name: 'New redirect' })
+  await modal.getByLabel('From').fill(`${from}/`)
+  await modal.getByLabel('To').fill('/nieuw')
+  await modal.getByRole('button', { name: 'Save' }).click()
+
+  // Stored without the trailing slash.
+  const row = page.getByRole('row', { name: new RegExp(from) })
+  await expect(row).toContainText('/nieuw')
+  await expect(row).toContainText('Moved for good (301)')
+
+  await row.getByRole('button', { name: `Remove the redirect of ${from}` }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click()
+  await expect(row).toHaveCount(0)
+})
+
+/** A stand-in deploy webhook that answers with `status` and counts its calls. */
+async function startWebhook(): Promise<{ server: Server, url: string, calls: () => number, answer: (status: number) => void }> {
+  let calls = 0
+  let status = 200
+  const server = createServer((_request, response) => {
+    calls++
+    response.writeHead(status).end()
+  })
+  await new Promise<void>(resolve => server.listen(0, 'localhost', resolve))
+  return { server, url: `http://localhost:${(server.address() as AddressInfo).port}/rebuild`, calls: () => calls, answer: (next) => {
+    status = next
+  } }
+}
+
+test('deploys the site on request through its webhook, a secret setting, and keeps the log', async ({ page }) => {
+  const webhook = await startWebhook()
+  try {
+    await page.goto('/plugins/website/deploys')
+    // Without a webhook, Deploy now is refused.
+    await page.getByRole('button', { name: 'Deploy now' }).click()
+    await expect(page.getByText('Could not start a deploy').first()).toBeVisible()
+
+    expect((await settings(page.request, { previewUrl: 'http://localhost:4321', deployWebhookUrl: webhook.url })).ok()).toBe(true)
+    // The webhook is a secret: shown masked, never sent back.
+    expect(JSON.stringify(await (await page.request.get('/api/plugins/catalog')).json())).not.toContain(webhook.url)
+    await page.getByRole('button', { name: 'Deploy now' }).click()
+    await expect(page.getByText('Deploy requested').first()).toBeVisible()
+    const log = page.getByTestId('deploy-log')
+    await expect(log).toContainText('manual deploy')
+    expect(webhook.calls()).toBe(1)
+
+    webhook.answer(500)
+    await page.getByRole('button', { name: 'Deploy now' }).click()
+    await expect(log).toContainText('The webhook answered 500')
+  } finally {
+    await settings(page.request, { previewUrl: 'http://localhost:4321', deployWebhookUrl: null })
+    webhook.server.close()
+  }
+})
+
+test('previews a page only with a Preview address, and frames only that address in the admin', async ({ page }) => {
+  const created = await page.request.post('/api/collections/website-pages', { data: { data: { title: `Preview ${Date.now()}`, slug: `preview-${Date.now()}`, content: [] } } })
+  const { id } = await created.json() as { id: string }
+  expect((await settings(page.request, { previewUrl: null })).ok()).toBe(true)
+  expect((await page.request.post(`${api}/pages/${id}/preview`, { data: {} })).status()).toBe(409)
+
+  expect((await settings(page.request, { previewUrl: 'http://localhost:4321' })).ok()).toBe(true)
+  const link = await (await page.request.post(`${api}/pages/${id}/preview`, { data: {} })).json() as { url: string }
+  expect(link.url).toMatch(/^http:\/\/localhost:4321\/preview\?token=/)
+  // The admin may frame the Preview address (frame-src), and nothing else.
+  const admin = await page.request.get('/')
+  expect(admin.headers()['content-security-policy']).toContain("frame-src 'self' http://localhost:4321;")
+})
+
+test('takes build reports from the site\'s build token only', async ({ page }) => {
+  // A start long ago settles no deploys, so the other tests' deploy log is untouched.
+  const report = { ok: true, startedAt: '2000-01-01T00:00:00.000Z' }
+  const build = await (await page.request.post('/api/tokens', { data: { name: `Site runner ${Date.now()}`, scope: 'build' } })).json() as { raw: string }
+  const reported = await page.request.post(`${api}/deploys/report`, { headers: { authorization: `Bearer ${build.raw}` }, data: report })
+  expect(reported.status()).toBe(200)
+  expect(await reported.json()).toEqual({ deploys: 0 })
+  const read = await (await page.request.post('/api/tokens', { data: { name: `Reader ${Date.now()}`, scope: 'read' } })).json() as { raw: string }
+  expect((await page.request.post(`${api}/deploys/report`, { headers: { authorization: `Bearer ${read.raw}` }, data: report })).status()).toBe(403)
+})

@@ -1,0 +1,205 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { createEntry, getPublicSite, listPublicEntries, publishEntry, tables, TEST_DATABASE_URL, updateSettings } from '@shadestack/plugin-sdk/testing'
+import { saveEntry, type BlockNode, type PreviewLink, type PublicPage, type PublicPageSummary, type ServiceContext } from '@shadestack/plugin-sdk/server'
+import { PAGES } from '../shared/collections'
+import { itemPathsOverlap } from './pages'
+import { createPreviewLink, createThemePreviewLink } from './preview'
+import { getTheme, updateTheme } from './theme'
+import { websiteTest, type WebsiteTest } from './test-support'
+
+/*
+ * The website's read models (decision 0059): the pages, the site data's layout and theme, previews; read as the read
+ * API serves them (a read token, the plugin's reader). Moved from core's publishing/server/public.test.ts.
+ */
+describe.skipIf(!TEST_DATABASE_URL)('the website\'s read models', () => {
+  let site: WebsiteTest
+  let imageId: string
+
+  beforeEach(async () => {
+    site = await websiteTest()
+    const [image] = await site.test.db.insert(tables.media).values({ filename: 'voorbeeld.jpg', storageKey: 'voorbeeld.jpg', mime: 'image/jpeg', size: 1, width: 10, height: 10, alt: 'De voorbeeld' }).returning()
+    imageId = image!.id
+    await site.test.db.insert(tables.mediaLocales).values({ parentId: imageId, locale: 'en', alt: 'The sky' })
+  })
+  afterEach(async () => {
+    await site.drop()
+  })
+
+  const admin = (): ServiceContext => site.ctx('admin')
+
+  async function expectIssues(promise: Promise<unknown>): Promise<unknown> {
+    const error = await promise.then(() => null, (caught: unknown) => caught) as { code?: string, issues?: unknown } | null
+    expect(error?.code).toBe('VALIDATION')
+    return error!.issues
+  }
+
+  const hero = (id: string, headline: string, pageId: string | null = null): BlockNode => ({
+    id,
+    type: 'hero',
+    variant: 'centered',
+    props: {
+      eyebrow: '',
+      headline,
+      subheadline: '',
+      image: { mediaId: imageId },
+      primaryLabel: pageId ? 'Meer' : '',
+      primaryLink: pageId ? { kind: 'entry', collection: PAGES, id: pageId, newTab: false } : null,
+      secondaryLabel: '',
+      secondaryLink: null
+    }
+  })
+
+  async function publishedPage(title: string, slug: string, content: BlockNode[] = [], english?: Record<string, unknown>) {
+    const page = await createEntry(admin(), PAGES, { data: { title, slug, content } })
+    let latest = page.meta.latestVersionId
+    if (english) latest = (await saveEntry(admin(), PAGES, page.id, { data: english, baseVersionId: latest, locale: 'en' })).meta.latestVersionId
+    await publishEntry(admin(), PAGES, page.id, {})
+    return { ...page, latest }
+  }
+
+  it('lists every page in every visible language, with translated slugs', async () => {
+    const about = await publishedPage('Over ons', 'over-ons', [], { title: 'About us', slug: 'about-us' })
+    const home = await publishedPage('Welkom', '')
+    await createEntry(admin(), PAGES, { data: { title: 'Concept', slug: 'concept', content: [] } })
+
+    const pages = await site.read<PublicPageSummary[]>('/pages')
+    expect(pages.map(page => `${page.locale} ${page.path} ${page.title}`)).toEqual([
+      'nl / Welkom',
+      'en /en Welkom',
+      'en /en/about-us About us',
+      'nl /over-ons Over ons'
+    ])
+    expect(pages.find(page => page.path === '/en/about-us')).toMatchObject({ id: about.id, slug: 'about-us' })
+    expect(pages.find(page => page.path === '/')!.id).toBe(home.id)
+  })
+
+  it('resolves a page in a language: text, SEO, media alt, links and alternates', async () => {
+    const about = await publishedPage('Over ons', 'over-ons', [], { title: 'About us', slug: 'about-us' })
+    const home = await publishedPage('Welkom', '', [hero('h1', 'Welkom bij Voorbeeld', about.id)], { title: 'Welcome', content: { h1: { headline: 'Welcome to Example' } } })
+
+    const dutch = await site.read<PublicPage>('/pages/by-slug', { slug: '' })
+    expect(dutch).toMatchObject({
+      id: home.id,
+      locale: 'nl',
+      path: '/',
+      alternates: { nl: '/', en: '/en' },
+      seo: { title: 'Welkom · Voorbeeld', description: 'Het voorbeeld', canonical: 'https://example.org', noindex: false },
+      links: { [about.id]: '/over-ons' }
+    })
+    expect(dutch.media[imageId]).toMatchObject({ alt: 'De voorbeeld', url: 'https://admin.example.org/uploads/voorbeeld.jpg' })
+
+    const english = await site.read<PublicPage>('/pages/by-slug', { slug: '', locale: 'en' })
+    expect(english).toMatchObject({ locale: 'en', path: '/en', title: 'Welcome', seo: { title: 'Welcome · Voorbeeld', canonical: 'https://example.org/en' }, links: { [about.id]: '/en/about-us' } })
+    expect((english.content[0]!.props as { headline: string }).headline).toBe('Welcome to Example')
+    expect(english.media[imageId]!.alt).toBe('The sky')
+
+    // Slugs are per language; hidden and unknown languages are not public.
+    await expect(site.read('/pages/by-slug', { slug: 'about-us' })).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    expect((await site.read<PublicPage>('/pages/by-slug', { slug: 'about-us', locale: 'en' })).id).toBe(about.id)
+    await expect(site.read('/pages/by-slug', { slug: '', locale: 'de' })).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    await expect(site.read('/pages/by-slug', { slug: 'concept' })).rejects.toMatchObject({ code: 'NOT_FOUND' })
+  })
+
+  it('gives the site data its navigation, footer, links and theme per language', async () => {
+    const about = await publishedPage('Over ons', 'over-ons', [], { slug: 'about-us' })
+    const navigation = await saveEntry(admin(), 'website-navigation', '1', {
+      data: { items: [{ label: 'Over ons', link: { kind: 'entry', collection: PAGES, id: about.id, newTab: false }, children: [] }] },
+      baseVersionId: null
+    })
+    const items = navigation.data.items as { id: string }[]
+    const translated = await saveEntry(admin(), 'website-navigation', '1', { data: { items: [{ id: items[0]!.id, label: 'About us' }] }, baseVersionId: navigation.meta.latestVersionId, locale: 'en' })
+    await publishEntry(admin(), 'website-navigation', '1', { versionId: translated.meta.latestVersionId! } as never)
+
+    const data = await getPublicSite(site.token(), 'en')
+    expect(data.locale).toBe('en')
+    expect(data.settings.languages).toEqual({ default: 'nl', others: [{ code: 'en', visible: true }] })
+    expect(data.navigation.items[0]!.label).toBe('About us')
+    expect(data.links).toEqual({ [about.id]: '/en/about-us' })
+    expect((await getPublicSite(site.token())).navigation.items[0]!.label).toBe('Over ons')
+    // Never published: the footer's defaults.
+    expect(data.footer).toEqual({ columns: [], social: [], copyright: '' })
+  })
+
+  it('serves the theme\'s web fonts with the address of their files', async () => {
+    expect((await getPublicSite(site.token())).fontFaces).toEqual([])
+    const [font] = await site.test.db.insert(tables.media).values({ filename: 'Inter.woff2', storageKey: 'media/inter.woff2', mime: 'font/woff2', size: 64, width: 0, height: 0 }).returning()
+    await updateTheme(admin(), { ...(await getTheme(admin())), webFonts: [{ family: 'Inter', mediaId: font!.id, weight: 'variable', style: 'italic' }] })
+    expect((await getPublicSite(site.token())).fontFaces).toEqual([{ family: 'Inter', url: 'https://admin.example.org/uploads/media/inter.woff2', weight: 'variable', style: 'italic' }])
+    // Its CSS, as the Astro site loads it: the font, then the theme's variables.
+    const css = await (await site.read<Response>('/theme.css')).text()
+    expect(css).toContain('font-family:"Inter"')
+    expect(css).toContain('--color-primary')
+  })
+
+  it('uses the site name and SEO defaults of each language, falling back to the default language', async () => {
+    await updateSettings(admin(), { translations: { en: { siteName: 'Example', titleTemplate: '%s | Example', description: 'The example' } } })
+    await publishedPage('Over ons', 'over-ons', [], { title: 'About us', slug: 'about-us' })
+    expect((await getPublicSite(site.token(), 'en')).settings.siteName).toBe('Example')
+    expect((await site.read<PublicPage>('/pages/by-slug', { slug: 'about-us', locale: 'en' })).seo).toMatchObject({ title: 'About us | Example', description: 'The example' })
+    expect((await site.read<PublicPage>('/pages/by-slug', { slug: 'over-ons' })).seo).toMatchObject({ title: 'Over ons · Voorbeeld', description: 'Het voorbeeld' })
+    // Empty fields use the default language's.
+    await updateSettings(admin(), { translations: { en: { siteName: '', titleTemplate: '' } } })
+    expect((await site.read<PublicPage>('/pages/by-slug', { slug: 'about-us', locale: 'en' })).seo.title).toBe('About us · Voorbeeld')
+  })
+
+  it('serves its pages as public entries in a language, by translated slug', async () => {
+    await publishedPage('Over ons', 'over-ons', [], { title: 'About us', slug: 'about-us' })
+    expect((await listPublicEntries(site.token(), PAGES, { locale: 'en' })).items.map(item => item.data.title)).toEqual(['About us'])
+    await expect(listPublicEntries(site.token(), PAGES, { locale: 'de' })).rejects.toMatchObject({ code: 'NOT_FOUND' })
+  })
+
+  it('previews drafts with a short-lived signed link, hidden languages too, and only its own', async () => {
+    const page = await createEntry(admin(), PAGES, { data: { title: 'Concept', slug: 'concept', content: [] } })
+    await saveEntry(admin(), PAGES, page.id, { data: { title: 'Entwurf' }, baseVersionId: page.meta.latestVersionId, locale: 'de' })
+
+    const link = await createPreviewLink(admin(), page.id, undefined)
+    expect(link.url).toMatch(/^https:\/\/preview\.example\.org\/preview\?token=/)
+    const preview = await site.read<PublicPage>('/preview', { token: link.token })
+    expect(preview).toMatchObject({ id: page.id, title: 'Concept', seo: { noindex: true } })
+
+    const german = await createPreviewLink(admin(), page.id, undefined, 'de')
+    expect((await site.read<PublicPage>('/preview', { token: german.token })).title).toBe('Entwurf')
+
+    await expect(site.read('/preview', { token: `${link.token}x` })).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
+    await expect(createPreviewLink(admin(), page.id, undefined, 'fr')).rejects.toMatchObject({ code: 'VALIDATION' })
+    // A role that may not read pages gets no link: a preview shows the draft.
+    await expect(createPreviewLink(site.ctx('editor', { actor: { id: '00000000-0000-0000-0000-000000000000', role: 'editor', name: 'Pia', grants: { 'website-posts': 'read' } } }), page.id, undefined)).rejects.toMatchObject({ code: 'FORBIDDEN' })
+  })
+
+  it('has no preview without a Preview address', async () => {
+    await site.test.db.update(tables.plugins).set({ settings: {} })
+    const page = await createEntry(admin(), PAGES, { data: { title: 'Concept', slug: 'concept', content: [] } })
+    await expect(createPreviewLink(admin(), page.id, undefined)).rejects.toMatchObject({ code: 'CONFLICT' })
+  })
+
+  it('keeps page and item addresses apart from the languages, the site and each other', async () => {
+    // nl is the default, en and de (hidden) the others: /en/… and /de/… are theirs.
+    const slug = async (value: string) => (await expectIssues(createEntry(admin(), PAGES, { data: { title: 'X', slug: value, content: [] } })))
+    expect(await slug('en/about')).toEqual([{ path: 'data.slug', message: '"en" is the address of a language of the site' }])
+    expect(await slug('de')).toEqual([{ path: 'data.slug', message: '"de" is the address of a language of the site' }])
+    expect(await slug('account')).toEqual([{ path: 'data.slug', message: '"account" is used by the site itself' }])
+    await createEntry(admin(), PAGES, { data: { title: 'English', slug: 'english', content: [] } })
+
+    const template = (itemPath: string) => createEntry(admin(), PAGES, { data: { title: 'Bericht', slug: `t-${itemPath.replace('/', '-')}`, templateFor: 'website-posts', itemPath, content: [] } })
+    expect(await expectIssues(template('en'))).toEqual([{ path: 'data.itemPath', message: '"en" is the address of a language of the site' }])
+    expect(await expectIssues(template('preview/x'))).toEqual([{ path: 'data.itemPath', message: '"preview" is used by the site itself' }])
+    await template('nieuws')
+    await expect(template('nieuws/archief')).rejects.toMatchObject({ code: 'CONFLICT' })
+
+    // Item paths may not contain one another, by whole segments.
+    expect(itemPathsOverlap('news', 'news/archive')).toBe(true)
+    expect(itemPathsOverlap('news/archive', 'news')).toBe(true)
+    expect(itemPathsOverlap('news', 'news')).toBe(true)
+    expect(itemPathsOverlap('news', 'newsletter')).toBe(false)
+    expect(itemPathsOverlap('news/a', 'news/b')).toBe(false)
+  })
+
+  it('previews the theme on the home page, or the latest page', async () => {
+    await expect(createThemePreviewLink(admin())).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    const about = await createEntry(admin(), PAGES, { data: { title: 'Over ons', slug: 'over-ons', content: [] } })
+    const preview = async (link: PreviewLink) => (await site.read<PublicPage>('/preview', { token: link.token })).id
+    expect(await preview(await createThemePreviewLink(admin()))).toBe(about.id)
+    const home = await createEntry(admin(), PAGES, { data: { title: 'Welkom', slug: '', content: [] } })
+    expect(await preview(await createThemePreviewLink(admin()))).toBe(home.id)
+  })
+})

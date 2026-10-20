@@ -1,0 +1,154 @@
+import { definePlugin, type PublishCheck, type SaveCheck } from '@shadestack/plugin-sdk/server'
+import * as z from 'zod'
+import { WEBSITE_ACTIONS } from './shared/actions'
+import { FOOTER, NAVIGATION, PAGES, POSTS, websiteCollections } from './shared/collections'
+import { accessibilityPublishCheck } from './server/accessibility'
+import { collectionTables } from './server/collections.generated.sql'
+import { siteRebuild } from './server/deploys'
+import { websiteTools } from './server/mcp'
+import { pageSaveCheck, templatePublishCheck } from './server/pages'
+import { itemAddresses, itemPaths, pageAddresses } from './server/paths'
+import { previewOrigins } from './server/preview'
+import { getPreviewPage, getPublicPage, listPublicPages, listPublicRedirects, siteParts, stylesCss, themeCss } from './server/read'
+import { followMoves, followPluginSwitch } from './server/redirects'
+import { routes } from './server/routes'
+import { compileStylesPublishCheck, localStylesSaveCheck } from './server/styles'
+import { themeMediaUses } from './server/theme'
+import { websiteTables } from './server/website.sql'
+
+export * from './shared/actions'
+export * from './shared/collections'
+
+/** Checks run one after another; every issue is listed. */
+const allSaveChecks = (...checks: SaveCheck[]): SaveCheck => async (tx, entry, ctx) => (await Promise.all(checks.map(check => check(tx, entry, ctx)))).flat()
+const allPublishChecks = (...checks: PublishCheck[]): PublishCheck => async (tx, entry, ctx) => {
+  const issues: { path: string, message: string }[] = []
+  // One at a time, each only for a page that passes those before it.
+  for (const check of checks) {
+    issues.push(...await check(tx, entry, ctx))
+    if (issues.length) break
+  }
+  return issues
+}
+
+const BySlug = z.object({ slug: z.string().max(500).default(''), locale: z.string().max(10).optional() })
+const PreviewQuery = z.object({ token: z.string().min(1).max(2000) })
+
+/**
+ * Website editing as an official plugin (decision 0059): pages, navigation, footer and posts as its collections, the
+ * theme, the site's styles, redirects, item templates and item pages (decision 0021), previews and the site's deploys.
+ * Its part of the read API serves the site at the addresses SHADE's site and the framework packages read
+ * (`/api/v1/content/pages` …). Install it for clients with a site; an instance without one has none of it.
+ */
+export default definePlugin({
+  name: 'website',
+  version: '0.1.0',
+  shade: '^0.1.0',
+  description: 'Pages, navigation, footer, posts, the theme, redirects, previews and the site\'s deploys.',
+
+  // What the plugin's own reader reads for the read API (decision 0055): its collections, drafts included for previews
+  // (signed preview tokens only), the published site (other plugins' public collections' published entries, for their
+  // item pages) and media.
+  uses: [
+    'site.read',
+    'media.read',
+    'collections.website-pages.read',
+    'collections.website-navigation.read',
+    'collections.website-footer.read',
+    'collections.website-posts.read'
+  ],
+
+  settings: {
+    fields: [
+      { kind: 'url', name: 'previewUrl', label: 'website.settings.previewUrl', help: 'website.settings.previewUrlHelp' },
+      { kind: 'text', name: 'deployWebhookUrl', label: 'website.settings.deployWebhookUrl', help: 'website.settings.deployWebhookUrlHelp', maxLength: 2000 }
+    ],
+    // Its path usually holds a token: stored encrypted, never sent back to the browser.
+    secrets: ['deployWebhookUrl']
+  },
+
+  collections: websiteCollections,
+  saveChecks: { [PAGES]: allSaveChecks(pageSaveCheck, localStylesSaveCheck) },
+  // The styles compile last: they lock the styles' one row, so only once the accessibility check (up to 30 seconds) passed.
+  publishChecks: { [PAGES]: allPublishChecks(templatePublishCheck, accessibilityPublishCheck, compileStylesPublishCheck) },
+
+  db: {
+    tables: websiteTables,
+    migrationsFolder: 'migrations',
+    collectionTables
+  },
+
+  // Where its entries live on the site: pages at their slug, items under their collection's template (decision 0013).
+  paths: { addresses: [pageAddresses, itemAddresses], itemPaths },
+
+  read: {
+    routes: [
+      { path: '/pages', summary: 'Every public address of the site in every language: id, slug, path, title and when it changed', handler: ctx => listPublicPages(ctx) },
+      {
+        path: '/pages/by-slug',
+        summary: 'One published page with its blocks; no slug for the home page',
+        query: BySlug,
+        handler: (ctx, request) => {
+          const { slug, locale } = BySlug.parse(request.query)
+          return getPublicPage(ctx, slug, locale)
+        }
+      },
+      { path: '/preview', summary: 'A draft page for the preview, with a signed preview token', query: PreviewQuery, handler: (ctx, request) => getPreviewPage(ctx, PreviewQuery.parse(request.query).token) },
+      { path: '/redirects', summary: 'Every redirect', handler: ctx => listPublicRedirects(ctx) },
+      { path: '/theme.css', summary: 'The theme as CSS variables, with the web fonts (text/css)', handler: ctx => themeCss(ctx) },
+      { path: '/styles.css', summary: 'The site\'s styles as the last publish compiled them (text/css)', handler: ctx => stylesCss(ctx) }
+    ],
+    site: { keys: ['theme', 'fontFaces', 'navigation', 'footer', 'links', 'clientCss'], read: siteParts }
+  },
+
+  // The site's own deploy webhook, with each rebuild (the deploy log).
+  rebuild: siteRebuild(),
+  mediaUsers: themeMediaUses,
+  adminFrames: previewOrigins,
+
+  hooks: {
+    onAddressesMoved: (ctx, { moves, live }) => followMoves(ctx, moves, live).then(() => {}),
+    onPluginSwitch: (ctx, event) => followPluginSwitch(ctx, event)
+  },
+
+  mcp: { tools: websiteTools },
+
+  server: { routes },
+
+  admin: {
+    locales: 'admin/locales',
+    pages: [
+      { path: '/plugins/website/theme', name: 'website-theme', file: 'admin/ThemePage.vue' },
+      { path: '/plugins/website/redirects', name: 'website-redirects', file: 'admin/RedirectsPage.vue' },
+      { path: '/plugins/website/deploys', name: 'website-deploys', file: 'admin/DeploysPage.vue' }
+    ],
+    // Its collections (pages, navigation, footer, posts) are in the content navigation, in their group "Site".
+    sidebar: {
+      group: { label: 'website.sidebar.group', icon: 'i-lucide-globe' },
+      entries: [
+        { label: 'website.sidebar.redirects', icon: 'i-lucide-signpost', to: '/plugins/website/redirects', requires: 'website.redirects.read' },
+        { label: 'website.sidebar.theme', icon: 'i-lucide-palette', to: '/plugins/website/theme', requires: 'website.theme.update' },
+        { label: 'website.sidebar.deploys', icon: 'i-lucide-rocket', to: '/plugins/website/deploys', requires: 'website.deploys.read' }
+      ]
+    },
+    widgets: [
+      { id: 'pages', label: 'website.widgets.pages', file: 'admin/PagesWidget.vue', requires: `collections.${PAGES}.read`, size: 'large' },
+      { id: 'deploys', label: 'website.widgets.deploys', file: 'admin/DeploysWidget.vue', requires: 'website.deploys.read' }
+    ],
+    panels: [
+      { id: 'accessibility', label: 'website.panels.accessibility', file: 'admin/AccessibilityPanel.vue', requires: `collections.${PAGES}.read`, collections: [PAGES] }
+    ]
+  },
+
+  permissions: {
+    actions: WEBSITE_ACTIONS,
+    grants: {
+      // As before the move: editors read the theme and styles, keep redirects and deploy the site; the theme's and the
+      // styles' changes are the admins'.
+      editor: ['website.theme.read', 'website.styles.read', 'website.redirects.read', 'website.redirects.manage', 'website.deploys.read', 'website.deploys.trigger']
+    }
+  }
+})
+
+// The collections' slugs, for code that names them.
+export { FOOTER, NAVIGATION, PAGES, POSTS }

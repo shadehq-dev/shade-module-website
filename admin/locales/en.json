@@ -1,0 +1,172 @@
+{
+  "website": {
+    "settings": {
+      "previewUrl": "Preview address",
+      "previewUrlHelp": "Where the site's preview server answers, without trailing slash: previews of pages, the theme and the layout come from there. Often the same as the Site URL. Empty: no live preview.",
+      "deployWebhookUrl": "Deploy webhook URL",
+      "deployWebhookUrlHelp": "Called with every rebuild of the site, after publishing (Coolify's webhook, or the site runner's /rebuild). Empty: the site is not rebuilt automatically."
+    },
+    "sidebar": {
+      "group": "Site",
+      "redirects": "Redirects",
+      "theme": "Theme",
+      "deploys": "Deploys"
+    },
+    "widgets": {
+      "pages": "Pages",
+      "deploys": "The site",
+      "pending": "Waiting to be published",
+      "pendingDescription": "{count} page with changes that are not live yet. | {count} pages with changes that are not live yet.",
+      "pendingEmpty": "Everything that was edited is live.",
+      "recent": "Recently edited",
+      "recentEmptyTitle": "No pages yet",
+      "recentEmptyDescription": "Create the first page to get started.",
+      "newPage": "New page",
+      "changes": "Changes",
+      "draft": "Draft"
+    },
+    "panels": {
+      "accessibility": "Accessibility",
+      "notChecked": "Checked when the page is published: errors stop the publish, warnings show here.",
+      "checked": "Checked when it was last published, {when}.",
+      "none": "No warnings.",
+      "warnings": "{count} warning | {count} warnings"
+    },
+    "deploys": {
+      "title": "Deploys",
+      "intro": "Every rebuild of the site, newest first: why it was asked for, and what the builder reported back.",
+      "reasons": "Why"
+    },
+    "theme": {
+      "title": "Theme",
+      "saved": "Theme saved",
+      "saveFailed": "Could not save the theme",
+      "reset": {
+        "button": "Reset to defaults",
+        "title": "Reset the theme to its defaults?",
+        "description": "All colours, fonts and sizes go back to the defaults. Nothing is saved until you click Save.",
+        "confirm": "Reset"
+      },
+      "colors": {
+        "title": "Colours",
+        "pick": "Pick {name} colour",
+        "primary": "Primary",
+        "primaryContrast": "Text on primary",
+        "secondary": "Secondary",
+        "accent": "Accent",
+        "background": "Background",
+        "surface": "Surface",
+        "text": "Text",
+        "muted": "Muted text",
+        "border": "Border"
+      },
+      "fonts": {
+        "title": "Fonts",
+        "description": "CSS font stacks. To use a web font, put its family name first, e.g. \"Inter\", system-ui, sans-serif.",
+        "heading": "Headings",
+        "body": "Body",
+        "mono": "Monospace"
+      },
+      "sizing": {
+        "title": "Sizing",
+        "baseFontSize": "Base font size (px)",
+        "typeScaleRatio": "Type scale ratio",
+        "spacingUnit": "Spacing unit (px)",
+        "radius": "Corner radius (px)",
+        "containerWidth": "Container width (px)"
+      },
+      "preview": {
+        "unavailable": "No preview"
+      },
+      "css": {
+        "title": "Custom CSS",
+        "description": "Your own CSS, applied on top of the theme and the blocks on every page. The preview shows it as you type.",
+        "label": "CSS",
+        "help": "Use the theme variables, such as var(--color-primary). Block markup can change with updates; the site's own files and fonts only.",
+        "save": "Save CSS",
+        "saved": "Custom CSS saved"
+      },
+      "webFonts": {
+        "title": "Web fonts",
+        "description": "Upload .woff2 files in the media library and give each a family name; then use that name in the fonts above, e.g. \"Inter\", system-ui, sans-serif. The site serves the files itself. Check that the font's licence allows use on a website.",
+        "family": "Family",
+        "weight": "Weight",
+        "style": "Style",
+        "add": "Add a web font",
+        "remove": "Remove {family}",
+        "weights": {
+          "variable": "Every weight (variable)",
+          "normal": "Regular",
+          "bold": "Bold"
+        },
+        "styles": {
+          "normal": "Upright",
+          "italic": "Italic"
+        }
+      },
+      "narrow": "The live preview of the theme appears from 1024 pixels wide, for example a tablet held sideways."
+    },
+    "redirects": {
+      "title": "Redirects",
+      "new": "New redirect",
+      "search": "Search paths…",
+      "intro": "Old addresses that send visitors on. Renamed pages add theirs when published.",
+      "empty": "No redirects.",
+      "saved": "Redirect saved",
+      "saveFailed": "Could not save the redirect",
+      "siteWillRebuild": "The site will rebuild.",
+      "removeTitle": "Remove the redirect of {from}?",
+      "removeLabel": "Remove the redirect of {from}",
+      "removeFailed": "Could not remove the redirect",
+      "editTitle": "Edit the redirect of {from}",
+      "editLabel": "Edit the redirect of {from}",
+      "noteHelp": "Optional: why it exists, for other editors.",
+      "offline": "No page here",
+      "offlineHelp": "No published page lives at this address, so visitors end on the not-found page. Publish the page again or change the target.",
+      "fromHelp": "The old address, a path on this site.",
+      "toHelp": "A path on this site or a full web address.",
+      "columns": {
+        "from": "From",
+        "to": "To",
+        "status": "Type",
+        "source": "Made by",
+        "created": "Created",
+        "note": "Note"
+      },
+      "status": {
+        "301": "Moved for good (301)",
+        "302": "For now (302)"
+      },
+      "source": {
+        "manual": "An editor",
+        "page": "Renamed page",
+        "item": "Moved item page",
+        "plugin": "Plugin switched off"
+      },
+      "fromPlaceholder": "/old-page",
+      "toPlaceholder": "/new-page",
+      "removed": "Redirect of {from} removed",
+      "removeDescription": "Visitors of this address get the not-found page once the site has rebuilt, unless a page lives there."
+    },
+    "deployStatus": {
+      "pending": "Deploying…",
+      "sent": "Sent to the builder",
+      "failed": "Deploy failed",
+      "none": "Not deployed yet",
+      "deployNow": "Deploy now",
+      "requested": "Deploy requested",
+      "requestFailed": "Could not start a deploy",
+      "log": "Recent deploys",
+      "empty": "No deploys yet.",
+      "built": "Site up to date",
+      "buildFailed": "Build failed"
+    },
+    "siteWillRebuild": "The site will rebuild.",
+    "common": {
+      "save": "Save",
+      "cancel": "Cancel",
+      "remove": "Remove",
+      "untitled": "Untitled"
+    }
+  }
+}

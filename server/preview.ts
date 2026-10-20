@@ -1,0 +1,66 @@
+import { desc, eq } from 'drizzle-orm'
+import { assertCan, conflict, createPreviewToken, getEntry, getEntryVersion, notFound, readSiteSettings, validation, type PreviewLink, type ServiceContext } from '@shadestack/plugin-sdk/server'
+import { PAGES } from '../shared/collections'
+import { websitePages } from './collections.generated.sql'
+import { siteAddresses } from './deploys'
+
+/*
+ * Preview links (decisions 0047, 0059): a page version on the site's preview server, `<Preview address>/preview?token=…`,
+ * with a token this plugin signs through core (`createPreviewToken`) and only this plugin reads back (the read API's
+ * `/preview`). The Preview address is the plugin's setting; without one there is no live preview.
+ */
+
+/**
+ * A preview link for a page's "Preview".
+ * - Permission: `site.read` and `collections.website-pages.read`: the link shows the page's draft. NOT_FOUND for an
+ *   unknown page or a version of another page.
+ * - Version: `versionId`, or the page's latest version (VALIDATION "Save a draft first" when none).
+ * - `locale`: one of the site's languages (VALIDATION otherwise); the default when missing.
+ * - CONFLICT without a Preview address. No audit entry.
+ */
+export async function createPreviewLink(ctx: ServiceContext, pageId: string, versionId: string | undefined, locale?: string): Promise<PreviewLink> {
+  assertCan(ctx.actor, 'site.read')
+  assertCan(ctx.actor, 'collections.website-pages.read')
+  const { previewUrl } = await siteAddresses(ctx)
+  if (!previewUrl) throw conflict('There is no Preview address: set it in the website plugin\'s settings to see a live preview')
+  const settings = await readSiteSettings(ctx.db)
+  if (locale && locale !== settings.languages.default && !settings.languages.others.some(other => other.code === locale)) {
+    throw validation('Invalid input', [{ path: 'locale', message: `"${locale}" is not one of the site's languages` }])
+  }
+  const page = await getEntry(ctx, PAGES, pageId)
+  const version = versionId ?? page.meta.latestVersionId
+  if (!version) throw validation('Save a draft first', [])
+  // Throws NOT_FOUND for a version of another page.
+  await getEntryVersion(ctx, PAGES, page.id, version)
+  const { token, expiresAt } = createPreviewToken(ctx, { subject: page.id, versionId: version, ...(locale && locale !== settings.languages.default ? { locale } : {}) })
+  return { token, url: `${previewUrl}/preview?token=${encodeURIComponent(token)}`, expiresAt: expiresAt.toISOString() }
+}
+
+/** A preview link to the home page in `locale`, for the header and footer. NOT_FOUND without a home page yet. */
+export async function createLayoutPreviewLink(ctx: ServiceContext, locale?: string): Promise<PreviewLink> {
+  assertCan(ctx.actor, 'site.read')
+  const [home] = await ctx.db.select({ id: websitePages.id }).from(websitePages).where(eq(websitePages.slug, '')).limit(1)
+  if (!home) throw notFound('There is no home page yet to show the header and footer on')
+  return createPreviewLink(ctx, home.id, undefined, locale)
+}
+
+/**
+ * A preview link for the theme screen: the home page (or else the most recently changed page) as it is now, in the
+ * default language. Permissions `website.theme.read`, `site.read`, `collections.website-pages.read`. NOT_FOUND when
+ * the site has no pages yet.
+ */
+export async function createThemePreviewLink(ctx: ServiceContext): Promise<PreviewLink> {
+  assertCan(ctx.actor, 'website.theme.read')
+  assertCan(ctx.actor, 'site.read')
+  const [home] = await ctx.db.select({ id: websitePages.id }).from(websitePages).where(eq(websitePages.slug, '')).limit(1)
+  const [latest] = home ? [home] : await ctx.db.select({ id: websitePages.id }).from(websitePages).orderBy(desc(websitePages.updatedAt)).limit(1)
+  if (!latest) throw notFound('Create a page first to preview the theme')
+  return createPreviewLink(ctx, latest.id, undefined)
+}
+
+/** The Preview address's origin, for the admin's Content-Security-Policy (the manifest's `adminFrames`). */
+export async function previewOrigins(ctx: ServiceContext): Promise<string[]> {
+  const { previewUrl } = await siteAddresses(ctx)
+  const url = previewUrl ? URL.parse(previewUrl) : null
+  return url ? [url.origin] : []
+}

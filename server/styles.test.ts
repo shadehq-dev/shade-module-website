@@ -1,0 +1,149 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { createEntry, publishEntry, tables, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
+import { deleteEntry, getEntry, saveEntry, SYSTEM_ACTOR_ID, type BlockNode } from '@shadestack/plugin-sdk/server'
+import { emptyStyleSheet, type StyleSheet } from '@shadestack/styles'
+import { PAGES } from '../shared/collections'
+import { compileStylesPublishCheck, getStyles, saveStyles } from './styles'
+import { websiteTest, type WebsiteTest } from './test-support'
+import { websiteLocalStyles, websiteStyles } from './website.sql'
+
+/*
+ * The site's styles beside its trees (decisions 0062, 0059): validated on save, local styles keyed by tree id (the
+ * page) and node id, those of nodes that are gone removed in the page's save, compiled on publish.
+ */
+describe.skipIf(!TEST_DATABASE_URL)('the site\'s styles', () => {
+  let site: WebsiteTest
+
+  beforeEach(async () => {
+    site = await websiteTest()
+  })
+  afterEach(async () => {
+    await site.drop()
+  })
+
+  const admin = () => site.ctx('admin')
+  const spacer = (id: string): BlockNode => ({ id, type: 'spacer', variant: 'space', props: { size: 'md' } })
+  const red = { rules: [{ declarations: { color: { kind: 'color', hex: '#b91c1c' } } }] }
+
+  /** A class and the local styles of nodes on a page. */
+  function sheet(pageId: string, nodes: readonly string[]): StyleSheet {
+    return {
+      ...emptyStyleSheet(),
+      classes: [{ id: 'note', name: 'Note', rules: [{ declarations: { color: { kind: 'var', name: 'color-primary' } } }] }],
+      local: { [pageId]: Object.fromEntries(nodes.map(node => [node, red])) }
+    } as unknown as StyleSheet
+  }
+
+  const localNodes = async () => (await site.test.db.select().from(websiteLocalStyles)).map(row => row.nodeId).sort()
+
+  it('stores what validation gives back, with the theme\'s variables first, and refuses invalid styles', async () => {
+    const page = await createEntry(admin(), PAGES, { data: { title: 'Welkom', slug: '', content: [spacer('a')] } })
+    const saved = await saveStyles(admin(), sheet(page.id, ['a']))
+    // The theme's tokens are the default variables (decision 0059); a sent `theme` collection is the theme's.
+    expect(saved.variables[0]!.id).toBe('theme')
+    expect(saved.classes.map(style => style.id)).toEqual(['note'])
+    expect(saved.local).toEqual({ [page.id]: { a: red } })
+
+    // A property off the allow-list, a value that isn't typed: refused, nothing stored.
+    await expect(saveStyles(admin(), { ...sheet(page.id, []), classes: [{ id: 'bad', name: 'Bad', rules: [{ declarations: { behavior: { kind: 'keyword', value: 'url(x)' } } }] }] })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(saveStyles(admin(), { version: 7 })).rejects.toMatchObject({ code: 'VALIDATION' })
+    // Local styles of a tree that is no page of the site.
+    await expect(saveStyles(admin(), sheet('00000000-0000-4000-8000-000000000000', ['a']))).rejects.toMatchObject({ code: 'VALIDATION' })
+    expect((await getStyles(admin())).classes.map(style => style.id)).toEqual(['note'])
+    // Admins change the styles; editors read them.
+    await expect(saveStyles(site.ctx('editor'), sheet(page.id, []))).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    expect((await getStyles(site.ctx('editor'))).local).toEqual({ [page.id]: { a: red } })
+  })
+
+  it('removes a node\'s local styles when a saved page no longer has it, so a new node with its id gets none', async () => {
+    const page = await createEntry(admin(), PAGES, { data: { title: 'Welkom', slug: '', content: [spacer('a'), spacer('b')] } })
+    await saveStyles(admin(), sheet(page.id, ['a', 'b']))
+    expect(await localNodes()).toEqual(['a', 'b'])
+
+    // Saved without b: b's local styles go, in the same save.
+    const withoutB = await saveEntry(admin(), PAGES, page.id, { data: { ...page.data, content: [spacer('a')] }, baseVersionId: page.meta.latestVersionId })
+    expect(await localNodes()).toEqual(['a'])
+    // A new node given b's id doesn't get them back.
+    await saveEntry(admin(), PAGES, page.id, { data: { ...withoutB.data, content: [spacer('a'), spacer('b')] }, baseVersionId: withoutB.meta.latestVersionId })
+    expect(await localNodes()).toEqual(['a'])
+
+    // A save that fails keeps them: the removal is the save's own transaction.
+    const current = await getEntry(admin(), PAGES, page.id)
+    await expect(saveEntry(admin(), PAGES, page.id, { data: { ...current.data, slug: 'account', content: [] }, baseVersionId: current.meta.latestVersionId })).rejects.toMatchObject({ code: 'VALIDATION' })
+    expect(await localNodes()).toEqual(['a'])
+  })
+
+  it('keeps the local styles of a node the live page still has when a draft removes it, until it is gone from both', async () => {
+    const a = await createEntry(admin(), PAGES, { data: { title: 'A', slug: 'a', content: [spacer('x'), spacer('y')] } })
+    const b = await createEntry(admin(), PAGES, { data: { title: 'B', slug: 'b', content: [spacer('z')] } })
+    await saveStyles(admin(), sheet(a.id, ['x', 'y']))
+    await publishEntry(admin(), PAGES, a.id, {})
+    const css = async () => (await site.read<Response>('/styles.css')).text()
+    expect(await css()).toContain(`[data-shade-style="${a.id}:x"]`)
+
+    // A draft of A without x (what the AI's website_remove_block_from_draft does): the live page still renders x.
+    const live = await getEntry(admin(), PAGES, a.id)
+    const draft = await saveEntry(admin(), PAGES, a.id, { data: { ...live.data, content: [spacer('y')] }, baseVersionId: live.meta.latestVersionId })
+    expect(await localNodes()).toEqual(['x', 'y'])
+    // Another page's publish compiles the whole sheet: x's styling stays on the live site.
+    await publishEntry(admin(), PAGES, b.id, {})
+    expect(await css()).toContain(`[data-shade-style="${a.id}:x"]`)
+    // Going back to the live content keeps them too.
+    const back = await saveEntry(admin(), PAGES, a.id, { data: live.data, baseVersionId: draft.meta.latestVersionId })
+    expect(await localNodes()).toEqual(['x', 'y'])
+
+    // Gone from the draft and then published without it: gone from both, so its styles go with that publish.
+    await saveEntry(admin(), PAGES, a.id, { data: { ...back.data, content: [spacer('y')] }, baseVersionId: back.meta.latestVersionId })
+    await publishEntry(admin(), PAGES, a.id, {})
+    expect(await localNodes()).toEqual(['y'])
+    expect(await css()).not.toContain(`[data-shade-style="${a.id}:x"]`)
+  })
+
+  it('stores no local styles of nodes a page doesn\'t have, so a stale sheet never reattaches them to a new node', async () => {
+    const page = await createEntry(admin(), PAGES, { data: { title: 'A', slug: 'a', content: [spacer('keep'), spacer('live')] } })
+    await publishEntry(admin(), PAGES, page.id, {})
+    // The draft drops "live"; the published version still has it.
+    const draft = await saveEntry(admin(), PAGES, page.id, { data: { ...page.data, content: [spacer('keep')] }, baseVersionId: page.meta.latestVersionId })
+    // An admin's stale sheet still names "gone", which no version the page shows has.
+    const saved = await saveStyles(admin(), sheet(page.id, ['keep', 'live', 'gone']))
+    expect(Object.keys(saved.local?.[page.id] ?? {}).sort()).toEqual(['keep', 'live'])
+    expect(await localNodes()).toEqual(['keep', 'live'])
+    // A node added later with the id "gone" gets no styling.
+    await saveEntry(admin(), PAGES, page.id, { data: { ...draft.data, content: [spacer('keep'), spacer('gone')] }, baseVersionId: draft.meta.latestVersionId })
+    expect(await localNodes()).toEqual(['keep', 'live'])
+  })
+
+  it('resolves background images as the plugin, whatever the publisher may read of the media library', async () => {
+    const [image] = await site.test.db.insert(tables.media).values({ filename: 'voorbeeld.jpg', storageKey: 'voorbeeld.jpg', mime: 'image/jpeg', size: 1, width: 10, height: 10 }).returning()
+    await saveStyles(admin(), { ...emptyStyleSheet(), classes: [{ id: 'hero', name: 'Hero', rules: [{ declarations: { 'background-image': { kind: 'image', mediaId: image!.id } } }] }] } as unknown as StyleSheet)
+    // A publisher whose custom role may publish pages but not read the media library.
+    const publisher = site.ctx('editor', { actor: { id: SYSTEM_ACTOR_ID, role: 'editor', name: 'Publisher', customRole: 'pages-only' } })
+    expect(await compileStylesPublishCheck(site.test.db, { id: '00000000-0000-4000-8000-000000000000', data: {} }, publisher)).toEqual([])
+    expect(await (await site.read<Response>('/styles.css')).text()).toContain('background-image:url("https://admin.example.org/uploads/voorbeeld.jpg")')
+  })
+
+  it('removes a page\'s local styles with the page', async () => {
+    const page = await createEntry(admin(), PAGES, { data: { title: 'Weg', slug: 'weg', content: [spacer('a')] } })
+    await saveStyles(admin(), sheet(page.id, ['a']))
+    await deleteEntry(admin(), PAGES, page.id)
+    expect(await localNodes()).toEqual([])
+  })
+
+  it('compiles the styles when a page is published, and refuses styles that don\'t compile', async () => {
+    const page = await createEntry(admin(), PAGES, { data: { title: 'Welkom', slug: '', content: [spacer('a')] } })
+    await saveStyles(admin(), sheet(page.id, ['a']))
+    expect(await (await site.read<Response>('/styles.css')).text()).toBe('')
+    await publishEntry(admin(), PAGES, page.id, {})
+    const css = await (await site.read<Response>('/styles.css')).text()
+    expect(css).toContain('.note{color:var(--color-primary)}')
+    expect(css).toContain(`[data-shade-style="${page.id}:a"]{color:#b91c1c}`)
+
+    // Styles stored past the gate (written to the table directly) that don't validate: the publish is refused, by the
+    // accessibility check, which runs before the styles compile and can't check contrast without them; and the compile
+    // refuses them on its own.
+    await site.test.db.update(websiteStyles).set({ sheet: { ...emptyStyleSheet(), classes: [{ id: 'x', name: 'X', rules: [{ declarations: { behavior: 'url(evil)' } }] }] } as never })
+    await expect(publishEntry(admin(), PAGES, page.id, {})).rejects.toMatchObject({ code: 'VALIDATION', issues: [expect.objectContaining({ message: expect.stringContaining('The site\'s styles don\'t validate') })] })
+    expect(await compileStylesPublishCheck(site.test.db, { id: page.id, data: page.data }, admin())).toEqual([expect.objectContaining({ message: expect.stringContaining('The site\'s styles don\'t compile') })])
+    expect(await (await site.read<Response>('/styles.css')).text()).toBe(css)
+  })
+})

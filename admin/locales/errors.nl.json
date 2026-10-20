@@ -1,0 +1,21 @@
+{
+  "A path cannot redirect to itself": "Een adres kan niet naar zichzelf doorverwijzen",
+  "A published page lives at this path: change or unpublish the page first": "Op dit pad staat een gepubliceerde pagina: wijzig of depubliceer die pagina eerst",
+  "Add the site's deploy webhook in the plugin's settings first": "Voeg eerst de deploy-webhook van de site toe in de instellingen van de plugin",
+  "Choose a WOFF2 font file from the media library": "Kies een WOFF2-lettertypebestand uit de mediabibliotheek",
+  "Create a page first to preview the theme": "Maak eerst een pagina om het thema te bekijken",
+  "Invalid input": "Controleer de invoer",
+  "Invalid styles": "Controleer de stijlen",
+  "Local styles belong to a page of the site": "Eigen stijlen horen bij een pagina van de site",
+  "No deploy webhook configured": "Er is geen deploy-webhook ingesteld",
+  "No such block on this page": "Dit blok staat niet op deze pagina",
+  "One of the site's other languages": "Een van de andere talen van de site",
+  "Page not found": "Pagina niet gevonden",
+  "Preview link expired": "De voorbeeldlink is verlopen",
+  "Redirect not found": "Doorverwijzing niet gevonden",
+  "Save a draft first": "Sla eerst een concept op",
+  "The accessibility check could not run, so the page isn't published: the error log says why": "De toegankelijkheidscontrole kon niet draaien, dus de pagina is niet gepubliceerd: het foutenlogboek zegt waarom",
+  "The page changed since you read it: call website_get_page again and redo the edit on the current draft": "De pagina is gewijzigd sinds je hem las: roep website_get_page opnieuw aan en doe de bewerking opnieuw op het huidige concept",
+  "There is no home page yet to show the header and footer on": "Er is nog geen homepage om de kop en voettekst op te tonen",
+  "There is no Preview address: set it in the website plugin's settings to see a live preview": "Er is geen voorbeeldadres: stel het in bij de instellingen van de websiteplugin om een live voorbeeld te zien"
+}

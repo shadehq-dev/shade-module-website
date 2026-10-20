@@ -1,0 +1,172 @@
+{
+  "website": {
+    "settings": {
+      "previewUrl": "Voorbeeldadres",
+      "previewUrlHelp": "Waar de voorbeeldserver van de site antwoordt, zonder slash aan het eind: voorbeelden van pagina's, het thema en de layout komen daarvandaan. Vaak hetzelfde als de site-URL. Leeg: geen live voorbeeld.",
+      "deployWebhookUrl": "Deploy-webhook-URL",
+      "deployWebhookUrlHelp": "Wordt bij elke nieuwe build van de site aangeroepen, na het publiceren (de webhook van Coolify, of /rebuild van de site-runner). Leeg: de site wordt niet vanzelf bijgewerkt."
+    },
+    "sidebar": {
+      "group": "Site",
+      "redirects": "Doorverwijzingen",
+      "theme": "Thema",
+      "deploys": "Updates van de site"
+    },
+    "widgets": {
+      "pages": "Pagina's",
+      "deploys": "De site",
+      "pending": "Wacht op publicatie",
+      "pendingDescription": "{count} pagina met wijzigingen die nog niet live zijn. | {count} pagina's met wijzigingen die nog niet live zijn.",
+      "pendingEmpty": "Alles wat is bewerkt, staat live.",
+      "recent": "Onlangs bewerkt",
+      "recentEmptyTitle": "Nog geen pagina's",
+      "recentEmptyDescription": "Maak de eerste pagina om te beginnen.",
+      "newPage": "Nieuwe pagina",
+      "changes": "Wijzigingen",
+      "draft": "Concept"
+    },
+    "panels": {
+      "accessibility": "Toegankelijkheid",
+      "notChecked": "Wordt gecontroleerd bij het publiceren: fouten houden de publicatie tegen, waarschuwingen staan hier.",
+      "checked": "Gecontroleerd bij de laatste publicatie, {when}.",
+      "none": "Geen waarschuwingen.",
+      "warnings": "{count} waarschuwing | {count} waarschuwingen"
+    },
+    "deploys": {
+      "title": "Updates van de site",
+      "intro": "Elke nieuwe build van de site, nieuwste eerst: waarom erom gevraagd is, en wat de bouwer terugmeldde.",
+      "reasons": "Waarom"
+    },
+    "theme": {
+      "title": "Thema",
+      "saved": "Thema opgeslagen",
+      "saveFailed": "Het thema kon niet worden opgeslagen",
+      "reset": {
+        "button": "Standaardwaarden herstellen",
+        "title": "Het thema terugzetten naar de standaardwaarden?",
+        "description": "Alle kleuren, lettertypen en maten gaan terug naar de standaardwaarden. Er wordt pas iets opgeslagen als je op Opslaan klikt.",
+        "confirm": "Terugzetten"
+      },
+      "colors": {
+        "title": "Kleuren",
+        "pick": "Kleur kiezen: {name}",
+        "primary": "Primair",
+        "primaryContrast": "Tekst op primair",
+        "secondary": "Secundair",
+        "accent": "Accent",
+        "background": "Achtergrond",
+        "surface": "Oppervlak",
+        "text": "Tekst",
+        "muted": "Gedempte tekst",
+        "border": "Rand"
+      },
+      "fonts": {
+        "title": "Lettertypen",
+        "description": "CSS-lettertypestacks. Zet voor een weblettertype de familienaam vooraan, bijv. \"Inter\", system-ui, sans-serif.",
+        "heading": "Koppen",
+        "body": "Hoofdtekst",
+        "mono": "Monospace"
+      },
+      "sizing": {
+        "title": "Maten",
+        "baseFontSize": "Basislettergrootte (px)",
+        "typeScaleRatio": "Verhouding typeschaal",
+        "spacingUnit": "Ruimte-eenheid (px)",
+        "radius": "Hoekradius (px)",
+        "containerWidth": "Containerbreedte (px)"
+      },
+      "preview": {
+        "unavailable": "Geen voorbeeld"
+      },
+      "css": {
+        "title": "Eigen CSS",
+        "description": "Je eigen CSS, bovenop het thema en de blokken op elke pagina. Het voorbeeld laat het zien terwijl je typt.",
+        "label": "CSS",
+        "help": "Gebruik de themavariabelen, zoals var(--color-primary). De opbouw van blokken kan veranderen met updates; alleen bestanden en lettertypen van de site zelf.",
+        "save": "CSS opslaan",
+        "saved": "Eigen CSS opgeslagen"
+      },
+      "webFonts": {
+        "title": "Weblettertypen",
+        "description": "Upload .woff2-bestanden in de mediabibliotheek en geef elk een familienaam; gebruik die naam daarna in de lettertypen hierboven, bijv. \"Inter\", system-ui, sans-serif. De site levert de bestanden zelf. Controleer of de licentie van het lettertype gebruik op een website toestaat.",
+        "family": "Familie",
+        "weight": "Gewicht",
+        "style": "Stijl",
+        "add": "Weblettertype toevoegen",
+        "remove": "{family} verwijderen",
+        "weights": {
+          "variable": "Elk gewicht (variabel)",
+          "normal": "Normaal",
+          "bold": "Vet"
+        },
+        "styles": {
+          "normal": "Rechtop",
+          "italic": "Cursief"
+        }
+      },
+      "narrow": "De live voorvertoning van het thema verschijnt vanaf 1024 pixels breed, bijvoorbeeld een tablet in liggende stand."
+    },
+    "redirects": {
+      "title": "Doorverwijzingen",
+      "new": "Nieuwe doorverwijzing",
+      "search": "Paden zoeken…",
+      "intro": "Oude adressen die bezoekers doorsturen. Hernoemde pagina's voegen de hunne toe bij publiceren.",
+      "empty": "Geen doorverwijzingen.",
+      "saved": "Doorverwijzing opgeslagen",
+      "saveFailed": "De doorverwijzing kon niet worden opgeslagen",
+      "siteWillRebuild": "De site wordt bijgewerkt.",
+      "removeTitle": "De doorverwijzing van {from} verwijderen?",
+      "removeLabel": "Doorverwijzing van {from} verwijderen",
+      "removeFailed": "De doorverwijzing kon niet worden verwijderd",
+      "editTitle": "Doorverwijzing van {from} bewerken",
+      "editLabel": "Doorverwijzing van {from} bewerken",
+      "noteHelp": "Optioneel: waarom hij bestaat, voor andere redacteuren.",
+      "offline": "Geen pagina",
+      "offlineHelp": "Op dit adres staat geen gepubliceerde pagina, dus bezoekers komen op de pagina niet gevonden. Publiceer de pagina opnieuw of wijzig het doel.",
+      "fromHelp": "Het oude adres, een pad op deze site.",
+      "toHelp": "Een pad op deze site of een volledig webadres.",
+      "columns": {
+        "from": "Van",
+        "to": "Naar",
+        "status": "Soort",
+        "source": "Gemaakt door",
+        "created": "Gemaakt",
+        "note": "Notitie"
+      },
+      "status": {
+        "301": "Blijvend verhuisd (301)",
+        "302": "Tijdelijk (302)"
+      },
+      "source": {
+        "manual": "Een redacteur",
+        "page": "Hernoemde pagina",
+        "item": "Verplaatste itempagina",
+        "plugin": "Plugin uitgezet"
+      },
+      "fromPlaceholder": "/oude-pagina",
+      "toPlaceholder": "/nieuwe-pagina",
+      "removed": "Doorverwijzing van {from} verwijderd",
+      "removeDescription": "Bezoekers van dit adres krijgen de niet-gevonden-pagina zodra de site is bijgewerkt, tenzij er een pagina staat."
+    },
+    "deployStatus": {
+      "pending": "Site wordt bijgewerkt…",
+      "sent": "Naar de bouwer gestuurd",
+      "failed": "Site bijwerken mislukt",
+      "none": "Site nog niet bijgewerkt",
+      "deployNow": "Site nu bijwerken",
+      "requested": "De site wordt bijgewerkt",
+      "requestFailed": "De site kon niet worden bijgewerkt",
+      "log": "Recente updates van de site",
+      "empty": "De site is nog niet bijgewerkt.",
+      "built": "Site is bijgewerkt",
+      "buildFailed": "Bouwen mislukt"
+    },
+    "siteWillRebuild": "De site wordt opnieuw opgebouwd.",
+    "common": {
+      "save": "Opslaan",
+      "cancel": "Annuleren",
+      "remove": "Verwijderen",
+      "untitled": "Zonder titel"
+    }
+  }
+}
