@@ -51,7 +51,7 @@ pnpm test:e2e     # its admin in a browser: SHADE's test instance with this plug
 pnpm test:site    # SHADE's built site on its content (e2e/site-seed.ts)
 ```
 
-The browser tests need SHADE built first (`pnpm --dir ../../shade build`) and Postgres. SHADE's site and the other
+The browser tests need SHADE built first (`pnpm --dir ../../shade build`), Postgres and Redis (SHADE's test Redis, which starts on its own while Docker runs; or `E2E_REDIS_URL`). SHADE's site and the other
 plugins' site tests install this plugin first (`siteE2eConfig(…, { plugins })`), so its `e2e/site-seed.ts` is the
 content every site test builds on.
 
