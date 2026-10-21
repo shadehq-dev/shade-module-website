@@ -2,7 +2,7 @@
 import type { PageSummary } from '../shared/pages'
 
 /**
- * The website's pages on the dashboard (decision 0059; the dashboard's own lists before): pages waiting to be published,
+ * The website's pages on the dashboard (decision 0013; the dashboard's own lists before): pages waiting to be published,
  * and the recently edited ones, each opening in the entry form until the website editor comes (editor plan C1).
  */
 const { t } = useI18n()

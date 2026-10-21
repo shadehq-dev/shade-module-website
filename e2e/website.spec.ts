@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { expect, test, type APIRequestContext } from '@playwright/test'
 
 /*
- * The website plugin in the admin (decision 0059), against SHADE's test instance with the plugin installed as a
+ * The website plugin in the admin (decision 0013), against SHADE's test instance with the plugin installed as a
  * package: switched on, its pages edited as entries, its theme, custom CSS and web fonts, redirects, deploys and the
  * Preview address, each on its own screen under /plugins/website.
  */
@@ -128,7 +128,7 @@ test('adds a self-hosted web font to the theme, which the library then keeps', a
   expect(theme.webFonts).toEqual([expect.objectContaining({ family: 'Voorbeeld Sans', weight: 'variable', style: 'normal' })])
   const mediaId = theme.webFonts[0]!.mediaId
 
-  // In use by the theme (the plugin tells the library, decision 0059): it will not delete it. Removed, it can go.
+  // In use by the theme (the plugin tells the library, decision 0013): it will not delete it. Removed, it can go.
   expect((await page.request.delete(`/api/media/${mediaId}`)).status()).toBe(409)
   await fonts.getByRole('button', { name: 'Remove Voorbeeld Sans' }).click()
   await page.getByRole('button', { name: 'Reset to defaults' }).click()

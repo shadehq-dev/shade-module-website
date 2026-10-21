@@ -37,13 +37,13 @@ import { compiledStylesCss } from './styles'
 import { readClientCss, readThemeTokens } from './theme'
 
 /*
- * The website's read models (decision 0059), the plugin's part of the read API (the manifest's `read`): its pages, the
+ * The website's read models (decision 0013), the plugin's part of the read API (the manifest's `read`): its pages, the
  * layout and theme in the site data, redirects, the theme's and the styles' CSS, and drafts for /preview. Served
  * under the plugin's prefix, where SHADE's site and the framework packages read them (`/api/v1/content/website/pages`
  * …), in the shapes core keeps for them (`PublicPage`, `PublicSiteData`). They run as the plugin's reader, behind a read or build token: they read what the
  * manifest's `uses` lists, and never serve drafts except through a preview token this plugin signed.
  *
- * Languages (decision 0015): the default language lives at `/<slug>`, every visible other language at `/<code>/<slug>`.
+ * Languages (decision 0005): the default language lives at `/<slug>`, every visible other language at `/<code>/<slug>`.
  * Hidden languages ("being prepared") are not public; preview links can show them.
  */
 
@@ -112,7 +112,7 @@ export async function siteParts(ctx: ServiceContext, locale: string): Promise<Re
   return { theme, fontFaces, navigation, footer, links: await linksIn(ctx, index, [navigation, footer], locale), clientCss }
 }
 
-/** The theme as CSS variables, with the web fonts, as the Astro site uses it (decision 0041). */
+/** The theme as CSS variables, with the web fonts, as the Astro site uses it (decision 0017). */
 export async function themeCss(ctx: ServiceContext): Promise<Response> {
   assertCan(ctx.actor, 'site.read')
   const parts = await siteParts(ctx, languagesOf(await readSiteSettings(ctx.db)).default)
@@ -120,7 +120,7 @@ export async function themeCss(ctx: ServiceContext): Promise<Response> {
   return new Response(css, { headers: { 'content-type': 'text/css; charset=utf-8' } })
 }
 
-/** The site's styles as the last publish compiled them (decision 0062): empty until a page is published. */
+/** The site's styles as the last publish compiled them (decision 0015): empty until a page is published. */
 export async function stylesCss(ctx: ServiceContext): Promise<Response> {
   assertCan(ctx.actor, 'site.read')
   return new Response(await compiledStylesCss(ctx.db), { headers: { 'content-type': 'text/css; charset=utf-8' } })
@@ -218,8 +218,8 @@ async function resolvePage(ctx: ServiceContext, settings: SiteSettings, index: P
   const data: Data = version.data
   // An item page: the template's blocks show the item's fields; its SEO comes from the item.
   const item = entry ? asItem(entry) : undefined
-  // Blocks of plugins that are off stay in the page but never reach the site (decision 0011). The site reads the
-  // block view of the stored node tree (decision 0058): its renderers render blocks as before.
+  // Blocks of plugins that are off stay in the page but never reach the site (decision 0007). The site reads the
+  // block view of the stored node tree (decision 0014): its renderers render blocks as before.
   const visibleContent = withoutUnavailableBlocks(blockView(data.content))
   const content = (item ? bindTemplate(visibleContent, item) : visibleContent) as BlockTree
   const seo = (item ? itemSeo(entry!) : data.seo ?? {}) as Seo

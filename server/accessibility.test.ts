@@ -11,7 +11,7 @@ import { websiteTest, type WebsiteTest } from './test-support'
 import { websiteAccessibility, websiteComponents, websiteLocalStyles } from './website.sql'
 
 /*
- * The accessibility check on publish (decisions 0065, 0072, 0059): the page against the library as it is now, then
+ * The accessibility check on publish (decisions 0013, 0016): the page against the library as it is now, then
  * `checkAccessibility` on the server with its budget. Errors refuse the publish, whichever way it is asked for;
  * warnings are kept beside the page; a run past the budget or one that failed refuses and goes to the error log.
  */

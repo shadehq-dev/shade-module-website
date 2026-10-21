@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * A page's accessibility (decisions 0065, 0072, 0059), beside the page's form: the warnings of its last publish. Errors
+ * A page's accessibility (decisions 0013, 0016), beside the page's form: the warnings of its last publish. Errors
  * never get this far: they stop the publish, and the refusal lists them. Read again when the entry changes (a publish).
  */
 // What an entry panel gets (the SDK's PluginPanelProps), spelled out: the SFC compiler reads props from this file.

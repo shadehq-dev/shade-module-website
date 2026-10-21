@@ -21,7 +21,7 @@ const LayoutPreviewInput = z.object({ locale: z.string().max(10).optional() })
  * its build token. The site's read models are the read API's (`read` in the manifest, server/read.ts).
  */
 export const routes: PluginRoute[] = [
-  // ─── the theme (decision 0018) and the site's styles (decision 0062) ───
+  // ─── the theme (decision 0015) and the site's styles (decision 0015) ───
   { method: 'GET', path: '/theme', handler: ctx => getTheme(ctx) },
   { method: 'PUT', path: '/theme', handler: (ctx, request) => updateTheme(ctx, parseInput(ThemeTokens, request.body)) },
   { method: 'GET', path: '/theme/css', handler: ctx => getClientCss(ctx) },
@@ -31,7 +31,7 @@ export const routes: PluginRoute[] = [
   { method: 'GET', path: '/styles', handler: ctx => getStyles(ctx) },
   { method: 'PUT', path: '/styles', handler: (ctx, request) => saveStyles(ctx, request.body) },
 
-  // ─── previews (decision 0047) ───
+  // ─── previews (decision 0013) ───
   { method: 'POST', path: '/layout/preview', handler: (ctx, request) => createLayoutPreviewLink(ctx, parseInput(LayoutPreviewInput, request.body ?? {}).locale) },
   {
     method: 'POST',
@@ -42,7 +42,7 @@ export const routes: PluginRoute[] = [
     }
   },
 
-  // ─── pages: the dashboard's overview, a page's accessibility warnings (decision 0065) ───
+  // ─── pages: the dashboard's overview, a page's accessibility warnings (decision 0016) ───
   {
     method: 'GET',
     path: '/pages/overview',
@@ -61,7 +61,7 @@ export const routes: PluginRoute[] = [
     }
   },
 
-  // ─── redirects (decision 0012) ───
+  // ─── redirects (decision 0013) ───
   { method: 'GET', path: '/redirects', handler: (ctx, request) => listRedirects(ctx, parseInput(RedirectListQuery, request.query)) },
   { method: 'POST', path: '/redirects', handler: (ctx, request) => createRedirect(ctx, parseInput(CreateRedirectInput, request.body)) },
   { method: 'DELETE', path: '/redirects/:id', handler: async (ctx, request) => (await deleteRedirect(ctx, request.params.id ?? ''), null) },
@@ -70,7 +70,7 @@ export const routes: PluginRoute[] = [
   { method: 'GET', path: '/deploys', handler: (ctx, request) => listDeploys(ctx, parseInput(ListQuery, request.query)) },
   { method: 'POST', path: '/deploys', handler: async ctx => (await requestDeploy(ctx), null) },
   {
-    // The site builder reports how a build went, with the site's build token (decision 0047).
+    // The site builder reports how a build went, with the site's build token (decision 0013).
     method: 'POST',
     path: '/deploys/report',
     auth: 'token',

@@ -7,7 +7,7 @@ import { websiteTest, type WebsiteTest } from './test-support'
 import { websiteRedirects } from './website.sql'
 
 /*
- * Redirects (decisions 0012, 0059): kept by hand, following core's moves of addresses (`onAddressesMoved`) and the
+ * Redirects (decision 0013): kept by hand, following core's moves of addresses (`onAddressesMoved`) and the
  * plugin switch (`onPluginSwitch`). Moved from core's redirects/server/redirects.test.ts and paths.test.ts.
  */
 describe.skipIf(!TEST_DATABASE_URL)('redirects', () => {
@@ -121,7 +121,7 @@ describe.skipIf(!TEST_DATABASE_URL)('redirects', () => {
     expect(await createRedirect(context(), { from: '/contact', to: '/elders' })).toMatchObject({ from: '/contact' })
   })
 
-  it('flags redirects whose target has no published page, and keeps them (decision 0012)', async () => {
+  it('flags redirects whose target has no published page, and keeps them (decision 0013)', async () => {
     const fresh = await page('Nieuw', 'nieuw')
     await createRedirect(context(), { from: '/oud', to: '/nieuw' })
     await createRedirect(context(), { from: '/typfout', to: '/bestaat-niet' })
@@ -147,7 +147,7 @@ describe.skipIf(!TEST_DATABASE_URL)('redirects', () => {
     expect(await keys()).not.toContain(`${gone.id}:nl`)
   })
 
-  // Decision 0059: plugin-manager → redirects became a hook (`onPluginSwitch`).
+  // Decision 0013: plugin-manager → redirects became a hook (`onPluginSwitch`).
   it('redirects a switched-off plugin\'s item pages while it is off, and puts everything back when it is on', async () => {
     await createRedirect(context(), { from: '/oude-mok', to: '/winkel/mok' })
     await followPluginSwitch(context(), { plugin: 'shop', enabled: false, redirectItemsTo: '/winkel', itemPaths: ['/winkel/mok', '/en/shop/mug', '/winkel'] })

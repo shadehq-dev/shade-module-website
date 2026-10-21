@@ -5,7 +5,7 @@ import { websitePages } from './collections.generated.sql'
 import { siteAddresses } from './deploys'
 
 /*
- * Preview links (decisions 0047, 0059): a page version on the site's preview server, `<Preview address>/preview?token=…`,
+ * Preview links (decision 0013): a page version on the site's preview server, `<Preview address>/preview?token=…`,
  * with a token this plugin signs through core (`createPreviewToken`) and only this plugin reads back (the read API's
  * `/preview`). The Preview address is the plugin's setting; without one there is no live preview.
  */

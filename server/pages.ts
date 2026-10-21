@@ -28,7 +28,7 @@ import { CreatePageInput, PageListQuery, type Page, type PageDraft, type PageSeo
 import { websitePages, websitePagesVersions } from './collections.generated.sql'
 
 /*
- * Pages are the `website-pages` collection (decision 0059), written through the collection service like any entries,
+ * Pages are the `website-pages` collection (decision 0013), written through the collection service like any entries,
  * so every route keeps the page rules below (save and publish checks). These functions are typed views for the
  * plugin's MCP tools; pages are edited as entries until the website editor comes (editor plan C1).
  */
@@ -122,7 +122,7 @@ export async function getPageDraftIn(ctx: ServiceContext, id: string, locale: st
 }
 
 /**
- * Translates the text of one block in a page draft (decision 0015; the AI's `website_translate_block`). Permission
+ * Translates the text of one block in a page draft (decision 0005; the AI's `website_translate_block`). Permission
  * `collections.website-pages.update`. Only text props (strings, and repeater items' texts) are taken; the other
  * languages and blocks keep their translations. VALIDATION for the default language, an unknown language or block;
  * CONFLICT when the page changed since it was read (`baseVersionId`).
@@ -138,7 +138,7 @@ export async function translatePageBlock(
     throw validation('Invalid input', [{ path: 'locale', message: 'One of the site\'s other languages' }])
   }
   const entry = await getEntry(ctx, PAGES, id, { locale: input.locale })
-  // In the block view: translations are by block id (decision 0058 keeps them so).
+  // In the block view: translations are by block id (decision 0014 keeps them so).
   const loaded = { ...structuredClone(entry.data), content: blockView(entry.data.content) }
   const data = structuredClone(loaded)
   let found = false

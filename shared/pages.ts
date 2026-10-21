@@ -3,7 +3,7 @@ import { Id, ImageValue, Slug, Timestamp } from '@shadestack/plugin-sdk/shared'
 import * as z from 'zod'
 
 /*
- * The shapes of a page as the plugin's own tools see it (its MCP tools, decision 0059). Pages are entries of the
+ * The shapes of a page as the plugin's own tools see it (its MCP tools, decision 0013). Pages are entries of the
  * `website-pages` collection; these are typed views of them.
  */
 
@@ -56,7 +56,7 @@ export type Page = z.infer<typeof Page>
 export const PageSummary = Page.extend({ hasUnpublishedChanges: z.boolean() })
 export type PageSummary = z.infer<typeof PageSummary>
 
-/** A page's latest version, with its content as stored: a node tree of blocks (decision 0058). */
+/** A page's latest version, with its content as stored: a node tree of blocks (decision 0014). */
 export interface PageDraft {
   id: string
   content: NodeTree
@@ -71,7 +71,7 @@ export interface PageWithDraft extends Page {
 
 /**
  * Content as an editor, the API or the AI sends it: a node tree, or an old block tree (a list), which the collection
- * service converts (decision 0058). Shape only; the collection service runs `validateBlocksValue`.
+ * service converts (decision 0014). Shape only; the collection service runs `validateBlocksValue`.
  */
 export const PageContentInput = z.union([
   z.array(z.unknown()).max(500),

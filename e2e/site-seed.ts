@@ -10,7 +10,7 @@ import { getTheme, updateClientCss, updateTheme } from '../server/theme'
 
 /*
  * The site tests' content (SHADE's site-server.ts runs it once the API has loaded this package, so its tables exist;
- * the plugin is on), moved here with website editing (decision 0059): a home page with every block type, an about
+ * the plugin is on), moved here with website editing (decision 0013): a home page with every block type, an about
  * page with the contact form, the posts with their template, a search page, the 404 page, navigation and footer in
  * Dutch and English, two redirects, the theme's web font and the client's CSS. SHADE's own seed made the site's
  * settings, the image, the price list, the forms and the plugins' blocks; they are looked up here. The Preview address
@@ -40,7 +40,7 @@ export async function seedSite(seed: ServiceContext): Promise<void> {
 
   const picture = { mediaId: await mediaNamed(ctx, 'sky.png') }
   const priceList = await mediaNamed(ctx, 'prijslijst.pdf')
-  // The client's own CSS (decision 0018): a harmless custom property the tests can read.
+  // The client's own CSS (decision 0013): a harmless custom property the tests can read.
   await updateClientCss(ctx, { css: ':root { --client-check: yes; }' })
   // A self-hosted web font (a stand-in file with the WOFF2 signature): the build copies it into the site.
   const webFont = await uploadMedia(ctx, { filename: 'test-font.woff2', data: font })
@@ -53,7 +53,7 @@ export async function seedSite(seed: ServiceContext): Promise<void> {
   await publishEntry(ctx, PAGES, about.id, { versionId: aboutEn.meta.latestVersionId! } as never)
   const toAbout = { kind: 'entry', collection: PAGES, id: about.id, newTab: false }
 
-  // The blocks of the uploaded plugin and the installed package SHADE's seed switched on (decisions 0040, 0044).
+  // The blocks of the uploaded plugin and the installed package SHADE's seed switched on (decision 0007).
   const booking = await createEntry(ctx, PAGES, { data: { title: 'Afspraak maken', slug: 'afspraak', content: [
     { id: 'offer', type: 'offer-kit.offer', props: { product: 'Zeilcursus', price: 99 } },
     { id: 'probe', type: 'dev-probe.hello', props: { text: 'Hallo uit een pakket' } }
@@ -127,7 +127,7 @@ export async function seedSite(seed: ServiceContext): Promise<void> {
   const news = await createEntry(ctx, PAGES, { data: { title: 'Nieuws', slug: 'nieuws', content: [
     // Text over a photo (a background Hero, a Section with an image): the site's accessibility test checks them.
     { id: 'news-hero', type: 'hero', variant: 'background', props: { eyebrow: '', headline: 'Nieuws', subheadline: 'Wat er speelt op de voorbeeld.', image: picture, primaryLabel: '', primaryLink: null, secondaryLabel: '', secondaryLink: null } },
-    // Always up to date (decision 0014): a server island loads the posts on each visit.
+    // Always up to date (decision 0017): a server island loads the posts on each visit.
     { id: 'post-cards', type: 'cards', variant: 'cards', props: { source: `collection:${POSTS}`, parameters: { sort: '-date', limit: 10 }, live: true, show: [{ field: 'title', label: '' }, { field: 'date', label: '' }], columns: '3', empty: '' } },
     { id: 'price-list', type: 'download', variant: 'card', props: { file: { mediaId: priceList }, title: 'Prijslijst', description: 'Alle prijzen op een rij.', label: 'Download' } },
     // A data block inside a List's item template gets its own items (known issue 1.11).

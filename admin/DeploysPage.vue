@@ -9,7 +9,7 @@ type Cell = { row: { original: Deploy } }
 import { onItsWay, STATE_STYLE, stateOf } from './deploy-state'
 
 /**
- * The site's deploys (decision 0059): every call of its deploy webhook, newest first, why it was asked for and what the
+ * The site's deploys (decision 0013): every call of its deploy webhook, newest first, why it was asked for and what the
  * builder reported back; "Deploy now" for those who may. Read again every 10 seconds while the latest is on its way.
  */
 const { t } = useI18n()

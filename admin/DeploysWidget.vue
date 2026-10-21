@@ -4,7 +4,7 @@ import type { Deploy } from '../shared/deploys'
 import { onItsWay, STATE_STYLE, stateOf } from './deploy-state'
 
 /**
- * The site on the dashboard (decision 0059; the sidebar's deploy status before): whether it is up to date, and "Deploy
+ * The site on the dashboard (decision 0013; the sidebar's deploy status before): whether it is up to date, and "Deploy
  * now". "Site up to date" only once the builder reported a successful build (the site runner does); a deploy that was
  * sent but not reported shows "Sent to the builder", and a failed build "Build failed". While one is on its way it is
  * read again every 10 seconds.

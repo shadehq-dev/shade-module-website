@@ -9,7 +9,7 @@ import { websiteTest, type WebsiteTest } from './test-support'
 import { websiteLocalStyles, websiteStyles } from './website.sql'
 
 /*
- * The site's styles beside its trees (decisions 0062, 0059): validated on save, local styles keyed by tree id (the
+ * The site's styles beside its trees (decisions 0013, 0015): validated on save, local styles keyed by tree id (the
  * page) and node id, those of nodes that are gone removed in the page's save, compiled on publish.
  */
 describe.skipIf(!TEST_DATABASE_URL)('the site\'s styles', () => {
@@ -40,7 +40,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the site\'s styles', () => {
   it('stores what validation gives back, with the theme\'s variables first, and refuses invalid styles', async () => {
     const page = await createEntry(admin(), PAGES, { data: { title: 'Welkom', slug: '', content: [spacer('a')] } })
     const saved = await saveStyles(admin(), sheet(page.id, ['a']))
-    // The theme's tokens are the default variables (decision 0059); a sent `theme` collection is the theme's.
+    // The theme's tokens are the default variables (decision 0013); a sent `theme` collection is the theme's.
     expect(saved.variables[0]!.id).toBe('theme')
     expect(saved.classes.map(style => style.id)).toEqual(['note'])
     expect(saved.local).toEqual({ [page.id]: { a: red } })

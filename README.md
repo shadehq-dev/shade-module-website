@@ -4,11 +4,11 @@
 
 A SHADE plugin (`website`): a client's website, edited in SHADE's admin and read by the site over the read API.
 Pages, the navigation and footer around them, posts with pages of their own, the theme and the site's styles,
-redirects, the site's deploys and its Preview address (decision 0059). It uses SHADE only through
+redirects, the site's deploys and its Preview address (decision 0013). It uses SHADE only through
 `@shadestack/plugin-sdk`, and works with SHADE `^0.1.0`. A new instance has none; install it for clients with a site.
 
 Until October 2026 this was part of SHADE's core (`shade/features/pages`, `layout`, `redirects`, the theme in
-`settings`, the deploys in `publishing`); decision 0059 made it a plugin. Earlier history is in SHADE's repository.
+`settings`, the deploys in `publishing`); decision 0013 made it a plugin. Earlier history is in SHADE's repository.
 The old visual editor was not moved; the new editor (SHADE's website editor plan, track C) is built here. Until it
 lands, pages are edited as entries, with the blocks field's editor.
 

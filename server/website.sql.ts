@@ -6,16 +6,16 @@ import type { ComponentInterface, NodeTree } from '@shadestack/tree'
 import { websitePages } from './collections.generated.sql'
 
 /*
- * The website plugin's own tables (decision 0059), beside its collections' generated ones: the theme, the site's
- * styles (decision 0062) and the local styles of its trees, the component library (editor plan C5 fills it), redirects
- * (decision 0012), the site's deploy log, and the accessibility report of each published page (decision 0065).
+ * The website plugin's own tables (decision 0013), beside its collections' generated ones: the theme, the site's
+ * styles (decision 0015) and the local styles of its trees, the component library (editor plan C5 fills it), redirects
+ * (decision 0013), the site's deploy log, and the accessibility report of each published page (decision 0016).
  */
 
 /** Single row (id = 1). Missing row means `DEFAULT_THEME` and no custom CSS. */
 export const websiteTheme = pgTable('website_theme', {
   id: integer('id').primaryKey().default(1),
   tokens: jsonb('tokens').$type<ThemeTokens>().notNull(),
-  /** The client's own CSS, layered on top of the theme (decision 0018). */
+  /** The client's own CSS, layered on top of the theme (decision 0013). */
   customCss: text('custom_css').notNull().default(''),
   updatedBy: userReference('updated_by'),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
@@ -24,7 +24,7 @@ export const websiteTheme = pgTable('website_theme', {
 ])
 
 /**
- * The site's styles (decision 0062), single row (id = 1): breakpoints, container queries, variables and classes as
+ * The site's styles (decision 0015), single row (id = 1): breakpoints, container queries, variables and classes as
  * `validateStyles` gave them back, without the local styles (`website_local_styles`). `compiled_css`: what the last
  * publish compiled (`compileStyles`), the trees' local styles included.
  */
@@ -40,7 +40,7 @@ export const websiteStyles = pgTable('website_styles', {
 ])
 
 /**
- * One node's own styles (decision 0062), keyed by tree id (the page's id) and node id. Saving a page removes those of
+ * One node's own styles (decision 0015), keyed by tree id (the page's id) and node id. Saving a page removes those of
  * its nodes that are gone, in the save's transaction; deleting the page removes all of its own (on delete cascade).
  */
 export const websiteLocalStyles = pgTable('website_local_styles', {
@@ -53,7 +53,7 @@ export const websiteLocalStyles = pgTable('website_local_styles', {
 ])
 
 /**
- * The component library (decision 0058: components are data, editor plan C5): a stored node tree with its property
+ * The component library (decision 0014: components are data, editor plan C5): a stored node tree with its property
  * defaults, by the name instances use. Read on publish: the accessibility check renders instances with it, and
  * `validateTree` checks the page against its interfaces.
  */
@@ -66,7 +66,7 @@ export const websiteComponents = pgTable('website_components', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
 })
 
-/** Redirects of the site (decision 0012). One per old path. */
+/** Redirects of the site (decision 0013). One per old path. */
 export const websiteRedirects = pgTable('website_redirects', {
   id: id(),
   fromPath: text('from_path').notNull().unique(),
@@ -105,7 +105,7 @@ export const websiteDeploys = pgTable('website_deploys', {
   index('website_deploys_created_at_idx').on(t.createdAt)
 ])
 
-/** The accessibility check's last report of each page, from its last publish (decision 0065): its warnings. */
+/** The accessibility check's last report of each page, from its last publish (decision 0016): its warnings. */
 export const websiteAccessibility = pgTable('website_accessibility', {
   pageId: uuid('page_id').primaryKey().references(() => websitePages.id, { onDelete: 'cascade' }),
   warnings: jsonb('warnings').$type<unknown[]>().notNull(),

@@ -20,14 +20,14 @@ import { ReportBuildInput, type Deploy } from '../shared/deploys'
 import { websiteDeploys } from './website.sql'
 
 /*
- * The site's deploys (decisions 0047, 0059). Core's deploy trigger gathers every request for a rebuild into one burst;
+ * The site's deploys (decision 0013). Core's deploy trigger gathers every request for a rebuild into one burst;
  * this plugin's part of each burst (the manifest's `rebuild`) calls the site's deploy webhook, a secret setting of the
  * plugin, and keeps a row per call. The site's builder reports back how the build went (`reportBuild`).
  */
 
 /** The plugin's settings that say where the site is built and previewed. */
 export interface SiteAddresses {
-  /** Where the site's preview server answers (decision 0047): `<previewUrl>/preview?token=…`. Empty: no live preview. */
+  /** Where the site's preview server answers (decision 0013): `<previewUrl>/preview?token=…`. Empty: no live preview. */
   previewUrl: string | null
   /** The site's deploy webhook (Coolify's, or the site runner's `/rebuild`); empty: no automatic rebuilds of the site. */
   deployWebhookUrl: string | null

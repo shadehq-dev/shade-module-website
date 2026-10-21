@@ -20,7 +20,7 @@ import { PAGES } from '../shared/collections'
 import { websitePages, websitePagesVersions, websitePagesVersionsLocales } from './collections.generated.sql'
 
 /*
- * Where the website's entries live (decisions 0013, 0015, 0059), given to core's paths registry (the manifest's
+ * Where the website's entries live (decisions 0005, 0013), given to core's paths registry (the manifest's
  * `paths`): pages at their slug in every public language, and the items of every collection with item pages under
  * that collection's published template (`/<item path>/<item slug>`, the item path translated like a slug). Read by
  * the read models, links, redirects and the sitemap alike.
@@ -51,7 +51,7 @@ export async function itemTemplates(db: DbOrTx, languages: PublicLanguages): Pro
     : []
   const templates = new Map<string, ItemTemplate>()
   for (const row of rows) {
-    // A switched-off plugin's collection has no item pages (decision 0011).
+    // A switched-off plugin's collection has no item pages (decision 0007).
     if (!row.collection || !row.base || !isAvailable(row.collection) || templates.has(row.collection)) continue
     const bases: Record<string, string> = { [languages.default]: row.base }
     for (const code of languages.visible) bases[code] = translated.find(entry => entry.parentId === row.versionId && entry.locale === code)?.base || row.base
@@ -144,7 +144,7 @@ export function itemTitle(entry: PublicEntry): string {
 
 type Seo = { title?: string | null, description?: string | null, image?: { mediaId: string } | null, noindex?: boolean, canonical?: string | null }
 
-/** Pages live at their slug (decision 0015); listed first, so a page wins an address an item also has. */
+/** Pages live at their slug (decision 0005); listed first, so a page wins an address an item also has. */
 export const pageAddresses: AddressSource = {
   name: 'website.pages',
   covers: collection => collection === PAGES,

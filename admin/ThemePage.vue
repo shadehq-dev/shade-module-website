@@ -4,7 +4,7 @@ import '../shared/actions'
 import { BRIDGE_PROTOCOL_VERSION, ClientCss, DEFAULT_THEME, PreviewToAdminMessage, ThemeTokens, type AdminToPreviewMessage, type BridgePayload, type PreviewLink } from '@shadestack/plugin-sdk/shared'
 
 /**
- * The theme as a full-page editor (decisions 0008, 0018, 0059): the tokens on the left, the site's home page on the
+ * The theme as a full-page editor (decisions 0013, 0015): the tokens on the left, the site's home page on the
  * right in its /preview (the plugin's Preview address), following every change before it is saved (the bridge's
  * `theme` and `css` messages). Saving stores the tokens and rebuilds the site. For those who may change the theme
  * (`website.theme.update`, admins); the server refuses others.
@@ -84,7 +84,7 @@ watch(newFont, async (value) => {
 const weightItems = computed(() => (['variable', 'normal', 'bold'] as const).map(value => ({ label: t(`website.theme.webFonts.weights.${value}`), value })))
 const styleItems = computed(() => (['normal', 'italic'] as const).map(value => ({ label: t(`website.theme.webFonts.styles.${value}`), value })))
 
-// ─── the client's CSS (decision 0018), saved on its own ──────────────────────────────────────────
+// ─── the client's CSS (decision 0013), saved on its own ──────────────────────────────────────────
 
 const { data: savedCss, refresh: refreshCss } = await useFetch<ClientCss>('/api/plugins/website/theme/css', { default: () => ({ css: '' }) })
 const css = ref(savedCss.value.css)
@@ -315,7 +315,7 @@ useEventListener(window, 'message', (event: MessageEvent) => {
             </div>
           </UPageCard>
 
-          <!-- Saved on its own: the client's CSS on top of the theme (decision 0018). -->
+          <!-- Saved on its own: the client's CSS on top of the theme (decision 0013). -->
           <UPageCard :title="t('website.theme.css.title')" :description="t('website.theme.css.description')" variant="subtle">
             <UFormField :label="t('website.theme.css.label')" :error="cssError" :help="t('website.theme.css.help')">
               <UTextarea

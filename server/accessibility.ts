@@ -21,7 +21,7 @@ import { readStyleSheet } from './styles'
 import { websiteAccessibility, websiteComponents } from './website.sql'
 
 /*
- * Publishing a page checks it (decisions 0065, 0072, 0059), whichever route publishes it (the entry routes, releases,
+ * Publishing a page checks it (decisions 0013, 0016), whichever route publishes it (the entry routes, releases,
  * schedules; the AI never publishes), as the manifest's publish check for `website-pages`:
  * 1. `validateTree` against the current library's interfaces: a component that changed since the page was saved (a
  *    property gone, now interactive inside a link) refuses the publish;

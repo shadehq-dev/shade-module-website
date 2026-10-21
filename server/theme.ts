@@ -19,9 +19,9 @@ import { themeVariables, type VariableCollection } from '@shadestack/styles'
 import { websiteTheme } from './website.sql'
 
 /*
- * The theme (decisions 0018, 0059): the site's design tokens and the client's own CSS on top, kept by the plugin. The
+ * The theme (decisions 0013, 0015): the site's design tokens and the client's own CSS on top, kept by the plugin. The
  * read API's site data gives them to the site (server/read.ts), and its tokens are the default variables of the
- * editor's styles (`themeVariables`, decision 0062).
+ * editor's styles (`themeVariables`, decision 0015).
  */
 
 const ROW_ID = 1
@@ -104,7 +104,7 @@ export async function updateTheme(ctx: ServiceContext, input: ThemeTokens): Prom
   return tokens
 }
 
-/** The client's own CSS (decision 0018). Permission `website.theme.read`. Empty when there is none. */
+/** The client's own CSS (decision 0013). Permission `website.theme.read`. Empty when there is none. */
 export async function getClientCss(ctx: ServiceContext): Promise<ClientCss> {
   assertCan(ctx.actor, 'website.theme.read')
   return { css: await readClientCss(ctx.db) }
@@ -117,7 +117,7 @@ export async function readClientCss(db: DbOrTx): Promise<string> {
 }
 
 /**
- * Saves the client's own CSS (decision 0018). Permission `website.theme.update` (admins). VALIDATION over 100,000
+ * Saves the client's own CSS (decision 0013). Permission `website.theme.update` (admins). VALIDATION over 100,000
  * characters or with `</style`. Audited as `website.theme.update`; the site rebuilds. No change → no write.
  */
 export async function updateClientCss(ctx: ServiceContext, input: ClientCss): Promise<ClientCss> {
@@ -138,7 +138,7 @@ export async function updateClientCss(ctx: ServiceContext, input: ClientCss): Pr
 }
 
 /**
- * The theme's tokens as the default variables of the editor's styles (decisions 0059, 0062): one collection,
+ * The theme's tokens as the default variables of the editor's styles (decisions 0013, 0015): one collection,
  * `theme`, whose variables (`color-primary`, `text-lg`, `space-4`…) the site's own styles may refer to. Their names
  * are the theme's CSS custom properties, so the old blocks and the new styles share one design.
  */

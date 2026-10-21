@@ -9,7 +9,7 @@ import { createPage, getPage, saveDraft } from './pages'
 import { websiteTest, type WebsiteTest } from './test-support'
 
 /*
- * The website's MCP tools (decision 0059): the AI reads pages and the layout, drafts pages and changes their blocks one
+ * The website's MCP tools (decision 0013): the AI reads pages and the layout, drafts pages and changes their blocks one
  * at a time, never publishing. Moved from core's ai/server/mcp/tools.test.ts (the page tools, then core's).
  */
 
@@ -73,7 +73,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the website\'s MCP tools', () => {
     expect(list.total).toBe(1)
     expect(list.items).toEqual([{ id: page.id, title: 'About', slug: 'about', status: 'published', hasUnpublishedChanges: false }])
 
-    // The content is the stored node tree (decision 0058): blocks as component nodes.
+    // The content is the stored node tree (decision 0014): blocks as component nodes.
     const got = await call('website_get_page', { pageId: page.id }) as { draftVersionId: string, content: { version: number, nodes: { id: string, type: string, component: string }[] } }
     expect(got.draftVersionId).toBe(page.draft!.id)
     expect(got.content.version).toBe(2)
@@ -104,7 +104,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the website\'s MCP tools', () => {
     expect(audit).toHaveLength(4)
   })
 
-  it('reads and translates a page in another language, block by block (decision 0015)', async () => {
+  it('reads and translates a page in another language, block by block (decision 0005)', async () => {
     const page = await pageWithBlocks()
     const before = await call('website_get_page', { pageId: page.id, locale: 'en' }) as { content: NodeTree, untranslated: string[] }
     expect(blockView(before.content).map(block => block.props.headline)).toEqual(['One', 'Two'])

@@ -2,7 +2,7 @@ import { Id, Timestamp } from '@shadestack/plugin-sdk/shared'
 import * as z from 'zod'
 
 /*
- * The site's deploys (decision 0059: the plugin's rebuild target): one row per call of the site's deploy webhook, and
+ * The site's deploys (decision 0013: the plugin's rebuild target): one row per call of the site's deploy webhook, and
  * what the site's builder reported back.
  */
 

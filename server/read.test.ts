@@ -8,7 +8,7 @@ import { getTheme, updateTheme } from './theme'
 import { websiteTest, type WebsiteTest } from './test-support'
 
 /*
- * The website's read models (decision 0059): the pages, the site data's layout and theme, previews; read as the read
+ * The website's read models (decision 0013): the pages, the site data's layout and theme, previews; read as the read
  * API serves them (a read token, the plugin's reader). Moved from core's publishing/server/public.test.ts.
  */
 describe.skipIf(!TEST_DATABASE_URL)('the website\'s read models', () => {

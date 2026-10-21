@@ -1,12 +1,12 @@
 import { defineCollection, type CollectionAction } from '@shadestack/plugin-sdk/shared'
 
 /*
- * The website's content (decision 0059): pages, the navigation and footer around them, and posts with pages of their
+ * The website's content (decision 0013): pages, the navigation and footer around them, and posts with pages of their
  * own. Collections like any plugin's, with generated tables (`pnpm collections`) in this plugin's migrations. Until the
  * website editor comes (editor plan C1), pages are edited as entries: the entry form with the blocks field's editor.
  */
 
-/** The site's pages: each lives at its slug (the empty slug is the home page), in every language (decision 0015). */
+/** The site's pages: each lives at its slug (the empty slug is the home page), in every language (decision 0005). */
 export const pages = defineCollection({
   slug: 'website-pages',
   labels: { singular: 'Page', plural: 'Pages' },
@@ -40,7 +40,7 @@ export const pages = defineCollection({
   },
   // Whether a page is an item template is SHADE's business, not the site's.
   publicApi: { fields: ['title', 'slug', 'seo', 'content'] },
-  // Entries with an address of their own: links point at them, data tokens never get them (decision 0041).
+  // Entries with an address of their own: links point at them, data tokens never get them (decision 0006).
   linkable: true,
   templates: { collection: 'templateFor', path: 'itemPath' },
   dataBlocks: true,
@@ -141,7 +141,7 @@ export const footer = defineCollection({
 })
 
 /**
- * Posts (news, blog), each on its own page built from an item template (decisions 0013, 0021). A page marked as the
+ * Posts (news, blog), each on its own page built from an item template (decision 0013). A page marked as the
  * posts' template decides how a post looks and where posts live (`/nieuws/<slug>`).
  */
 export const posts = defineCollection({

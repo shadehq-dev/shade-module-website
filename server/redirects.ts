@@ -26,7 +26,7 @@ import { CreateRedirectInput, RedirectListQuery, RedirectPath, type Redirect } f
 import { websiteRedirects } from './website.sql'
 
 /*
- * Redirects (decisions 0012, 0059). Paths are normalised (no trailing slash). There are no chains: whenever a path gets
+ * Redirects (decision 0013). Paths are normalised (no trailing slash). There are no chains: whenever a path gets
  * a redirect, redirects pointing at it are pointed further, and a path that is an address again loses its redirect.
  * They follow core's moves (`onAddressesMoved`: a page or item page that moved redirects from its old path) and the
  * plugin switch (`onPluginSwitch`: a switched-off plugin's item pages, for as long as it is off).
@@ -147,7 +147,7 @@ export const pagePath = (slug: string) => RedirectPath.parse(slug ? `/${slug}` :
 // ─── following core's moves and the plugin switch ────────────────────────────────────────────────
 
 /**
- * Moved addresses (decision 0012; core's `onAddressesMoved`, after a publish): a page or item page that moved gets a
+ * Moved addresses (decision 0013; core's `onAddressesMoved`, after a publish): a page or item page that moved gets a
  * redirect from its old path (301), unless something else is public there now; a path that is an address again keeps
  * no redirect. Covers translated slugs, renamed items and a template whose item address changed alike. Runs as the
  * system: the redirects follow the site, whoever published.
@@ -176,7 +176,7 @@ export async function followMoves(ctx: ServiceContext, moves: readonly AddressMo
 export const pluginRedirectNote = (name: string) => `Plugin ${name} is off`
 
 /**
- * Another plugin was switched (decision 0011; core's `onPluginSwitch`, after the switch):
+ * Another plugin was switched (decision 0007; core's `onPluginSwitch`, after the switch):
  * - off with `redirectItemsTo`: every public item page of its collections redirects there (302) while it is off; a path
  *   that redirects to itself is left alone;
  * - on: the redirects its switch-off made go, and those that pointed at its item pages before point there again.
@@ -197,7 +197,7 @@ export async function followPluginSwitch(ctx: ServiceContext, event: { plugin: s
     return
   }
   const changed = await ctx.db.transaction(async (tx) => {
-    // Its item pages are back: the redirects made when it was switched off go (decision 0011).
+    // Its item pages are back: the redirects made when it was switched off go (decision 0007).
     const removed = await tx.delete(websiteRedirects)
       .where(and(eq(websiteRedirects.source, 'plugin'), eq(websiteRedirects.note, pluginRedirectNote(plugin))))
       .returning({ id: websiteRedirects.id, fromPath: websiteRedirects.fromPath })

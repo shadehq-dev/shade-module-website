@@ -35,8 +35,8 @@ const BySlug = z.object({ slug: z.string().max(500).default(''), locale: z.strin
 const PreviewQuery = z.object({ token: z.string().min(1).max(2000) })
 
 /**
- * Website editing as an official plugin (decision 0059): pages, navigation, footer and posts as its collections, the
- * theme, the site's styles, redirects, item templates and item pages (decision 0021), previews and the site's deploys.
+ * Website editing as an official plugin (decision 0013): pages, navigation, footer and posts as its collections, the
+ * theme, the site's styles, redirects, item templates and item pages (decision 0013), previews and the site's deploys.
  * Its part of the read API serves the site under the plugin's prefix, where SHADE's site and the framework packages
  * read it (`/api/v1/content/website/pages` …). Install it for clients with a site; an instance without one has none of it.
  */
@@ -46,7 +46,7 @@ export default definePlugin({
   shade: '^0.1.0',
   description: 'Pages, navigation, footer, posts, the theme, redirects, previews and the site\'s deploys.',
 
-  // What the plugin's own reader reads for the read API (decision 0055): its collections, drafts included for previews
+  // What the plugin's own reader reads for the read API (decision 0008): its collections, drafts included for previews
   // (signed preview tokens only), the published site (other plugins' public collections' published entries, for their
   // item pages) and media.
   uses: [

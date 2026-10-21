@@ -22,7 +22,7 @@ import { readThemeTokens } from './theme'
 import { websiteLocalStyles, websiteStyles } from './website.sql'
 
 /*
- * The site's styles (decisions 0062, 0059), kept beside the trees: breakpoints, container queries, variables and
+ * The site's styles (decisions 0013, 0015), kept beside the trees: breakpoints, container queries, variables and
  * classes in `website_styles`, each node's local styles in `website_local_styles`, by tree id (the page's id) and node
  * id. The theme's tokens are the default variables (`themeVariables`): its collection `theme` always comes first and is
  * never stored, so the theme screen stays where the theme is changed.
@@ -155,7 +155,7 @@ export const localStylesSaveCheck: SaveCheck = async (tx, { id, data }) => {
 }
 
 /**
- * Publishing a page compiles the site's styles (`compileStyles`, decision 0062), in the publish's transaction: styles
+ * Publishing a page compiles the site's styles (`compileStyles`, decision 0015), in the publish's transaction: styles
  * that don't compile refuse the publish with their issues, and the CSS it gives is kept for the site. First the local
  * styles of the page's nodes that are in neither the version being published, its working copy nor a version waiting
  * to be published go. Background images

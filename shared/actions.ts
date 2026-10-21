@@ -1,18 +1,18 @@
 /**
- * Permissions of the website plugin (decision 0059). Pages, the navigation, the footer and posts have their
+ * Permissions of the website plugin (decision 0013). Pages, the navigation, the footer and posts have their
  * collections' own (`collections.website-pages.*` …); these are the rest of the website.
  */
 export const WEBSITE_ACTIONS = [
   /** See the theme and its custom CSS. */
   'website.theme.read',
-  /** Change the theme and the custom CSS (decision 0018): admins by default, as before. */
+  /** Change the theme and the custom CSS (decision 0013): admins by default, as before. */
   'website.theme.update',
-  /** See the site's styles (classes, variables, breakpoints; decision 0062). */
+  /** See the site's styles (classes, variables, breakpoints; decision 0015). */
   'website.styles.read',
   /** Change the site's styles. */
   'website.styles.update',
   'website.redirects.read',
-  /** Add and remove redirects (decision 0012); moved pages add theirs automatically. */
+  /** Add and remove redirects (decision 0013); moved pages add theirs automatically. */
   'website.redirects.manage',
   /** See the site's deploys and whether it is up to date. */
   'website.deploys.read',

@@ -23,12 +23,12 @@ import { getPublishedLayout } from './layout'
 import { createPage, getPage, getPageDraftIn, listPages, saveDraft, translatePageBlock } from './pages'
 
 /*
- * The website's MCP tools (decision 0059), registered through core's `mcp` slot: the AI reads pages and the layout,
+ * The website's MCP tools (decision 0013), registered through core's `mcp` slot: the AI reads pages and the layout,
  * drafts pages and changes their blocks one at a time. AI actors are `ai`-role users: reads plus drafts only. Every
  * write saves a draft (with the draft's version as base), so AI edits are versioned, attributable (`via: 'mcp'`),
  * reviewable and never live until a person publishes; publishing runs the accessibility check like any publish.
  *
- * Page content is a node tree (decision 0058): `{ version, nodes }`, each block a component node naming its block
+ * Page content is a node tree (decision 0014): `{ version, nodes }`, each block a component node naming its block
  * type, its props as `{ kind: 'literal', value }` and its child blocks in `slots.children`. The block tools take a
  * block's plain props and change the tree with the blocks field's operations; the save runs the gate every save runs
  * (`validateBlocksValue`): no embed, no binding, no node that isn't a block.

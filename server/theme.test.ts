@@ -6,7 +6,7 @@ import { websiteTest, type WebsiteTest } from './test-support'
 import { websiteTheme } from './website.sql'
 
 /*
- * The theme and the client's CSS (decisions 0018, 0059), kept by the plugin and given to the site data. Moved from
+ * The theme and the client's CSS (decisions 0013, 0015), kept by the plugin and given to the site data. Moved from
  * core's settings/server/client-css.test.ts and settings.test.ts.
  */
 describe.skipIf(!TEST_DATABASE_URL)('the theme', () => {
@@ -56,7 +56,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the theme', () => {
     expect(await themeMediaUses(site.test.db, image!.id)).toEqual([])
   })
 
-  // Decision 0059 (B3, 0062): the theme's tokens are the editor's default variables.
+  // Decision 0013 (B3, 0015): the theme's tokens are the editor's default variables.
   it('gives its tokens as the default variables of the site\'s styles', async () => {
     await updateTheme(site.ctx('admin'), { ...DEFAULT_THEME, colors: { ...DEFAULT_THEME.colors, primary: '#123456' } })
     const variables = await themeDefaultVariables(site.test.db)

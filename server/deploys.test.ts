@@ -6,7 +6,7 @@ import { websiteTest, type WebsiteTest } from './test-support'
 import { websiteDeploys } from './website.sql'
 
 /*
- * The site's deploys (decision 0059): the plugin's part of every rebuild calls the site's deploy webhook (a secret
+ * The site's deploys (decision 0013): the plugin's part of every rebuild calls the site's deploy webhook (a secret
  * setting) and keeps the log; the builder reports back. Moved from core's publishing/server/deploy.test.ts.
  */
 describe.skipIf(!TEST_DATABASE_URL)('the site\'s deploys', () => {

@@ -4,7 +4,7 @@ import { FOOTER, NAVIGATION } from '../shared/collections'
 
 /*
  * The site layout: header navigation and footer, stored as the plugin's singleton collections `website-navigation`
- * and `website-footer` (decision 0059), edited like any entry. This reads the published layout for the read API's site
+ * and `website-footer` (decision 0013), edited like any entry. This reads the published layout for the read API's site
  * data and the MCP tools, in the shapes SHADE's renderers read (`NavigationContent`, `FooterContent`).
  *
  * The public shape differs slightly from the stored entry data: an empty navigation CTA is `null` publicly and

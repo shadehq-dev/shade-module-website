@@ -6,7 +6,7 @@ import { createPreviewLink } from './preview'
 import { websiteTest, type WebsiteTest } from './test-support'
 
 /*
- * Item templates and item pages (decisions 0013, 0021, 0059): a page marked as a collection's template gives each of
+ * Item templates and item pages (decision 0013): a page marked as a collection's template gives each of
  * its published items a page of its own. Moved from core's publishing/server/items.test.ts.
  */
 describe.skipIf(!TEST_DATABASE_URL)('item templates', () => {
