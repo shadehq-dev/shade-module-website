@@ -53,7 +53,7 @@ export async function seedSite(seed: ServiceContext): Promise<void> {
   await publishEntry(ctx, PAGES, about.id, { versionId: aboutEn.meta.latestVersionId! } as never)
   const toAbout = { kind: 'entry', collection: PAGES, id: about.id, newTab: false }
 
-  // The blocks of the uploaded plugin and the installed package SHADE's seed switched on (decision 0007).
+  // The blocks of the untrusted plugin and the server package SHADE's seed switched on (decision 0007).
   const booking = await createEntry(ctx, PAGES, { data: { title: 'Afspraak maken', slug: 'afspraak', content: [
     { id: 'offer', type: 'offer-kit.offer', props: { product: 'Zeilcursus', price: 99 } },
     { id: 'probe', type: 'dev-probe.hello', props: { text: 'Hallo uit een pakket' } }
