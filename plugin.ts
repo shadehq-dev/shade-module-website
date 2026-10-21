@@ -45,6 +45,17 @@ export default definePlugin({
   version: '0.1.0',
   shade: '^0.1.0',
   description: 'Pages, navigation, footer, posts, the theme, redirects, previews and the site\'s deploys.',
+  // What it may do (SHADE decision 0008): its admin and token routes, serving its read models and the site data
+  // (content), taking part in every rebuild, calling the build hook its admin sets (network, from the deployWebhookUrl
+  // setting), framing the Preview address in the admin (allowedSources), and its places in the admin.
+  capabilities: {
+    http: {},
+    content: {},
+    rebuild: {},
+    network: { hosts: [], fromSettings: ['deployWebhookUrl'] },
+    allowedSources: {},
+    adminPlaces: {}
+  },
 
   // What the plugin's own reader reads for the read API (decision 0008): its collections, drafts included for previews
   // (signed preview tokens only), the published site (other plugins' public collections' published entries, for their
