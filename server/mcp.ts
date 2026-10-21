@@ -23,7 +23,7 @@ import { getPublishedLayout } from './layout'
 import { createPage, getPage, getPageDraftIn, listPages, saveDraft, translatePageBlock } from './pages'
 
 /*
- * The website's MCP tools (decision 0013), registered through core's `mcp` slot: the AI reads pages and the layout,
+ * The website's MCP tools (decision 0013), registered through core's `mcp` manifest part: the AI reads pages and the layout,
  * drafts pages and changes their blocks one at a time. AI actors are `ai`-role users: reads plus drafts only. Every
  * write saves a draft (with the draft's version as base), so AI edits are versioned, attributable (`via: 'mcp'`),
  * reviewable and never live until a person publishes; publishing runs the accessibility check like any publish.
