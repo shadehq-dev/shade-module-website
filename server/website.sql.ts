@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm'
 import { check, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core'
-import { createdAt, id, userReference, type ThemeTokens } from '@shadestack/plugin-sdk/server'
+import { createdAt, id, teamMemberReference, type ThemeTokens } from '@shadestack/plugin-sdk/server'
 import type { StyleSheet } from '@shadestack/styles'
 import type { ComponentInterface, NodeTree } from '@shadestack/tree'
 import { websitePages } from './collections.generated.sql'
@@ -17,7 +17,7 @@ export const websiteTheme = pgTable('website_theme', {
   tokens: jsonb('tokens').$type<ThemeTokens>().notNull(),
   /** The client's own CSS, layered on top of the theme (decision 0013). */
   customCss: text('custom_css').notNull().default(''),
-  updatedBy: userReference('updated_by'),
+  updatedBy: teamMemberReference('updated_by'),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
 }, t => [
   check('website_theme_singleton', sql`${t.id} = 1`)
@@ -33,7 +33,7 @@ export const websiteStyles = pgTable('website_styles', {
   sheet: jsonb('sheet').$type<Omit<StyleSheet, 'local'>>().notNull(),
   compiledCss: text('compiled_css').notNull().default(''),
   compiledAt: timestamp('compiled_at', { withTimezone: true }),
-  updatedBy: userReference('updated_by'),
+  updatedBy: teamMemberReference('updated_by'),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
 }, t => [
   check('website_styles_singleton', sql`${t.id} = 1`)
@@ -80,7 +80,7 @@ export const websiteRedirects = pgTable('website_redirects', {
    * re-pointed to keep redirects chain-free, and put back when the plugin is switched on again.
    */
   repointedFrom: text('repointed_from'),
-  createdBy: userReference('created_by'),
+  createdBy: teamMemberReference('created_by'),
   createdAt: createdAt()
 }, t => [
   index('website_redirects_to_path_idx').on(t.toPath)
@@ -94,7 +94,7 @@ export const websiteDeploys = pgTable('website_deploys', {
   reasons: jsonb('reasons').$type<string[]>().notNull(),
   responseStatus: integer('response_status'),
   error: text('error'),
-  requestedById: userReference('requested_by_id'),
+  requestedById: teamMemberReference('requested_by_id'),
   createdAt: createdAt(),
   finishedAt: timestamp('finished_at', { withTimezone: true }),
   /** The builder's report of the build that took this deploy (null: not reported, or a builder that never does). */
