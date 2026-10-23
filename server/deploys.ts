@@ -2,10 +2,12 @@ import { and, count, desc, eq, isNull, lte } from 'drizzle-orm'
 import {
   assertCan,
   getPluginSettings,
+  isShadeError,
   ListQuery,
+  OutboundFailure,
   pageOf,
   parseInput,
-  postWebhook,
+  pluginFetch,
   recordAudit,
   requestRebuild,
   toIso,
@@ -47,20 +49,46 @@ export async function siteAddresses(ctx: ServiceContext): Promise<SiteAddresses>
  */
 const INTERRUPTED_AFTER_MS = 60_000
 
+/** How a call of the site's deploy webhook went: the answer's status only, never the other side's text. */
+export interface BuildHookResult {
+  ok: boolean
+  status: number | null
+  /** Why it failed, in SHADE's words; null when it worked. */
+  error: string | null
+}
+
+/**
+ * POSTs to the site's deploy webhook through `pluginFetch` (SHADE decision 0008 point 3), under the plugin's `network`
+ * capability (`fromSettings: ['deployWebhookUrl']`): https to the setting's own host, never an address inside the
+ * server's network, except the site runner's `/rebuild` (`allowInternal: 'rebuild'`), which lives on that network and
+ * may be plain http. A redirect is not followed (a public address could send the call on), 10 seconds. Never throws.
+ */
+export async function callBuildHook(ctx: ServiceContext, url: string): Promise<BuildHookResult> {
+  try {
+    const answer = await pluginFetch(ctx, url, { method: 'POST', redirect: 'manual', allowInternal: 'rebuild' })
+    if (answer.status >= 300 && answer.status < 400) return { ok: false, status: answer.status, error: `The webhook answered with a redirect (${answer.status}), which is not followed` }
+    return answer.ok ? { ok: true, status: answer.status, error: null } : { ok: false, status: answer.status, error: `The webhook answered ${answer.status}` }
+  } catch (error) {
+    // A refusal says why in the capability's words, with the address's scheme and host only (its path holds a token).
+    if (isShadeError(error)) return { ok: false, status: null, error: error.message }
+    if (error instanceof OutboundFailure && error.reason === 'timeout') return { ok: false, status: null, error: 'The webhook did not answer within 10 seconds' }
+    if (error instanceof OutboundFailure && error.reason === 'unresolved') return { ok: false, status: null, error: 'The webhook’s host name was not found' }
+    return { ok: false, status: null, error: 'The webhook could not be reached' }
+  }
+}
+
 /**
  * The plugin's part of a rebuild (the manifest's `rebuild`): without the site's webhook there is nothing of the site to
- * rebuild (no row). Otherwise a `pending` row with the burst's reasons, the webhook POSTed (10 s, no redirects; an
- * internal address only for the site runner's `/rebuild`), then `sent` with the answer's status or `failed` with SHADE's
- * own words. Throws after logging a failure, so core reports it. `fetch` and `resolve`: tests' stand-ins.
+ * rebuild (no row). Otherwise a `pending` row with the burst's reasons, the webhook POSTed (`callBuildHook`), then
+ * `sent` with the answer's status or `failed` with SHADE's own words. Throws after logging a failure, so core reports
+ * it.
  */
-export function siteRebuild(options: { fetch?: typeof fetch, resolve?: (host: string) => Promise<string[]> } = {}): RebuildTarget {
+export function siteRebuild(): RebuildTarget {
   return async (ctx, burst) => {
     const url = (await siteAddresses(ctx)).deployWebhookUrl
     if (!url) return
     const [row] = await ctx.db.insert(websiteDeploys).values({ reasons: [...burst.reasons], requestedById: burst.requestedById }).returning({ id: websiteDeploys.id })
-    // The site runner's rebuild webhook is the site container, inside the network: only `/rebuild` may be internal; any
-    // other address must be public, like a frontend's.
-    const result = await postWebhook(url, { allowInternal: 'rebuild', ...(options.fetch ? { fetch: options.fetch } : {}), ...(options.resolve ? { resolve: options.resolve } : {}) })
+    const result = await callBuildHook(ctx, url)
     await ctx.db.update(websiteDeploys)
       .set({ ...(result.ok ? { status: 'sent' as const } : { status: 'failed' as const, error: result.error }), responseStatus: result.status, finishedAt: new Date() })
       .where(eq(websiteDeploys.id, row!.id))

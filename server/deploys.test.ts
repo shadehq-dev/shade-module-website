@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { listAudit, tables, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
+import { listAudit, stubPluginNetwork, tables, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
 import { SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import { listDeploys, reportBuild, requestDeploy, siteRebuild } from './deploys'
 import { websiteTest, type WebsiteTest } from './test-support'
@@ -7,27 +7,34 @@ import { websiteDeploys } from './website.sql'
 
 /*
  * The site's deploys (decision 0013): the plugin's part of every rebuild calls the site's deploy webhook (a secret
- * setting) and keeps the log; the builder reports back. Moved from core's publishing/server/deploy.test.ts.
+ * setting) through `pluginFetch` and keeps the log; the builder reports back. Moved from core's
+ * publishing/server/deploy.test.ts. The network is a stand-in (`stubPluginNetwork`): nothing leaves the machine.
  */
 describe.skipIf(!TEST_DATABASE_URL)('the site\'s deploys', () => {
   let site: WebsiteTest
   let calls: string[]
   let answer: number
+  let restore = () => {}
+  /** Where host names resolve: a public address unless a test says otherwise. */
+  let addresses = ['203.0.113.10']
 
   beforeEach(async () => {
     site = await websiteTest()
     calls = []
     answer = 200
+    addresses = ['203.0.113.10']
+    restore = stubPluginNetwork({
+      resolve: async () => addresses,
+      send: async (url) => {
+        calls.push(url.href)
+        return new Response(null, { status: answer })
+      }
+    })
   })
   afterEach(async () => {
+    restore()
     await site.drop()
   })
-
-  const fakeFetch = (async (url: string | URL) => {
-    calls.push(String(url))
-    return new Response(null, { status: answer })
-  }) as typeof fetch
-  const publicHost = async () => ['203.0.113.10']
 
   /** The site's deploy webhook, as an admin sets it on the Plugins screen (encrypted). */
   const webhook = async (url: string | null) => {
@@ -36,7 +43,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the site\'s deploys', () => {
   }
 
   it('calls the site\'s webhook once per rebuild, logged, and does nothing without one', async () => {
-    const rebuild = siteRebuild({ fetch: fakeFetch, resolve: publicHost })
+    const rebuild = siteRebuild()
     await rebuild(site.ctx(), { reasons: ['no webhook yet'], requestedById: null })
     expect(calls).toEqual([])
     expect(await site.test.db.select().from(websiteDeploys)).toEqual([])
@@ -55,7 +62,8 @@ describe.skipIf(!TEST_DATABASE_URL)('the site\'s deploys', () => {
   })
 
   it('calls an internal address only for the site runner\'s /rebuild', async () => {
-    const rebuild = siteRebuild({ fetch: fakeFetch, resolve: async () => ['172.18.0.4'] })
+    const rebuild = siteRebuild()
+    addresses = ['172.18.0.4']
     await webhook('http://shade-site:8081/rebuild?token=geheim')
     await rebuild(site.ctx(), { reasons: ['publish'], requestedById: null })
     expect(calls).toEqual(['http://shade-site:8081/rebuild?token=geheim'])
@@ -65,7 +73,12 @@ describe.skipIf(!TEST_DATABASE_URL)('the site\'s deploys', () => {
     await expect(rebuild(site.ctx(), { reasons: ['publish again'], requestedById: null })).rejects.toThrow()
     expect(calls).toHaveLength(1)
     const rows = await site.test.db.select().from(websiteDeploys)
-    expect(rows.find(row => row.reasons[0] === 'publish again')).toMatchObject({ status: 'failed', error: 'The webhook points into the server’s own network, which is not allowed here' })
+    expect(rows.find(row => row.reasons[0] === 'publish again')).toMatchObject({ status: 'failed', error: 'The website plugin does not have the network capability for http://shade-api:4000 (https only)' })
+    // Over https too: the address is inside the server's network.
+    await webhook('https://shade-api:4000/api/users')
+    await expect(rebuild(site.ctx(), { reasons: ['and again'], requestedById: null })).rejects.toThrow()
+    expect((await site.test.db.select().from(websiteDeploys)).find(row => row.reasons[0] === 'and again')).toMatchObject({ status: 'failed', error: "The website plugin does not have the network capability for https://shade-api:4000 (it points into the server's own network)" })
+    expect(calls).toHaveLength(1)
   })
 
   it('deploys on request, for roles that may', async () => {
