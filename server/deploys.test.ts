@@ -14,6 +14,8 @@ describe.skipIf(!TEST_DATABASE_URL)('the site\'s deploys', () => {
   let site: WebsiteTest
   let calls: string[]
   let answer: number
+  /** The answer's `Location`, for a redirect; none when null. */
+  let location: string | null
   let restore = () => {}
   /** Where host names resolve: a public address unless a test says otherwise. */
   let addresses = ['203.0.113.10']
@@ -22,12 +24,13 @@ describe.skipIf(!TEST_DATABASE_URL)('the site\'s deploys', () => {
     site = await websiteTest()
     calls = []
     answer = 200
+    location = null
     addresses = ['203.0.113.10']
     restore = stubPluginNetwork({
       resolve: async () => addresses,
       send: async (url) => {
         calls.push(url.href)
-        return new Response(null, { status: answer })
+        return new Response(null, { status: answer, headers: location === null ? {} : { location } })
       }
     })
   })
@@ -79,6 +82,38 @@ describe.skipIf(!TEST_DATABASE_URL)('the site\'s deploys', () => {
     await expect(rebuild(site.ctx(), { reasons: ['and again'], requestedById: null })).rejects.toThrow()
     expect((await site.test.db.select().from(websiteDeploys)).find(row => row.reasons[0] === 'and again')).toMatchObject({ status: 'failed', error: "The website plugin does not have the network capability for https://shade-api:4000 (it points into the server's own network)" })
     expect(calls).toHaveLength(1)
+  })
+
+  it('fails a build on a 301, 302 or 307, saying the scheme and host it points to and to update the address, never its path or query', async () => {
+    const rebuild = siteRebuild()
+    await webhook('https://deploy.example/hook/secret-token')
+    location = 'https://api.vercel.com/v1/integrations/deploy/prj_secret?buildCache=false&token=abc'
+    for (const status of [301, 302, 307]) {
+      answer = status
+      await expect(rebuild(site.ctx(), { reasons: [`moved ${status}`], requestedById: null })).rejects.toThrow('The build hook answered with a redirect to https://api.vercel.com. Update the build hook address to the new one.')
+      const row = (await site.test.db.select().from(websiteDeploys)).find(deploy => deploy.reasons[0] === `moved ${status}`)
+      expect(row, String(status)).toMatchObject({ status: 'failed', responseStatus: status, error: 'The build hook answered with a redirect to https://api.vercel.com. Update the build hook address to the new one.' })
+      expect(row!.error).not.toMatch(/prj_secret|token=|buildCache|\/v1/)
+    }
+    // Never followed: only the build hook itself was called.
+    expect(calls).toEqual(['https://deploy.example/hook/secret-token', 'https://deploy.example/hook/secret-token', 'https://deploy.example/hook/secret-token'])
+    // The deploy log shows the same words.
+    expect((await listDeploys(site.ctx('admin'), {})).items.filter(deploy => deploy.reasons[0]?.startsWith('moved')).map(deploy => deploy.error))
+      .toEqual(Array(3).fill('The build hook answered with a redirect to https://api.vercel.com. Update the build hook address to the new one.'))
+  })
+
+  it('says only "a redirect" when the answer has no Location it can read, and resolves a relative one against the hook', async () => {
+    const rebuild = siteRebuild()
+    await webhook('https://deploy.example/hook/secret-token')
+    answer = 302
+    const nowhere = 'The build hook answered with a redirect. Update the build hook address to the new one.'
+    for (const [name, to] of [['none', null], ['unreadable', 'http://[unclosed/path']] as const) {
+      location = to
+      await expect(rebuild(site.ctx(), { reasons: [name], requestedById: null })).rejects.toThrow(nowhere)
+      expect((await site.test.db.select().from(websiteDeploys)).find(deploy => deploy.reasons[0] === name)).toMatchObject({ status: 'failed', error: nowhere })
+    }
+    location = '/moved/secret?token=abc'
+    await expect(rebuild(site.ctx(), { reasons: ['relative'], requestedById: null })).rejects.toThrow('The build hook answered with a redirect to https://deploy.example. Update the build hook address to the new one.')
   })
 
   it('deploys on request, for roles that may', async () => {

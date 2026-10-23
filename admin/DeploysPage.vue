@@ -57,7 +57,7 @@ const columns = computed(() => [
     }
   },
   { id: 'reasons', header: t('website.deploys.reasons'), cell: ({ row }: Cell) => h('span', { class: 'text-muted' }, row.original.reasons.join(', ')) },
-  { id: 'error', cell: ({ row }: Cell) => h('span', { class: 'text-error text-xs' }, [row.original.error, row.original.buildError].filter(Boolean).join(' · ')) },
+  { id: 'error', cell: ({ row }: Cell) => h('span', { class: 'text-error text-xs' }, [row.original.error, row.original.buildError].filter((text): text is string => !!text).map(serverMessage).join(' · ')) },
   { accessorKey: 'createdAt', header: '', cell: ({ row }: Cell) => timeAgo(row.original.createdAt) }
 ])
 </script>

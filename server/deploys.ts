@@ -1,6 +1,7 @@
 import { and, count, desc, eq, isNull, lte } from 'drizzle-orm'
 import {
   assertCan,
+  buildHookRedirectMessage,
   getPluginSettings,
   isShadeError,
   ListQuery,
@@ -61,12 +62,14 @@ export interface BuildHookResult {
  * POSTs to the site's deploy webhook through `pluginFetch` (SHADE decision 0008 point 3), under the plugin's `network`
  * capability (`fromSettings: ['deployWebhookUrl']`): https to the setting's own host, never an address inside the
  * server's network, except the site runner's `/rebuild` (`allowInternal: 'rebuild'`), which lives on that network and
- * may be plain http. A redirect is not followed (a public address could send the call on), 10 seconds. Never throws.
+ * may be plain http. A redirect is not followed (a public address could send the call on): the failed build says where
+ * it points, scheme and host only, and that the address needs updating (`buildHookRedirectMessage`, the words core's
+ * frontends use). 10 seconds. Never throws.
  */
 export async function callBuildHook(ctx: ServiceContext, url: string): Promise<BuildHookResult> {
   try {
     const answer = await pluginFetch(ctx, url, { method: 'POST', redirect: 'manual', allowInternal: 'rebuild' })
-    if (answer.status >= 300 && answer.status < 400) return { ok: false, status: answer.status, error: `The webhook answered with a redirect (${answer.status}), which is not followed` }
+    if (answer.status >= 300 && answer.status < 400) return { ok: false, status: answer.status, error: buildHookRedirectMessage(answer.headers.get('location'), url) }
     return answer.ok ? { ok: true, status: answer.status, error: null } : { ok: false, status: answer.status, error: `The webhook answered ${answer.status}` }
   } catch (error) {
     // A refusal says why in the capability's words, with the address's scheme and host only (its path holds a token).
