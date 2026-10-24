@@ -46,8 +46,8 @@ export interface WebsiteTest {
   drop: () => Promise<void>
 }
 
-/** Storage that only knows addresses: the read models put media addresses in their answers. */
-export const storage = {
+/** Files (the `files` port) that only know addresses: the read models put media addresses in their answers. */
+export const files = {
   url: (key: string) => `https://admin.example.org/uploads/${key}`,
   put: async () => {},
   get: async () => null,
@@ -81,7 +81,7 @@ export async function websiteTest(options: { settings?: Record<string, unknown>,
     db: test.db,
     actor,
     via: 'admin',
-    storage,
+    files,
     rebuild: { request: reason => void rebuilds.push(reason), flush: async () => {} },
     hooks: loaded.hooks,
     vault,
