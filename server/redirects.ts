@@ -77,9 +77,9 @@ export async function listRedirects(ctx: ServiceContext, query: z.input<typeof R
   return { items: rows.map(row => toRedirect(row, live)), total: total?.value ?? 0, page: parsed.page, perPage: parsed.perPage }
 }
 
-/** Every redirect, for the site build (the read API's `/redirects`, `site.read`). */
+/** Every redirect, for the site build (the read API's `/redirects`, `content.read`). */
 export async function listPublicRedirects(ctx: ServiceContext): Promise<{ from: string, to: string, status: 301 | 302 }[]> {
-  assertCan(ctx.actor, 'site.read')
+  assertCan(ctx.actor, 'content.read')
   const rows = await ctx.db.select().from(websiteRedirects).orderBy(websiteRedirects.fromPath)
   return rows.map(row => ({ from: row.fromPath, to: row.toPath, status: row.status as 301 | 302 }))
 }

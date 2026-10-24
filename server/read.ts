@@ -22,10 +22,10 @@ import {
   unauthorized,
   withoutUnavailableBlocks,
   type BlockTree,
-  type PublicEntry,
-  type PublicLanguages,
-  type PublicPage,
-  type PublicPageSummary,
+  type PublishedEntry,
+  type PublishedLanguages,
+  type PublishedPage,
+  type PublishedPageSummary,
   type ServiceContext,
   type SiteSettings
 } from '@shadestack/plugin-sdk/server'
@@ -40,7 +40,7 @@ import { readClientCss, readThemeTokens } from './theme'
  * The website's read models (decision 0013), the plugin's part of the read API (the manifest's `read`): its pages, the
  * layout and theme in the site data, redirects, the theme's and the styles' CSS, and drafts for /preview. Served
  * under the plugin's prefix, where SHADE's site and the framework packages read them (`/api/v1/content/website/pages`
- * …), in the shapes core keeps for them (`PublicPage`, `PublicSiteData`). They run as the plugin's reader, behind a read or build token: they read what the
+ * …), in the shapes core keeps for them (`PublishedPage`, `PublishedSiteData`). They run as the plugin's reader, behind a read or build token: they read what the
  * manifest's `uses` lists, and never serve drafts except through a preview token this plugin signed.
  *
  * Languages (decision 0005): the default language lives at `/<slug>`, every visible other language at `/<code>/<slug>`.
@@ -51,7 +51,7 @@ type Data = Record<string, unknown>
 type Seo = { title?: string | null, description?: string | null, image?: { mediaId: string } | null, noindex?: boolean, canonical?: string | null }
 
 /** A public language: the default when missing; NOT_FOUND for hidden or unknown codes. */
-function publicLocale(languages: PublicLanguages, locale: string | undefined): string {
+function publicLocale(languages: PublishedLanguages, locale: string | undefined): string {
   if (!locale || locale === languages.default) return languages.default
   if (!languages.visible.includes(locale)) throw notFound(`The site has no language "${locale}"`)
   return locale
@@ -114,7 +114,7 @@ export async function siteParts(ctx: ServiceContext, locale: string): Promise<Re
 
 /** The theme as CSS variables, with the web fonts, as the Astro site uses it (decision 0017). */
 export async function themeCss(ctx: ServiceContext): Promise<Response> {
-  assertCan(ctx.actor, 'site.read')
+  assertCan(ctx.actor, 'content.read')
   const parts = await siteParts(ctx, languagesOf(await readSiteSettings(ctx.db)).default)
   const css = fontFacesCss(parts.fontFaces as Parameters<typeof fontFacesCss>[0]) + themeToCss(parts.theme as Parameters<typeof themeToCss>[0])
   return new Response(css, { headers: { 'content-type': 'text/css; charset=utf-8' } })
@@ -122,7 +122,7 @@ export async function themeCss(ctx: ServiceContext): Promise<Response> {
 
 /** The site's styles as the last publish compiled them (decision 0015): empty until a page is published. */
 export async function stylesCss(ctx: ServiceContext): Promise<Response> {
-  assertCan(ctx.actor, 'site.read')
+  assertCan(ctx.actor, 'content.read')
   return new Response(await compiledStylesCss(ctx.db), { headers: { 'content-type': 'text/css; charset=utf-8' } })
 }
 
@@ -130,10 +130,10 @@ export async function stylesCss(ctx: ServiceContext): Promise<Response> {
 
 /**
  * Every public address in every public language (core's paths registry: the website's pages and item pages, and any
- * other plugin's), for the site's paths and the sitemap. Permission `site.read`.
+ * other plugin's), for the site's paths and the sitemap. Permission `content.read`.
  */
-export async function listPublicPages(ctx: ServiceContext): Promise<PublicPageSummary[]> {
-  assertCan(ctx.actor, 'site.read')
+export async function listPublicPages(ctx: ServiceContext): Promise<PublishedPageSummary[]> {
+  assertCan(ctx.actor, 'content.read')
   const addresses = await publicAddresses(ctx, languagesOf(await readSiteSettings(ctx.db)))
   return addresses.map(({ collection: _collection, ...page }) => page)
 }
@@ -148,17 +148,17 @@ function templateFor(index: PathIndex, locale: string, slug: string): { template
   return null
 }
 
-/** The item a page is built for, as the site binds it (`PublicPage.item`). */
-function asItem(entry: PublicEntry) {
+/** The item a page is built for, as the site binds it (`PublishedPage.item`). */
+function asItem(entry: PublishedEntry) {
   return { id: entry.id, collection: entry.collection, data: entry.data, media: entry.media, links: entry.links }
 }
 
 /**
- * A published page by its slug in a language (`""` = home), fully resolved for rendering. Permissions `site.read`,
+ * A published page by its slug in a language (`""` = home), fully resolved for rendering. Permissions `content.read`,
  * `media.read`. NOT_FOUND when no published page has that slug there.
  */
-export async function getPublicPage(ctx: ServiceContext, slug: string, locale?: string): Promise<PublicPage> {
-  assertCan(ctx.actor, 'site.read')
+export async function getPublicPage(ctx: ServiceContext, slug: string, locale?: string): Promise<PublishedPage> {
+  assertCan(ctx.actor, 'content.read')
   assertCan(ctx.actor, 'media.read')
   const settings = await readSiteSettings(ctx.db)
   const languages = languagesOf(settings)
@@ -179,7 +179,7 @@ export async function getPublicPage(ctx: ServiceContext, slug: string, locale?: 
  * An item's SEO: its own `seo` group when it has one (title, description, image, noindex), else its title; the
  * description falls back to its first long text field (a post's summary), the image to its first image field.
  */
-function itemSeo(entry: PublicEntry): Seo {
+function itemSeo(entry: PublishedEntry): Seo {
   const fields = getCollection(entry.collection)?.fields ?? []
   const own = (entry.data.seo ?? {}) as Seo
   const firstOf = (kind: string) => {
@@ -197,7 +197,7 @@ function itemSeo(entry: PublicEntry): Seo {
 }
 
 /** An item's page path in another language, if it is public there. */
-async function itemPathIn(ctx: ServiceContext, index: PathIndex, entry: PublicEntry, locale: string): Promise<string | undefined> {
+async function itemPathIn(ctx: ServiceContext, index: PathIndex, entry: PublishedEntry, locale: string): Promise<string | undefined> {
   const template = index.templates.get(entry.collection)
   if (!template) return undefined
   try {
@@ -213,7 +213,7 @@ async function itemPathIn(ctx: ServiceContext, index: PathIndex, entry: PublicEn
  * The shared resolution of `getPublicPage` and `getPreviewPage`: a page version in a language, with SEO defaults
  * applied, its media inlined and its page links as paths.
  */
-async function resolvePage(ctx: ServiceContext, settings: SiteSettings, index: PathIndex, pageId: string, versionId: string, locale: string, preview: boolean, entry?: PublicEntry): Promise<PublicPage> {
+async function resolvePage(ctx: ServiceContext, settings: SiteSettings, index: PathIndex, pageId: string, versionId: string, locale: string, preview: boolean, entry?: PublishedEntry): Promise<PublishedPage> {
   const version = await getEntryVersion(ctx, PAGES, pageId, versionId, locale === index.languages.default ? {} : { locale })
   const data: Data = version.data
   // An item page: the template's blocks show the item's fields; its SEO comes from the item.
@@ -271,8 +271,8 @@ async function resolvePage(ctx: ServiceContext, settings: SiteSettings, index: P
  * - The page version named in the token (NOT_FOUND when the page or version is gone), resolved like `getPublicPage`
  *   in the token's language (hidden languages too), with `seo.noindex` forced on.
  */
-export async function getPreviewPage(ctx: ServiceContext, token: string): Promise<PublicPage> {
-  assertCan(ctx.actor, 'site.read')
+export async function getPreviewPage(ctx: ServiceContext, token: string): Promise<PublishedPage> {
+  assertCan(ctx.actor, 'content.read')
   const payload = readPreviewToken(ctx, token)
   if (!payload) throw unauthorized('Preview link expired')
   const settings = await readSiteSettings(ctx.db)
@@ -286,7 +286,7 @@ export async function getPreviewPage(ctx: ServiceContext, token: string): Promis
   const collection = typeof version.data.templateFor === 'string' ? version.data.templateFor : null
   if (collection) {
     const sample = await listPublicEntries(ctx, collection, { perPage: 1, page: 1, ...(locale === languages.default ? {} : { locale }) }).catch(() => null)
-    const entry: PublicEntry = sample?.items[0] ?? { id: payload.subject, collection, data: {}, media: {}, links: {}, publishedAt: version.createdAt, updatedAt: version.createdAt }
+    const entry: PublishedEntry = sample?.items[0] ?? { id: payload.subject, collection, data: {}, media: {}, links: {}, publishedAt: version.createdAt, updatedAt: version.createdAt }
     return resolvePage(ctx, settings, index, payload.subject, payload.versionId, locale, true, entry)
   }
   return resolvePage(ctx, settings, index, payload.subject, payload.versionId, locale, true)

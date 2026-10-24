@@ -61,7 +61,7 @@ export default definePlugin({
   // (signed preview tokens only), the published site (other plugins' public collections' published entries, for their
   // item pages) and media.
   uses: [
-    'site.read',
+    'content.read',
     'media.read',
     'collections.website-pages.read',
     'collections.website-navigation.read',

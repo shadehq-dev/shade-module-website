@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createEntry, getPublicSite, listPublicEntries, publishEntry, tables, TEST_DATABASE_URL, updateSettings } from '@shadestack/plugin-sdk/testing'
-import { saveEntry, type BlockNode, type PreviewLink, type PublicPage, type PublicPageSummary, type ServiceContext } from '@shadestack/plugin-sdk/server'
+import { saveEntry, type BlockNode, type PreviewLink, type PublishedPage, type PublishedPageSummary, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import { PAGES } from '../shared/collections'
 import { itemPathsOverlap } from './pages'
 import { createPreviewLink, createThemePreviewLink } from './preview'
@@ -62,7 +62,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the website\'s read models', () => {
     const home = await publishedPage('Welkom', '')
     await createEntry(admin(), PAGES, { data: { title: 'Concept', slug: 'concept', content: [] } })
 
-    const pages = await site.read<PublicPageSummary[]>('/pages')
+    const pages = await site.read<PublishedPageSummary[]>('/pages')
     expect(pages.map(page => `${page.locale} ${page.path} ${page.title}`)).toEqual([
       'nl / Welkom',
       'en /en Welkom',
@@ -77,7 +77,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the website\'s read models', () => {
     const about = await publishedPage('Over ons', 'over-ons', [], { title: 'About us', slug: 'about-us' })
     const home = await publishedPage('Welkom', '', [hero('h1', 'Welkom bij Voorbeeld', about.id)], { title: 'Welcome', content: { h1: { headline: 'Welcome to Example' } } })
 
-    const dutch = await site.read<PublicPage>('/pages/by-slug', { slug: '' })
+    const dutch = await site.read<PublishedPage>('/pages/by-slug', { slug: '' })
     expect(dutch).toMatchObject({
       id: home.id,
       locale: 'nl',
@@ -88,14 +88,14 @@ describe.skipIf(!TEST_DATABASE_URL)('the website\'s read models', () => {
     })
     expect(dutch.media[imageId]).toMatchObject({ alt: 'De voorbeeld', url: 'https://admin.example.org/uploads/voorbeeld.jpg' })
 
-    const english = await site.read<PublicPage>('/pages/by-slug', { slug: '', locale: 'en' })
+    const english = await site.read<PublishedPage>('/pages/by-slug', { slug: '', locale: 'en' })
     expect(english).toMatchObject({ locale: 'en', path: '/en', title: 'Welcome', seo: { title: 'Welcome · Voorbeeld', canonical: 'https://example.org/en' }, links: { [about.id]: '/en/about-us' } })
     expect((english.content[0]!.props as { headline: string }).headline).toBe('Welcome to Example')
     expect(english.media[imageId]!.alt).toBe('The sky')
 
     // Slugs are per language; hidden and unknown languages are not public.
     await expect(site.read('/pages/by-slug', { slug: 'about-us' })).rejects.toMatchObject({ code: 'NOT_FOUND' })
-    expect((await site.read<PublicPage>('/pages/by-slug', { slug: 'about-us', locale: 'en' })).id).toBe(about.id)
+    expect((await site.read<PublishedPage>('/pages/by-slug', { slug: 'about-us', locale: 'en' })).id).toBe(about.id)
     await expect(site.read('/pages/by-slug', { slug: '', locale: 'de' })).rejects.toMatchObject({ code: 'NOT_FOUND' })
     await expect(site.read('/pages/by-slug', { slug: 'concept' })).rejects.toMatchObject({ code: 'NOT_FOUND' })
   })
@@ -135,11 +135,11 @@ describe.skipIf(!TEST_DATABASE_URL)('the website\'s read models', () => {
     await updateSettings(admin(), { translations: { en: { siteName: 'Example', titleTemplate: '%s | Example', description: 'The example' } } })
     await publishedPage('Over ons', 'over-ons', [], { title: 'About us', slug: 'about-us' })
     expect((await getPublicSite(site.token(), 'en')).settings.siteName).toBe('Example')
-    expect((await site.read<PublicPage>('/pages/by-slug', { slug: 'about-us', locale: 'en' })).seo).toMatchObject({ title: 'About us | Example', description: 'The example' })
-    expect((await site.read<PublicPage>('/pages/by-slug', { slug: 'over-ons' })).seo).toMatchObject({ title: 'Over ons · Voorbeeld', description: 'Het voorbeeld' })
+    expect((await site.read<PublishedPage>('/pages/by-slug', { slug: 'about-us', locale: 'en' })).seo).toMatchObject({ title: 'About us | Example', description: 'The example' })
+    expect((await site.read<PublishedPage>('/pages/by-slug', { slug: 'over-ons' })).seo).toMatchObject({ title: 'Over ons · Voorbeeld', description: 'Het voorbeeld' })
     // Empty fields use the default language's.
     await updateSettings(admin(), { translations: { en: { siteName: '', titleTemplate: '' } } })
-    expect((await site.read<PublicPage>('/pages/by-slug', { slug: 'about-us', locale: 'en' })).seo.title).toBe('About us · Voorbeeld')
+    expect((await site.read<PublishedPage>('/pages/by-slug', { slug: 'about-us', locale: 'en' })).seo.title).toBe('About us · Voorbeeld')
   })
 
   it('serves its pages as public entries in a language, by translated slug', async () => {
@@ -154,11 +154,11 @@ describe.skipIf(!TEST_DATABASE_URL)('the website\'s read models', () => {
 
     const link = await createPreviewLink(admin(), page.id, undefined)
     expect(link.url).toMatch(/^https:\/\/preview\.example\.org\/preview\?token=/)
-    const preview = await site.read<PublicPage>('/preview', { token: link.token })
+    const preview = await site.read<PublishedPage>('/preview', { token: link.token })
     expect(preview).toMatchObject({ id: page.id, title: 'Concept', seo: { noindex: true } })
 
     const german = await createPreviewLink(admin(), page.id, undefined, 'de')
-    expect((await site.read<PublicPage>('/preview', { token: german.token })).title).toBe('Entwurf')
+    expect((await site.read<PublishedPage>('/preview', { token: german.token })).title).toBe('Entwurf')
 
     await expect(site.read('/preview', { token: `${link.token}x` })).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
     await expect(createPreviewLink(admin(), page.id, undefined, 'fr')).rejects.toMatchObject({ code: 'VALIDATION' })
@@ -197,7 +197,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the website\'s read models', () => {
   it('previews the theme on the home page, or the latest page', async () => {
     await expect(createThemePreviewLink(admin())).rejects.toMatchObject({ code: 'NOT_FOUND' })
     const about = await createEntry(admin(), PAGES, { data: { title: 'Over ons', slug: 'over-ons', content: [] } })
-    const preview = async (link: PreviewLink) => (await site.read<PublicPage>('/preview', { token: link.token })).id
+    const preview = async (link: PreviewLink) => (await site.read<PublishedPage>('/preview', { token: link.token })).id
     expect(await preview(await createThemePreviewLink(admin()))).toBe(about.id)
     const home = await createEntry(admin(), PAGES, { data: { title: 'Welkom', slug: '', content: [] } })
     expect(await preview(await createThemePreviewLink(admin()))).toBe(home.id)

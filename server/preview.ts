@@ -12,14 +12,14 @@ import { siteAddresses } from './builds'
 
 /**
  * A preview link for a page's "Preview".
- * - Permission: `site.read` and `collections.website-pages.read`: the link shows the page's draft. NOT_FOUND for an
+ * - Permission: `content.read` and `collections.website-pages.read`: the link shows the page's draft. NOT_FOUND for an
  *   unknown page or a version of another page.
  * - Version: `versionId`, or the page's latest version (VALIDATION "Save a draft first" when none).
  * - `locale`: one of the site's languages (VALIDATION otherwise); the default when missing.
  * - CONFLICT without a Preview address. No audit entry.
  */
 export async function createPreviewLink(ctx: ServiceContext, pageId: string, versionId: string | undefined, locale?: string): Promise<PreviewLink> {
-  assertCan(ctx.actor, 'site.read')
+  assertCan(ctx.actor, 'content.read')
   assertCan(ctx.actor, 'collections.website-pages.read')
   const { previewUrl } = await siteAddresses(ctx)
   if (!previewUrl) throw conflict('There is no Preview address: set it in the website plugin\'s settings to see a live preview')
@@ -38,7 +38,7 @@ export async function createPreviewLink(ctx: ServiceContext, pageId: string, ver
 
 /** A preview link to the home page in `locale`, for the header and footer. NOT_FOUND without a home page yet. */
 export async function createLayoutPreviewLink(ctx: ServiceContext, locale?: string): Promise<PreviewLink> {
-  assertCan(ctx.actor, 'site.read')
+  assertCan(ctx.actor, 'content.read')
   const [home] = await ctx.db.select({ id: websitePages.id }).from(websitePages).where(eq(websitePages.slug, '')).limit(1)
   if (!home) throw notFound('There is no home page yet to show the header and footer on')
   return createPreviewLink(ctx, home.id, undefined, locale)
@@ -46,12 +46,12 @@ export async function createLayoutPreviewLink(ctx: ServiceContext, locale?: stri
 
 /**
  * A preview link for the theme screen: the home page (or else the most recently changed page) as it is now, in the
- * default language. Permissions `website.theme.read`, `site.read`, `collections.website-pages.read`. NOT_FOUND when
+ * default language. Permissions `website.theme.read`, `content.read`, `collections.website-pages.read`. NOT_FOUND when
  * the site has no pages yet.
  */
 export async function createThemePreviewLink(ctx: ServiceContext): Promise<PreviewLink> {
   assertCan(ctx.actor, 'website.theme.read')
-  assertCan(ctx.actor, 'site.read')
+  assertCan(ctx.actor, 'content.read')
   const [home] = await ctx.db.select({ id: websitePages.id }).from(websitePages).where(eq(websitePages.slug, '')).limit(1)
   const [latest] = home ? [home] : await ctx.db.select({ id: websitePages.id }).from(websitePages).orderBy(desc(websitePages.updatedAt)).limit(1)
   if (!latest) throw notFound('Create a page first to preview the theme')

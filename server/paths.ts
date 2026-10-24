@@ -11,9 +11,9 @@ import {
   type AddressSource,
   type DbOrTx,
   type ItemPaths,
-  type PublicAddress,
-  type PublicEntry,
-  type PublicLanguages,
+  type PublishedAddress,
+  type PublishedEntry,
+  type PublishedLanguages,
   type ServiceContext
 } from '@shadestack/plugin-sdk/server'
 import { PAGES } from '../shared/collections'
@@ -36,7 +36,7 @@ export interface ItemTemplate {
 }
 
 /** Published item templates by collection. */
-export async function itemTemplates(db: DbOrTx, languages: PublicLanguages): Promise<Map<string, ItemTemplate>> {
+export async function itemTemplates(db: DbOrTx, languages: PublishedLanguages): Promise<Map<string, ItemTemplate>> {
   const rows = await db
     .select({ id: websitePages.id, versionId: websitePagesVersions.id, collection: websitePagesVersions.templateFor, base: websitePagesVersions.itemPath })
     .from(websitePages)
@@ -62,7 +62,7 @@ export async function itemTemplates(db: DbOrTx, languages: PublicLanguages): Pro
 
 /** Published pages and their slug and path in every public language. Item templates are not pages there. */
 export interface PathIndex {
-  languages: PublicLanguages
+  languages: PublishedLanguages
   /** Item templates by collection (decision 0013). */
   templates: Map<string, ItemTemplate>
   pages: Map<string, { versionId: string, noindex: boolean, publishedAt: Date, updatedAt: Date, titles: Record<string, string>, slugs: Record<string, string> }>
@@ -70,7 +70,7 @@ export interface PathIndex {
   bySlug: Map<string, Map<string, string>>
 }
 
-export async function pathIndex(db: DbOrTx, languages: PublicLanguages): Promise<PathIndex> {
+export async function pathIndex(db: DbOrTx, languages: PublishedLanguages): Promise<PathIndex> {
   const published = await db
     .select({ id: websitePages.id, publishedAt: websitePages.publishedAt, versionId: websitePagesVersions.id, slug: websitePagesVersions.slug, title: websitePagesVersions.title, noindex: websitePagesVersions.seoNoindex, versionCreatedAt: websitePagesVersions.versionCreatedAt, templateFor: websitePagesVersions.templateFor })
     .from(websitePages)
@@ -119,8 +119,8 @@ export function pathIn(index: PathIndex, pageId: string, locale: string): string
 }
 
 /** Every published item of a collection in a language (the read API's own listing, 100 at a time). */
-async function allItems(ctx: ServiceContext, collection: string, locale: string, languages: PublicLanguages): Promise<PublicEntry[]> {
-  const items: PublicEntry[] = []
+async function allItems(ctx: ServiceContext, collection: string, locale: string, languages: PublishedLanguages): Promise<PublishedEntry[]> {
+  const items: PublishedEntry[] = []
   const other = locale === languages.default ? undefined : locale
   for (let page = 1; ; page++) {
     const batch = await listPublicEntries(ctx, collection, { perPage: 100, page, ...(other ? { locale: other } : {}) })
@@ -130,14 +130,14 @@ async function allItems(ctx: ServiceContext, collection: string, locale: string,
 }
 
 /** An item's page slug in a language: `nieuws/<slug>`; null without a slug. */
-export function itemSlug(template: ItemTemplate, entry: PublicEntry, locale: string): string | null {
+export function itemSlug(template: ItemTemplate, entry: PublishedEntry, locale: string): string | null {
   const slugField = getCollection(template.collection)?.slugField
   const own = slugField ? entry.data[slugField] : null
   if (typeof own !== 'string' || !own) return null
   return `${template.bases[locale]}/${own}`
 }
 
-export function itemTitle(entry: PublicEntry): string {
+export function itemTitle(entry: PublishedEntry): string {
   const titleField = getCollection(entry.collection)?.titleField
   return String((titleField ? entry.data[titleField] : null) ?? '')
 }
@@ -150,7 +150,7 @@ export const pageAddresses: AddressSource = {
   covers: collection => collection === PAGES,
   list: async (ctx, languages) => {
     const index = await pathIndex(ctx.db, languages)
-    const out: PublicAddress[] = []
+    const out: PublishedAddress[] = []
     for (const locale of [languages.default, ...languages.visible]) {
       for (const [id, page] of index.pages) {
         const path = pathIn(index, id, locale)
@@ -173,7 +173,7 @@ export const itemAddresses: AddressSource = {
   name: 'website.items',
   covers: collection => !!getCollection(collection)?.itemPages,
   list: async (ctx, languages) => {
-    const out: PublicAddress[] = []
+    const out: PublishedAddress[] = []
     for (const template of (await itemTemplates(ctx.db, languages)).values()) {
       for (const locale of [languages.default, ...languages.visible]) {
         for (const entry of await allItems(ctx, template.collection, locale, languages)) {

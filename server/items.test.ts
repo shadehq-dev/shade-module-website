@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createEntry, publishEntry, resolveDataSource, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
-import { getEntry, saveEntry, type BlockNode, type PublicPage, type PublicPageSummary } from '@shadestack/plugin-sdk/server'
+import { getEntry, saveEntry, type BlockNode, type PublishedPage, type PublishedPageSummary } from '@shadestack/plugin-sdk/server'
 import { PAGES, POSTS } from '../shared/collections'
 import { createPreviewLink } from './preview'
 import { websiteTest, type WebsiteTest } from './test-support'
@@ -49,7 +49,7 @@ describe.skipIf(!TEST_DATABASE_URL)('item templates', () => {
     await post('Open dag', 'open-dag')
     await createEntry(admin(), POSTS, { data: { title: 'Concept', slug: 'concept' } })
 
-    const paths = (await site.read<PublicPageSummary[]>('/pages')).map(page => `${page.locale} ${page.path} ${page.title}`)
+    const paths = (await site.read<PublishedPageSummary[]>('/pages')).map(page => `${page.locale} ${page.path} ${page.title}`)
     expect(paths).toEqual([
       'en /en/news/new-bike-rack New bike rack',
       'en /en/news/open-dag Open dag',
@@ -62,14 +62,14 @@ describe.skipIf(!TEST_DATABASE_URL)('item templates', () => {
     await template('nieuws', 'news')
     const rack = await post('Nieuw fietsenrek', 'nieuw-fietsenrek', { title: 'New bike rack', slug: 'new-bike-rack' })
 
-    const page = await site.read<PublicPage>('/pages/by-slug', { slug: 'nieuws/nieuw-fietsenrek' })
+    const page = await site.read<PublishedPage>('/pages/by-slug', { slug: 'nieuws/nieuw-fietsenrek' })
     expect(page).toMatchObject({ path: '/nieuws/nieuw-fietsenrek', title: 'Nieuw fietsenrek', alternates: { nl: '/nieuws/nieuw-fietsenrek', en: '/en/news/new-bike-rack' }, item: { id: rack.id, collection: POSTS } })
     expect(page.seo).toMatchObject({ title: 'Nieuw fietsenrek · Voorbeeld', description: 'Over Nieuw fietsenrek', canonical: 'https://example.org/nieuws/nieuw-fietsenrek', noindex: false })
     expect(page.content[0]!.props).toMatchObject({ headline: 'Nieuw fietsenrek', subheadline: 'Over Nieuw fietsenrek' })
     // The List inside keeps its own bindings.
     expect(page.content[1]!.children![0]!.props.headline).toEqual({ bind: 'title' })
 
-    expect((await site.read<PublicPage>('/pages/by-slug', { slug: 'news/new-bike-rack', locale: 'en' })).title).toBe('New bike rack')
+    expect((await site.read<PublishedPage>('/pages/by-slug', { slug: 'news/new-bike-rack', locale: 'en' })).title).toBe('New bike rack')
     await expect(site.read('/pages/by-slug', { slug: 'nieuws/bestaat-niet' })).rejects.toMatchObject({ code: 'NOT_FOUND' })
     // The template is not a page of its own.
     await expect(site.read('/pages/by-slug', { slug: 'sjabloon-bericht' })).rejects.toMatchObject({ code: 'NOT_FOUND' })
@@ -84,7 +84,7 @@ describe.skipIf(!TEST_DATABASE_URL)('item templates', () => {
     expect(await resolveDataSource(site.token(), `collection:${PAGES}`, {})).toEqual([])
 
     const link = await createPreviewLink(admin(), page.id, undefined)
-    const preview = await site.read<PublicPage>('/preview', { token: new URL(link.url).searchParams.get('token')! })
+    const preview = await site.read<PublishedPage>('/preview', { token: new URL(link.url).searchParams.get('token')! })
     expect(preview.content[0]!.props.headline).toBe('Open dag')
     expect(preview.item?.data.title).toBe('Open dag')
   })
