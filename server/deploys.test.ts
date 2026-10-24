@@ -126,8 +126,8 @@ describe.skipIf(!TEST_DATABASE_URL)('the site\'s deploys', () => {
 
   it('records the build report on the deploys sent before the build started', async () => {
     // The site runner's build token: reads, and reports builds.
-    const ctx = (role: 'admin' | 'editor' | 'ai' | null, scope: 'build' | 'read' | 'session' = 'build'): ServiceContext => site.ctx(role, {
-      actor: role ? { id: SYSTEM_ACTOR_ID, role, name: 'Site build', ...(scope !== 'session' ? { readOnly: true as const } : {}), ...(scope === 'build' ? { build: true as const } : {}) } : null,
+    const ctx = (role: 'admin' | 'editor' | 'ai' | null, credential: 'build' | 'read' | 'session' = 'build'): ServiceContext => site.ctx(role, {
+      actor: role ? { id: SYSTEM_ACTOR_ID, role, name: 'Site build', ...(credential !== 'session' ? { readOnly: true as const } : {}), ...(credential === 'build' ? { build: true as const } : {}) } : null,
       via: 'api'
     })
     const at = (minutes: number) => new Date(Date.UTC(2026, 9, 11, 10, minutes))

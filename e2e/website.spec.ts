@@ -215,10 +215,10 @@ test('previews a page only with a Preview address, and frames only that address 
 test('takes build reports from the site\'s build token only', async ({ page }) => {
   // A start long ago settles no deploys, so the other tests' deploy log is untouched.
   const report = { ok: true, startedAt: '2000-01-01T00:00:00.000Z' }
-  const build = await (await page.request.post('/api/tokens', { data: { name: `Site runner ${Date.now()}`, scope: 'build' } })).json() as { raw: string }
+  const build = await (await page.request.post('/api/tokens', { data: { name: `Site runner ${Date.now()}`, kind: 'build' } })).json() as { raw: string }
   const reported = await page.request.post(`${api}/deploys/report`, { headers: { authorization: `Bearer ${build.raw}` }, data: report })
   expect(reported.status()).toBe(200)
   expect(await reported.json()).toEqual({ deploys: 0 })
-  const read = await (await page.request.post('/api/tokens', { data: { name: `Reader ${Date.now()}`, scope: 'read' } })).json() as { raw: string }
+  const read = await (await page.request.post('/api/tokens', { data: { name: `Reader ${Date.now()}`, kind: 'read' } })).json() as { raw: string }
   expect((await page.request.post(`${api}/deploys/report`, { headers: { authorization: `Bearer ${read.raw}` }, data: report })).status()).toBe(403)
 })
