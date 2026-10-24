@@ -12,7 +12,7 @@
     "type": "git",
     "url": "git+https://github.com/shadehq-dev/shade-plugin-website.git"
   },
-  "description": "Website: a SHADE plugin (pages, navigation, footer, posts, theme, redirects, previews and the site's deploys).",
+  "description": "Website: a SHADE plugin (pages, navigation, footer, posts, theme, redirects, previews and the site's builds).",
   "exports": {
     ".": "./plugin.ts",
     "./collections": "./shared/collections.ts",

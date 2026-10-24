@@ -8,7 +8,7 @@ import { websitePages } from './collections.generated.sql'
 /*
  * The website plugin's own tables (decision 0013), beside its collections' generated ones: the theme, the site's
  * styles (decision 0015) and the local styles of its trees, the component library (editor plan C5 fills it), redirects
- * (decision 0013), the site's deploy log, and the accessibility report of each published page (decision 0016).
+ * (decision 0013), the site's builds, and the accessibility report of each published page (decision 0016).
  */
 
 /** Single row (id = 1). Missing row means `DEFAULT_THEME` and no custom CSS. */
@@ -86,8 +86,8 @@ export const websiteRedirects = pgTable('website_redirects', {
   index('website_redirects_to_path_idx').on(t.toPath)
 ])
 
-/** The site's deploy log: one row per call of its deploy webhook (a gathered burst of rebuild requests). */
-export const websiteDeploys = pgTable('website_deploys', {
+/** The site's builds: one row per call of its build hook (a gathered burst of rebuild requests). */
+export const websiteBuilds = pgTable('website_builds', {
   id: id(),
   /** `pending`, `sent` or `failed`. */
   status: text('status', { enum: ['pending', 'sent', 'failed'] }).notNull().default('pending'),
@@ -97,12 +97,12 @@ export const websiteDeploys = pgTable('website_deploys', {
   requestedById: teamMemberReference('requested_by_id'),
   createdAt: createdAt(),
   finishedAt: timestamp('finished_at', { withTimezone: true }),
-  /** The builder's report of the build that took this deploy (null: not reported, or a builder that never does). */
+  /** The builder's report of this build (null: not reported, or a builder that never does). */
   buildStatus: text('build_status', { enum: ['succeeded', 'failed'] }),
   buildError: text('build_error'),
   builtAt: timestamp('built_at', { withTimezone: true })
 }, t => [
-  index('website_deploys_created_at_idx').on(t.createdAt)
+  index('website_builds_created_at_idx').on(t.createdAt)
 ])
 
 /** The accessibility check's last report of each page, from its last publish (decision 0016): its warnings. */
@@ -112,4 +112,4 @@ export const websiteAccessibility = pgTable('website_accessibility', {
   checkedAt: timestamp('checked_at', { withTimezone: true }).notNull().defaultNow()
 })
 
-export const websiteTables = { websiteTheme, websiteStyles, websiteLocalStyles, websiteComponents, websiteRedirects, websiteDeploys, websiteAccessibility }
+export const websiteTables = { websiteTheme, websiteStyles, websiteLocalStyles, websiteComponents, websiteRedirects, websiteBuilds, websiteAccessibility }

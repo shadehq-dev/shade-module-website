@@ -2,7 +2,7 @@ import { desc, eq } from 'drizzle-orm'
 import { assertCan, conflict, createPreviewToken, getEntry, getEntryVersion, notFound, readSiteSettings, validation, type PreviewLink, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import { PAGES } from '../shared/collections'
 import { websitePages } from './collections.generated.sql'
-import { siteAddresses } from './deploys'
+import { siteAddresses } from './builds'
 
 /*
  * Preview links (decision 0013): a page version on the site's preview server, `<Preview address>/preview?token=…`,

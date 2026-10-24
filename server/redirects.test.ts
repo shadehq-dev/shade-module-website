@@ -41,7 +41,7 @@ describe.skipIf(!TEST_DATABASE_URL)('redirects', () => {
     expect(created).toMatchObject({ from: '/oud', to: '/nieuw', status: 301, source: 'manual' })
     await createRedirect(context(), { from: '/actie', to: 'https://example.org/actie', status: 302 })
     expect((await listRedirects(context(), { search: 'actie' })).items).toMatchObject([{ from: '/actie', status: 302 }])
-    expect(site.deploys).toEqual(['website: Redirect /oud', 'website: Redirect /actie'])
+    expect(site.rebuilds).toEqual(['website: Redirect /oud', 'website: Redirect /actie'])
 
     await expect(createRedirect(context(), { from: 'zonder-slash', to: '/x' })).rejects.toMatchObject({ code: 'VALIDATION' })
     await expect(createRedirect(context(), { from: '/a?b=1', to: '/x' })).rejects.toMatchObject({ code: 'VALIDATION' })

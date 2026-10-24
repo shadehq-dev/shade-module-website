@@ -14,10 +14,10 @@ export const WEBSITE_ACTIONS = [
   'website.redirects.read',
   /** Add and remove redirects (decision 0013); moved pages add theirs automatically. */
   'website.redirects.manage',
-  /** See the site's deploys and whether it is up to date. */
-  'website.deploys.read',
-  /** Rebuild the site now ("Deploy now"). */
-  'website.deploys.trigger'
+  /** See the site's builds and whether it is up to date. */
+  'website.builds.read',
+  /** Rebuild the site now ("Rebuild now"). */
+  'website.builds.trigger'
 ] as const
 
 export type WebsiteAction = (typeof WEBSITE_ACTIONS)[number]
@@ -30,7 +30,7 @@ declare module '@shadestack/plugin-sdk/shared' {
     'website.styles.update': true
     'website.redirects.read': true
     'website.redirects.manage': true
-    'website.deploys.read': true
-    'website.deploys.trigger': true
+    'website.builds.read': true
+    'website.builds.trigger': true
   }
 }

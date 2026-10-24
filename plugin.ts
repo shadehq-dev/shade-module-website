@@ -4,7 +4,7 @@ import { WEBSITE_ACTIONS } from './shared/actions'
 import { FOOTER, NAVIGATION, PAGES, POSTS, websiteCollections } from './shared/collections'
 import { accessibilityPrecheck, accessibilityPublishCheck } from './server/accessibility'
 import { collectionTables } from './server/collections.generated.sql'
-import { siteRebuild } from './server/deploys'
+import { siteRebuild } from './server/builds'
 import { websiteTools } from './server/mcp'
 import { pageSaveCheck, templatePublishCheck } from './server/pages'
 import { itemAddresses, itemPaths, pageAddresses } from './server/paths'
@@ -36,7 +36,7 @@ const PreviewQuery = z.object({ token: z.string().min(1).max(2000) })
 
 /**
  * Website editing as an official plugin (decision 0013): pages, navigation, footer and posts as its collections, the
- * theme, the site's styles, redirects, item templates and item pages (decision 0013), previews and the site's deploys.
+ * theme, the site's styles, redirects, item templates and item pages (decision 0013), previews and the site's builds.
  * Its part of the read API serves the site under the plugin's prefix, where SHADE's site and the framework packages
  * read it (`/api/v1/content/website/pages` …). Install it for clients with a site; an instance without one has none of it.
  */
@@ -44,15 +44,15 @@ export default definePlugin({
   name: 'website',
   version: '0.1.0',
   shade: '^0.1.0',
-  description: 'Pages, navigation, footer, posts, the theme, redirects, previews and the site\'s deploys.',
+  description: 'Pages, navigation, footer, posts, the theme, redirects, previews and the site\'s builds.',
   // What it may do (SHADE decision 0008): its admin and token routes, serving its read models and the site data
-  // (content), taking part in every rebuild, calling the build hook its admin sets (network, from the deployWebhookUrl
+  // (content), taking part in every rebuild, calling the build hook its admin sets (network, from the buildHookUrl
   // setting), framing the Preview address in the admin (allowedSources), and its places in the admin.
   capabilities: {
     http: {},
     content: {},
     rebuild: {},
-    network: { hosts: [], fromSettings: ['deployWebhookUrl'] },
+    network: { hosts: [], fromSettings: ['buildHookUrl'] },
     allowedSources: {},
     adminPlaces: {}
   },
@@ -72,10 +72,10 @@ export default definePlugin({
   settings: {
     fields: [
       { kind: 'url', name: 'previewUrl', label: 'website.settings.previewUrl', help: 'website.settings.previewUrlHelp' },
-      { kind: 'text', name: 'deployWebhookUrl', label: 'website.settings.deployWebhookUrl', help: 'website.settings.deployWebhookUrlHelp', maxLength: 2000 }
+      { kind: 'text', name: 'buildHookUrl', label: 'website.settings.buildHookUrl', help: 'website.settings.buildHookUrlHelp', maxLength: 2000 }
     ],
     // Its path usually holds a token: stored encrypted, never sent back to the browser.
-    secrets: ['deployWebhookUrl']
+    secrets: ['buildHookUrl']
   },
 
   collections: websiteCollections,
@@ -114,7 +114,7 @@ export default definePlugin({
     site: { keys: ['theme', 'fontFaces', 'navigation', 'footer', 'links', 'clientCss'], read: siteParts }
   },
 
-  // The site's own deploy webhook, with each rebuild (the deploy log).
+  // The site's own build hook, with each rebuild, each call kept as one of its builds.
   rebuild: siteRebuild(),
   mediaUsers: themeMediaUses,
   adminFrames: previewOrigins,
@@ -133,7 +133,7 @@ export default definePlugin({
     pages: [
       { path: '/plugins/website/theme', name: 'website-theme', file: 'admin/ThemePage.vue' },
       { path: '/plugins/website/redirects', name: 'website-redirects', file: 'admin/RedirectsPage.vue' },
-      { path: '/plugins/website/deploys', name: 'website-deploys', file: 'admin/DeploysPage.vue' }
+      { path: '/plugins/website/builds', name: 'website-builds', file: 'admin/BuildsPage.vue' }
     ],
     // Its collections (pages, navigation, footer, posts) are in the content navigation, in their group "Site".
     sidebar: {
@@ -141,12 +141,12 @@ export default definePlugin({
       entries: [
         { label: 'website.sidebar.redirects', icon: 'i-lucide-signpost', to: '/plugins/website/redirects', requires: 'website.redirects.read' },
         { label: 'website.sidebar.theme', icon: 'i-lucide-palette', to: '/plugins/website/theme', requires: 'website.theme.update' },
-        { label: 'website.sidebar.deploys', icon: 'i-lucide-rocket', to: '/plugins/website/deploys', requires: 'website.deploys.read' }
+        { label: 'website.sidebar.builds', icon: 'i-lucide-rocket', to: '/plugins/website/builds', requires: 'website.builds.read' }
       ]
     },
     widgets: [
       { id: 'pages', label: 'website.widgets.pages', file: 'admin/PagesWidget.vue', requires: `collections.${PAGES}.read`, size: 'large' },
-      { id: 'deploys', label: 'website.widgets.deploys', file: 'admin/DeploysWidget.vue', requires: 'website.deploys.read' }
+      { id: 'builds', label: 'website.widgets.builds', file: 'admin/BuildsWidget.vue', requires: 'website.builds.read' }
     ],
     panels: [
       { id: 'accessibility', label: 'website.panels.accessibility', file: 'admin/AccessibilityPanel.vue', requires: `collections.${PAGES}.read`, collections: [PAGES] }
@@ -156,9 +156,9 @@ export default definePlugin({
   permissions: {
     actions: WEBSITE_ACTIONS,
     grants: {
-      // As before the move: editors read the theme and styles, keep redirects and deploy the site; the theme's and the
+      // As before the move: editors read the theme and styles, keep redirects and rebuild the site; the theme's and the
       // styles' changes are the admins'.
-      editor: ['website.theme.read', 'website.styles.read', 'website.redirects.read', 'website.redirects.manage', 'website.deploys.read', 'website.deploys.trigger']
+      editor: ['website.theme.read', 'website.styles.read', 'website.redirects.read', 'website.redirects.manage', 'website.builds.read', 'website.builds.trigger']
     }
   }
 })

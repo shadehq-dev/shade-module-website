@@ -3,18 +3,18 @@
     "settings": {
       "previewUrl": "Voorbeeldadres",
       "previewUrlHelp": "Waar de voorbeeldserver van de site antwoordt, zonder slash aan het eind: voorbeelden van pagina's, het thema en de layout komen daarvandaan. Vaak hetzelfde als de site-URL. Leeg: geen live voorbeeld.",
-      "deployWebhookUrl": "Deploy-webhook-URL",
-      "deployWebhookUrlHelp": "Wordt bij elke nieuwe build van de site aangeroepen, na het publiceren (de webhook van Coolify, of /rebuild van de site-runner). Leeg: de site wordt niet vanzelf bijgewerkt."
+      "buildHookUrl": "Build-hook-URL",
+      "buildHookUrlHelp": "Wordt bij elke nieuwe build van de site aangeroepen, na het publiceren (de webhook van Coolify, of /rebuild van de site-runner). Leeg: de site wordt niet vanzelf bijgewerkt."
     },
     "sidebar": {
       "group": "Site",
       "redirects": "Doorverwijzingen",
       "theme": "Thema",
-      "deploys": "Updates van de site"
+      "builds": "Builds"
     },
     "widgets": {
       "pages": "Pagina's",
-      "deploys": "De site",
+      "builds": "De site",
       "pending": "Wacht op publicatie",
       "pendingDescription": "{count} pagina met wijzigingen die nog niet live zijn. | {count} pagina's met wijzigingen die nog niet live zijn.",
       "pendingEmpty": "Alles wat is bewerkt, staat live.",
@@ -32,8 +32,8 @@
       "none": "Geen waarschuwingen.",
       "warnings": "{count} waarschuwing | {count} waarschuwingen"
     },
-    "deploys": {
-      "title": "Updates van de site",
+    "builds": {
+      "title": "Builds",
       "intro": "Elke nieuwe build van de site, nieuwste eerst: waarom erom gevraagd is, en wat de bouwer terugmeldde.",
       "reasons": "Waarom"
     },
@@ -148,12 +148,12 @@
       "removed": "Doorverwijzing van {from} verwijderd",
       "removeDescription": "Bezoekers van dit adres krijgen de niet-gevonden-pagina zodra de site is bijgewerkt, tenzij er een pagina staat."
     },
-    "deployStatus": {
+    "buildState": {
       "pending": "Site wordt bijgewerkt…",
       "sent": "Naar de bouwer gestuurd",
       "failed": "Site bijwerken mislukt",
       "none": "Site nog niet bijgewerkt",
-      "deployNow": "Site nu bijwerken",
+      "rebuildNow": "Site nu bijwerken",
       "requested": "De site wordt bijgewerkt",
       "requestFailed": "De site kon niet worden bijgewerkt",
       "log": "Recente updates van de site",

@@ -5,7 +5,7 @@ import { expect, test, type APIRequestContext } from '@playwright/test'
 
 /*
  * The website plugin in the admin (decision 0013), against SHADE's test instance with the plugin installed as a
- * package: switched on, its pages edited as entries, its theme, custom CSS and web fonts, redirects, deploys and the
+ * package: switched on, its pages edited as entries, its theme, custom CSS and web fonts, redirects, builds and the
  * Preview address, each on its own screen under /plugins/website.
  */
 
@@ -157,7 +157,7 @@ test('adds and removes a redirect', async ({ page }) => {
   await expect(row).toHaveCount(0)
 })
 
-/** A stand-in deploy webhook that answers with `status` and counts its calls. */
+/** A stand-in build hook that answers with `status` and counts its calls. */
 async function startWebhook(): Promise<{ server: Server, url: string, calls: () => number, answer: (status: number) => void }> {
   let calls = 0
   let status = 200
@@ -171,28 +171,28 @@ async function startWebhook(): Promise<{ server: Server, url: string, calls: () 
   } }
 }
 
-test('deploys the site on request through its webhook, a secret setting, and keeps the log', async ({ page }) => {
+test('rebuilds the site on request through its build hook, a secret setting, and keeps the log', async ({ page }) => {
   const webhook = await startWebhook()
   try {
-    await page.goto('/plugins/website/deploys')
-    // Without a webhook, Deploy now is refused.
-    await page.getByRole('button', { name: 'Deploy now' }).click()
-    await expect(page.getByText('Could not start a deploy').first()).toBeVisible()
+    await page.goto('/plugins/website/builds')
+    // Without a build hook, Rebuild now is refused.
+    await page.getByRole('button', { name: 'Rebuild now' }).click()
+    await expect(page.getByText('Could not start a rebuild').first()).toBeVisible()
 
-    expect((await settings(page.request, { previewUrl: 'http://localhost:4321', deployWebhookUrl: webhook.url })).ok()).toBe(true)
+    expect((await settings(page.request, { previewUrl: 'http://localhost:4321', buildHookUrl: webhook.url })).ok()).toBe(true)
     // The webhook is a secret: shown masked, never sent back.
     expect(JSON.stringify(await (await page.request.get('/api/plugins/catalog')).json())).not.toContain(webhook.url)
-    await page.getByRole('button', { name: 'Deploy now' }).click()
-    await expect(page.getByText('Deploy requested').first()).toBeVisible()
-    const log = page.getByTestId('deploy-log')
-    await expect(log).toContainText('manual deploy')
+    await page.getByRole('button', { name: 'Rebuild now' }).click()
+    await expect(page.getByText('Rebuild requested').first()).toBeVisible()
+    const log = page.getByTestId('build-log')
+    await expect(log).toContainText('manual rebuild')
     expect(webhook.calls()).toBe(1)
 
     webhook.answer(500)
-    await page.getByRole('button', { name: 'Deploy now' }).click()
+    await page.getByRole('button', { name: 'Rebuild now' }).click()
     await expect(log).toContainText('The webhook answered 500')
   } finally {
-    await settings(page.request, { previewUrl: 'http://localhost:4321', deployWebhookUrl: null })
+    await settings(page.request, { previewUrl: 'http://localhost:4321', buildHookUrl: null })
     webhook.server.close()
   }
 })
@@ -213,12 +213,12 @@ test('previews a page only with a Preview address, and frames only that address 
 })
 
 test('takes build reports from the site\'s build token only', async ({ page }) => {
-  // A start long ago settles no deploys, so the other tests' deploy log is untouched.
+  // A start long ago settles no builds, so the other tests' builds are untouched.
   const report = { ok: true, startedAt: '2000-01-01T00:00:00.000Z' }
   const build = await (await page.request.post('/api/tokens', { data: { name: `Site runner ${Date.now()}`, kind: 'build' } })).json() as { raw: string }
-  const reported = await page.request.post(`${api}/deploys/report`, { headers: { authorization: `Bearer ${build.raw}` }, data: report })
+  const reported = await page.request.post(`${api}/builds/report`, { headers: { authorization: `Bearer ${build.raw}` }, data: report })
   expect(reported.status()).toBe(200)
-  expect(await reported.json()).toEqual({ deploys: 0 })
+  expect(await reported.json()).toEqual({ builds: 0 })
   const read = await (await page.request.post('/api/tokens', { data: { name: `Reader ${Date.now()}`, kind: 'read' } })).json() as { raw: string }
-  expect((await page.request.post(`${api}/deploys/report`, { headers: { authorization: `Bearer ${read.raw}` }, data: report })).status()).toBe(403)
+  expect((await page.request.post(`${api}/builds/report`, { headers: { authorization: `Bearer ${read.raw}` }, data: report })).status()).toBe(403)
 })

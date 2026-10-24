@@ -29,7 +29,7 @@ const pluginsDir = fileURLToPath(new URL('../..', import.meta.url))
 export interface WebsiteTest {
   test: TestDatabase
   /** Rebuild requests made so far (reasons). */
-  deploys: string[]
+  rebuilds: string[]
   /** The plugins' hook runner, as the API has it: redirects follow moves only with it. */
   hooks: { run: (ctx: ServiceContext, name: HookName, payload: never) => Promise<void> }
   /** An editor's (or admin's, ai's) context as core gives it to the plugin's routes and hooks. */
@@ -75,14 +75,14 @@ export async function websiteTest(options: { settings?: Record<string, unknown>,
   setPluginSwitch(loaded.plugins.map(plugin => plugin.name), loaded.plugins.map(plugin => plugin.name))
   await test.db.insert(tables.settings).values({ id: 1, values: { ...SETTINGS, ...options.settings } as never })
   await test.db.insert(tables.plugins).values({ name: 'website', enabled: true, settings: { previewUrl: 'https://preview.example.org' } })
-  const deploys: string[] = []
+  const rebuilds: string[] = []
   const vault = createVault('a-test-secret-that-is-long-enough-to-use')
   const base = (actor: ServiceContext['actor'], extra: Partial<ServiceContext> = {}): ServiceContext => ({
     db: test.db,
     actor,
     via: 'admin',
     storage,
-    deploy: { request: reason => void deploys.push(reason), flush: async () => {} },
+    rebuild: { request: reason => void rebuilds.push(reason), flush: async () => {} },
     hooks: loaded.hooks,
     vault,
     previews: createPreviewTokens(PREVIEW_SECRET),
@@ -93,7 +93,7 @@ export async function websiteTest(options: { settings?: Record<string, unknown>,
   const token: WebsiteTest['token'] = (extra = {}) => base({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Site build', readOnly: true }, { via: 'api', ...extra })
   return {
     test,
-    deploys,
+    rebuilds,
     hooks: loaded.hooks as WebsiteTest['hooks'],
     ctx,
     core,

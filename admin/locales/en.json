@@ -3,18 +3,18 @@
     "settings": {
       "previewUrl": "Preview address",
       "previewUrlHelp": "Where the site's preview server answers, without trailing slash: previews of pages, the theme and the layout come from there. Often the same as the Site URL. Empty: no live preview.",
-      "deployWebhookUrl": "Deploy webhook URL",
-      "deployWebhookUrlHelp": "Called with every rebuild of the site, after publishing (Coolify's webhook, or the site runner's /rebuild). Empty: the site is not rebuilt automatically."
+      "buildHookUrl": "Build hook URL",
+      "buildHookUrlHelp": "Called with every rebuild of the site, after publishing (Coolify's webhook, or the site runner's /rebuild). Empty: the site is not rebuilt automatically."
     },
     "sidebar": {
       "group": "Site",
       "redirects": "Redirects",
       "theme": "Theme",
-      "deploys": "Deploys"
+      "builds": "Builds"
     },
     "widgets": {
       "pages": "Pages",
-      "deploys": "The site",
+      "builds": "The site",
       "pending": "Waiting to be published",
       "pendingDescription": "{count} page with changes that are not live yet. | {count} pages with changes that are not live yet.",
       "pendingEmpty": "Everything that was edited is live.",
@@ -32,8 +32,8 @@
       "none": "No warnings.",
       "warnings": "{count} warning | {count} warnings"
     },
-    "deploys": {
-      "title": "Deploys",
+    "builds": {
+      "title": "Builds",
       "intro": "Every rebuild of the site, newest first: why it was asked for, and what the builder reported back.",
       "reasons": "Why"
     },
@@ -148,16 +148,16 @@
       "removed": "Redirect of {from} removed",
       "removeDescription": "Visitors of this address get the not-found page once the site has rebuilt, unless a page lives there."
     },
-    "deployStatus": {
-      "pending": "Deploying…",
+    "buildState": {
+      "pending": "Building…",
       "sent": "Sent to the builder",
-      "failed": "Deploy failed",
-      "none": "Not deployed yet",
-      "deployNow": "Deploy now",
-      "requested": "Deploy requested",
-      "requestFailed": "Could not start a deploy",
-      "log": "Recent deploys",
-      "empty": "No deploys yet.",
+      "failed": "Build hook failed",
+      "none": "Not built yet",
+      "rebuildNow": "Rebuild now",
+      "requested": "Rebuild requested",
+      "requestFailed": "Could not start a rebuild",
+      "log": "Recent builds",
+      "empty": "No builds yet.",
       "built": "Site up to date",
       "buildFailed": "Build failed"
     },

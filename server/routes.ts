@@ -1,10 +1,10 @@
 import { assertCan, ClientCss, getEntry, Id, ListQuery, parseInput, ThemeTokens, type PluginRoute } from '@shadestack/plugin-sdk/server'
 import * as z from 'zod'
 import { PAGES } from '../shared/collections'
-import { ReportBuildInput } from '../shared/deploys'
+import { ReportBuildInput } from '../shared/builds'
 import { CreateRedirectInput, RedirectListQuery } from '../shared/redirects'
 import { accessibilityWarnings } from './accessibility'
-import { listDeploys, reportBuild, requestDeploy } from './deploys'
+import { listBuilds, reportBuild, rebuildNow } from './builds'
 import { listPages } from './pages'
 import { createLayoutPreviewLink, createPreviewLink, createThemePreviewLink } from './preview'
 import { createRedirect, deleteRedirect, listRedirects } from './redirects'
@@ -66,13 +66,13 @@ export const routes: PluginRoute[] = [
   { method: 'POST', path: '/redirects', handler: (ctx, request) => createRedirect(ctx, parseInput(CreateRedirectInput, request.body)) },
   { method: 'DELETE', path: '/redirects/:id', handler: async (ctx, request) => (await deleteRedirect(ctx, request.params.id ?? ''), null) },
 
-  // ─── the site's deploys ───
-  { method: 'GET', path: '/deploys', handler: (ctx, request) => listDeploys(ctx, parseInput(ListQuery, request.query)) },
-  { method: 'POST', path: '/deploys', handler: async ctx => (await requestDeploy(ctx), null) },
+  // ─── the site's builds ───
+  { method: 'GET', path: '/builds', handler: (ctx, request) => listBuilds(ctx, parseInput(ListQuery, request.query)) },
+  { method: 'POST', path: '/builds', handler: async ctx => (await rebuildNow(ctx), null) },
   {
     // The site builder reports how a build went, with the site's build token (decision 0013).
     method: 'POST',
-    path: '/deploys/report',
+    path: '/builds/report',
     auth: 'token',
     rateLimit: { limit: 30, windowMs: 60_000, key: 'token' },
     handler: (ctx, request) => reportBuild(ctx, parseInput(ReportBuildInput, request.body))

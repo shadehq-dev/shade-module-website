@@ -24,7 +24,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the theme', () => {
     expect(await getClientCss(admin)).toEqual({ css: '' })
     const css = '.site-header { border-bottom: 2px solid var(--color-primary); }'
     expect(await updateClientCss(admin, { css })).toEqual({ css })
-    expect(site.deploys).toEqual(['website: update custom CSS'])
+    expect(site.rebuilds).toEqual(['website: update custom CSS'])
     expect((await getPublicSite(site.token())).clientCss).toBe(css)
     // The theme itself is untouched, and saving the theme keeps the CSS.
     expect(await getTheme(admin)).toEqual(DEFAULT_THEME)
@@ -34,7 +34,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the theme', () => {
 
     // The same CSS again: no write, no rebuild.
     await updateClientCss(admin, { css })
-    expect(site.deploys).toEqual(['website: update custom CSS', 'website: update theme'])
+    expect(site.rebuilds).toEqual(['website: update custom CSS', 'website: update theme'])
     expect((await listAudit(admin, { search: 'custom CSS' })).items).toHaveLength(1)
   })
 

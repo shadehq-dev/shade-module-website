@@ -4,7 +4,7 @@
 
 A SHADE plugin (`website`): a client's website, edited in SHADE's admin and read by the site over the read API.
 Pages, the navigation and footer around them, posts with pages of their own, the theme and the site's styles,
-redirects, the site's deploys and its Preview address (decision 0013). It uses SHADE only through
+redirects, the site's builds and its Preview address (decision 0013). It uses SHADE only through
 `@shadestack/plugin-sdk`, and works with SHADE `^0.1.0`. A new instance has none; install it for clients with a site.
 
 Until October 2026 this was part of SHADE's core (`shade/features/pages`, `layout`, `redirects`, the theme in
@@ -23,15 +23,15 @@ lands, pages are edited as entries, with the blocks field's editor.
   CSS, with a live preview from the Preview address. Its tokens are the default variables of the site's styles.
 - **Redirects** (`/plugins/website/redirects`): kept by hand, and made when a published page or item moves (SHADE's
   `onAddressesMoved`) or a plugin with item pages is switched off (`onPluginSwitch`); never chains or loops.
-- **Deploys** (`/plugins/website/deploys`): every rebuild calls the site's deploy webhook (a secret setting) and is
-  logged; the site's builder reports back with its build token (`POST /api/plugins/website/deploys/report`).
+- **Builds** (`/plugins/website/builds`): every rebuild calls the site's build hook (a secret setting) and is
+  logged; the site's builder reports back with its build token (`POST /api/plugins/website/builds/report`).
 - **The read API**, under the plugin's prefix `/api/v1/content/website`: `/pages`, `/pages/by-slug`, `/preview`,
   `/redirects`, `/theme.css`, `/styles.css` (`/api/v1/content/website/pages` …; no aliases at the old unprefixed
   addresses, as nothing was released), and the site data's `theme`, `fontFaces`, `navigation`, `footer`, `links` and `clientCss`, as SHADE's site and the
   framework packages read them.
 - **MCP tools** for AI clients: list and read pages and the layout, draft pages and change their blocks one at a time,
   translate a block. Never publishing.
-- **Settings** on the Plugins screen: the Preview address and the deploy webhook.
+- **Settings** on the Plugins screen: the Preview address and the build hook.
 
 ## Working on it
 In the SHADE workspace (`shade-workspace`, with this repository at `plugins/website`), SHADE's `.env` lists it:
