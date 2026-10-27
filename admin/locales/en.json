@@ -32,7 +32,7 @@
       "none": "No warnings.",
       "warnings": "{count} warning | {count} warnings",
       "editor": "Visual editor",
-      "editorHelp": "See the page as the site shows it, at each screen width, and select its parts.",
+      "editorHelp": "See the page as the site shows it, at each screen width, and arrange its blocks: add, move, copy and remove them.",
       "openEditor": "Open in the visual editor"
     },
     "builds": {
@@ -198,7 +198,32 @@
       },
       "unavailable": "The page can't be shown here",
       "expired": "The link to the page expired. Reload this screen to show it again.",
-      "failed": "The site could not show the latest version of the page. Check that the site's preview server is running, then reload this screen."
+      "failed": "The site could not show the latest version of the page. Check that the site's preview server is running, then reload this screen.",
+      "add": "Add block",
+      "undo": "Undo (Ctrl+Z)",
+      "redo": "Redo (Ctrl+Shift+Z)",
+      "cannotDoThat": "That can't be done here",
+      "copied": "{count} block copied | {count} blocks copied",
+      "nothingToPaste": "Copy one or more blocks first, then paste them here.",
+      "saved": "Page saved as a new draft. Publish it from its form when it is ready.",
+      "saveFailed": "The page could not be saved",
+      "conflict": {
+        "title": "Someone else saved this page meanwhile",
+        "description": "Your changes are not saved, so theirs are not lost. Reload to see the page as it is now; your unsaved changes here go.",
+        "reload": "Reload the page"
+      },
+      "reload": {
+        "title": "Reload the page?",
+        "description": "Your changes here are not saved and will be lost.",
+        "confirm": "Reload and lose my changes"
+      },
+      "structure": {
+        "title": "Blocks on this page",
+        "empty": "This page has no blocks yet. Add one to start.",
+        "fold": "Hide the blocks inside",
+        "unfold": "Show the blocks inside",
+        "keys": "Drag a block to move it, or use Alt with the arrow keys. Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste; Ctrl+D duplicates; Delete removes; Ctrl+Z undoes; Ctrl+S saves."
+      }
     }
   }
 }

@@ -32,7 +32,7 @@
       "none": "Geen waarschuwingen.",
       "warnings": "{count} waarschuwing | {count} waarschuwingen",
       "editor": "Visuele editor",
-      "editorHelp": "Bekijk de pagina zoals de site hem toont, op elke schermbreedte, en selecteer de onderdelen.",
+      "editorHelp": "Bekijk de pagina zoals de site hem toont, op elke schermbreedte, en orden de blokken: toevoegen, verplaatsen, kopiëren en verwijderen.",
       "openEditor": "Openen in de visuele editor"
     },
     "builds": {
@@ -198,7 +198,32 @@
       },
       "unavailable": "De pagina kan hier niet getoond worden",
       "expired": "De link naar de pagina is verlopen. Laad dit scherm opnieuw om hem weer te tonen.",
-      "failed": "De site kon de nieuwste versie van de pagina niet tonen. Controleer of de previewserver van de site draait en laad dit scherm daarna opnieuw."
+      "failed": "De site kon de nieuwste versie van de pagina niet tonen. Controleer of de previewserver van de site draait en laad dit scherm daarna opnieuw.",
+      "add": "Blok toevoegen",
+      "undo": "Ongedaan maken (Ctrl+Z)",
+      "redo": "Opnieuw doen (Ctrl+Shift+Z)",
+      "cannotDoThat": "Dat kan hier niet",
+      "copied": "{count} blok gekopieerd | {count} blokken gekopieerd",
+      "nothingToPaste": "Kopieer eerst een of meer blokken en plak ze dan hier.",
+      "saved": "Pagina opgeslagen als nieuw concept. Publiceer hem vanuit het formulier als hij klaar is.",
+      "saveFailed": "De pagina kon niet worden opgeslagen",
+      "conflict": {
+        "title": "Iemand anders heeft deze pagina intussen opgeslagen",
+        "description": "Je wijzigingen zijn niet opgeslagen, zodat die van de ander niet verloren gaan. Laad opnieuw om de pagina te zien zoals hij nu is; je niet-opgeslagen wijzigingen hier gaan dan verloren.",
+        "reload": "Pagina opnieuw laden"
+      },
+      "reload": {
+        "title": "Pagina opnieuw laden?",
+        "description": "Je wijzigingen hier zijn niet opgeslagen en gaan verloren.",
+        "confirm": "Opnieuw laden en mijn wijzigingen weggooien"
+      },
+      "structure": {
+        "title": "Blokken op deze pagina",
+        "empty": "Deze pagina heeft nog geen blokken. Voeg er een toe om te beginnen.",
+        "fold": "Blokken erin verbergen",
+        "unfold": "Blokken erin tonen",
+        "keys": "Sleep een blok om het te verplaatsen, of gebruik Alt met de pijltjestoetsen. Ctrl+C, Ctrl+X en Ctrl+V kopiëren, knippen en plakken; Ctrl+D dupliceert; Delete verwijdert; Ctrl+Z maakt ongedaan; Ctrl+S slaat op."
+      }
     }
   }
 }

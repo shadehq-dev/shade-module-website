@@ -1,29 +1,45 @@
 <script setup lang="ts">
 import { findNode, type NodeTree, type TreeNode } from '@shadestack/tree'
-import { CANVAS_PROTOCOL_VERSION, CanvasToEditorMessage, type BridgePayload, type EditorToCanvasMessage, type PreviewLink } from '@shadestack/plugin-sdk/shared'
+import { CANVAS_PROTOCOL_VERSION, CanvasToEditorMessage, type BridgePayload, type CanvasOperation, type EditorToCanvasMessage, type PreviewLink } from '@shadestack/plugin-sdk/shared'
 import { PAGES } from '../shared/collections'
+import { blocksFromClipboard, childrenOf, clipboardText, History, insertOperation, moveOperation, moveTarget, outline, rangeOf, topSelected, type BlockPosition, type MoveDirection } from './editor'
+import StructurePanel, { type DropZone } from './StructurePanel.vue'
 
 /**
- * The website editor's canvas (editor plan C1, decision 0021): a page's draft on the site's own edit route, in an
- * iframe, at the width of each of the site's breakpoints and in each colour mode. A click on the page selects its node;
- * the bar above shows where it stands in the page. The editor owns the tree and sends it to the canvas (and, from C2
- * on, each change as a patch); nothing here saves yet: pages are still changed in their form. For those who may read
- * pages; the canvas link needs the Preview address.
+ * The website editor (editor plan C1 and C2, decision 0021): a page's draft on the site's own edit route, in an iframe,
+ * at the width of each of the site's breakpoints and in each colour mode, beside the structure panel of its blocks.
+ * Blocks are added (the block picker, with their defaults), moved (dragged in the panel, or with Alt and the arrow
+ * keys), copied, cut, pasted (as JSON on the clipboard, so between pages too), duplicated and removed, one or several at
+ * a time, with undo and redo; each change goes to the canvas as a patch, and Save makes a new draft version (refused,
+ * and said so, when someone saved the page meanwhile). A block's settings are still changed in the page's form; pages
+ * hold blocks only until C4 and C5. For those who may change pages; others see the page and its structure. The canvas
+ * link needs the Preview address.
  */
 const { t } = useI18n()
 const route = useRoute()
+const toast = useToast()
+const confirm = useConfirm()
+const can = useCan()
 const id = computed(() => String(route.params.id ?? ''))
+const editable = computed(() => can(`collections.${PAGES}.update`))
+const blocks = useBlockOperations()
+await blocks.load().catch(() => null)
 
-interface PageEntry { id: string, data: { title?: string, content?: NodeTree } }
+interface PageEntry { id: string, data: Record<string, unknown> & { title?: string, content?: NodeTree }, meta: { latestVersionId: string | null } }
 interface Breakpoint { id: string, label: string, width: number }
 interface Styles { base: 'desktop-first' | 'mobile-first', breakpoints: Breakpoint[], variables: { modes: string[] }[] }
 
-const { data: entry, error: entryError } = await useFetch<PageEntry>(() => `/api/collections/${PAGES}/${id.value}`)
+const { data: entry, error: entryError, refresh: refreshEntry } = await useFetch<PageEntry>(() => `/api/collections/${PAGES}/${id.value}`)
 const { data: styles } = await useFetch<Styles>('/api/plugins/website/styles', { default: () => ({ base: 'desktop-first' as const, breakpoints: [], variables: [] }) })
 
 useSeoMeta({ title: () => t('website.editor.title', { page: entry.value?.data.title || t('website.editor.untitled') }) })
 
-const tree = computed<NodeTree | null>(() => entry.value?.data.content ?? null)
+const EMPTY: NodeTree = { version: 2, nodes: [] }
+/** The tree as last saved (or read), and the editor's draft of it. */
+const saved = shallowRef<NodeTree>(entry.value?.data.content ?? EMPTY)
+const draft = shallowRef<NodeTree>(saved.value)
+const dirty = computed(() => draft.value !== saved.value)
+useUnsavedGuard(dirty)
 
 // ─── the viewport: the site's breakpoints, and its colour modes ─────────────────────────────────
 
@@ -51,7 +67,7 @@ const link = ref<PreviewLink | null>(null)
 const linkError = ref<string | null>(null)
 const renderError = ref<string | null>(null)
 const siteOrigin = computed(() => (link.value ? new URL(link.value.url).origin : ''))
-/** The draft's revision: the canvas says which one it shows. */
+/** The draft's revision: each change makes a new one, and the canvas says which one it shows. */
 const revision = ref(0)
 
 async function fetchLink(): Promise<PreviewLink | null> {
@@ -70,6 +86,14 @@ function send(message: BridgePayload<EditorToCanvasMessage>) {
   frame.value?.contentWindow?.postMessage(JSON.parse(JSON.stringify({ ...message, source: 'shade', v: CANVAS_PROTOCOL_VERSION })), siteOrigin.value)
 }
 
+/** Tells the canvas about a change: its operations as a patch, or (`null`: an undo, a redo, a save) the whole tree. */
+function sendChange(operations: CanvasOperation[] | null) {
+  const base = revision.value
+  revision.value++
+  if (operations?.length) send({ type: 'patch', base, revision: revision.value, operations })
+  else send({ type: 'tree', tree: draft.value, revision: revision.value })
+}
+
 // The token lasts 10 minutes: a new one before it ends, sent to the canvas for its next renders.
 let renew: ReturnType<typeof setInterval> | undefined
 onMounted(async () => {
@@ -81,36 +105,289 @@ onMounted(async () => {
 })
 onBeforeUnmount(() => clearInterval(renew))
 
-// ─── selection ───────────────────────────────────────────────────────────────────────────────────
+// ─── the structure and the selection ─────────────────────────────────────────────────────────────
 
-const selectedId = ref<string | null>(null)
+const collapsed = ref<Set<string>>(new Set())
+const rows = computed(() => outline(draft.value, collapsed.value))
+const selected = ref<Set<string>>(new Set())
+/** Where a Shift click's range starts. */
+let anchor: string | null = null
 
-/** What a node is called in the bar: its tag, its component, or its kind. */
-function labelOf(node: TreeNode): string {
-  if (node.type === 'element') return `<${node.tag}>`
-  if (node.type === 'component') return node.component
-  return t(`website.editor.kinds.${node.type}`)
+/** A string of a block's own content that tells it apart in the panel: its headline, title or label. */
+function summaryOf(node: TreeNode): string | undefined {
+  if (node.type !== 'component') return undefined
+  for (const name of ['headline', 'title', 'label', 'text']) {
+    const value = node.props?.[name]
+    if (value?.kind === 'literal' && typeof value.value === 'string' && value.value.trim()) return value.value.trim().slice(0, 60)
+  }
+  return undefined
 }
 
-/** The selected node and the nodes it stands in, outermost first. */
+const labels = computed(() => Object.fromEntries(rows.value.map((row) => {
+  const node = findNode(draft.value, row.id)?.node
+  return [row.id, { label: blocks.byType.value.get(row.type)?.label ?? row.type, ...(node && summaryOf(node) ? { summary: summaryOf(node) } : {}) }]
+})))
+
+/** The selected block and the blocks it stands in, outermost first. */
 const path = computed(() => {
-  if (!tree.value || !selectedId.value) return []
-  const found = findNode(tree.value, selectedId.value)
+  const last = [...selected.value].at(-1)
+  const found = last ? findNode(draft.value, last) : null
   if (!found) return []
-  return [...found.ancestors.map(step => step.node), found.node].map(node => ({ id: node.id, label: labelOf(node) }))
+  return [...found.ancestors.map(step => step.node), found.node].map(node => ({ id: node.id, label: labels.value[node.id]?.label ?? node.id }))
 })
 
-function select(nodeId: string | null) {
-  selectedId.value = nodeId
-  const label = path.value.at(-1)?.label
-  send({ type: 'select', id: nodeId, ...(label ? { label } : {}) })
-  if (nodeId) send({ type: 'scroll-to', id: nodeId })
+/** Selects `ids` here and on the canvas (the last one outlined there). */
+function select(ids: string[]) {
+  selected.value = new Set(ids)
+  const last = ids.at(-1) ?? null
+  if (ids.length === 1) anchor = last
+  send({ type: 'select', id: last, ...(last && labels.value[last] ? { label: labels.value[last]!.label } : {}) })
+  if (last) send({ type: 'scroll-to', id: last })
 }
 
-function sendMode() {
-  send({ type: 'mode', mode: mode.value === 'visitor' ? null : mode.value })
+function onSelect(rowId: string, how: 'only' | 'toggle' | 'range') {
+  if (how === 'range' && anchor) return select(rangeOf(rows.value, anchor, rowId))
+  if (how === 'toggle') {
+    const next = new Set(selected.value)
+    if (next.has(rowId)) next.delete(rowId)
+    else next.add(rowId)
+    selected.value = next
+    const last = [...next].at(-1) ?? null
+    send({ type: 'select', id: last, ...(last && labels.value[last] ? { label: labels.value[last]!.label } : {}) })
+    return
+  }
+  select([rowId])
 }
-watch(mode, sendMode)
+
+function fold(rowId: string) {
+  const next = new Set(collapsed.value)
+  if (next.has(rowId)) next.delete(rowId)
+  else next.add(rowId)
+  collapsed.value = next
+}
+
+// ─── changes, undo and redo ──────────────────────────────────────────────────────────────────────
+
+const history = new History()
+/** Bumped on every change, so the undo and redo buttons follow the history. */
+const steps = ref(0)
+const canUndo = computed(() => steps.value >= 0 && history.canUndo)
+const canRedo = computed(() => steps.value >= 0 && history.canRedo)
+
+interface Change {
+  tree: NodeTree
+  /** What the canvas is sent; null sends it the whole tree. */
+  operations: CanvasOperation[] | null
+  /** What is selected after it. */
+  select?: string[]
+}
+
+/** Makes a change: kept for undo, sent to the canvas. What the blocks' rules refuse is said, and changes nothing. */
+function change(run: (tree: NodeTree) => Change): boolean {
+  if (!editable.value) return false
+  const before = draft.value
+  let result: Change
+  try {
+    result = run(before)
+  } catch (error) {
+    toast.add({ title: t('website.editor.cannotDoThat'), description: error instanceof Error ? error.message : String(error), color: 'warning' })
+    return false
+  }
+  if (result.tree === before) return false
+  history.record(before)
+  steps.value++
+  draft.value = result.tree
+  sendChange(result.operations)
+  if (result.select) select(result.select)
+  return true
+}
+
+function undo() {
+  const previous = history.undo(draft.value)
+  if (!previous) return
+  steps.value++
+  draft.value = previous
+  selected.value = new Set([...selected.value].filter(selectedId => findNode(previous, selectedId)))
+  sendChange(null)
+}
+
+function redo() {
+  const next = history.redo(draft.value)
+  if (!next) return
+  steps.value++
+  draft.value = next
+  selected.value = new Set([...selected.value].filter(selectedId => findNode(next, selectedId)))
+  sendChange(null)
+}
+
+/** Where new blocks go: after the last selected block, else at the end of the page. */
+function insertionPoint(tree: NodeTree): BlockPosition & { parentType: string | null, ancestors: string[] } {
+  const last = topSelected(tree, selected.value).at(-1)
+  const row = last ? outline(tree).find(item => item.id === last) : undefined
+  if (!row) return { parentId: null, index: tree.nodes.length, parentType: null, ancestors: [] }
+  return { parentId: row.parentId, index: row.index + 1, parentType: row.ancestors.at(-1) ?? null, ancestors: row.ancestors.slice(0, -1) }
+}
+
+function remove() {
+  change((tree) => {
+    const ids = topSelected(tree, selected.value)
+    return { tree: ids.reduce((next, removed) => blocks.remove(next, removed), tree), operations: ids.map(removed => ({ op: 'remove' as const, id: removed })), select: [] }
+  })
+}
+
+function duplicate() {
+  change((tree) => {
+    let next = tree
+    const copies: string[] = []
+    for (const original of topSelected(tree, selected.value)) {
+      const result = blocks.duplicate(next, original)
+      next = result.tree
+      copies.push(result.id)
+    }
+    return { tree: next, operations: inPageOrder(next, copies).map(copy => insertOperation(next, copy)), select: copies }
+  })
+}
+
+/** `ids` in the order they stand in `tree`, so inserting them in turn on the canvas builds the same tree. */
+function inPageOrder(tree: NodeTree, ids: readonly string[]): string[] {
+  const order = outline(tree).map(row => row.id)
+  return [...ids].sort((a, b) => order.indexOf(a) - order.indexOf(b))
+}
+
+function move(blockId: string, position: BlockPosition) {
+  change((tree) => {
+    const next = blocks.move(tree, blockId, position)
+    return { tree: next, operations: [moveOperation(next, blockId)], select: [blockId] }
+  })
+}
+
+function moveSelected(direction: MoveDirection) {
+  const ids = topSelected(draft.value, selected.value)
+  if (ids.length !== 1) return
+  const position = moveTarget(draft.value, ids[0]!, direction)
+  if (position) move(ids[0]!, position)
+}
+
+// ─── the clipboard ───────────────────────────────────────────────────────────────────────────────
+
+/** The last copy, for when the browser won't let the admin read the clipboard. */
+let copied = ''
+
+async function copy(): Promise<boolean> {
+  const nodes = topSelected(draft.value, selected.value).map(copiedId => findNode(draft.value, copiedId)!.node)
+  if (!nodes.length) return false
+  copied = clipboardText(nodes)
+  await navigator.clipboard?.writeText(copied).catch(() => {})
+  toast.add({ title: t('website.editor.copied', nodes.length), color: 'neutral' })
+  return true
+}
+
+async function cut() {
+  if (await copy()) remove()
+}
+
+async function paste() {
+  const text = await navigator.clipboard?.readText().catch(() => copied) ?? copied
+  const nodes = blocksFromClipboard(text) ?? blocksFromClipboard(copied)
+  if (!nodes) {
+    toast.add({ title: t('website.editor.nothingToPaste'), color: 'neutral' })
+    return
+  }
+  change((tree) => {
+    const at = insertionPoint(tree)
+    const result = blocks.paste(tree, nodes, { parentId: at.parentId, index: at.index })
+    return { tree: result.tree, operations: result.ids.map(pastedId => insertOperation(result.tree, pastedId)), select: result.ids }
+  })
+}
+
+// ─── adding blocks ───────────────────────────────────────────────────────────────────────────────
+
+const pickerOpen = ref(false)
+const pickerAt = ref<ReturnType<typeof insertionPoint>>({ parentId: null, index: 0, parentType: null, ancestors: [] })
+
+function openPicker() {
+  pickerAt.value = insertionPoint(draft.value)
+  pickerOpen.value = true
+}
+
+function onPick(type: string) {
+  change((tree) => {
+    const node = blocks.create(type)
+    const next = blocks.insert(tree, node, { parentId: pickerAt.value.parentId, index: pickerAt.value.index })
+    return { tree: next, operations: [insertOperation(next, node.id)], select: [node.id] }
+  })
+}
+
+// ─── dragging in the panel ───────────────────────────────────────────────────────────────────────
+
+/** Where a drop `zone` of row `target` puts block `dragged`, as the move operation counts (after it left its place). */
+function dropPosition(dragged: string, target: string, zone: DropZone): BlockPosition | null {
+  const row = outline(draft.value).find(item => item.id === target)
+  const from = findNode(draft.value, dragged)
+  if (!row || !from) return null
+  if (zone === 'inside') return { parentId: row.id, index: childrenOf(findNode(draft.value, row.id)!.node).length }
+  const index = zone === 'before' ? row.index : row.index + 1
+  // Leaving a place before it in the same list moves it one up.
+  return { parentId: row.parentId, index: from.parentId === row.parentId && from.index < index ? index - 1 : index }
+}
+
+/** Whether the nesting rules let `dragged` stand there: never inside itself, only where its type may go. */
+function allowed(dragged: string, target: string, zone: DropZone): boolean {
+  if (!editable.value) return false
+  const all = outline(draft.value)
+  const row = all.find(item => item.id === target)
+  const from = all.find(item => item.id === dragged)
+  if (!row || !from) return false
+  for (let up: string | null = row.id; up; up = all.find(item => item.id === up)?.parentId ?? null) {
+    if (up === dragged) return false
+  }
+  return zone === 'inside'
+    ? blocks.canContain(row.type, from.type, row.ancestors)
+    : blocks.canContain(row.ancestors.at(-1) ?? null, from.type, row.ancestors.slice(0, -1))
+}
+
+function onDrop(dragged: string, target: string, zone: DropZone) {
+  const position = dropPosition(dragged, target, zone)
+  if (position) move(dragged, position)
+}
+
+// ─── saving ──────────────────────────────────────────────────────────────────────────────────────
+
+const saving = ref(false)
+const conflict = ref(false)
+
+async function save() {
+  if (!editable.value || !dirty.value || saving.value || !entry.value) return
+  saving.value = true
+  try {
+    const result = await $fetch<PageEntry>(`/api/collections/${PAGES}/${id.value}`, {
+      method: 'PUT',
+      body: { data: { ...entry.value.data, content: draft.value }, baseVersionId: entry.value.meta.latestVersionId }
+    })
+    entry.value = result
+    // What the server stored (its defaults applied) is the saved tree; the canvas shows it.
+    saved.value = draft.value = result.data.content ?? EMPTY
+    sendChange(null)
+    toast.add({ title: t('website.editor.saved'), color: 'success' })
+  } catch (error) {
+    if (apiErrorOf(error)?.code === 'CONFLICT') conflict.value = true
+    else toast.add({ title: t('website.editor.saveFailed'), description: apiErrorMessage(error), color: 'error' })
+  } finally {
+    saving.value = false
+  }
+}
+
+/** Reads the page again after someone else saved it: this editor's unsaved changes go. */
+async function reload() {
+  if (dirty.value && !await confirm({ title: t('website.editor.reload.title'), description: t('website.editor.reload.description'), confirmLabel: t('website.editor.reload.confirm'), danger: true })) return
+  await refreshEntry()
+  saved.value = draft.value = entry.value?.data.content ?? EMPTY
+  conflict.value = false
+  selected.value = new Set()
+  sendChange(null)
+}
+
+// ─── the canvas's messages ───────────────────────────────────────────────────────────────────────
 
 useEventListener(window, 'message', (event: MessageEvent) => {
   if (!siteOrigin.value || event.origin !== siteOrigin.value || event.source !== frame.value?.contentWindow) return
@@ -121,15 +398,15 @@ useEventListener(window, 'message', (event: MessageEvent) => {
     case 'ready':
     case 'resync':
       renderError.value = null
-      if (tree.value) send({ type: 'tree', tree: tree.value, revision: revision.value })
+      send({ type: 'tree', tree: draft.value, revision: revision.value })
       if (message.type === 'ready') {
         sendMode()
-        if (selectedId.value) send({ type: 'select', id: selectedId.value, label: path.value.at(-1)?.label })
+        const last = [...selected.value].at(-1)
+        if (last) send({ type: 'select', id: last, label: labels.value[last]?.label })
       }
       break
     case 'select':
-      selectedId.value = message.id
-      send({ type: 'select', id: message.id, ...(path.value.at(-1) ? { label: path.value.at(-1)!.label } : {}) })
+      select([message.id])
       break
     case 'rendered':
       renderError.value = null
@@ -142,8 +419,45 @@ useEventListener(window, 'message', (event: MessageEvent) => {
   }
 })
 
+function sendMode() {
+  send({ type: 'mode', mode: mode.value === 'visitor' ? null : mode.value })
+}
+watch(mode, sendMode)
+
+// ─── keyboard shortcuts ──────────────────────────────────────────────────────────────────────────
+
+/** Not while typing in a field, or while a dialog (the block picker) is open. */
+function typing(event: KeyboardEvent): boolean {
+  const target = event.target as HTMLElement | null
+  return !!target && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || !!target.closest('[role="dialog"]'))
+}
+
 useEventListener(window, 'keydown', (event: KeyboardEvent) => {
-  if (event.key === 'Escape') select(null)
+  if (typing(event) || pickerOpen.value) return
+  const command = event.ctrlKey || event.metaKey
+  const key = event.key.toLowerCase()
+  const run = (action: () => unknown) => {
+    event.preventDefault()
+    void action()
+  }
+  if (command && key === 's') return run(save)
+  if (command && key === 'z') return run(event.shiftKey ? redo : undo)
+  if (command && key === 'y') return run(redo)
+  if (command && key === 'c') return selected.value.size ? run(copy) : undefined
+  if (command && key === 'x') return selected.value.size ? run(cut) : undefined
+  if (command && key === 'v') return run(paste)
+  if (command && key === 'd') return selected.value.size ? run(duplicate) : undefined
+  if (event.altKey && event.key.startsWith('Arrow')) {
+    const directions: Record<string, MoveDirection> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'out', ArrowRight: 'in' }
+    return directions[event.key] ? run(() => moveSelected(directions[event.key]!)) : undefined
+  }
+  if ((event.key === 'Delete' || event.key === 'Backspace') && selected.value.size) return run(remove)
+  if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+    const at = rows.value.findIndex(row => row.id === [...selected.value].at(-1))
+    const next = rows.value[at < 0 ? 0 : at + (event.key === 'ArrowUp' ? -1 : 1)]
+    return next ? run(() => select([next.id])) : undefined
+  }
+  if (event.key === 'Escape') select([])
 })
 </script>
 
@@ -162,10 +476,23 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
             :label="t('website.editor.openForm')"
             :to="`/collections/${PAGES}/${id}`"
           />
+          <UButton
+            v-if="editable"
+            :label="t('website.common.save')"
+            :disabled="!dirty"
+            :loading="saving"
+            data-testid="website-editor-save"
+            @click="save"
+          />
         </template>
       </UDashboardNavbar>
       <UDashboardToolbar>
         <template #left>
+          <div v-if="editable" class="flex items-center gap-1">
+            <UButton icon="i-lucide-plus" :label="t('website.editor.add')" size="sm" @click="openPicker" />
+            <UButton icon="i-lucide-undo-2" color="neutral" variant="ghost" size="sm" :aria-label="t('website.editor.undo')" :disabled="!canUndo" @click="undo" />
+            <UButton icon="i-lucide-redo-2" color="neutral" variant="ghost" size="sm" :aria-label="t('website.editor.redo')" :disabled="!canRedo" @click="redo" />
+          </div>
           <UFieldGroup :aria-label="t('website.editor.width')">
             <UButton
               v-for="item in viewports"
@@ -203,6 +530,17 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
         />
         <template v-else>
           <UAlert
+            v-if="conflict"
+            color="warning"
+            variant="subtle"
+            icon="i-lucide-triangle-alert"
+            :title="t('website.editor.conflict.title')"
+            :description="t('website.editor.conflict.description')"
+            :actions="[{ label: t('website.editor.conflict.reload'), color: 'warning', variant: 'solid', onClick: reload }]"
+            class="rounded-none"
+            data-testid="website-editor-conflict"
+          />
+          <UAlert
             v-if="renderError"
             color="warning"
             variant="subtle"
@@ -210,16 +548,36 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
             :title="renderError"
             class="rounded-none"
           />
-          <div class="flex min-h-0 flex-1 justify-center overflow-auto bg-muted p-4">
-            <iframe
-              v-if="link"
-              ref="frame"
-              :src="link.url"
-              :title="t('website.editor.canvas')"
-              :style="frameWidth ? { width: `${frameWidth}px` } : undefined"
-              class="h-full w-full max-w-full shrink-0 rounded-md bg-white shadow-sm ring ring-default"
-              data-testid="website-canvas"
-            />
+          <div class="flex min-h-0 flex-1">
+            <aside :aria-label="t('website.editor.structure.title')" class="w-72 shrink-0 overflow-y-auto border-e border-default">
+              <StructurePanel
+                :rows="rows"
+                :labels="labels"
+                :selected="selected"
+                :collapsed="collapsed"
+                :editable="editable"
+                :allowed="allowed"
+                @select="onSelect"
+                @fold="fold"
+                @drop="onDrop"
+              />
+              <p v-if="editable" class="border-t border-default p-4 text-xs text-muted">
+                {{ t('website.editor.structure.keys') }}
+              </p>
+            </aside>
+            <!-- At a breakpoint's width the canvas keeps it, scrolling sideways when the screen is narrower. -->
+            <div class="min-w-0 flex-1 overflow-auto bg-muted p-4">
+              <iframe
+                v-if="link"
+                ref="frame"
+                :src="link.url"
+                :title="t('website.editor.canvas')"
+                :style="frameWidth ? { width: `${frameWidth}px` } : undefined"
+                class="mx-auto block h-full rounded-md bg-white shadow-sm ring ring-default"
+                :class="frameWidth ? '' : 'w-full'"
+                data-testid="website-canvas"
+              />
+            </div>
           </div>
           <nav :aria-label="t('website.editor.path')" class="flex min-h-10 items-center gap-1 overflow-x-auto border-t border-default px-4 py-2 text-sm" data-testid="website-editor-path">
             <span v-if="!path.length" class="text-muted">{{ t('website.editor.nothingSelected') }}</span>
@@ -231,12 +589,19 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
                 variant="ghost"
                 size="xs"
                 :aria-current="index === path.length - 1 ? 'location' : undefined"
-                @click="select(step.id)"
+                @click="select([step.id])"
               />
             </template>
           </nav>
         </template>
       </div>
+      <BlockPicker
+        v-model:open="pickerOpen"
+        :definitions="blocks.byType.value"
+        :parent-type="pickerAt.parentType"
+        :ancestors="pickerAt.ancestors"
+        @pick="onPick"
+      />
     </template>
   </UDashboardPanel>
 </template>
