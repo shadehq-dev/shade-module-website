@@ -30,7 +30,10 @@
       "notChecked": "Checked when the page is published: errors stop the publish, warnings show here.",
       "checked": "Checked when it was last published, {when}.",
       "none": "No warnings.",
-      "warnings": "{count} warning | {count} warnings"
+      "warnings": "{count} warning | {count} warnings",
+      "editor": "Visual editor",
+      "editorHelp": "See the page as the site shows it, at each screen width, and select its parts.",
+      "openEditor": "Open in the visual editor"
     },
     "builds": {
       "title": "Builds",
@@ -167,6 +170,35 @@
       "cancel": "Cancel",
       "remove": "Remove",
       "untitled": "Untitled"
+    },
+    "editor": {
+      "title": "{page} in the visual editor",
+      "untitled": "Untitled page",
+      "canvas": "The page as the site shows it",
+      "fullWidth": "Full width",
+      "width": "Screen width",
+      "mode": "Colour mode",
+      "modes": {
+        "visitor": "As the visitor has it",
+        "light": "Light",
+        "dark": "Dark"
+      },
+      "openForm": "Edit in the form",
+      "path": "Where the selected part is",
+      "nothingSelected": "Click a part of the page to select it.",
+      "kinds": {
+        "element": "Element",
+        "text": "Text",
+        "component": "Component",
+        "if": "Condition",
+        "each": "Repeat",
+        "slot": "Slot",
+        "island": "Island",
+        "embed": "Embedded HTML"
+      },
+      "unavailable": "The page can't be shown here",
+      "expired": "The link to the page expired. Reload this screen to show it again.",
+      "failed": "The site could not show the latest version of the page. Check that the site's preview server is running, then reload this screen."
     }
   }
 }

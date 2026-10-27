@@ -3,7 +3,7 @@ import { createEntry, getPublicSite, listPublicEntries, publishEntry, tables, TE
 import { saveEntry, type BlockNode, type PreviewLink, type PublishedPage, type PublishedPageSummary, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import { PAGES } from '../shared/collections'
 import { itemPathsOverlap } from './pages'
-import { createPreviewLink, createThemePreviewLink } from './preview'
+import { createCanvasLink, createPreviewLink, createThemePreviewLink } from './preview'
 import { getTheme, updateTheme } from './theme'
 import { websiteTest, type WebsiteTest } from './test-support'
 
@@ -164,6 +164,16 @@ describe.skipIf(!TEST_DATABASE_URL)('the website\'s read models', () => {
     await expect(createPreviewLink(admin(), page.id, undefined, 'fr')).rejects.toMatchObject({ code: 'VALIDATION' })
     // A role that may not read pages gets no link: a preview shows the draft.
     await expect(createPreviewLink(site.ctx('editor', { actor: { id: '00000000-0000-0000-0000-000000000000', role: 'editor', name: 'Pia', grants: { 'website-posts': 'read' } } }), page.id, undefined)).rejects.toMatchObject({ code: 'FORBIDDEN' })
+  })
+
+  it('gives the canvas the draft with its node tree, on the site\'s edit route (decision 0021)', async () => {
+    const page = await createEntry(admin(), PAGES, { data: { title: 'Concept', slug: 'concept', content: [hero('h1', 'Welkom')] } })
+    const link = await createCanvasLink(admin(), page.id)
+    expect(link.url).toMatch(/^https:\/\/preview\.example\.org\/preview\/canvas\?token=/)
+    const canvas = await site.read<PublishedPage & { tree: { version: number, nodes: { id: string, type: string, component: string }[] } }>('/canvas', { token: link.token })
+    expect(canvas).toMatchObject({ id: page.id, title: 'Concept', seo: { noindex: true }, content: [{ id: 'h1', type: 'hero' }] })
+    expect(canvas.tree.nodes).toMatchObject([{ id: 'h1', type: 'component', component: 'hero' }])
+    await expect(site.read('/canvas', { token: `${link.token}x` })).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
   })
 
   it('has no preview without a Preview address', async () => {

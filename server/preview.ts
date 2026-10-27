@@ -36,6 +36,17 @@ export async function createPreviewLink(ctx: ServiceContext, pageId: string, ver
   return { token, url: `${previewUrl}/preview?token=${encodeURIComponent(token)}`, expiresAt: expiresAt.toISOString() }
 }
 
+/**
+ * A link to a page's draft on the site's edit route, for the website editor's canvas (decision 0021):
+ * `<Preview address>/preview/canvas?token=…`, the token as `createPreviewLink`'s (the page's latest version, so a page
+ * that was never saved has none). The canvas renders whatever draft the editor sends it with this token; the token
+ * says which page and language it is for.
+ */
+export async function createCanvasLink(ctx: ServiceContext, pageId: string, locale?: string): Promise<PreviewLink> {
+  const link = await createPreviewLink(ctx, pageId, undefined, locale)
+  return { ...link, url: link.url.replace('/preview?token=', '/preview/canvas?token=') }
+}
+
 /** A preview link to the home page in `locale`, for the header and footer. NOT_FOUND without a home page yet. */
 export async function createLayoutPreviewLink(ctx: ServiceContext, locale?: string): Promise<PreviewLink> {
   assertCan(ctx.actor, 'content.read')

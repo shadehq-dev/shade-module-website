@@ -292,6 +292,18 @@ export async function getPreviewPage(ctx: ServiceContext, token: string): Promis
   return resolvePage(ctx, settings, index, payload.subject, payload.versionId, locale, true)
 }
 
+/**
+ * A draft for the site's edit route, the website editor's canvas (decision 0021): the page as `getPreviewPage` gives it,
+ * and the version's stored node tree in the token's language, which the edit route renders with `@shadestack/render`
+ * in edit mode (the editor then sends its unsaved tree in its place). Same token rules as `getPreviewPage`.
+ */
+export async function getCanvasPage(ctx: ServiceContext, token: string): Promise<PublishedPage & { tree: unknown }> {
+  const page = await getPreviewPage(ctx, token)
+  const payload = readPreviewToken(ctx, token)!
+  const version = await getEntryVersion(ctx, PAGES, payload.subject, payload.versionId, payload.locale ? { locale: payload.locale } : {})
+  return { ...page, tree: version.data.content ?? null }
+}
+
 // The redirects' read model is with redirects.
 export { listPublicRedirects }
 // Item templates, for the routes that need them.

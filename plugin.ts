@@ -9,7 +9,7 @@ import { websiteTools } from './server/mcp'
 import { pageSaveCheck, templatePublishCheck } from './server/pages'
 import { itemAddresses, itemPaths, pageAddresses } from './server/paths'
 import { previewOrigins } from './server/preview'
-import { getPreviewPage, getPublicPage, listPublicPages, listPublicRedirects, siteParts, stylesCss, themeCss } from './server/read'
+import { getCanvasPage, getPreviewPage, getPublicPage, listPublicPages, listPublicRedirects, siteParts, stylesCss, themeCss } from './server/read'
 import { followMoves, followPluginSwitch } from './server/redirects'
 import { routes } from './server/routes'
 import { compileStylesPublishCheck, localStylesSaveCheck } from './server/styles'
@@ -107,6 +107,7 @@ export default definePlugin({
         }
       },
       { path: '/preview', summary: 'A draft page for the preview, with a signed preview token', query: PreviewQuery, handler: (ctx, request) => getPreviewPage(ctx, PreviewQuery.parse(request.query).token) },
+      { path: '/canvas', summary: 'A draft page with its node tree, for the website editor\'s canvas, with a signed preview token', query: PreviewQuery, handler: (ctx, request) => getCanvasPage(ctx, PreviewQuery.parse(request.query).token) },
       { path: '/redirects', summary: 'Every redirect', handler: ctx => listPublicRedirects(ctx) },
       { path: '/theme.css', summary: 'The theme as CSS variables, with the web fonts (text/css)', handler: ctx => themeCss(ctx) },
       { path: '/styles.css', summary: 'The site\'s styles as the last publish compiled them (text/css)', handler: ctx => stylesCss(ctx) }
@@ -133,7 +134,8 @@ export default definePlugin({
     pages: [
       { path: '/plugins/website/theme', name: 'website-theme', file: 'admin/ThemePage.vue' },
       { path: '/plugins/website/redirects', name: 'website-redirects', file: 'admin/RedirectsPage.vue' },
-      { path: '/plugins/website/builds', name: 'website-builds', file: 'admin/BuildsPage.vue' }
+      { path: '/plugins/website/builds', name: 'website-builds', file: 'admin/BuildsPage.vue' },
+      { path: '/plugins/website/pages/:id/edit', name: 'website-editor', file: 'admin/EditorPage.vue' }
     ],
     // Its collections (pages, navigation, footer, posts) are in the content navigation, in their group "Site".
     sidebar: {
@@ -149,6 +151,7 @@ export default definePlugin({
       { id: 'builds', label: 'website.widgets.builds', file: 'admin/BuildsWidget.vue', requires: 'website.builds.read' }
     ],
     panels: [
+      { id: 'editor', label: 'website.panels.editor', file: 'admin/EditorPanel.vue', requires: `collections.${PAGES}.read`, collections: [PAGES] },
       { id: 'accessibility', label: 'website.panels.accessibility', file: 'admin/AccessibilityPanel.vue', requires: `collections.${PAGES}.read`, collections: [PAGES] }
     ]
   },

@@ -6,7 +6,7 @@ import { CreateRedirectInput, RedirectListQuery } from '../shared/redirects'
 import { accessibilityWarnings } from './accessibility'
 import { listBuilds, reportBuild, rebuildNow } from './builds'
 import { listPages } from './pages'
-import { createLayoutPreviewLink, createPreviewLink, createThemePreviewLink } from './preview'
+import { createCanvasLink, createLayoutPreviewLink, createPreviewLink, createThemePreviewLink } from './preview'
 import { createRedirect, deleteRedirect, listRedirects } from './redirects'
 import { getStyles, saveStyles } from './styles'
 import { getClientCss, getTheme, updateClientCss, updateTheme } from './theme'
@@ -41,6 +41,8 @@ export const routes: PluginRoute[] = [
       return createPreviewLink(ctx, request.params.id ?? '', versionId, locale)
     }
   },
+  // `{ token, url, expiresAt }`: the page on the site's edit route, for the website editor's canvas (decision 0021).
+  { method: 'POST', path: '/pages/:id/canvas', handler: (ctx, request) => createCanvasLink(ctx, request.params.id ?? '', parseInput(LayoutPreviewInput, request.body ?? {}).locale) },
 
   // ─── pages: the dashboard's overview, a page's accessibility warnings (decision 0016) ───
   {

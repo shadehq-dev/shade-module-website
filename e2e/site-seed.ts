@@ -4,7 +4,7 @@ import { PREVIEW_FILE } from '@shadestack/e2e/site-paths'
 import { createEntry, listEntries, listMedia, publishEntry, readSiteSettings, saveEntry, uploadMedia, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import { pluginContext, tables } from '@shadestack/plugin-sdk/testing'
 import { FOOTER, NAVIGATION, PAGES, POSTS } from '../shared/collections'
-import { createThemePreviewLink } from '../server/preview'
+import { createCanvasLink, createThemePreviewLink } from '../server/preview'
 import { createRedirect } from '../server/redirects'
 import { getTheme, updateClientCss, updateTheme } from '../server/theme'
 
@@ -163,7 +163,7 @@ export async function seedSite(seed: ServiceContext): Promise<void> {
   const footer = await saveEntry(ctx, FOOTER, '1', { data: { copyright: '© {year} Voorbeeld', columns: [], social: [{ platform: 'github', url: 'https://github.com/shadehq-dev' }] }, baseVersionId: null })
   await publishEntry(ctx, FOOTER, '1', { versionId: footer.meta.latestVersionId! } as never)
 
-  // The site tests' own data (SHADE's seed wrote the rest): the theme's preview link.
+  // The site tests' own data (SHADE's seed wrote the rest): the theme's preview link, and the home page on the canvas.
   const written = JSON.parse(readFileSync(PREVIEW_FILE, 'utf8')) as Record<string, unknown>
-  writeFileSync(PREVIEW_FILE, JSON.stringify({ ...written, preview: (await createThemePreviewLink(ctx)).url }))
+  writeFileSync(PREVIEW_FILE, JSON.stringify({ ...written, preview: (await createThemePreviewLink(ctx)).url, canvas: (await createCanvasLink(ctx, home.id)).url }))
 }

@@ -30,7 +30,10 @@
       "notChecked": "Wordt gecontroleerd bij het publiceren: fouten houden de publicatie tegen, waarschuwingen staan hier.",
       "checked": "Gecontroleerd bij de laatste publicatie, {when}.",
       "none": "Geen waarschuwingen.",
-      "warnings": "{count} waarschuwing | {count} waarschuwingen"
+      "warnings": "{count} waarschuwing | {count} waarschuwingen",
+      "editor": "Visuele editor",
+      "editorHelp": "Bekijk de pagina zoals de site hem toont, op elke schermbreedte, en selecteer de onderdelen.",
+      "openEditor": "Openen in de visuele editor"
     },
     "builds": {
       "title": "Builds",
@@ -167,6 +170,35 @@
       "cancel": "Annuleren",
       "remove": "Verwijderen",
       "untitled": "Zonder titel"
+    },
+    "editor": {
+      "title": "{page} in de visuele editor",
+      "untitled": "Pagina zonder titel",
+      "canvas": "De pagina zoals de site hem toont",
+      "fullWidth": "Volle breedte",
+      "width": "Schermbreedte",
+      "mode": "Kleurmodus",
+      "modes": {
+        "visitor": "Zoals de bezoeker het heeft",
+        "light": "Licht",
+        "dark": "Donker"
+      },
+      "openForm": "Bewerken in het formulier",
+      "path": "Waar het geselecteerde onderdeel staat",
+      "nothingSelected": "Klik op een onderdeel van de pagina om het te selecteren.",
+      "kinds": {
+        "element": "Element",
+        "text": "Tekst",
+        "component": "Component",
+        "if": "Voorwaarde",
+        "each": "Herhaling",
+        "slot": "Slot",
+        "island": "Eiland",
+        "embed": "Ingesloten HTML"
+      },
+      "unavailable": "De pagina kan hier niet getoond worden",
+      "expired": "De link naar de pagina is verlopen. Laad dit scherm opnieuw om hem weer te tonen.",
+      "failed": "De site kon de nieuwste versie van de pagina niet tonen. Controleer of de previewserver van de site draait en laad dit scherm daarna opnieuw."
     }
   }
 }
