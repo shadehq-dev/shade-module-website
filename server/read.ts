@@ -1,6 +1,7 @@
 import {
   assertCan,
   bindableValues,
+  sourceItemValue,
   findEntryLinks,
   findMediaReferences,
   fontFacesCss,
@@ -250,8 +251,9 @@ async function resolvePage(ctx: ServiceContext, settings: SiteSettings, index: P
     content: [],
     tree,
     localStyles: await localStyledNodes(ctx.db, pageId, tree),
-    // What the tree's bindings read as `entry` (editor plan C4): the page's own fields.
-    entry: bindableValues(pages.fields, data),
+    // What the tree's bindings read as `entry` (editor plan C4): the page's own fields, or on an item page the item it
+    // is built for, as an Each reads one (decision 0013).
+    entry: item ? sourceItemValue({ id: item.id, data: bindableValues(getCollection(item.collection)?.fields ?? [], item.data), path }) : bindableValues(pages.fields, data),
     media,
     links: { ...item?.links, ...await linksIn(ctx, index, [tree], locale) },
     ...(item ? { item } : {}),

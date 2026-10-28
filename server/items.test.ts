@@ -7,9 +7,9 @@ import { websiteTest, type WebsiteTest } from './test-support'
 
 /*
  * Item templates and item pages (decision 0013): a page marked as a collection's template gives each of
- * its published items a page of its own. Moved from core's publishing/server/items.test.ts. A template's tree shows
- * the item's fields once bindings come (editor plan C4); until then it is the same for every item, and the item page
- * carries the item.
+ * its published items a page of its own. Moved from core's publishing/server/items.test.ts. A template's tree binds
+ * to the item it is shown for: its `entry` is the item (its fields, `id` and `path`), checked when it is saved and
+ * published, and given to the site on each item page.
  */
 describe.skipIf(!TEST_DATABASE_URL)('item templates', () => {
   let site: WebsiteTest
@@ -84,6 +84,30 @@ describe.skipIf(!TEST_DATABASE_URL)('item templates', () => {
     const preview = await site.read<PublishedPage>('/preview', { token: new URL(link.url).searchParams.get('token')! })
     expect(preview.tree).toEqual(templateContent)
     expect(preview.item?.data.title).toBe('Open dag')
+  })
+
+  it('binds a template to its item: checked against the item\'s fields, the item\'s values on each item page', async () => {
+    const path = (...keys: string[]) => ({ kind: 'binding', expression: { type: 'path', root: 'entry', keys } })
+    const bound = { version: 2, nodes: [
+      { id: 'title', type: 'element', tag: 'h1', children: [{ id: 'title-text', type: 'text', value: path('title') }] },
+      { id: 'summary', type: 'element', tag: 'p', children: [{ id: 'summary-text', type: 'text', value: path('excerpt') }] },
+      { id: 'self', type: 'element', tag: 'a', attributes: { href: path('path') }, children: [{ id: 'self-text', type: 'text', value: { kind: 'literal', value: { nl: 'Deze pagina' } } }] }
+    ] }
+    const page = await createEntry(admin(), PAGES, { data: { title: 'Bericht', slug: 'sjabloon-bericht', templateFor: POSTS, itemPath: 'nieuws', content: bound } })
+    await publishEntry(admin(), PAGES, page.id, {})
+    const rack = await post('Nieuw fietsenrek', 'nieuw-fietsenrek')
+    const item = await site.read<PublishedPage>('/pages/by-slug', { slug: 'nieuws/nieuw-fietsenrek' })
+    expect(item.entry).toMatchObject({ id: rack.id, title: 'Nieuw fietsenrek', excerpt: 'Over Nieuw fietsenrek', path: '/nieuws/nieuw-fietsenrek' })
+
+    // A page's own field is no item's: refused on a template, and a template's item field on a page that is none.
+    const refused = async (data: Record<string, unknown>) => {
+      const error = await createEntry(admin(), PAGES, { data: { title: 'Fout', slug: `fout-${String(data.itemPath ?? 'pagina')}`, ...data } }).then(() => null, (caught: unknown) => caught) as { code?: string, issues?: { path: string }[] } | null
+      expect(error?.code).toBe('VALIDATION')
+      return error!.issues!.map(issue => issue.path)
+    }
+    const reading = (key: string) => ({ version: 2, nodes: [{ id: 'x', type: 'text', value: path(key) }] })
+    expect(await refused({ templateFor: POSTS, itemPath: 'berichten', content: reading('templateFor') })).toEqual([expect.stringMatching(/^data\.content\.nodes\.0\.value/)])
+    expect(await refused({ content: reading('excerpt') })).toEqual([expect.stringMatching(/^data\.content\.nodes\.0\.value/)])
   })
 
   it('makes a page a template: one per collection with item pages', async () => {

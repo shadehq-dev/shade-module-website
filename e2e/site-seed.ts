@@ -14,7 +14,8 @@ import { getTheme, updateTheme } from '../server/theme'
  * the plugin is on), moved here with website editing (decision 0013): pages built from elements (editor plan C3), a
  * home page with an image, a section, a link, a class and a node's own styles, an about page, a news page bound to data
  * (its title, the site's name and the newest posts, editor plan C4; a greeting per visitor and a "show more" that
- * responds in the browser, C4b), a search page, the 404 page, navigation and
+ * responds in the browser, C4b; each post linked to its own page), the posts' item template (each post at
+ * /berichten/<slug>, its title and address from the post, decision 0013), a search page, the 404 page, navigation and
  * footer in Dutch and English, two posts, two redirects and the theme's web font. SHADE's own seed made the site's settings and
  * the image; they are looked up here. The Preview address is the site's own address (astro preview serves /preview).
  */
@@ -116,7 +117,10 @@ export async function seedSite(seed: ServiceContext): Promise<void> {
       source: { kind: 'literal', value: { source: `collection:${POSTS}`, parameters: { limit: 6 } } },
       item: 'post',
       key: { type: 'path', root: 'post', keys: ['id'] },
-      children: [element('news-post', 'article', [element('news-post-title', 'h2', [bound('news-post-title-text', 'post', 'title')])])],
+      children: [element('news-post', 'article', [
+        element('news-post-title', 'h2', [bound('news-post-title-text', 'post', 'title')]),
+        { ...element('news-post-link', 'a', [text('news-post-link-text', 'Lees verder')]), attributes: { href: { kind: 'binding', expression: { type: 'path', root: 'post', keys: ['path'] } } } }
+      ])],
       empty: [element('news-none', 'p', [text('news-none-text', 'Nog geen nieuws.')])]
     },
     // Per visitor: a greeting by name for the signed-in, a way to sign in for the others.
@@ -150,6 +154,12 @@ export async function seedSite(seed: ServiceContext): Promise<void> {
     }
   ) } })
   await publishEntry(ctx, PAGES, news.id, {})
+  // The posts' item template: each post's own page shows its title and its own address.
+  const postTemplate = await createEntry(ctx, PAGES, { data: { title: 'Bericht', slug: 'sjabloon-bericht', templateFor: POSTS, itemPath: 'berichten', content: tree(
+    element('post-title', 'h1', [bound('post-title-text', 'entry', 'title')]),
+    element('post-address', 'p', [text('post-address-label', 'Adres: '), bound('post-address-text', 'entry', 'path')])
+  ) } })
+  await publishEntry(ctx, PAGES, postTemplate.id, {})
 
   // A second item with a dropdown (the header's `<details>`), for the accessibility test.
   const toNews = { kind: 'entry', collection: PAGES, id: news.id, newTab: false }

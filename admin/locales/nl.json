@@ -729,7 +729,8 @@
       "addField": "Veld toevoegen",
       "whichKey": "Welke toets",
       "anyKey": "Elke toets",
-      "space": "Spatie"
+      "space": "Spatie",
+      "templateNote": "Deze pagina is de sjabloon voor elk item van {collection}: entry is het item waarvoor ze getoond wordt. De getoonde waarden zijn die van het nieuwste gepubliceerde item."
     }
   }
 }

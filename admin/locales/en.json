@@ -729,7 +729,8 @@
       "addField": "Add field",
       "whichKey": "Which key",
       "anyKey": "Any key",
-      "space": "Space"
+      "space": "Space",
+      "templateNote": "This page is the template for every item of {collection}: entry is the item it is shown for. The values shown are its newest published item's."
     }
   }
 }

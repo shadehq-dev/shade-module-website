@@ -34,6 +34,7 @@ const route = useRoute()
 const toast = useToast()
 const confirm = useConfirm()
 const can = useCan()
+const label = useLabel()
 const id = computed(() => String(route.params.id ?? ''))
 const editable = computed(() => can(`collections.${PAGES}.update`))
 const { languages, codes, load: loadLanguages, nameOf } = useLanguages()
@@ -182,10 +183,34 @@ watch(draft, async (tree) => {
   if (tree === draft.value) firstItems.value = Object.fromEntries(found)
 }, { immediate: true })
 
-/** What `entry`, `site` and each loop's item hold now: the page as last saved, the site, each source's first item. */
+/** The collection this page is the item template of (decision 0013), as its source: its `entry` is each item. */
+const templateSource = computed(() => {
+  const collection = entry.value?.data.templateFor
+  return typeof collection === 'string' && collection ? `collection:${collection}` : null
+})
+/** The template's newest published item, which the Data tab shows its formulas with. */
+const templateItem = shallowRef<Record<string, unknown> | undefined>()
+watch(templateSource, async (source) => {
+  templateItem.value = source ? (await sampleOf({ source }))[0] : undefined
+}, { immediate: true })
+/** What bindings read here: on a template, `entry` is the item's type (as the save checks it). */
+const bindingData = computed<EditorData | null>(() => {
+  const data = editorData.value
+  const source = templateSource.value
+  if (!data || !source) return data ?? null
+  return { ...data, types: { ...data.types, entry: data.types.sources[source] ?? { kind: 'object', fields: {} } } }
+})
+/** The label of the collection this page is the template of, for the Data tab. */
+const templateLabel = computed(() => {
+  const source = templateSource.value
+  const found = source ? editorData.value?.sources.find(candidate => candidate.name === source) : undefined
+  return found ? label(found.label) : null
+})
+
+/** What `entry`, `site` and each loop's item hold now: the page as last saved (a template's newest item), the site, each source's first item. */
 const liveValues = computed<LiveValues>(() => {
   const { content: _content, ...fields } = entry.value?.data ?? {}
-  return { entry: fields, site: editorData.value?.site ?? {}, items: firstItems.value }
+  return { entry: templateSource.value ? templateItem.value ?? {} : fields, site: editorData.value?.site ?? {}, items: firstItems.value }
 })
 
 // ─── the structure and the selection ─────────────────────────────────────────────────────────────
@@ -847,11 +872,12 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
                 class="border-b border-default px-2"
               />
               <DataPanel
-                v-if="current && editorData && (logicNode || panel === 'data')"
+                v-if="current && bindingData && (logicNode || panel === 'data')"
                 :key="`${current.id}:${dataFocus ?? ''}`"
                 :node="current"
                 :tree="draft"
-                :data="editorData"
+                :data="bindingData"
+                :template="templateLabel"
                 :values="liveValues"
                 :locale="locale"
                 :default-locale="defaultLocale"

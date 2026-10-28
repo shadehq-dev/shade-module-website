@@ -34,6 +34,8 @@ const props = defineProps<{
   defaultLocale: string
   editable: boolean
   focus?: string | null
+  /** The collection the page is the item template of: then `entry` is each of its items (decision 0013). */
+  template?: string | null
 }>()
 const emit = defineEmits<{ change: [patch: NodePatch], list: [list: ListName, on: boolean] }>()
 const { t, te } = useI18n()
@@ -161,6 +163,9 @@ function commitItemName() {
 
 <template>
   <div class="flex flex-col gap-5 p-4" data-testid="website-data-panel">
+    <p v-if="template" class="rounded-md bg-elevated p-2 text-xs text-toned" data-testid="website-data-template">
+      {{ t('website.data.templateNote', { collection: template }) }}
+    </p>
     <!-- A text: fixed words, or data. -->
     <template v-if="node.type === 'text'">
       <UFormField :label="t('website.data.shows')">

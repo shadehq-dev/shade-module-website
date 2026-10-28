@@ -26,6 +26,14 @@ test('builds a page bound to data: its own title, the site\'s name and the newes
   await expect(page.locator('main')).not.toContainText('Nog geen nieuws')
 })
 
+test('builds each post\'s own page from the posts\' template, linked from the news list (decision 0013)', async ({ page }) => {
+  await page.goto('/nieuws')
+  await page.getByRole('article').filter({ hasText: 'De werkplaats is open' }).getByRole('link', { name: 'Lees verder' }).click()
+  await expect(page).toHaveURL(/\/berichten\/de-werkplaats-is-open\/?$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'De werkplaats is open' })).toBeVisible()
+  await expect(page.locator('main')).toContainText('Adres: /berichten/de-werkplaats-is-open')
+})
+
 test('builds parts per visitor and parts that respond in the browser (editor plan C4b)', async ({ page }) => {
   await page.goto('/nieuws')
   // Rendered per request, for nobody signed in here.

@@ -64,16 +64,19 @@ const issuesOf = (issues: readonly { message: string }[], max = 20) => issues.sl
 type CheckInput = Parameters<typeof checkAccessibilityOnServer>[1]
 
 /**
- * What the check needs of a page, read from `db`: 1. the page against the library as it is now (`validateTree`), whose
- * issues refuse it; then the check's input, with the component library, the styles and the site's languages.
+ * What the check needs of a page, read from `db`: 1. the page against the library as it is now (`validateTree`, its
+ * bindings reading its fields, or an item template's item), whose issues refuse it; then the check's input, with the
+ * component library, the styles and the site's languages.
  */
-async function inputOf(db: DbOrTx, id: string, content: unknown): Promise<{ issues: { path: string, message: string }[] } | { input: CheckInput }> {
+async function inputOf(db: DbOrTx, id: string, data: Record<string, unknown>): Promise<{ issues: { path: string, message: string }[] } | { input: CheckInput }> {
+  const content = data.content
+  const templateFor = typeof data.templateFor === 'string' && data.templateFor ? `collection:${data.templateFor}` : undefined
   const tree = asNodeTree(content)
   const library = await libraryOf(db)
   const blocks = blockTreeRules()
   const lookup: ComponentLookup = name => library.get(name)?.interface ?? blocks.components?.(name)
-  // Its bindings read what they read when it was saved (editor plan C4): the page's fields, the site, the sources.
-  const checked = validateTree(tree, { ...blocks, components: lookup, expressions: createExpressionChecker(treeTypes(pages.fields)) })
+  // Its bindings read what they read when it was saved (editor plan C4): the page's fields (a template's item), the site, the sources.
+  const checked = validateTree(tree, { ...blocks, components: lookup, expressions: createExpressionChecker(treeTypes(pages.fields, templateFor)) })
   if (!checked.ok) return { issues: issuesOf(checked.issues.map(issue => ({ message: `The page doesn't fit its components as they are now: ${issue.message}` }))) }
   const { languages } = await readSiteSettings(db)
   const components: Record<string, { tree?: NodeTree, code?: boolean, treeId?: string, defaults?: Record<string, unknown> }> = {}
@@ -124,7 +127,7 @@ const isPrechecked = (value: unknown): value is Prechecked => !!value && typeof 
  * fit its components isn't checked: the check in the transaction refuses it.
  */
 export const accessibilityPrecheck: PublishPrecheck = async ({ id, data }, ctx): Promise<Prechecked | null> => {
-  const prepared = await inputOf(ctx.db, id, data.content)
+  const prepared = await inputOf(ctx.db, id, data)
   if ('issues' in prepared) return null
   return { input: canonical(prepared.input), result: await checkAccessibilityOnServer(ctx, prepared.input, { timeoutMs: accessibilityBudget.ms }) }
 }
@@ -135,7 +138,7 @@ export const accessibilityPrecheck: PublishPrecheck = async ({ id, data }, ctx):
  * languages changed meanwhile: publish again). Without a precheck (a check called on its own) it runs the check itself.
  */
 export const accessibilityPublishCheck: PublishCheck = async (tx, { id, data, prechecked }, ctx) => {
-  const prepared = await inputOf(tx, id, data.content)
+  const prepared = await inputOf(tx, id, data)
   if ('issues' in prepared) return prepared.issues
   let result: ServerAccessibilityResult
   // Null: the precheck found the page didn't fit its components, which it does now; they changed meanwhile.

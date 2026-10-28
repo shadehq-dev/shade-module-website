@@ -458,3 +458,38 @@ test('adds parts per visitor and interactive parts, with the values they keep an
     server.close()
   }
 })
+
+test('binds an item template to the item it is shown for, with the newest item as live values (decision 0013)', async ({ page }) => {
+  const { site, server } = await standIn()
+  try {
+    const stamp = Date.now()
+    const post = await page.request.post('/api/collections/website-posts', { data: { data: { title: `Template post ${stamp}`, slug: `template-post-${stamp}` } } })
+    expect((await page.request.post(`/api/collections/website-posts/${(await post.json() as { id: string }).id}/publish`, { data: {} })).ok()).toBe(true)
+    // The posts' template (one per collection): a page made one in its form, here through the API.
+    const content = { version: 2, nodes: [{ id: 'title', type: 'element', tag: 'h1', children: [{ id: 'title-text', type: 'text', value: { kind: 'literal', value: { nl: 'Bericht' } } }] }] }
+    const created = await page.request.post('/api/collections/website-pages', { data: { data: { title: `Template ${stamp}`, slug: `template-${stamp}`, templateFor: 'website-posts', itemPath: `items-${stamp}`, content } } })
+    expect(created.status()).toBe(201)
+    const { id } = await created.json() as { id: string }
+    expect((await settings(page.request, { previewUrl: site })).ok()).toBe(true)
+    await expect.poll(async () => (await page.request.get('/')).headers()['content-security-policy'], { timeout: 15_000, intervals: [500] }).toContain(site)
+    await page.goto(`/plugins/website/pages/${id}/edit`)
+
+    await page.getByTestId('website-structure').locator('[role="treeitem"][data-id="title-text"]').click()
+    await page.getByRole('tab', { name: 'Data' }).click()
+    const panel = page.getByTestId('website-data-panel')
+    await expect(panel.getByTestId('website-data-template')).toContainText('Posts')
+    await panel.getByRole('radio', { name: 'From data' }).check()
+    const formula = panel.getByRole('combobox', { name: 'Formula' })
+    // `entry` is the post: its fields, not the page's.
+    await formula.fill('entry.itemPath')
+    await expect(panel.getByTestId('website-formula-problem')).toBeVisible()
+    await formula.fill('entry.title')
+    await expect(panel.getByTestId('website-formula-value')).toContainText(`Template post ${stamp}`)
+    await formula.press('Enter')
+    await page.getByTestId('website-editor-save').click()
+    await expect(page.getByText('Page saved as a new draft').first()).toBeVisible()
+  } finally {
+    await settings(page.request, { previewUrl: 'http://localhost:4321' })
+    server.close()
+  }
+})
