@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createEntry, getPublicSite, listPublicEntries, publishEntry, tables, TEST_DATABASE_URL, updateSettings } from '@shadestack/plugin-sdk/testing'
-import { saveEntry, type BlockNode, type PreviewLink, type PublishedPage, type PublishedPageSummary, type ServiceContext } from '@shadestack/plugin-sdk/server'
+import { saveEntry, type PreviewLink, type PublishedPage, type PublishedPageSummary, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import { PAGES } from '../shared/collections'
 import { itemPathsOverlap } from './pages'
 import { createCanvasLink, createPreviewLink, createThemePreviewLink } from './preview'
@@ -33,24 +33,19 @@ describe.skipIf(!TEST_DATABASE_URL)('the website\'s read models', () => {
     return error!.issues
   }
 
-  const hero = (id: string, headline: string, pageId: string | null = null): BlockNode => ({
+  /** A section with a heading in Dutch (and English) and the image, as the website editor builds it (editor plan C3). */
+  const hero = (id: string, nl: string, en?: string) => ({
     id,
-    type: 'hero',
-    variant: 'centered',
-    props: {
-      eyebrow: '',
-      headline,
-      subheadline: '',
-      image: { mediaId: imageId },
-      primaryLabel: pageId ? 'Meer' : '',
-      primaryLink: pageId ? { kind: 'entry', collection: PAGES, id: pageId, newTab: false } : null,
-      secondaryLabel: '',
-      secondaryLink: null
-    }
+    type: 'element',
+    tag: 'section',
+    children: [
+      { id: `${id}-title`, type: 'element', tag: 'h1', children: [{ id: `${id}-text`, type: 'text', value: { kind: 'literal', value: { nl, ...(en ? { en } : {}) } } }] },
+      { id: `${id}-image`, type: 'element', tag: 'img', attributes: { src: { kind: 'literal', value: { mediaId: imageId } }, alt: { kind: 'literal', value: { nl: 'De voorbeeld' } } } }
+    ]
   })
 
-  async function publishedPage(title: string, slug: string, content: BlockNode[] = [], english?: Record<string, unknown>) {
-    const page = await createEntry(admin(), PAGES, { data: { title, slug, content } })
+  async function publishedPage(title: string, slug: string, nodes: unknown[] = [], english?: Record<string, unknown>) {
+    const page = await createEntry(admin(), PAGES, { data: { title, slug, content: { version: 2, nodes } } })
     let latest = page.meta.latestVersionId
     if (english) latest = (await saveEntry(admin(), PAGES, page.id, { data: english, baseVersionId: latest, locale: 'en' })).meta.latestVersionId
     await publishEntry(admin(), PAGES, page.id, {})
@@ -60,7 +55,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the website\'s read models', () => {
   it('lists every page in every visible language, with translated slugs', async () => {
     const about = await publishedPage('Over ons', 'over-ons', [], { title: 'About us', slug: 'about-us' })
     const home = await publishedPage('Welkom', '')
-    await createEntry(admin(), PAGES, { data: { title: 'Concept', slug: 'concept', content: [] } })
+    await createEntry(admin(), PAGES, { data: { title: 'Concept', slug: 'concept', content: { version: 2, nodes: [] } } })
 
     const pages = await site.read<PublishedPageSummary[]>('/pages')
     expect(pages.map(page => `${page.locale} ${page.path} ${page.title}`)).toEqual([
@@ -73,9 +68,9 @@ describe.skipIf(!TEST_DATABASE_URL)('the website\'s read models', () => {
     expect(pages.find(page => page.path === '/')!.id).toBe(home.id)
   })
 
-  it('resolves a page in a language: text, SEO, media alt, links and alternates', async () => {
+  it('resolves a page in a language: its tree, SEO, media and alternates', async () => {
     const about = await publishedPage('Over ons', 'over-ons', [], { title: 'About us', slug: 'about-us' })
-    const home = await publishedPage('Welkom', '', [hero('h1', 'Welkom bij Voorbeeld', about.id)], { title: 'Welcome', content: { h1: { headline: 'Welcome to Example' } } })
+    const home = await publishedPage('Welkom', '', [hero('h1', 'Welkom bij Voorbeeld', 'Welcome to Example')], { title: 'Welcome' })
 
     const dutch = await site.read<PublishedPage>('/pages/by-slug', { slug: '' })
     expect(dutch).toMatchObject({
@@ -84,13 +79,14 @@ describe.skipIf(!TEST_DATABASE_URL)('the website\'s read models', () => {
       path: '/',
       alternates: { nl: '/', en: '/en' },
       seo: { title: 'Welkom · Voorbeeld', description: 'Het voorbeeld', canonical: 'https://example.org', noindex: false },
-      links: { [about.id]: '/over-ons' }
+      content: [],
+      tree: { version: 2, nodes: [hero('h1', 'Welkom bij Voorbeeld', 'Welcome to Example')] }
     })
     expect(dutch.media[imageId]).toMatchObject({ alt: 'De voorbeeld', url: 'https://admin.example.org/uploads/voorbeeld.jpg' })
 
     const english = await site.read<PublishedPage>('/pages/by-slug', { slug: '', locale: 'en' })
-    expect(english).toMatchObject({ locale: 'en', path: '/en', title: 'Welcome', seo: { title: 'Welcome · Voorbeeld', canonical: 'https://example.org/en' }, links: { [about.id]: '/en/about-us' } })
-    expect((english.content[0]!.props as { headline: string }).headline).toBe('Welcome to Example')
+    // One tree, its text in every language: the renderer picks the page's.
+    expect(english).toMatchObject({ locale: 'en', path: '/en', title: 'Welcome', seo: { title: 'Welcome · Voorbeeld', canonical: 'https://example.org/en' }, tree: dutch.tree })
     expect(english.media[imageId]!.alt).toBe('The sky')
 
     // Slugs are per language; hidden and unknown languages are not public.
@@ -149,7 +145,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the website\'s read models', () => {
   })
 
   it('previews drafts with a short-lived signed link, hidden languages too, and only its own', async () => {
-    const page = await createEntry(admin(), PAGES, { data: { title: 'Concept', slug: 'concept', content: [] } })
+    const page = await createEntry(admin(), PAGES, { data: { title: 'Concept', slug: 'concept', content: { version: 2, nodes: [] } } })
     await saveEntry(admin(), PAGES, page.id, { data: { title: 'Entwurf' }, baseVersionId: page.meta.latestVersionId, locale: 'de' })
 
     const link = await createPreviewLink(admin(), page.id, undefined)
@@ -167,30 +163,30 @@ describe.skipIf(!TEST_DATABASE_URL)('the website\'s read models', () => {
   })
 
   it('gives the canvas the draft with its node tree, on the site\'s edit route (decision 0021)', async () => {
-    const page = await createEntry(admin(), PAGES, { data: { title: 'Concept', slug: 'concept', content: [hero('h1', 'Welkom')] } })
+    const page = await createEntry(admin(), PAGES, { data: { title: 'Concept', slug: 'concept', content: { version: 2, nodes: [hero('h1', 'Welkom')] } } })
     const link = await createCanvasLink(admin(), page.id)
     expect(link.url).toMatch(/^https:\/\/preview\.example\.org\/preview\/canvas\?token=/)
-    const canvas = await site.read<PublishedPage & { tree: { version: number, nodes: { id: string, type: string, component: string }[] } }>('/canvas', { token: link.token })
-    expect(canvas).toMatchObject({ id: page.id, title: 'Concept', seo: { noindex: true }, content: [{ id: 'h1', type: 'hero' }] })
-    expect(canvas.tree.nodes).toMatchObject([{ id: 'h1', type: 'component', component: 'hero' }])
+    const canvas = await site.read<PublishedPage>('/canvas', { token: link.token })
+    expect(canvas).toMatchObject({ id: page.id, title: 'Concept', seo: { noindex: true }, content: [] })
+    expect(canvas.tree.nodes).toMatchObject([{ id: 'h1', type: 'element', tag: 'section' }])
     await expect(site.read('/canvas', { token: `${link.token}x` })).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
   })
 
   it('has no preview without a Preview address', async () => {
     await site.test.db.update(tables.plugins).set({ settings: {} })
-    const page = await createEntry(admin(), PAGES, { data: { title: 'Concept', slug: 'concept', content: [] } })
+    const page = await createEntry(admin(), PAGES, { data: { title: 'Concept', slug: 'concept', content: { version: 2, nodes: [] } } })
     await expect(createPreviewLink(admin(), page.id, undefined)).rejects.toMatchObject({ code: 'CONFLICT' })
   })
 
   it('keeps page and item addresses apart from the languages, the site and each other', async () => {
     // nl is the default, en and de (hidden) the others: /en/… and /de/… are theirs.
-    const slug = async (value: string) => (await expectIssues(createEntry(admin(), PAGES, { data: { title: 'X', slug: value, content: [] } })))
+    const slug = async (value: string) => (await expectIssues(createEntry(admin(), PAGES, { data: { title: 'X', slug: value, content: { version: 2, nodes: [] } } })))
     expect(await slug('en/about')).toEqual([{ path: 'data.slug', message: '"en" is the address of a language of the site' }])
     expect(await slug('de')).toEqual([{ path: 'data.slug', message: '"de" is the address of a language of the site' }])
     expect(await slug('account')).toEqual([{ path: 'data.slug', message: '"account" is used by the site itself' }])
-    await createEntry(admin(), PAGES, { data: { title: 'English', slug: 'english', content: [] } })
+    await createEntry(admin(), PAGES, { data: { title: 'English', slug: 'english', content: { version: 2, nodes: [] } } })
 
-    const template = (itemPath: string) => createEntry(admin(), PAGES, { data: { title: 'Bericht', slug: `t-${itemPath.replace('/', '-')}`, templateFor: 'website-posts', itemPath, content: [] } })
+    const template = (itemPath: string) => createEntry(admin(), PAGES, { data: { title: 'Bericht', slug: `t-${itemPath.replace('/', '-')}`, templateFor: 'website-posts', itemPath, content: { version: 2, nodes: [] } } })
     expect(await expectIssues(template('en'))).toEqual([{ path: 'data.itemPath', message: '"en" is the address of a language of the site' }])
     expect(await expectIssues(template('preview/x'))).toEqual([{ path: 'data.itemPath', message: '"preview" is used by the site itself' }])
     await template('nieuws')
@@ -206,10 +202,10 @@ describe.skipIf(!TEST_DATABASE_URL)('the website\'s read models', () => {
 
   it('previews the theme on the home page, or the latest page', async () => {
     await expect(createThemePreviewLink(admin())).rejects.toMatchObject({ code: 'NOT_FOUND' })
-    const about = await createEntry(admin(), PAGES, { data: { title: 'Over ons', slug: 'over-ons', content: [] } })
+    const about = await createEntry(admin(), PAGES, { data: { title: 'Over ons', slug: 'over-ons', content: { version: 2, nodes: [] } } })
     const preview = async (link: PreviewLink) => (await site.read<PublishedPage>('/preview', { token: link.token })).id
     expect(await preview(await createThemePreviewLink(admin()))).toBe(about.id)
-    const home = await createEntry(admin(), PAGES, { data: { title: 'Welkom', slug: '', content: [] } })
+    const home = await createEntry(admin(), PAGES, { data: { title: 'Welkom', slug: '', content: { version: 2, nodes: [] } } })
     expect(await preview(await createThemePreviewLink(admin()))).toBe(home.id)
   })
 })

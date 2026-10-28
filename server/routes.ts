@@ -1,4 +1,4 @@
-import { assertCan, ClientCss, getEntry, Id, ListQuery, parseInput, ThemeTokens, type PluginRoute } from '@shadestack/plugin-sdk/server'
+import { assertCan, getEntry, Id, ListQuery, parseInput, ThemeTokens, type PluginRoute } from '@shadestack/plugin-sdk/server'
 import * as z from 'zod'
 import { PAGES } from '../shared/collections'
 import { ReportBuildInput } from '../shared/builds'
@@ -9,7 +9,7 @@ import { listPages } from './pages'
 import { createCanvasLink, createLayoutPreviewLink, createPreviewLink, createThemePreviewLink } from './preview'
 import { createRedirect, deleteRedirect, listRedirects } from './redirects'
 import { getStyles, saveStyles } from './styles'
-import { getClientCss, getTheme, updateClientCss, updateTheme } from './theme'
+import { getTheme, updateTheme } from './theme'
 
 /** The language of a preview: one of the site's (the service checks which), the default when left out. */
 const PreviewInput = z.object({ versionId: Id.optional(), locale: z.string().max(10).optional() })
@@ -24,8 +24,6 @@ export const routes: PluginRoute[] = [
   // ─── the theme (decision 0015) and the site's styles (decision 0015) ───
   { method: 'GET', path: '/theme', handler: ctx => getTheme(ctx) },
   { method: 'PUT', path: '/theme', handler: (ctx, request) => updateTheme(ctx, parseInput(ThemeTokens, request.body)) },
-  { method: 'GET', path: '/theme/css', handler: ctx => getClientCss(ctx) },
-  { method: 'PUT', path: '/theme/css', handler: (ctx, request) => updateClientCss(ctx, parseInput(ClientCss, request.body)) },
   // `{ token, url, expiresAt }`: the home page on the site's /preview, for the theme screen's live preview.
   { method: 'POST', path: '/theme/preview', handler: ctx => createThemePreviewLink(ctx) },
   { method: 'GET', path: '/styles', handler: ctx => getStyles(ctx) },

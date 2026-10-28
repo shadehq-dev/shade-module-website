@@ -27,7 +27,8 @@ export type PageSeo = z.infer<typeof PageSeo>
 
 /**
  * An item template (decision 0013): the page is built once per published item of `collection`, at
- * `/<path>/<item slug>`, with its blocks showing that item's fields. The page itself is not on the site.
+ * `/<path>/<item slug>`, showing that item's fields once its tree can read them (editor plan C4). The page itself is
+ * not on the site.
  */
 export const PageTemplate = z.object({
   /** A collection with item pages, e.g. `website-posts`. */
@@ -56,7 +57,7 @@ export type Page = z.infer<typeof Page>
 export const PageSummary = Page.extend({ hasUnpublishedChanges: z.boolean() })
 export type PageSummary = z.infer<typeof PageSummary>
 
-/** A page's latest version, with its content as stored: a node tree of blocks (decision 0014). */
+/** A page's latest version, with its content as stored: a node tree of elements and text (decision 0014). */
 export interface PageDraft {
   id: string
   content: NodeTree
@@ -70,19 +71,16 @@ export interface PageWithDraft extends Page {
 }
 
 /**
- * Content as an editor, the API or the AI sends it: a node tree, or an old block tree (a list), which the collection
- * service converts (decision 0014). Shape only; the collection service runs `validateBlocksValue`.
+ * Content as an editor, the API or the AI sends it: a node tree of elements and text (decision 0014). Shape only; the
+ * collection service runs `validateTree` with the site's languages.
  */
-export const PageContentInput = z.union([
-  z.array(z.unknown()).max(500),
-  z.looseObject({ version: z.number().int(), nodes: z.array(z.unknown()) })
-]) as unknown as z.ZodType<NodeTree | unknown[]>
+export const PageContentInput = z.looseObject({ version: z.number().int(), nodes: z.array(z.unknown()) }) as unknown as z.ZodType<NodeTree>
 
 export const CreatePageInput = z.object({
   title: z.string().trim().min(1).max(200),
   slug: Slug,
   seo: PageSeo.partial().optional(),
-  /** Initial content: a node tree (or an old block tree). Validated with `validateBlocksValue`. */
+  /** Initial content: a node tree. Validated with `validateTree`. */
   content: PageContentInput.default({ version: 2, nodes: [] } as NodeTree)
 })
 export type CreatePageInput = z.infer<typeof CreatePageInput>

@@ -1,8 +1,6 @@
 import { and, eq, sql } from 'drizzle-orm'
 import {
-  asNodeTree,
   assertCan,
-  blockView,
   conflict,
   createEntry,
   getCollection,
@@ -12,7 +10,6 @@ import {
   parseInput,
   readSiteSettings,
   saveEntry,
-  toTranslation,
   validation,
   type DbOrTx,
   type Entry,
@@ -22,6 +19,7 @@ import {
   type SaveCheck,
   type ServiceContext
 } from '@shadestack/plugin-sdk/server'
+import { emptyTree, findNode, TreeOperationError, updateNode, walkNodes, type TreeNode } from '@shadestack/tree'
 import type * as z from 'zod'
 import { PAGES } from '../shared/collections'
 import { CreatePageInput, PageListQuery, type Page, type PageDraft, type PageSeo, type PageSummary, type PageWithDraft } from '../shared/pages'
@@ -30,8 +28,11 @@ import { websitePages, websitePagesVersions } from './collections.generated.sql'
 /*
  * Pages are the `website-pages` collection (decision 0013), written through the collection service like any entries,
  * so every route keeps the page rules below (save and publish checks). These functions are typed views for the
- * plugin's MCP tools; pages are edited as entries until the website editor comes (editor plan C1).
+ * plugin's MCP tools. A page's content is a tree of elements and text (editor plan C3), its text in every language.
  */
+
+/** A page version's content as stored: a node tree (the tree field's gate checked it). */
+const treeOf = (content: unknown): NodeTree => (content as NodeTree | null | undefined) ?? emptyTree()
 
 interface PageData {
   title: string | null
@@ -74,7 +75,7 @@ async function withDraft(ctx: ServiceContext, entry: Entry): Promise<PageWithDra
   let draft: PageDraft | null = null
   if (entry.meta.latestVersionId) {
     const version = await getEntryVersion(ctx, PAGES, entry.id, entry.meta.latestVersionId)
-    draft = { id: version.id, content: asNodeTree((version.data as unknown as PageData).content), data: version.data, createdAt: version.createdAt }
+    draft = { id: version.id, content: treeOf((version.data as unknown as PageData).content), data: version.data, createdAt: version.createdAt }
   }
   return { ...toPage(entry), draft, hasUnpublishedChanges: entry.meta.hasUnpublishedChanges }
 }
@@ -97,7 +98,7 @@ export async function getPage(ctx: ServiceContext, id: string): Promise<PageWith
   return withDraft(ctx, await getEntry(ctx, PAGES, id))
 }
 
-/** Creates a page, unpublished. Permission `collections.website-pages.create`; its content through the blocks field's gate. */
+/** Creates a page, unpublished. Permission `collections.website-pages.create`; its content through the tree field's gate. */
 export async function createPage(ctx: ServiceContext, input: z.input<typeof CreatePageInput>): Promise<PageWithDraft> {
   const { title, slug, seo, content } = parseInput(CreatePageInput, input)
   const data = { title, slug, seo: { title: seo?.title ?? null, description: seo?.description ?? null, image: seo?.image ?? null, noindex: seo?.noindex ?? false, canonical: seo?.canonical ?? null }, content }
@@ -112,58 +113,82 @@ export async function saveDraft(ctx: ServiceContext, id: string, input: { conten
   const current = await getEntry(ctx, PAGES, id)
   const saved = await saveEntry(ctx, PAGES, current.id, { data: { ...current.data, content: input.content }, baseVersionId: input.baseVersionId, ...(input.note ? { note: input.note } : {}) })
   const version = await getEntryVersion(ctx, PAGES, saved.id, saved.meta.latestVersionId!)
-  return { id: version.id, content: asNodeTree((version.data as unknown as PageData).content), data: version.data, createdAt: version.createdAt }
+  return { id: version.id, content: treeOf((version.data as unknown as PageData).content), data: version.data, createdAt: version.createdAt }
 }
 
-/** A page draft's content in another language, with the paths of text that still shows the default language's. */
-export async function getPageDraftIn(ctx: ServiceContext, id: string, locale: string): Promise<{ content: NodeTree, missing: string[] }> {
-  const entry = await getEntry(ctx, PAGES, id, { locale })
-  return { content: asNodeTree(entry.data.content), missing: entry.meta.missing ?? [] }
+/** A text of a tree: a text node's (`attribute` absent) or a translatable attribute's, such as an image's `alt`. */
+export interface TreeText {
+  nodeId: string
+  attribute?: string
+}
+
+/** A literal text in every language (`{ nl: 'Hallo' }`), as opposed to a binding or a media library image. */
+function translatedOf(value: unknown): Record<string, string> | null {
+  const literal = value as { kind?: unknown, value?: unknown } | null
+  if (literal?.kind !== 'literal' || !literal.value || typeof literal.value !== 'object' || 'mediaId' in literal.value) return null
+  return literal.value as Record<string, string>
+}
+
+/** The texts of `tree` with nothing in `locale` yet, in the tree's order. */
+export function untranslatedTexts(tree: NodeTree, locale: string): TreeText[] {
+  const out: TreeText[] = []
+  walkNodes(tree, (node) => {
+    if (node.type === 'text' && !translatedOf(node.value)?.[locale]) out.push({ nodeId: node.id })
+    if (node.type === 'element') {
+      for (const [name, value] of Object.entries(node.attributes ?? {})) {
+        const text = translatedOf(value)
+        if (text && !text[locale]) out.push({ nodeId: node.id, attribute: name })
+      }
+    }
+  })
+  return out
+}
+
+/** `tree` with `text` as the text of `target` in `locale`; the other languages keep theirs. */
+function withText(tree: NodeTree, target: TreeText, locale: string, text: string): NodeTree {
+  const node = findNode(tree, target.nodeId)?.node as TreeNode | undefined
+  if (!node) throw new TreeOperationError('not-found', `There is no node "${target.nodeId}"`, target.nodeId)
+  if (target.attribute === undefined) {
+    const current = node.type === 'text' ? translatedOf(node.value) : null
+    if (!current) throw new TreeOperationError('field', `"${target.nodeId}" is not a text`, target.nodeId)
+    return updateNode(tree, node.id, { value: { kind: 'literal', value: { ...current, [locale]: text } } })
+  }
+  const attributes = node.type === 'element' ? node.attributes ?? {} : {}
+  const current = Object.hasOwn(attributes, target.attribute) ? translatedOf(attributes[target.attribute]) : null
+  if (!current) throw new TreeOperationError('field', `"${target.nodeId}" has no text attribute "${target.attribute}"`, target.nodeId)
+  return updateNode(tree, node.id, { attributes: { ...attributes, [target.attribute]: { kind: 'literal', value: { ...current, [locale]: text } } } })
 }
 
 /**
- * Translates the text of one block in a page draft (decision 0005; the AI's `website_translate_block`). Permission
- * `collections.website-pages.update`. Only text props (strings, and repeater items' texts) are taken; the other
- * languages and blocks keep their translations. VALIDATION for the default language, an unknown language or block;
- * CONFLICT when the page changed since it was read (`baseVersionId`).
+ * Translates texts of a page draft into another of the site's languages (decision 0005; the AI's
+ * `website_translate_texts`): each text node or translatable attribute named gets its text in `locale`; the other
+ * languages and texts keep theirs. Permission `collections.website-pages.update`. VALIDATION for the default language,
+ * a language the site doesn't have, or a node that isn't such a text; CONFLICT when the draft changed since
+ * `baseVersionId`.
  */
-export async function translatePageBlock(
+export async function translatePageTexts(
   ctx: ServiceContext,
   id: string,
-  input: { locale: string, blockId: string, props: Record<string, unknown>, baseVersionId?: string | null, note?: string }
+  input: { locale: string, texts: readonly (TreeText & { text: string })[], baseVersionId?: string | null, note?: string }
 ): Promise<PageDraft> {
   assertCan(ctx.actor, 'collections.website-pages.update')
   const { languages } = await readSiteSettings(ctx.db)
   if (input.locale === languages.default || !languages.others.some(other => other.code === input.locale)) {
     throw validation('Invalid input', [{ path: 'locale', message: 'One of the site\'s other languages' }])
   }
-  const entry = await getEntry(ctx, PAGES, id, { locale: input.locale })
-  // In the block view: translations are by block id (decision 0014 keeps them so).
-  const loaded = { ...structuredClone(entry.data), content: blockView(entry.data.content) }
-  const data = structuredClone(loaded)
-  let found = false
-  const walk = (nodes: ReturnType<typeof blockView>) => {
-    for (const node of nodes) {
-      if (node.id === input.blockId) {
-        found = true
-        for (const [name, value] of Object.entries(input.props)) {
-          if (typeof value === 'string' || Array.isArray(value)) (node.props as Record<string, unknown>)[name] = value
-        }
-      }
-      if (node.children) walk(node.children)
-    }
+  const page = await getPage(ctx, id)
+  let tree = page.draft?.content ?? emptyTree()
+  try {
+    for (const text of input.texts) tree = withText(tree, text, input.locale, text.text)
+  } catch (error) {
+    if (error instanceof TreeOperationError) throw validation('Invalid input', [{ path: 'texts', message: error.message }])
+    throw error
   }
-  walk(data.content as ReturnType<typeof blockView>)
-  if (!found) throw validation('Invalid input', [{ path: 'blockId', message: 'No such block on this page' }])
-  const fields = getCollection(PAGES)?.fields ?? []
-  const saved = await saveEntry(ctx, PAGES, id, {
-    data: toTranslation(fields, data, loaded, new Set(entry.meta.missing ?? [])),
-    baseVersionId: input.baseVersionId === undefined ? entry.meta.latestVersionId ?? null : input.baseVersionId,
-    locale: input.locale,
+  return saveDraft(ctx, page.id, {
+    content: tree,
+    baseVersionId: input.baseVersionId === undefined ? page.draft?.id ?? null : input.baseVersionId,
     ...(input.note ? { note: input.note } : {})
   })
-  const version = await getEntryVersion(ctx, PAGES, id, saved.meta.latestVersionId!, { locale: input.locale })
-  return { id: version.id, content: asNodeTree((version.data as unknown as PageData).content), data: version.data, createdAt: version.createdAt }
 }
 
 // ─── the page rules (the manifest's save and publish checks, so every route keeps them) ──────────────────────────

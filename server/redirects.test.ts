@@ -26,7 +26,7 @@ describe.skipIf(!TEST_DATABASE_URL)('redirects', () => {
   const latest = async (collection: string, id: string) => (await getEntry(context(), collection, id)).meta.latestVersionId
 
   async function page(title: string, slug: string) {
-    const created = await createEntry(context(), PAGES, { data: { title, slug, content: [] } })
+    const created = await createEntry(context(), PAGES, { data: { title, slug, content: { version: 2, nodes: [] } } })
     await publishEntry(context(), PAGES, created.id, {})
     return created
   }
@@ -78,7 +78,7 @@ describe.skipIf(!TEST_DATABASE_URL)('redirects', () => {
   })
 
   it('redirects a translated slug that changed, in its language', async () => {
-    const about = await createEntry(context(), PAGES, { data: { title: 'Over ons', slug: 'over-ons', content: [] } })
+    const about = await createEntry(context(), PAGES, { data: { title: 'Over ons', slug: 'over-ons', content: { version: 2, nodes: [] } } })
     await rename(about.id, { title: 'About us', slug: 'about-us' }, 'en')
     expect(await sorted()).toEqual([])
     await rename(about.id, { slug: 'about' }, 'en')
@@ -89,7 +89,7 @@ describe.skipIf(!TEST_DATABASE_URL)('redirects', () => {
   })
 
   it('redirects posts whose slug or address changed, also when republished later', async () => {
-    const template = await createEntry(context(), PAGES, { data: { title: 'Bericht', slug: 'sjabloon', templateFor: POSTS, itemPath: 'nieuws', content: [] } })
+    const template = await createEntry(context(), PAGES, { data: { title: 'Bericht', slug: 'sjabloon', templateFor: POSTS, itemPath: 'nieuws', content: { version: 2, nodes: [] } } })
     await publishEntry(context(), PAGES, template.id, {})
     const post = await createEntry(context(), POSTS, { data: { title: 'Open dag', slug: 'open-dag' } })
     await publishEntry(context(), POSTS, post.id, {})

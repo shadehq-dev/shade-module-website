@@ -1,29 +1,38 @@
 <script setup lang="ts">
-import { findNode, type NodeTree, type TreeNode } from '@shadestack/tree'
+import { duplicateNode, findNode, insertNode, moveNode, removeNode, updateNode, type NodePatch, type NodeTree, type TreeNode } from '@shadestack/tree'
+import { isVoid } from '@shadestack/tree/html'
 import { CANVAS_PROTOCOL_VERSION, CanvasToEditorMessage, type BridgePayload, type CanvasOperation, type EditorToCanvasMessage, type PreviewLink } from '@shadestack/plugin-sdk/shared'
 import { PAGES } from '../shared/collections'
-import { blocksFromClipboard, childrenOf, clipboardText, History, insertOperation, moveOperation, moveTarget, outline, rangeOf, topSelected, type BlockPosition, type MoveDirection } from './editor'
+import { childrenOf, clipboardText, History, insertOperation, moveOperation, moveTarget, nodesFromClipboard, outline, rangeOf, textOf, topSelected, updateOperation, withNewIds, type ElementKind, type MoveDirection, type NodePosition } from './editor'
+import ElementPicker from './ElementPicker.vue'
+import ElementSettings from './ElementSettings.vue'
 import StructurePanel, { type DropZone } from './StructurePanel.vue'
 
 /**
- * The website editor (editor plan C1 and C2, decision 0021): a page's draft on the site's own edit route, in an iframe,
- * at the width of each of the site's breakpoints and in each colour mode, beside the structure panel of its blocks.
- * Blocks are added (the block picker, with their defaults), moved (dragged in the panel, or with Alt and the arrow
- * keys), copied, cut, pasted (as JSON on the clipboard, so between pages too), duplicated and removed, one or several at
- * a time, with undo and redo; each change goes to the canvas as a patch, and Save makes a new draft version (refused,
- * and said so, when someone saved the page meanwhile). A block's settings are still changed in the page's form; pages
- * hold blocks only until C4 and C5. For those who may change pages; others see the page and its structure. The canvas
- * link needs the Preview address.
+ * The website editor (editor plan C1 to C3, decision 0021): a page's draft on the site's own edit route, in an iframe,
+ * at the width of each of the site's breakpoints and in each colour mode, beside the structure panel of its elements
+ * and the settings of the selected one. A page is built from HTML elements and text (C3): they are added (the element
+ * picker: inside the selected element when it may hold it, else after it), moved (dragged in the panel, or with Alt
+ * and the arrow keys), copied, cut, pasted (as JSON on the clipboard, so between pages too), duplicated and removed, one
+ * or several at a time, and changed in the settings panel (an element's tag and attributes, a text's words, in the
+ * language chosen), with undo and redo; each change goes to the canvas as a patch, and Save makes a new draft version
+ * (refused, and said so, when someone saved the page meanwhile). For those who may change pages; others see the page
+ * and its structure. The canvas link needs the Preview address.
  */
-const { t } = useI18n()
+const { t, te } = useI18n()
 const route = useRoute()
 const toast = useToast()
 const confirm = useConfirm()
 const can = useCan()
 const id = computed(() => String(route.params.id ?? ''))
 const editable = computed(() => can(`collections.${PAGES}.update`))
-const blocks = useBlockOperations()
-await blocks.load().catch(() => null)
+const { languages, codes, load: loadLanguages, nameOf } = useLanguages()
+await loadLanguages().catch(() => null)
+/** The site's default language: new text is written in it, as every text needs it. */
+const defaultLocale = computed(() => languages.value?.default ?? 'nl')
+/** The language the settings panel edits text in. */
+const locale = ref(defaultLocale.value)
+const localeItems = computed(() => codes.value.map(code => ({ label: nameOf(code), value: code })))
 
 interface PageEntry { id: string, data: Record<string, unknown> & { title?: string, content?: NodeTree }, meta: { latestVersionId: string | null } }
 interface Breakpoint { id: string, label: string, width: number }
@@ -113,28 +122,25 @@ const selected = ref<Set<string>>(new Set())
 /** Where a Shift click's range starts. */
 let anchor: string | null = null
 
-/** A string of a block's own content that tells it apart in the panel: its headline, title or label. */
-function summaryOf(node: TreeNode): string | undefined {
-  if (node.type !== 'component') return undefined
-  for (const name of ['headline', 'title', 'label', 'text']) {
-    const value = node.props?.[name]
-    if (value?.kind === 'literal' && typeof value.value === 'string' && value.value.trim()) return value.value.trim().slice(0, 60)
-  }
-  return undefined
-}
+/** An element's name in the panel: what it is (`website.editor.tags.<tag>`), else its tag. */
+const tagLabel = (tag: string) => (te(`website.editor.tags.${tag}`) ? t(`website.editor.tags.${tag}`) : `<${tag}>`)
 
 const labels = computed(() => Object.fromEntries(rows.value.map((row) => {
   const node = findNode(draft.value, row.id)?.node
-  return [row.id, { label: blocks.byType.value.get(row.type)?.label ?? row.type, ...(node && summaryOf(node) ? { summary: summaryOf(node) } : {}) }]
+  const summary = node ? textOf(node, locale.value) : ''
+  return [row.id, { label: row.type === 'text' ? t('website.editor.elements.text') : tagLabel(row.type), ...(summary ? { summary } : {}) }]
 })))
 
-/** The selected block and the blocks it stands in, outermost first. */
+/** The selected node and the elements it stands in, outermost first. */
 const path = computed(() => {
   const last = [...selected.value].at(-1)
   const found = last ? findNode(draft.value, last) : null
   if (!found) return []
   return [...found.ancestors.map(step => step.node), found.node].map(node => ({ id: node.id, label: labels.value[node.id]?.label ?? node.id }))
 })
+
+/** The one selected node, whose settings the panel shows. */
+const current = computed<TreeNode | null>(() => (selected.value.size === 1 ? findNode(draft.value, [...selected.value][0]!)?.node ?? null : null))
 
 /** Selects `ids` here and on the canvas (the last one outlined there). */
 function select(ids: string[]) {
@@ -182,7 +188,7 @@ interface Change {
   select?: string[]
 }
 
-/** Makes a change: kept for undo, sent to the canvas. What the blocks' rules refuse is said, and changes nothing. */
+/** Makes a change: kept for undo, sent to the canvas. What the page's rules refuse is said, and changes nothing. */
 function change(run: (tree: NodeTree) => Change): boolean {
   if (!editable.value) return false
   const before = draft.value
@@ -220,18 +226,51 @@ function redo() {
   sendChange(null)
 }
 
-/** Where new blocks go: after the last selected block, else at the end of the page. */
-function insertionPoint(tree: NodeTree): BlockPosition & { parentType: string | null, ancestors: string[] } {
+/**
+ * Where `nodes` go: inside the last selected element, at its end, when it may hold them (a section takes a heading);
+ * else right after it (a heading after a heading); with nothing selected, at the end of the page. Null when the
+ * nesting rules allow neither.
+ */
+function placeFor(tree: NodeTree, nodes: readonly unknown[]): NodePosition | null {
   const last = topSelected(tree, selected.value).at(-1)
-  const row = last ? outline(tree).find(item => item.id === last) : undefined
-  if (!row) return { parentId: null, index: tree.nodes.length, parentType: null, ancestors: [] }
-  return { parentId: row.parentId, index: row.index + 1, parentType: row.ancestors.at(-1) ?? null, ancestors: row.ancestors.slice(0, -1) }
+  const found = last ? findNode(tree, last) : null
+  const fits = (position: NodePosition) => {
+    try {
+      nodes.reduce<NodeTree>((next, node, offset) => insertNode(next, withNewIds(node) as TreeNode, { ...position, index: position.index + offset }), tree)
+      return true
+    } catch {
+      return false
+    }
+  }
+  const candidates: NodePosition[] = !found
+    ? [{ parentId: null, index: tree.nodes.length }]
+    : [
+        ...(found.node.type === 'element' && !isVoid(found.node.tag) ? [{ parentId: found.node.id, index: childrenOf(found.node).length }] : []),
+        { parentId: found.parentId, index: found.index + 1 }
+      ]
+  return candidates.find(fits) ?? null
+}
+
+/** Inserts `nodes` (new ones, or pasted ones under new ids) where `placeFor` says, and selects them. */
+function insertAll(nodes: readonly unknown[]) {
+  change((tree) => {
+    const position = placeFor(tree, nodes)
+    if (!position) throw new Error(t('website.editor.noPlace'))
+    const ids: string[] = []
+    let next = tree
+    nodes.forEach((given, offset) => {
+      const node = withNewIds(given) as TreeNode
+      next = insertNode(next, node, { ...position, index: position.index + offset })
+      ids.push(node.id)
+    })
+    return { tree: next, operations: ids.map(inserted => insertOperation(next, inserted)), select: ids }
+  })
 }
 
 function remove() {
   change((tree) => {
     const ids = topSelected(tree, selected.value)
-    return { tree: ids.reduce((next, removed) => blocks.remove(next, removed), tree), operations: ids.map(removed => ({ op: 'remove' as const, id: removed })), select: [] }
+    return { tree: ids.reduce((next, removed) => removeNode(next, removed), tree), operations: ids.map(removed => ({ op: 'remove' as const, id: removed })), select: [] }
   })
 }
 
@@ -240,7 +279,7 @@ function duplicate() {
     let next = tree
     const copies: string[] = []
     for (const original of topSelected(tree, selected.value)) {
-      const result = blocks.duplicate(next, original)
+      const result = duplicateNode(next, original)
       next = result.tree
       copies.push(result.id)
     }
@@ -254,10 +293,10 @@ function inPageOrder(tree: NodeTree, ids: readonly string[]): string[] {
   return [...ids].sort((a, b) => order.indexOf(a) - order.indexOf(b))
 }
 
-function move(blockId: string, position: BlockPosition) {
+function move(nodeId: string, position: NodePosition) {
   change((tree) => {
-    const next = blocks.move(tree, blockId, position)
-    return { tree: next, operations: [moveOperation(next, blockId)], select: [blockId] }
+    const next = moveNode(tree, nodeId, position)
+    return { tree: next, operations: [moveOperation(next, nodeId)], select: [nodeId] }
   })
 }
 
@@ -266,6 +305,16 @@ function moveSelected(direction: MoveDirection) {
   if (ids.length !== 1) return
   const position = moveTarget(draft.value, ids[0]!, direction)
   if (position) move(ids[0]!, position)
+}
+
+/** A change from the settings panel to the selected node. */
+function update(patch: NodePatch) {
+  const target = current.value?.id
+  if (!target) return
+  change((tree) => {
+    const next = updateNode(tree, target, patch)
+    return { tree: next, operations: [updateOperation(next, target)] }
+  })
 }
 
 // ─── the clipboard ───────────────────────────────────────────────────────────────────────────────
@@ -288,40 +337,30 @@ async function cut() {
 
 async function paste() {
   const text = await navigator.clipboard?.readText().catch(() => copied) ?? copied
-  const nodes = blocksFromClipboard(text) ?? blocksFromClipboard(copied)
+  const nodes = nodesFromClipboard(text) ?? nodesFromClipboard(copied)
   if (!nodes) {
     toast.add({ title: t('website.editor.nothingToPaste'), color: 'neutral' })
     return
   }
-  change((tree) => {
-    const at = insertionPoint(tree)
-    const result = blocks.paste(tree, nodes, { parentId: at.parentId, index: at.index })
-    return { tree: result.tree, operations: result.ids.map(pastedId => insertOperation(result.tree, pastedId)), select: result.ids }
-  })
+  insertAll(nodes)
 }
 
-// ─── adding blocks ───────────────────────────────────────────────────────────────────────────────
+// ─── adding elements ─────────────────────────────────────────────────────────────────────────────
 
 const pickerOpen = ref(false)
-const pickerAt = ref<ReturnType<typeof insertionPoint>>({ parentId: null, index: 0, parentType: null, ancestors: [] })
+/** A new element of `kind`, its text in the default language. */
+const created = (kind: ElementKind) => kind.create(defaultLocale.value, t(`website.editor.words.${kind.kind}`))
+/** Offered when there is a place for it. */
+const pickable = (kind: ElementKind) => placeFor(draft.value, [created(kind)]) !== null
 
-function openPicker() {
-  pickerAt.value = insertionPoint(draft.value)
-  pickerOpen.value = true
-}
-
-function onPick(type: string) {
-  change((tree) => {
-    const node = blocks.create(type)
-    const next = blocks.insert(tree, node, { parentId: pickerAt.value.parentId, index: pickerAt.value.index })
-    return { tree: next, operations: [insertOperation(next, node.id)], select: [node.id] }
-  })
+function onPick(kind: ElementKind) {
+  insertAll([created(kind)])
 }
 
 // ─── dragging in the panel ───────────────────────────────────────────────────────────────────────
 
-/** Where a drop `zone` of row `target` puts block `dragged`, as the move operation counts (after it left its place). */
-function dropPosition(dragged: string, target: string, zone: DropZone): BlockPosition | null {
+/** Where a drop `zone` of row `target` puts node `dragged`, as the move operation counts (after it left its place). */
+function dropPosition(dragged: string, target: string, zone: DropZone): NodePosition | null {
   const row = outline(draft.value).find(item => item.id === target)
   const from = findNode(draft.value, dragged)
   if (!row || !from) return null
@@ -331,19 +370,17 @@ function dropPosition(dragged: string, target: string, zone: DropZone): BlockPos
   return { parentId: row.parentId, index: from.parentId === row.parentId && from.index < index ? index - 1 : index }
 }
 
-/** Whether the nesting rules let `dragged` stand there: never inside itself, only where its type may go. */
+/** Whether the nesting rules let `dragged` stand there (never inside itself): the move is tried, and kept only if it may. */
 function allowed(dragged: string, target: string, zone: DropZone): boolean {
   if (!editable.value) return false
-  const all = outline(draft.value)
-  const row = all.find(item => item.id === target)
-  const from = all.find(item => item.id === dragged)
-  if (!row || !from) return false
-  for (let up: string | null = row.id; up; up = all.find(item => item.id === up)?.parentId ?? null) {
-    if (up === dragged) return false
+  const position = dropPosition(dragged, target, zone)
+  if (!position) return false
+  try {
+    moveNode(draft.value, dragged, position)
+    return true
+  } catch {
+    return false
   }
-  return zone === 'inside'
-    ? blocks.canContain(row.type, from.type, row.ancestors)
-    : blocks.canContain(row.ancestors.at(-1) ?? null, from.type, row.ancestors.slice(0, -1))
 }
 
 function onDrop(dragged: string, target: string, zone: DropZone) {
@@ -365,7 +402,7 @@ async function save() {
       body: { data: { ...entry.value.data, content: draft.value }, baseVersionId: entry.value.meta.latestVersionId }
     })
     entry.value = result
-    // What the server stored (its defaults applied) is the saved tree; the canvas shows it.
+    // What the server stored is the saved tree; the canvas shows it.
     saved.value = draft.value = result.data.content ?? EMPTY
     sendChange(null)
     toast.add({ title: t('website.editor.saved'), color: 'success' })
@@ -426,7 +463,7 @@ watch(mode, sendMode)
 
 // ─── keyboard shortcuts ──────────────────────────────────────────────────────────────────────────
 
-/** Not while typing in a field, or while a dialog (the block picker) is open. */
+/** Not while typing in a field, or while a dialog (the element picker) is open. */
 function typing(event: KeyboardEvent): boolean {
   const target = event.target as HTMLElement | null
   return !!target && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || !!target.closest('[role="dialog"]'))
@@ -489,7 +526,7 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
       <UDashboardToolbar>
         <template #left>
           <div v-if="editable" class="flex items-center gap-1">
-            <UButton icon="i-lucide-plus" :label="t('website.editor.add')" size="sm" @click="openPicker" />
+            <UButton icon="i-lucide-plus" :label="t('website.editor.add')" size="sm" @click="pickerOpen = true" />
             <UButton icon="i-lucide-undo-2" color="neutral" variant="ghost" size="sm" :aria-label="t('website.editor.undo')" :disabled="!canUndo" @click="undo" />
             <UButton icon="i-lucide-redo-2" color="neutral" variant="ghost" size="sm" :aria-label="t('website.editor.redo')" :disabled="!canRedo" @click="redo" />
           </div>
@@ -507,6 +544,14 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
           </UFieldGroup>
         </template>
         <template #right>
+          <USelect
+            v-if="localeItems.length > 1"
+            v-model="locale"
+            :items="localeItems"
+            :aria-label="t('website.editor.language')"
+            size="sm"
+            class="w-44"
+          />
           <USelect
             v-if="hasDark"
             v-model="mode"
@@ -578,6 +623,22 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
                 data-testid="website-canvas"
               />
             </div>
+            <aside :aria-label="t('website.editor.settings.title')" class="w-80 shrink-0 overflow-y-auto border-s border-default">
+              <h2 class="border-b border-default px-4 py-3 text-sm font-medium">
+                {{ current ? labels[current.id]?.label : t('website.editor.settings.title') }}
+              </h2>
+              <ElementSettings
+                v-if="current"
+                :key="current.id"
+                :node="current"
+                :locale="locale"
+                :editable="editable"
+                @change="update"
+              />
+              <p v-else class="p-4 text-sm text-muted">
+                {{ selected.size > 1 ? t('website.editor.settings.several') : t('website.editor.settings.nothing') }}
+              </p>
+            </aside>
           </div>
           <nav :aria-label="t('website.editor.path')" class="flex min-h-10 items-center gap-1 overflow-x-auto border-t border-default px-4 py-2 text-sm" data-testid="website-editor-path">
             <span v-if="!path.length" class="text-muted">{{ t('website.editor.nothingSelected') }}</span>
@@ -595,13 +656,7 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
           </nav>
         </template>
       </div>
-      <BlockPicker
-        v-model:open="pickerOpen"
-        :definitions="blocks.byType.value"
-        :parent-type="pickerAt.parentType"
-        :ancestors="pickerAt.ancestors"
-        @pick="onPick"
-      />
+      <ElementPicker v-model:open="pickerOpen" :allowed="pickable" @pick="onPick" />
     </template>
   </UDashboardPanel>
 </template>

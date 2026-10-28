@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { getPublicSite, listAudit, tables, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
+import { getPublicSite, tables, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
 import { DEFAULT_THEME } from '@shadestack/plugin-sdk/server'
-import { getClientCss, getTheme, themeDefaultVariables, themeMediaUses, updateClientCss, updateTheme } from './theme'
+import { getTheme, themeDefaultVariables, themeMediaUses, updateTheme } from './theme'
 import { websiteTest, type WebsiteTest } from './test-support'
 import { websiteTheme } from './website.sql'
 
 /*
- * The theme and the client's CSS (decisions 0013, 0015), kept by the plugin and given to the site data. Moved from
- * core's settings/server/client-css.test.ts and settings.test.ts.
+ * The theme (decisions 0013, 0015), kept by the plugin and given to the site data. Moved from core's
+ * settings/server/settings.test.ts.
  */
 describe.skipIf(!TEST_DATABASE_URL)('the theme', () => {
   let site: WebsiteTest
@@ -19,32 +19,13 @@ describe.skipIf(!TEST_DATABASE_URL)('the theme', () => {
     await site.drop()
   })
 
-  it('lets admins write CSS on top of the theme, and the site gets it', async () => {
-    const admin = site.ctx('admin')
-    expect(await getClientCss(admin)).toEqual({ css: '' })
-    const css = '.site-header { border-bottom: 2px solid var(--color-primary); }'
-    expect(await updateClientCss(admin, { css })).toEqual({ css })
-    expect(site.rebuilds).toEqual(['website: update custom CSS'])
-    expect((await getPublicSite(site.token())).clientCss).toBe(css)
-    // The theme itself is untouched, and saving the theme keeps the CSS.
-    expect(await getTheme(admin)).toEqual(DEFAULT_THEME)
-    await updateTheme(admin, { ...DEFAULT_THEME, radius: 12 })
-    expect((await getClientCss(admin)).css).toBe(css)
-    expect((await getPublicSite(site.token())).theme.radius).toBe(12)
-
-    // The same CSS again: no write, no rebuild.
-    await updateClientCss(admin, { css })
-    expect(site.rebuilds).toEqual(['website: update custom CSS', 'website: update theme'])
-    expect((await listAudit(admin, { search: 'custom CSS' })).items).toHaveLength(1)
-  })
-
-  it('is for admins, and never closes its style element', async () => {
-    await expect(updateClientCss(site.ctx('editor'), { css: 'a{}' })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+  it('is changed by admins, and the site gets it', async () => {
     await expect(updateTheme(site.ctx('editor'), DEFAULT_THEME)).rejects.toMatchObject({ code: 'FORBIDDEN' })
     expect(await getTheme(site.ctx('editor'))).toEqual(DEFAULT_THEME)
-    await expect(updateClientCss(site.ctx('admin'), { css: 'a{}</STYLE><script>alert(1)</script>' })).rejects.toMatchObject({ code: 'VALIDATION' })
-    await expect(updateClientCss(site.ctx('admin'), { css: 'a'.repeat(100_001) })).rejects.toMatchObject({ code: 'VALIDATION' })
     expect(await site.test.db.$count(websiteTheme)).toBe(0)
+    await updateTheme(site.ctx('admin'), { ...DEFAULT_THEME, radius: 12 })
+    expect(site.rebuilds).toEqual(['website: update theme'])
+    expect((await getPublicSite(site.token())).theme.radius).toBe(12)
   })
 
   it('takes web fonts from the media library\'s WOFF2 files only, and tells media where they are used', async () => {

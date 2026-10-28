@@ -2,8 +2,8 @@ import { defineCollection, type CollectionAction } from '@shadestack/plugin-sdk/
 
 /*
  * The website's content (decision 0013): pages, the navigation and footer around them, and posts with pages of their
- * own. Collections like any plugin's, with generated tables (`pnpm collections`) in this plugin's migrations. Until the
- * website editor comes (editor plan C1), pages are edited as entries: the entry form with the blocks field's editor.
+ * own. Collections like any plugin's, with generated tables (`pnpm collections`) in this plugin's migrations. A page's
+ * content is a tree of HTML elements and text (editor plan C3), built in the website editor; its form keeps the rest.
  */
 
 /** The site's pages: each lives at its slug (the empty slug is the home page), in every language (decision 0005). */
@@ -27,7 +27,7 @@ export const pages = defineCollection({
         { kind: 'url', name: 'canonical', label: 'Canonical URL' }
       ]
     },
-    { kind: 'blocks', name: 'content', label: 'Content' },
+    { kind: 'tree', name: 'content', label: 'Content' },
     // Item templates (decision 0013): checked by the plugin's save checks (server/pages.ts).
     { kind: 'text', name: 'templateFor', label: 'Template for', maxLength: 64, translatable: false, help: 'A collection with item pages; empty for a normal page.' },
     { kind: 'slug', name: 'itemPath', label: 'Address of the items', help: 'Items live at /<address>/<slug>.' }
@@ -43,8 +43,7 @@ export const pages = defineCollection({
   // Entries with an address of their own: links point at them, data tokens never get them (decision 0006).
   linkable: true,
   templates: { collection: 'templateFor', path: 'itemPath' },
-  dataBlocks: true,
-  // AI clients edit pages through the page tools (block by block, server/mcp.ts), not the generic collection tools.
+  // AI clients edit pages through the page tools (node by node, server/mcp.ts), not the generic collection tools.
   ai: false,
   // A person publishes; the ai role reads and drafts pages through the page tools.
   access: {

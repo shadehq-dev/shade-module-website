@@ -11,12 +11,10 @@ import { websitePages } from './collections.generated.sql'
  * (decision 0013), the site's builds, and the accessibility report of each published page (decision 0016).
  */
 
-/** Single row (id = 1). Missing row means `DEFAULT_THEME` and no custom CSS. */
+/** Single row (id = 1). Missing row means `DEFAULT_THEME`. */
 export const websiteTheme = pgTable('website_theme', {
   id: integer('id').primaryKey().default(1),
   tokens: jsonb('tokens').$type<ThemeTokens>().notNull(),
-  /** The client's own CSS, layered on top of the theme (decision 0013). */
-  customCss: text('custom_css').notNull().default(''),
   updatedBy: teamMemberReference('updated_by'),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
 }, t => [

@@ -1,78 +1,93 @@
 import { describe, expect, it } from 'vitest'
-import { SCHEMA_VERSION, type NodeTree, type TreeNode } from '@shadestack/tree'
-import { blocksFromClipboard, clipboardText, History, insertOperation, moveOperation, moveTarget, outline, rangeOf, topSelected } from './editor'
+import { findNode, insertNode, SCHEMA_VERSION, updateNode, validateTree, type NodeTree, type TreeNode } from '@shadestack/tree'
+import { attributesOf, clipboardText, ELEMENT_KINDS, History, insertOperation, moveOperation, moveTarget, nodesFromClipboard, outline, rangeOf, tagChoices, textOf, topSelected, updateOperation, withNewIds } from './editor'
 
 /*
- * The website editor's structure (editor plan C2) without Vue: the panel's rows, the selection, keyboard moves, what
- * the canvas is sent, undo and redo, and the clipboard. The blocks' own rules are core's operations' (their tests).
+ * The website editor's structure (editor plan C2, C3) without Vue: the panel's rows, the selection, keyboard moves, what
+ * the canvas is sent, undo and redo, the clipboard, the elements the picker offers and the settings a tag has. The
+ * nesting rules are the tree's operations' (their tests).
  */
 
-const block = (id: string, component: string, children?: TreeNode[]): TreeNode =>
-  ({ id, type: 'component', component, props: {}, ...(children ? { slots: { children } } : {}) } as TreeNode)
+const text = (id: string, value: Record<string, string>): TreeNode => ({ id, type: 'text', value: { kind: 'literal', value } })
+const element = (id: string, tag: string, children?: TreeNode[]): TreeNode => ({ id, type: 'element', tag, ...(children ? { children } : {}) } as TreeNode)
 const tree: NodeTree = {
   version: SCHEMA_VERSION,
   nodes: [
-    block('hero', 'hero'),
-    block('sec', 'section', [block('cols', 'columns', [block('c1', 'column', [block('txt', 'rich-text')]), block('c2', 'column', [])])]),
-    block('end', 'spacer')
+    element('title', 'h1', [text('title-text', { nl: 'Welkom', en: 'Welcome' })]),
+    element('sec', 'section', [element('box', 'div', [element('c1', 'p', [text('txt', { nl: 'Hallo' })]), element('c2', 'div', [])])]),
+    element('end', 'hr')
   ]
 }
 
 describe('the structure panel\'s rows', () => {
-  it('lists every block in page order with its depth, parent and the types above it', () => {
-    expect(outline(tree).map(row => [row.id, row.depth, row.parentId, row.index])).toEqual([
-      ['hero', 0, null, 0], ['sec', 0, null, 1], ['cols', 1, 'sec', 0], ['c1', 2, 'cols', 0], ['txt', 3, 'c1', 0], ['c2', 2, 'cols', 1], ['end', 0, null, 2]
+  it('lists every node in page order with its tag, depth and parent', () => {
+    expect(outline(tree).map(row => [row.id, row.type, row.depth, row.parentId, row.index])).toEqual([
+      ['title', 'h1', 0, null, 0], ['title-text', 'text', 1, 'title', 0], ['sec', 'section', 0, null, 1], ['box', 'div', 1, 'sec', 0],
+      ['c1', 'p', 2, 'box', 0], ['txt', 'text', 3, 'c1', 0], ['c2', 'div', 2, 'box', 1], ['end', 'hr', 0, null, 2]
     ])
-    expect(outline(tree).find(row => row.id === 'txt')!.ancestors).toEqual(['section', 'columns', 'column'])
     expect(outline(tree).find(row => row.id === 'c2')!.hasChildren).toBe(false)
   })
 
-  it('leaves out the blocks inside a collapsed one', () => {
-    expect(outline(tree, new Set(['cols'])).map(row => row.id)).toEqual(['hero', 'sec', 'cols', 'end'])
+  it('leaves out what is inside a collapsed element', () => {
+    expect(outline(tree, new Set(['box', 'title'])).map(row => row.id)).toEqual(['title', 'sec', 'box', 'end'])
+  })
+
+  it('names a node by its text in the language asked for, else the first it has', () => {
+    expect(textOf(findNode(tree, 'title')!.node, 'en')).toBe('Welcome')
+    expect(textOf(findNode(tree, 'sec')!.node, 'en')).toBe('Hallo')
+    expect(textOf(element('long', 'p', [text('t', { nl: 'a'.repeat(80) })]), 'nl')).toHaveLength(60)
   })
 })
 
 describe('the selection', () => {
-  it('acts on the selected blocks in page order, without those inside another selected one', () => {
-    expect(topSelected(tree, new Set(['end', 'txt', 'sec', 'hero']))).toEqual(['hero', 'sec', 'end'])
+  it('acts on the selected nodes in page order, without those inside another selected one', () => {
+    expect(topSelected(tree, new Set(['end', 'txt', 'sec', 'title']))).toEqual(['title', 'sec', 'end'])
     expect(topSelected(tree, new Set(['ghost']))).toEqual([])
   })
 
   it('selects a range in page order from the anchor, either way', () => {
     const rows = outline(tree)
-    expect(rangeOf(rows, 'cols', 'txt')).toEqual(['cols', 'c1', 'txt'])
+    expect(rangeOf(rows, 'box', 'txt')).toEqual(['box', 'c1', 'txt'])
     expect(rangeOf(rows, 'end', 'c2')).toEqual(['c2', 'end'])
     expect(rangeOf(rows, 'ghost', 'end')).toEqual(['end'])
   })
 })
 
 describe('keyboard moves', () => {
-  it('go up and down among siblings, out of the parent, and into the block before', () => {
+  it('go up and down among siblings, out of the parent, and into the element before', () => {
     expect(moveTarget(tree, 'sec', 'up')).toEqual({ parentId: null, index: 0 })
     expect(moveTarget(tree, 'sec', 'down')).toEqual({ parentId: null, index: 2 })
-    expect(moveTarget(tree, 'cols', 'out')).toEqual({ parentId: null, index: 2 })
+    expect(moveTarget(tree, 'box', 'out')).toEqual({ parentId: null, index: 2 })
     expect(moveTarget(tree, 'end', 'in')).toEqual({ parentId: 'sec', index: 1 })
   })
 
-  it('go nowhere past an end, out of the top level or into nothing', () => {
-    expect(moveTarget(tree, 'hero', 'up')).toBeNull()
+  it('go nowhere past an end, out of the top level, into nothing or into a text', () => {
+    expect(moveTarget(tree, 'title', 'up')).toBeNull()
     expect(moveTarget(tree, 'end', 'down')).toBeNull()
-    expect(moveTarget(tree, 'hero', 'out')).toBeNull()
-    expect(moveTarget(tree, 'hero', 'in')).toBeNull()
+    expect(moveTarget(tree, 'title', 'out')).toBeNull()
+    expect(moveTarget(tree, 'title', 'in')).toBeNull()
     expect(moveTarget(tree, 'ghost', 'up')).toBeNull()
+    const texts: NodeTree = { version: SCHEMA_VERSION, nodes: [element('p', 'p', [text('a', { nl: 'a' }), text('b', { nl: 'b' })])] }
+    expect(moveTarget(texts, 'b', 'in')).toBeNull()
   })
 })
 
 describe('what the canvas is sent', () => {
-  it('names a block and where it now stands, in the lists the tree\'s operations use', () => {
-    expect(insertOperation(tree, 'txt')).toEqual({ op: 'insert', node: block('txt', 'rich-text'), position: { parentId: 'c1', list: 'slot:children', index: 0 } })
+  it('names a node and where it now stands, in the lists the tree\'s operations use', () => {
+    expect(insertOperation(tree, 'txt')).toEqual({ op: 'insert', node: text('txt', { nl: 'Hallo' }), position: { parentId: 'c1', list: 'children', index: 0 } })
     expect(moveOperation(tree, 'end')).toEqual({ op: 'move', id: 'end', position: { parentId: null, list: 'children', index: 2 } })
     expect(() => moveOperation(tree, 'ghost')).toThrow()
+  })
+
+  it('updates a node with its own fields, never what it holds', () => {
+    const changed = updateNode(tree, 'sec', { tag: 'article' })
+    expect(updateOperation(changed, 'sec')).toEqual({ op: 'update', id: 'sec', patch: { tag: 'article' } })
+    expect(updateOperation(tree, 'txt')).toEqual({ op: 'update', id: 'txt', patch: { value: { kind: 'literal', value: { nl: 'Hallo' } } } })
   })
 })
 
 describe('undo and redo', () => {
-  const step = (id: string): NodeTree => ({ version: SCHEMA_VERSION, nodes: [block(id, 'spacer')] })
+  const step = (id: string): NodeTree => ({ version: SCHEMA_VERSION, nodes: [element(id, 'hr')] })
 
   it('go back and forth over whole trees, and a new change clears what could be redone', () => {
     const history = new History()
@@ -98,16 +113,45 @@ describe('undo and redo', () => {
 })
 
 describe('the clipboard', () => {
-  it('carries copied blocks as JSON another tab can read back', () => {
-    const nodes = [block('hero', 'hero'), block('end', 'spacer')]
-    expect(blocksFromClipboard(clipboardText(nodes))).toEqual(nodes)
+  it('carries copied nodes as JSON another tab can read back', () => {
+    const nodes = [findNode(tree, 'title')!.node, findNode(tree, 'end')!.node]
+    expect(nodesFromClipboard(clipboardText(nodes))).toEqual(nodes)
   })
 
-  it('takes nothing else: other text, another kind, no blocks, too many', () => {
-    expect(blocksFromClipboard('Sky days')).toBeNull()
-    expect(blocksFromClipboard('{"kind":"other","v":1,"nodes":[{}]}')).toBeNull()
-    expect(blocksFromClipboard('{"kind":"shade:blocks","v":1,"nodes":[]}')).toBeNull()
-    expect(blocksFromClipboard(clipboardText(Array.from({ length: 101 }, (_, index) => block(`b${index}`, 'spacer'))))).toBeNull()
-    expect(blocksFromClipboard('{"kind":"shade:blocks",')).toBeNull()
+  it('takes nothing else: other text, another kind, no nodes, too many', () => {
+    expect(nodesFromClipboard('Sky days')).toBeNull()
+    expect(nodesFromClipboard('{"kind":"other","v":1,"nodes":[{}]}')).toBeNull()
+    expect(nodesFromClipboard('{"kind":"shade:nodes","v":1,"nodes":[]}')).toBeNull()
+    expect(nodesFromClipboard(clipboardText(Array.from({ length: 101 }, (_, index) => element(`e${index}`, 'hr'))))).toBeNull()
+    expect(nodesFromClipboard('{"kind":"shade:nodes",')).toBeNull()
+  })
+
+  it('pastes under new ids, so a copy never takes another node\'s id or its styles', () => {
+    const copy = withNewIds(findNode(tree, 'sec')!.node) as TreeNode
+    const ids = outline({ version: SCHEMA_VERSION, nodes: [copy] }).map(row => row.id)
+    expect(ids).toHaveLength(5)
+    expect(ids.filter(id => findNode(tree, id))).toEqual([])
+    expect(() => insertNode(tree, copy, { parentId: null, index: 3 })).not.toThrow()
+    expect(withNewIds('not a node')).toBe('not a node')
+  })
+})
+
+describe('the element picker and the settings', () => {
+  it('offers elements a page saved with them takes, their text in the site\'s default language', () => {
+    for (const kind of ELEMENT_KINDS) {
+      const node = kind.create('nl', 'Woord')
+      // A list item stands in a list; the others anywhere a page's top level may hold them.
+      const holder = kind.kind === 'listItem' ? [element('list', 'ul', [node])] : kind.kind === 'text' || kind.kind === 'bold' ? [element('p', 'p', [node])] : [node]
+      const checked = validateTree({ version: SCHEMA_VERSION, nodes: holder }, { languages: { default: 'nl' } })
+      expect(checked.ok, `${kind.kind}: ${JSON.stringify(checked.ok ? null : checked.issues)}`).toBe(true)
+    }
+  })
+
+  it('switches a tag within its family, and lists the attributes a tag takes', () => {
+    expect(tagChoices('h2')).toContain('h1')
+    expect(tagChoices('section')).toContain('div')
+    expect(tagChoices('img')).toEqual(['img'])
+    expect(attributesOf('a').map(([name]) => name)).toEqual(expect.arrayContaining(['href', 'target', 'id', 'aria-label']))
+    expect(attributesOf('img').map(([name]) => name)).toEqual(expect.arrayContaining(['src', 'alt']))
   })
 })

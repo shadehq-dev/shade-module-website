@@ -1,0 +1,138 @@
+<script setup lang="ts">
+import type { NodePatch, TreeNode } from '@shadestack/tree'
+import type { AttributeSpec } from '@shadestack/tree/html'
+import { attributesOf, tagChoices } from './editor'
+
+/**
+ * The selected node's settings (editor plan C3): an element's tag (among its family: a heading's levels), its
+ * attributes as its tag allows them (a link's address, an image's file and description) and a text's words, in the
+ * language being edited (`locale`). A change is made when a field is left or a choice is made, as one step of the
+ * editor's history (`change` with the node's new fields); the page's rules check it there.
+ */
+const props = defineProps<{ node: TreeNode, locale: string, editable: boolean }>()
+const emit = defineEmits<{ change: [patch: NodePatch] }>()
+const { t, te } = useI18n()
+
+type Literal = { kind: 'literal', value: unknown }
+const literalOf = (value: unknown): unknown => ((value as Literal | undefined)?.kind === 'literal' ? (value as Literal).value : undefined)
+
+const element = computed(() => (props.node.type === 'element' ? props.node : null))
+const attributes = computed(() => (element.value ? attributesOf(element.value.tag) : []))
+const tagItems = computed(() => (element.value ? tagChoices(element.value.tag).map(tag => ({ label: `<${tag}>`, value: tag })) : []))
+const label = (name: string) => (te(`website.editor.attributes.${name}`) ? t(`website.editor.attributes.${name}`) : name)
+
+/** What each field shows, as typed: read again from the node whenever it, or the language, changes. */
+const values = ref<Record<string, string>>({})
+watch(() => [props.node, props.locale] as const, () => {
+  const next: Record<string, string> = {}
+  if (props.node.type === 'text') next.value = String((literalOf(props.node.value) as Record<string, string> | undefined)?.[props.locale] ?? '')
+  for (const [name, spec] of attributes.value) {
+    const value = literalOf(element.value?.attributes?.[name])
+    next[name] = spec.kind === 'text' ? String((value as Record<string, string> | undefined)?.[props.locale] ?? '') : typeof value === 'string' || typeof value === 'number' ? String(value) : ''
+  }
+  values.value = next
+}, { immediate: true })
+
+/** The element's attributes with `name` set to `value` (a literal), or without it for `undefined`. */
+function withAttribute(name: string, value: unknown): NodePatch {
+  const current = { ...(element.value?.attributes ?? {}) }
+  if (value === undefined) delete current[name]
+  else current[name] = { kind: 'literal', value } as never
+  return { attributes: current } as NodePatch
+}
+
+/** A text attribute in the language being edited; the other languages keep theirs. Empty in all of them: gone. */
+function translated(name: string, typed: string): unknown {
+  const current = { ...((literalOf(element.value?.attributes?.[name]) ?? {}) as Record<string, string>) }
+  if (typed) current[props.locale] = typed
+  else delete current[props.locale]
+  return Object.keys(current).length ? current : undefined
+}
+
+function commitAttribute(name: string, spec: AttributeSpec) {
+  const typed = values.value[name]?.trim() ?? ''
+  const value = spec.kind === 'text' ? translated(name, typed) : spec.kind === 'number' ? (typed === '' ? undefined : Number(typed)) : typed || undefined
+  if (JSON.stringify(value) !== JSON.stringify(literalOf(element.value?.attributes?.[name]))) emit('change', withAttribute(name, value))
+}
+
+function commitText() {
+  if (props.node.type !== 'text') return
+  const current = { ...((literalOf(props.node.value) ?? {}) as Record<string, string>) }
+  const typed = values.value.value ?? ''
+  if (current[props.locale] === typed) return
+  current[props.locale] = typed
+  emit('change', { value: { kind: 'literal', value: current } } as NodePatch)
+}
+
+const imageOf = (name: string) => {
+  const value = literalOf(element.value?.attributes?.[name])
+  return value && typeof value === 'object' && 'mediaId' in value ? value as { mediaId: string } : null
+}
+const imageField = (name: string) => ({ kind: 'image' as const, name, label: label(name) })
+/** An attribute with listed values: none, then each of them. */
+const choicesOf = (spec: AttributeSpec) => [{ label: t('website.editor.settings.none'), value: '' }, ...(spec.kind === 'enum' ? spec.values.map(value => ({ label: value, value })) : [])]
+</script>
+
+<template>
+  <div class="flex flex-col gap-4 p-4" data-testid="website-element-settings">
+    <template v-if="element">
+      <UFormField v-if="tagItems.length > 1" :label="t('website.editor.settings.tag')">
+        <USelect
+          :model-value="element.tag"
+          :items="tagItems"
+          :disabled="!editable"
+          class="w-full"
+          @update:model-value="(tag: string) => tag !== element!.tag && emit('change', { tag } as NodePatch)"
+        />
+      </UFormField>
+      <template v-for="[name, spec] in attributes" :key="name">
+        <UFormField v-if="spec.kind === 'image' && editable" :label="label(name)">
+          <FieldImage
+            :model-value="imageOf(name)"
+            :field="imageField(name)"
+            @update:model-value="(image: { mediaId: string } | null) => emit('change', withAttribute(name, image ?? undefined))"
+          />
+        </UFormField>
+        <UFormField v-else-if="spec.kind === 'boolean'" :label="label(name)">
+          <USwitch
+            :model-value="literalOf(element.attributes?.[name]) === true"
+            :disabled="!editable"
+            @update:model-value="(on: boolean) => emit('change', withAttribute(name, on || undefined))"
+          />
+        </UFormField>
+        <UFormField v-else-if="spec.kind === 'enum'" :label="label(name)">
+          <USelect
+            :model-value="String(literalOf(element.attributes?.[name]) ?? '')"
+            :items="choicesOf(spec)"
+            :disabled="!editable"
+            class="w-full"
+            @update:model-value="(value: string) => emit('change', withAttribute(name, value || undefined))"
+          />
+        </UFormField>
+        <UFormField
+          v-else
+          :label="label(name)"
+          :hint="spec.kind === 'text' ? locale : undefined"
+        >
+          <UInput
+            v-model="values[name]"
+            :type="spec.kind === 'number' ? 'number' : 'text'"
+            :disabled="!editable"
+            class="w-full"
+            @change="commitAttribute(name, spec)"
+          />
+        </UFormField>
+      </template>
+    </template>
+    <UFormField v-else-if="node.type === 'text'" :label="t('website.editor.settings.text')" :hint="locale">
+      <UTextarea
+        v-model="values.value"
+        :rows="4"
+        autoresize
+        :disabled="!editable"
+        class="w-full"
+        @change="commitText"
+      />
+    </UFormField>
+  </div>
+</template>

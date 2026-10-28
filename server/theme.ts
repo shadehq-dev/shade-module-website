@@ -1,7 +1,6 @@
 import { eq, sql } from 'drizzle-orm'
 import {
   assertCan,
-  ClientCss,
   DEFAULT_THEME,
   getMedia,
   isShadeError,
@@ -19,8 +18,8 @@ import { themeVariables, type VariableCollection } from '@shadestack/styles'
 import { websiteTheme } from './website.sql'
 
 /*
- * The theme (decisions 0013, 0015): the site's design tokens and the client's own CSS on top, kept by the plugin. The
- * read API's site data gives them to the site (server/read.ts), and its tokens are the default variables of the
+ * The theme (decisions 0013, 0015): the site's design tokens, kept by the plugin. The read API's site data gives them
+ * to the site (server/read.ts), and its tokens are the default variables of the
  * editor's styles (`themeVariables`, decision 0015).
  */
 
@@ -102,39 +101,6 @@ export async function updateTheme(ctx: ServiceContext, input: ThemeTokens): Prom
   })
   if (changed.length) requestRebuild(ctx, 'update theme')
   return tokens
-}
-
-/** The client's own CSS (decision 0013). Permission `website.theme.read`. Empty when there is none. */
-export async function getClientCss(ctx: ServiceContext): Promise<ClientCss> {
-  assertCan(ctx.actor, 'website.theme.read')
-  return { css: await readClientCss(ctx.db) }
-}
-
-/** The client's CSS for the site data; no permission check. */
-export async function readClientCss(db: DbOrTx): Promise<string> {
-  const [row] = await db.select({ css: websiteTheme.customCss }).from(websiteTheme).where(eq(websiteTheme.id, ROW_ID))
-  return row?.css ?? ''
-}
-
-/**
- * Saves the client's own CSS (decision 0013). Permission `website.theme.update` (admins). VALIDATION over 100,000
- * characters or with `</style`. Audited as `website.theme.update`; the site rebuilds. No change → no write.
- */
-export async function updateClientCss(ctx: ServiceContext, input: ClientCss): Promise<ClientCss> {
-  assertCan(ctx.actor, 'website.theme.update')
-  const { css } = parseInput(ClientCss, input)
-  let changed = false
-  await ctx.db.transaction(async (tx) => {
-    const [row] = await tx.select().from(websiteTheme).where(eq(websiteTheme.id, ROW_ID)).for('update')
-    if ((row?.customCss ?? '') === css) return
-    changed = true
-    await tx.insert(websiteTheme)
-      .values({ id: ROW_ID, tokens: row ? row.tokens : DEFAULT_THEME, customCss: css, updatedBy: userIdOf(ctx) })
-      .onConflictDoUpdate({ target: websiteTheme.id, set: { customCss: css, updatedBy: userIdOf(ctx), updatedAt: new Date() } })
-    await recordAudit(tx, ctx, { action: 'website.theme.update', targetType: 'theme', summary: 'Changed the custom CSS', meta: { characters: css.length } })
-  })
-  if (changed) requestRebuild(ctx, 'update custom CSS')
-  return { css }
 }
 
 /**

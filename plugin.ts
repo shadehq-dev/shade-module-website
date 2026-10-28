@@ -99,7 +99,7 @@ export default definePlugin({
       { path: '/pages', summary: 'Every public address of the site in every language: id, slug, path, title and when it changed', handler: ctx => listPublicPages(ctx) },
       {
         path: '/pages/by-slug',
-        summary: 'One published page with its blocks; no slug for the home page',
+        summary: 'One published page with its tree of elements; no slug for the home page',
         query: BySlug,
         handler: (ctx, request) => {
           const { slug, locale } = BySlug.parse(request.query)
@@ -112,7 +112,7 @@ export default definePlugin({
       { path: '/theme.css', summary: 'The theme as CSS variables, with the web fonts (text/css)', handler: ctx => themeCss(ctx) },
       { path: '/styles.css', summary: 'The site\'s styles as the last publish compiled them (text/css)', handler: ctx => stylesCss(ctx) }
     ],
-    site: { keys: ['theme', 'fontFaces', 'navigation', 'footer', 'links', 'clientCss'], read: siteParts }
+    site: { keys: ['theme', 'fontFaces', 'navigation', 'footer', 'links'], read: siteParts }
   },
 
   // The site's own build hook, with each rebuild, each call kept as one of its builds.

@@ -1,13 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createEntry, publishEntry, resolveDataSource, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
-import { getEntry, saveEntry, type BlockNode, type PublishedPage, type PublishedPageSummary } from '@shadestack/plugin-sdk/server'
+import { getEntry, saveEntry, type PublishedPage, type PublishedPageSummary } from '@shadestack/plugin-sdk/server'
 import { PAGES, POSTS } from '../shared/collections'
 import { createPreviewLink } from './preview'
 import { websiteTest, type WebsiteTest } from './test-support'
 
 /*
  * Item templates and item pages (decision 0013): a page marked as a collection's template gives each of
- * its published items a page of its own. Moved from core's publishing/server/items.test.ts.
+ * its published items a page of its own. Moved from core's publishing/server/items.test.ts. A template's tree shows
+ * the item's fields once bindings come (editor plan C4); until then it is the same for every item, and the item page
+ * carries the item.
  */
 describe.skipIf(!TEST_DATABASE_URL)('item templates', () => {
   let site: WebsiteTest
@@ -21,13 +23,8 @@ describe.skipIf(!TEST_DATABASE_URL)('item templates', () => {
 
   const admin = () => site.ctx('admin')
 
-  /** A hero showing the item's title, and a List of pages whose bindings stay the List's. */
-  const templateContent: BlockNode[] = [
-    { id: 'hero', type: 'hero', variant: 'centered', props: { eyebrow: '', headline: { bind: 'title' }, subheadline: { bind: 'excerpt' }, image: null, primaryLabel: '', primaryLink: null, secondaryLabel: '', secondaryLink: null } },
-    { id: 'more', type: 'list', variant: 'grid', props: { source: `collection:${PAGES}`, parameters: {}, columns: '3', empty: '' }, children: [
-      { id: 'more-cta', type: 'cta', variant: 'inline', props: { headline: { bind: 'title' }, body: '', primaryLabel: 'Lees', primaryLink: null, secondaryLabel: '', secondaryLink: null } }
-    ] }
-  ]
+  /** The template's tree: a heading, the same for every item until bindings come (C4). */
+  const templateContent = { version: 2, nodes: [{ id: 'title', type: 'element', tag: 'h1', children: [{ id: 'title-text', type: 'text', value: { kind: 'literal', value: { nl: 'Nieuws' } } }] }] }
 
   async function template(path = 'nieuws', english?: string) {
     const page = await createEntry(admin(), PAGES, { data: { title: 'Bericht', slug: 'sjabloon-bericht', templateFor: POSTS, itemPath: path, content: templateContent } })
@@ -65,9 +62,9 @@ describe.skipIf(!TEST_DATABASE_URL)('item templates', () => {
     const page = await site.read<PublishedPage>('/pages/by-slug', { slug: 'nieuws/nieuw-fietsenrek' })
     expect(page).toMatchObject({ path: '/nieuws/nieuw-fietsenrek', title: 'Nieuw fietsenrek', alternates: { nl: '/nieuws/nieuw-fietsenrek', en: '/en/news/new-bike-rack' }, item: { id: rack.id, collection: POSTS } })
     expect(page.seo).toMatchObject({ title: 'Nieuw fietsenrek · Voorbeeld', description: 'Over Nieuw fietsenrek', canonical: 'https://example.org/nieuws/nieuw-fietsenrek', noindex: false })
-    expect(page.content[0]!.props).toMatchObject({ headline: 'Nieuw fietsenrek', subheadline: 'Over Nieuw fietsenrek' })
-    // The List inside keeps its own bindings.
-    expect(page.content[1]!.children![0]!.props.headline).toEqual({ bind: 'title' })
+    expect(page.tree).toEqual(templateContent)
+    expect(page.content).toEqual([])
+    expect(page.item?.data.title).toBe('Nieuw fietsenrek')
 
     expect((await site.read<PublishedPage>('/pages/by-slug', { slug: 'news/new-bike-rack', locale: 'en' })).title).toBe('New bike rack')
     await expect(site.read('/pages/by-slug', { slug: 'nieuws/bestaat-niet' })).rejects.toMatchObject({ code: 'NOT_FOUND' })
@@ -85,22 +82,16 @@ describe.skipIf(!TEST_DATABASE_URL)('item templates', () => {
 
     const link = await createPreviewLink(admin(), page.id, undefined)
     const preview = await site.read<PublishedPage>('/preview', { token: new URL(link.url).searchParams.get('token')! })
-    expect(preview.content[0]!.props.headline).toBe('Open dag')
+    expect(preview.tree).toEqual(templateContent)
     expect(preview.item?.data.title).toBe('Open dag')
   })
 
-  it('only binds outside Lists on a template page', async () => {
-    await expect(createEntry(admin(), PAGES, { data: { title: 'Los', slug: 'los', content: [templateContent[0]!] } })).rejects.toMatchObject({ code: 'VALIDATION' })
-    const bad = { ...templateContent[0]!, props: { ...templateContent[0]!.props, headline: { bind: 'price' } } }
-    await expect(createEntry(admin(), PAGES, { data: { title: 'Fout', slug: 'fout', templateFor: POSTS, itemPath: 'nieuws', content: [bad] } })).rejects.toMatchObject({ code: 'VALIDATION' })
-  })
-
   it('makes a page a template: one per collection with item pages', async () => {
-    const first = await createEntry(admin(), PAGES, { data: { title: 'Bericht', slug: 'bericht', content: [] } })
+    const first = await createEntry(admin(), PAGES, { data: { title: 'Bericht', slug: 'bericht', content: { version: 2, nodes: [] } } })
     const saved = await saveEntry(admin(), PAGES, first.id, { data: { ...first.data, templateFor: POSTS, itemPath: 'nieuws' }, baseVersionId: first.meta.latestVersionId })
     expect(saved.data).toMatchObject({ templateFor: POSTS, itemPath: 'nieuws' })
 
-    const second = await createEntry(admin(), PAGES, { data: { title: 'Ander', slug: 'ander', content: [] } })
+    const second = await createEntry(admin(), PAGES, { data: { title: 'Ander', slug: 'ander', content: { version: 2, nodes: [] } } })
     await expect(saveEntry(admin(), PAGES, second.id, { data: { ...second.data, templateFor: POSTS, itemPath: 'blog' }, baseVersionId: second.meta.latestVersionId })).rejects.toMatchObject({ code: 'CONFLICT' })
     await expect(saveEntry(admin(), PAGES, second.id, { data: { ...second.data, templateFor: PAGES, itemPath: 'x' }, baseVersionId: second.meta.latestVersionId })).rejects.toMatchObject({ code: 'VALIDATION' })
     const current = await getEntry(admin(), PAGES, first.id)

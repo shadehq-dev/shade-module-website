@@ -2,22 +2,22 @@
 import type { OutlineRow } from './editor'
 
 /**
- * The website editor's structure panel (editor plan C2): the page's blocks as a tree, in page order. A click selects a
- * block (Ctrl or Cmd adds or removes one, Shift a range); the chevron folds a block's children away. Blocks are
- * dragged to a new place: onto the top or bottom of a row (before or after it) or its middle (inside it, at the end),
- * only where the editor says a drop is allowed (`allowed`, the blocks' nesting rules). Moving, copying and the rest by
+ * The website editor's structure panel (editor plan C2, C3): the page's elements and texts as a tree, in page order. A
+ * click selects one (Ctrl or Cmd adds or removes one, Shift a range); the chevron folds what an element holds away.
+ * They are dragged to a new place: onto the top or bottom of a row (before or after it) or its middle (inside it, at
+ * the end), only where the editor says a drop is allowed (`allowed`, the tree's nesting rules). Moving, copying and the rest by
  * keyboard are the editor page's (its shortcuts).
  */
 export type DropZone = 'before' | 'after' | 'inside'
 
 const props = defineProps<{
   rows: OutlineRow[]
-  /** Each block's name in the panel: its type's label, and a few words of its own content to tell it apart. */
+  /** Each node's name in the panel: what it is, and a few words of its text to tell it apart. */
   labels: Record<string, { label: string, summary?: string }>
   selected: ReadonlySet<string>
   collapsed: ReadonlySet<string>
   editable: boolean
-  /** Whether block `id` may be dropped `zone` of row `target`. */
+  /** Whether node `id` may be dropped `zone` of row `target`. */
   allowed: (id: string, target: string, zone: DropZone) => boolean
 }>()
 

@@ -1,12 +1,12 @@
 <script setup lang="ts">
 // Its actions, for `useCan` (the ActionRegistry augmentation).
 import '../shared/actions'
-import { BRIDGE_PROTOCOL_VERSION, ClientCss, DEFAULT_THEME, PreviewToAdminMessage, ThemeTokens, type AdminToPreviewMessage, type BridgePayload, type PreviewLink } from '@shadestack/plugin-sdk/shared'
+import { BRIDGE_PROTOCOL_VERSION, DEFAULT_THEME, PreviewToAdminMessage, ThemeTokens, type AdminToPreviewMessage, type BridgePayload, type PreviewLink } from '@shadestack/plugin-sdk/shared'
 
 /**
  * The theme as a full-page editor (decisions 0013, 0015): the tokens on the left, the site's home page on the
  * right in its /preview (the plugin's Preview address), following every change before it is saved (the bridge's
- * `theme` and `css` messages). Saving stores the tokens and rebuilds the site. For those who may change the theme
+ * `theme` message). Saving stores the tokens and rebuilds the site. For those who may change the theme
  * (`website.theme.update`, admins); the server refuses others.
  */
 const { t } = useI18n()
@@ -84,27 +84,6 @@ watch(newFont, async (value) => {
 const weightItems = computed(() => (['variable', 'normal', 'bold'] as const).map(value => ({ label: t(`website.theme.webFonts.weights.${value}`), value })))
 const styleItems = computed(() => (['normal', 'italic'] as const).map(value => ({ label: t(`website.theme.webFonts.styles.${value}`), value })))
 
-// ─── the client's CSS (decision 0013), saved on its own ──────────────────────────────────────────
-
-const { data: savedCss, refresh: refreshCss } = await useFetch<ClientCss>('/api/plugins/website/theme/css', { default: () => ({ css: '' }) })
-const css = ref(savedCss.value.css)
-watch(savedCss, value => (css.value = value.css))
-const savingCss = ref(false)
-const cssError = ref<string>()
-async function saveCss() {
-  savingCss.value = true
-  cssError.value = undefined
-  try {
-    await $fetch('/api/plugins/website/theme/css', { method: 'PUT', body: { css: css.value } })
-    await refreshCss()
-    toast.add({ title: t('website.theme.css.saved'), description: t('website.siteWillRebuild'), color: 'success' })
-  } catch (failure) {
-    cssError.value = apiFormErrors(failure)[0]?.message ?? apiErrorMessage(failure)
-  } finally {
-    savingCss.value = false
-  }
-}
-
 // ─── live preview ────────────────────────────────────────────────────────────────────────────────
 
 const frame = useTemplateRef<HTMLIFrameElement>('frame')
@@ -134,11 +113,6 @@ function sendTheme() {
   send({ type: 'theme', theme: parsed.data, fontFaces })
 }
 
-/** The custom CSS as typed (decision 14): previewed before saving; CSS that could not be saved is not sent. */
-function sendCss() {
-  const parsed = ClientCss.safeParse({ css: css.value })
-  if (parsed.success) send({ type: 'css', css: parsed.data.css })
-}
 /** Runs `run` once things settle: `wait` ms after the last change. */
 function debounced(run: () => void, wait: number): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -148,15 +122,13 @@ function debounced(run: () => void, wait: number): () => void {
   }
 }
 watch(() => JSON.stringify(state), debounced(sendTheme, 150))
-watch(css, debounced(sendCss, 300))
 
-// The preview says it is ready after each (re)load: send it the unsaved tokens and CSS.
+// The preview says it is ready after each (re)load: send it the unsaved tokens.
 useEventListener(window, 'message', (event: MessageEvent) => {
   if (!siteOrigin.value || event.origin !== siteOrigin.value || event.source !== frame.value?.contentWindow) return
   const message = PreviewToAdminMessage.safeParse(event.data)
   if (message.success && message.data.type === 'ready') {
     sendTheme()
-    sendCss()
   }
 })
 </script>
@@ -315,26 +287,6 @@ useEventListener(window, 'message', (event: MessageEvent) => {
             </div>
           </UPageCard>
 
-          <!-- Saved on its own: the client's CSS on top of the theme (decision 0013). -->
-          <UPageCard :title="t('website.theme.css.title')" :description="t('website.theme.css.description')" variant="subtle">
-            <UFormField :label="t('website.theme.css.label')" :error="cssError" :help="t('website.theme.css.help')">
-              <UTextarea
-                v-model="css"
-                :rows="10"
-                :disabled="readonly"
-                spellcheck="false"
-                class="w-full font-mono text-xs"
-              />
-            </UFormField>
-            <div v-if="!readonly" class="flex justify-end">
-              <UButton
-                type="button"
-                :label="t('website.theme.css.save')"
-                :loading="savingCss"
-                @click="saveCss"
-              />
-            </div>
-          </UPageCard>
         </UForm>
         <div class="hidden min-w-0 flex-1 lg:flex lg:flex-col" data-testid="theme-preview">
           <UEmpty

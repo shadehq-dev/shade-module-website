@@ -5,8 +5,8 @@ import { PREVIEW_FILE } from '@shadestack/e2e/site-paths'
 /*
  * The website editor's canvas on SHADE's built site (editor plan C1, decision 0021): the home page's draft on
  * /preview/canvas, framed by a page on the admin's origin that plays the editor (it sends the protocol's messages and
- * keeps what the canvas sends back). The page renders on `@shadestack/render` with the old blocks as code components,
- * every node marked; a tree and patches from the editor are rendered by the site's server and swapped in.
+ * keeps what the canvas sends back). The page, built from elements (editor plan C3), renders on `@shadestack/render`,
+ * every element marked; a tree and patches from the editor are rendered by the site's server and swapped in.
  */
 
 const { api, canvas } = JSON.parse(readFileSync(PREVIEW_FILE, 'utf8')) as { api: string, canvas: string }
@@ -38,19 +38,19 @@ async function editor(page: Page) {
   return { frame: page.frameLocator('iframe'), send, received }
 }
 
-/** A tree of one Hero, as the editor would send it. */
+/** A tree of one heading, as the editor would send it. */
 const heroTree = (headline: string) => ({
   version: 2,
-  nodes: [{ id: 'hero', type: 'component', component: 'hero', variant: 'split', props: { eyebrow: { kind: 'literal', value: '' }, headline: { kind: 'literal', value: headline }, subheadline: { kind: 'literal', value: '' } } }]
+  nodes: [{ id: 'hero', type: 'element', tag: 'h1', children: [{ id: 'hero-text', type: 'text', value: { kind: 'literal', value: { nl: headline } } }] }]
 })
 
-test('shows the page on the new renderer with every block marked as its node', async ({ page }) => {
+test('shows the page on the new renderer with every element marked as its node', async ({ page }) => {
   const { frame, received } = await editor(page)
   await received('ready')
   await expect(frame.getByRole('heading', { level: 1, name: 'Welkom bij Voorbeeld' })).toBeVisible()
-  await expect(frame.locator('shade-code[data-shade-node="hero"]')).toHaveCount(1)
-  await expect(frame.locator('[data-shade-node="text"]')).toHaveCount(1)
-  await expect(frame.locator('[data-block-id]')).toHaveCount(0)
+  await expect(frame.locator('section[data-shade-node="hero"]')).toHaveCount(1)
+  await expect(frame.locator('h1[data-shade-node="hero-title"]')).toHaveCount(1)
+  await expect(frame.locator('shade-code, [data-block-id]')).toHaveCount(0)
 })
 
 test('renders the editor\'s tree and its patches, and asks for the tree when a patch is for another revision', async ({ page }) => {
@@ -61,7 +61,7 @@ test('renders the editor\'s tree and its patches, and asks for the tree when a p
   await expect(frame.getByRole('heading', { level: 1, name: 'Nieuwe kop' })).toBeVisible()
   await expect(frame.getByText('Ons verhaal')).toHaveCount(0)
 
-  await send({ type: 'patch', base: 1, revision: 2, operations: [{ op: 'update', id: 'hero', patch: { props: { headline: { kind: 'literal', value: 'Nog een kop' } } } }] })
+  await send({ type: 'patch', base: 1, revision: 2, operations: [{ op: 'update', id: 'hero-text', patch: { value: { kind: 'literal', value: { nl: 'Nog een kop' } } } }] })
   await received('rendered', { revision: 2 })
   await expect(frame.getByRole('heading', { level: 1, name: 'Nog een kop' })).toBeVisible()
 
@@ -81,9 +81,9 @@ test('outlines the node the editor selects, shows its colour mode, and selects o
   await send({ type: 'mode', mode: null })
   await expect(frame.locator('html')).not.toHaveAttribute('data-shade-mode', /./)
 
-  // The Hero's link to the about page selects the Hero; the canvas stays on the page.
-  await frame.locator('shade-code[data-shade-node="hero"]').getByRole('link', { name: 'Over ons' }).click()
-  await received('select', { id: 'hero' })
+  // The link to the about page selects the link; the canvas stays on the page.
+  await frame.getByRole('link', { name: 'Neem contact op' }).click()
+  await received('select', { id: 'contact' })
   await expect(frame.getByRole('heading', { level: 1, name: 'Welkom bij Voorbeeld' })).toBeVisible()
 })
 

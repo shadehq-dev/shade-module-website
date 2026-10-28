@@ -1,20 +1,21 @@
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { expect, test, type APIRequestContext } from '@playwright/test'
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 import { expectAccessible } from '@shadestack/e2e/a11y'
 
 /*
  * The website editor's canvas in the admin (editor plan C1, decision 0021): opened from a page's form, the page on the
  * site's edit route in an iframe at each breakpoint's width, the part clicked there shown in the bar below with the
- * parts it stands in. A stand-in for the site's edit route plays the canvas here (the site's own tests run the real
- * one): it says it is ready, takes the tree, and answers with a click on the section's first block.
+ * parts it stands in; and building it from elements (C2, C3). A stand-in for the site's edit route plays the canvas
+ * here (the site's own tests run the real one): it says it is ready, takes the tree, and answers with a click on the
+ * section's first element.
  */
 
 const settings = (request: APIRequestContext, values: Record<string, unknown>) => request.put('/api/plugins/catalog/website/settings', { data: { values } })
 
 /**
  * The canvas's side of the protocol, enough for the editor: ready, rendered, and, on the first tree, a click on the
- * section's first block. It keeps what it is sent (`received`), for the tests to read.
+ * section's first element. It keeps what it is sent (`received`), for the tests to read.
  */
 const STAND_IN = `<!doctype html><html lang="en"><title>Canvas</title><main><p>The page</p></main><script>
 const send = message => parent.postMessage({ source: 'shade', v: 2, ...message }, '*')
@@ -23,7 +24,7 @@ addEventListener('message', (event) => {
   window.received.push(event.data)
   if (event.data?.type !== 'tree' && event.data?.type !== 'patch') return
   send({ type: 'rendered', revision: event.data.revision })
-  if (event.data.type === 'tree' && window.received.filter(message => message.type === 'tree').length === 1) send({ type: 'select', id: event.data.tree.nodes[0].slots?.children?.[0]?.id ?? event.data.tree.nodes[0].id })
+  if (event.data.type === 'tree' && window.received.filter(message => message.type === 'tree').length === 1) send({ type: 'select', id: event.data.tree.nodes[0].children?.[0]?.id ?? event.data.tree.nodes[0].id })
 })
 send({ type: 'ready' })
 </script>`
@@ -38,9 +39,7 @@ test('opens a page on the canvas from its form, at each breakpoint, and shows wh
   const site = `http://localhost:${(server.address() as AddressInfo).port}`
   try {
     const stamp = Date.now()
-    const content = [{ id: 'sec', type: 'section', variant: 'default', props: { background: 'surface', backgroundImage: null, padding: 'md', width: 'container', anchor: '' }, children: [
-      { id: 'gap', type: 'spacer', variant: 'space', props: { size: 'md' } }
-    ] }]
+    const content = { version: 2, nodes: [{ id: 'sec', type: 'element', tag: 'section', children: [{ id: 'gap', type: 'element', tag: 'hr' }] }] }
     const created = await page.request.post('/api/collections/website-pages', { data: { data: { title: `Canvas ${stamp}`, slug: `canvas-${stamp}`, content } } })
     expect(created.status()).toBe(201)
     const { id } = await created.json() as { id: string }
@@ -59,14 +58,14 @@ test('opens a page on the canvas from its form, at each breakpoint, and shows wh
     const canvas = page.getByTestId('website-canvas')
     await expect(canvas).toHaveAttribute('src', new RegExp(`^${site}/preview/canvas\\?token=`))
 
-    // The stand-in clicked the section's spacer: the bar shows it, in the section.
+    // The stand-in clicked the section's line: the bar shows it, in the section.
     const path = page.getByTestId('website-editor-path')
-    await expect(path.getByRole('button', { name: 'spacer' })).toHaveAttribute('aria-current', 'location')
-    await expect(path.getByRole('button', { name: 'section' })).toBeVisible()
+    await expect(path.getByRole('button', { name: '<hr>' })).toHaveAttribute('aria-current', 'location')
+    await expect(path.getByRole('button', { name: 'Section' })).toBeVisible()
 
     // The site's breakpoints (desktop-first: tablet 991, mobile 767) set the canvas's width.
-    // Wide enough that full width is wider than every breakpoint, beside the structure panel.
-    await page.setViewportSize({ width: 1600, height: 900 })
+    // Wide enough that full width is wider than every breakpoint, beside the structure and settings panels.
+    await page.setViewportSize({ width: 1920, height: 1000 })
     await page.getByRole('button', { name: 'Mobile · 767px' }).click()
     await expect.poll(async () => Math.round((await canvas.boundingBox())!.width)).toBe(767)
     await page.getByRole('button', { name: 'Full width' }).click()
@@ -79,35 +78,45 @@ test('opens a page on the canvas from its form, at each breakpoint, and shows wh
   }
 })
 
-test('arranges a page\'s blocks: add, move by keyboard and by dragging, copy and paste, remove, undo, redo, save', async ({ page, context }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+/** A tree of elements for the tests below: a section holding a line, then two more lines. */
+const linesTree = () => ({ version: 2, nodes: [
+  { id: 'sec', type: 'element', tag: 'section', children: [{ id: 'gap', type: 'element', tag: 'hr' }] },
+  { id: 's1', type: 'element', tag: 'hr' },
+  { id: 's2', type: 'element', tag: 'hr' }
+] })
+
+/** Opens a new page with `content` in the editor, the stand-in as its canvas. */
+async function openEditor(page: Page, site: string, title: string, content: unknown) {
+  const created = await page.request.post('/api/collections/website-pages', { data: { data: { title, slug: `${title.toLowerCase().replace(/\W+/g, '-')}`, content } } })
+  expect(created.status()).toBe(201)
+  const { id } = await created.json() as { id: string }
+  expect((await settings(page.request, { previewUrl: site })).ok()).toBe(true)
+  await expect.poll(async () => (await page.request.get('/')).headers()['content-security-policy'], { timeout: 15_000, intervals: [500] }).toContain(site)
+  await page.goto(`/plugins/website/pages/${id}/edit`)
+  const panel = page.getByTestId('website-structure')
+  return {
+    id,
+    order: () => panel.getByRole('treeitem').evaluateAll(items => items.map(item => (item as HTMLElement).dataset.id)),
+    row: (rowId: string) => panel.locator(`[role="treeitem"][data-id="${rowId}"]`),
+    sent: () => page.frames().find(frame => frame.url().startsWith(site))!.evaluate(() => (window as unknown as { received: { type: string, revision?: number, operations?: unknown[] }[] }).received)
+  }
+}
+
+/** The stand-in canvas on a port of its own, for one test. */
+async function standIn() {
   const server = createServer((_request, response) => response.writeHead(200, { 'content-type': 'text/html' }).end(STAND_IN))
   await new Promise<void>(resolve => server.listen(0, 'localhost', resolve))
-  const site = `http://localhost:${(server.address() as AddressInfo).port}`
-  try {
-    const stamp = Date.now()
-    const spacer = (id: string) => ({ id, type: 'spacer', variant: 'space', props: { size: 'md' } })
-    const content = [
-      { id: 'sec', type: 'section', variant: 'default', props: { background: 'surface', backgroundImage: null, padding: 'md', width: 'container', anchor: '' }, children: [spacer('gap')] },
-      spacer('s1'),
-      spacer('s2')
-    ]
-    const created = await page.request.post('/api/collections/website-pages', { data: { data: { title: `Blocks ${stamp}`, slug: `blocks-${stamp}`, content } } })
-    expect(created.status()).toBe(201)
-    const { id } = await created.json() as { id: string }
-    expect((await settings(page.request, { previewUrl: site })).ok()).toBe(true)
-    await expect.poll(async () => (await page.request.get('/')).headers()['content-security-policy'], { timeout: 15_000, intervals: [500] }).toContain(site)
+  return { site: `http://localhost:${(server.address() as AddressInfo).port}`, server }
+}
 
-    await page.goto(`/plugins/website/pages/${id}/edit`)
-    const panel = page.getByTestId('website-structure')
-    const rows = panel.getByRole('treeitem')
-    const order = () => rows.evaluateAll(items => items.map(item => (item as HTMLElement).dataset.id))
-    const row = (rowId: string) => panel.locator(`[role="treeitem"][data-id="${rowId}"]`)
-    const canvas = () => page.frames().find(frame => frame.url().startsWith(site))!
-    const sent = () => canvas().evaluate(() => (window as unknown as { received: { type: string, revision?: number }[] }).received)
+test('arranges a page\'s elements: add, move by keyboard and by dragging, copy and paste, remove, undo, redo, save', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  const { site, server } = await standIn()
+  try {
+    const { id, order, row, sent } = await openEditor(page, site, `Lines ${Date.now()}`, linesTree())
     await expect.poll(order).toEqual(['sec', 'gap', 's1', 's2'])
 
-    // Alt+Up moves the selected block up; the canvas gets the move as a patch on the revision it has.
+    // Alt+Up moves the selected element up; the canvas gets the move as a patch on the revision it has.
     await row('s2').click()
     await page.keyboard.press('Alt+ArrowUp')
     await expect.poll(order).toEqual(['sec', 'gap', 's2', 's1'])
@@ -123,48 +132,111 @@ test('arranges a page\'s blocks: add, move by keyboard and by dragging, copy and
     await page.keyboard.press('Control+z')
     await expect.poll(order).toEqual(['sec', 'gap', 's2', 's1'])
 
-    // Copy the section and paste it after itself: the copy and its spacer under new ids.
+    // Copy the section and paste it: it goes where an added element would, inside the selected section at its end,
+    // with its line, under new ids.
     await row('sec').click()
     await page.keyboard.press('Control+c')
     await page.keyboard.press('Control+v')
     await expect.poll(async () => (await order()).length).toBe(6)
-    const pasted = (await order())[2]!
-    expect(pasted).not.toBe('sec')
+    const ids = await order()
+    const [pasted, pastedLine] = [ids[2]!, ids[3]!]
+    expect(ids).toEqual(['sec', 'gap', pasted, pastedLine, 's2', 's1'])
+    expect([pasted, pastedLine].filter(rowId => ['sec', 'gap'].includes(rowId))).toEqual([])
     await expect(row(pasted)).toHaveAttribute('aria-selected', 'true')
+    await expect(row(pasted)).toHaveAttribute('aria-level', '2')
 
-    // Dragged onto the middle of the section, s1 goes inside it, at the end; a spacer can't take another.
+    // Dragged onto the middle of the section, s1 goes inside it, at the end; a line can't take another.
     await row('s1').dragTo(row('sec'))
-    await expect.poll(order).toEqual(['sec', 'gap', 's1', pasted, expect.any(String), 's2'])
+    await expect.poll(order).toEqual(['sec', 'gap', pasted, pastedLine, 's1', 's2'])
     await expect(row('s1')).toHaveAttribute('aria-level', '2')
 
-    // A block from the picker goes after the selected one.
-    await row('s2').click()
-    await page.getByRole('button', { name: 'Add block' }).click()
-    await page.getByRole('dialog').getByPlaceholder(/search/i).fill('Spacer')
+    // The picker adds a paragraph inside the selected section, at its end, its text in the site's language.
+    await row('sec').click()
+    await page.getByRole('button', { name: 'Add element' }).click()
+    await page.getByRole('dialog').getByPlaceholder(/search/i).fill('Paragraph')
     await page.keyboard.press('Enter')
-    await expect.poll(async () => (await order()).length).toBe(7)
+    await expect(row('sec').getByText('Text')).toBeVisible()
+    await expect.poll(async () => (await order()).length).toBe(8)
 
     // Saved, the page's draft holds the tree as arranged; the canvas gets what the server stored.
     const before = await order()
     await page.getByTestId('website-editor-save').click()
     await expect(page.getByText('Page saved as a new draft').first()).toBeVisible()
-    const stored = await (await page.request.get(`/api/collections/website-pages/${id}`)).json() as { data: { content: { nodes: { id: string, slots?: { children?: { id: string }[] } }[] } } }
-    const ids = stored.data.content.nodes.flatMap(node => [node.id, ...(node.slots?.children ?? []).map(child => child.id)])
-    expect(ids).toEqual(before)
+    type Stored = { id: string, children?: Stored[] }
+    const stored = await (await page.request.get(`/api/collections/website-pages/${id}`)).json() as { data: { content: { nodes: Stored[] } } }
+    const flat = (nodes: Stored[]): string[] => nodes.flatMap(node => [node.id, ...flat(node.children ?? [])])
+    expect(flat(stored.data.content.nodes)).toEqual(before)
     await expect(page.getByTestId('website-editor-save')).toBeDisabled()
 
     // Someone saves the page meanwhile: this editor's next save is refused and says so, losing nothing of theirs.
     const current = await (await page.request.get(`/api/collections/website-pages/${id}`)).json() as { data: Record<string, unknown>, meta: { latestVersionId: string } }
-    expect((await page.request.put(`/api/collections/website-pages/${id}`, { data: { data: { ...current.data, title: `Blocks ${stamp} (theirs)` }, baseVersionId: current.meta.latestVersionId } })).ok()).toBe(true)
+    expect((await page.request.put(`/api/collections/website-pages/${id}`, { data: { data: { ...current.data, title: 'Theirs' }, baseVersionId: current.meta.latestVersionId } })).ok()).toBe(true)
     await row('s2').click()
     await page.keyboard.press('Delete')
     await page.keyboard.press('Control+s')
     await expect(page.getByTestId('website-editor-conflict')).toBeVisible()
-    expect((await (await page.request.get(`/api/collections/website-pages/${id}`)).json() as { data: { title: string } }).data.title).toBe(`Blocks ${stamp} (theirs)`)
+    expect((await (await page.request.get(`/api/collections/website-pages/${id}`)).json() as { data: { title: string } }).data.title).toBe('Theirs')
 
     await expectAccessible(page)
   } finally {
     await settings(page.request, { previewUrl: 'http://localhost:4321' })
+    server.close()
+  }
+})
+
+test('changes the selected element\'s settings: its tag, a link\'s address, a text in each language', async ({ page }) => {
+  const { site, server } = await standIn()
+  // English beside Dutch, for the language the text is written in.
+  const { languages } = await (await page.request.get('/api/settings')).json() as { languages: unknown }
+  expect((await page.request.patch('/api/settings', { data: { languages: { default: 'nl', others: [{ code: 'en', visible: true }] } } })).ok()).toBe(true)
+  try {
+    const text = (id: string, value: Record<string, string>) => ({ id, type: 'text', value: { kind: 'literal', value } })
+    const content = { version: 2, nodes: [
+      { id: 'sec', type: 'element', tag: 'section', children: [
+        { id: 'title', type: 'element', tag: 'h2', children: [text('title-text', { nl: 'Welkom' })] },
+        { id: 'more', type: 'element', tag: 'a', attributes: { href: { kind: 'literal', value: '/' } }, children: [text('more-text', { nl: 'Lees meer' })] }
+      ] }
+    ] }
+    const { id, row, sent } = await openEditor(page, site, `Settings ${Date.now()}`, content)
+    const settingsPanel = page.getByTestId('website-element-settings')
+    const updates = async () => (await sent()).filter(message => message.type === 'patch').flatMap(message => message.operations ?? [])
+
+    // The heading becomes the page's h1: the canvas gets the update.
+    await row('title').click()
+    await settingsPanel.getByRole('combobox').click()
+    await page.getByRole('option', { name: '<h1>' }).click()
+    await expect(row('title')).toContainText('Heading 1')
+    await expect.poll(updates).toContainEqual({ op: 'update', id: 'title', patch: expect.objectContaining({ tag: 'h1' }) })
+
+    // The link's address, made when the field is left.
+    await row('more').click()
+    const address = settingsPanel.getByLabel(/Address/)
+    await address.fill('/contact')
+    await address.press('Tab')
+    await expect.poll(updates).toContainEqual({ op: 'update', id: 'more', patch: expect.objectContaining({ attributes: { href: { kind: 'literal', value: '/contact' } } }) })
+
+    // The text in Dutch, then in English: each language keeps its own.
+    await row('title-text').click()
+    const words = settingsPanel.getByRole('textbox')
+    await words.fill('Welkom bij Voorbeeld')
+    await words.press('Tab')
+    await page.getByRole('combobox', { name: 'Language of the text' }).click()
+    await page.getByRole('option', { name: /English|Engels/ }).click()
+    await expect(words).toHaveValue('')
+    await words.fill('Welcome to Example')
+    await words.press('Tab')
+    await expect.poll(updates).toContainEqual({ op: 'update', id: 'title-text', patch: { value: { kind: 'literal', value: { nl: 'Welkom bij Voorbeeld', en: 'Welcome to Example' } } } })
+
+    await page.getByTestId('website-editor-save').click()
+    await expect(page.getByText('Page saved as a new draft').first()).toBeVisible()
+    const stored = await (await page.request.get(`/api/collections/website-pages/${id}`)).json() as { data: { content: { nodes: { children: { tag: string, attributes?: Record<string, unknown> }[] }[] } } }
+    expect(stored.data.content.nodes[0]!.children.map(node => node.tag)).toEqual(['h1', 'a'])
+    expect(stored.data.content.nodes[0]!.children[1]!.attributes).toEqual({ href: { kind: 'literal', value: '/contact' } })
+
+    await expectAccessible(page)
+  } finally {
+    await settings(page.request, { previewUrl: 'http://localhost:4321' })
+    await page.request.patch('/api/settings', { data: { languages } })
     server.close()
   }
 })

@@ -1,7 +1,5 @@
 import {
   assertCan,
-  bindTemplate,
-  blockView,
   findEntryLinks,
   findMediaReferences,
   fontFacesCss,
@@ -20,8 +18,6 @@ import {
   themeToCss,
   toIso,
   unauthorized,
-  withoutUnavailableBlocks,
-  type BlockTree,
   type PublishedEntry,
   type PublishedLanguages,
   type PublishedPage,
@@ -29,12 +25,13 @@ import {
   type ServiceContext,
   type SiteSettings
 } from '@shadestack/plugin-sdk/server'
+import { emptyTree, type NodeTree } from '@shadestack/tree'
 import { PAGES } from '../shared/collections'
 import { getPublishedLayout } from './layout'
 import { itemSlug, itemTemplates, itemTitle, pathIn, pathIndex, type ItemTemplate, type PathIndex } from './paths'
 import { listPublicRedirects } from './redirects'
 import { compiledStylesCss } from './styles'
-import { readClientCss, readThemeTokens } from './theme'
+import { readThemeTokens } from './theme'
 
 /*
  * The website's read models (decision 0013), the plugin's part of the read API (the manifest's `read`): its pages, the
@@ -82,7 +79,7 @@ async function entryPaths(ctx: ServiceContext, index: PathIndex, links: readonly
   return out
 }
 
-/** The public path of every entry linked from `values` (navigation, footer, a page's blocks), by the entry's id. */
+/** The public path of every entry linked from `values` (navigation, footer, a page's tree), by the entry's id. */
 async function linksIn(ctx: ServiceContext, index: PathIndex, values: unknown[], locale: string): Promise<Record<string, string>> {
   return Object.fromEntries(await entryPaths(ctx, index, values.flatMap(value => findEntryLinks(value)), locale))
 }
@@ -97,19 +94,18 @@ async function linksIn(ctx: ServiceContext, index: PathIndex, values: unknown[],
 export async function siteParts(ctx: ServiceContext, locale: string): Promise<Record<string, unknown>> {
   const languages = languagesOf(await readSiteSettings(ctx.db))
   const other = locale === languages.default ? undefined : locale
-  const [theme, navigation, footer, index, clientCss] = await Promise.all([
+  const [theme, navigation, footer, index] = await Promise.all([
     readThemeTokens(ctx.db),
     getPublishedLayout(ctx, 'navigation', other),
     getPublishedLayout(ctx, 'footer', other),
-    pathIndex(ctx.db, languages),
-    readClientCss(ctx.db)
+    pathIndex(ctx.db, languages)
   ])
   const files = theme.webFonts.length ? await getPublicMediaById(ctx, theme.webFonts.map(font => font.mediaId)) : {}
   const fontFaces = theme.webFonts.flatMap((font) => {
     const file = files[font.mediaId]
     return file && file.mime === 'font/woff2' ? [{ family: font.family, url: file.url, weight: font.weight, style: font.style }] : []
   })
-  return { theme, fontFaces, navigation, footer, links: await linksIn(ctx, index, [navigation, footer], locale), clientCss }
+  return { theme, fontFaces, navigation, footer, links: await linksIn(ctx, index, [navigation, footer], locale) }
 }
 
 /** The theme as CSS variables, with the web fonts, as the Astro site uses it (decision 0017). */
@@ -216,19 +212,17 @@ async function itemPathIn(ctx: ServiceContext, index: PathIndex, entry: Publishe
 async function resolvePage(ctx: ServiceContext, settings: SiteSettings, index: PathIndex, pageId: string, versionId: string, locale: string, preview: boolean, entry?: PublishedEntry): Promise<PublishedPage> {
   const version = await getEntryVersion(ctx, PAGES, pageId, versionId, locale === index.languages.default ? {} : { locale })
   const data: Data = version.data
-  // An item page: the template's blocks show the item's fields; its SEO comes from the item.
+  // An item page: its SEO comes from the item, which the page carries for the bindings editor plan C4 brings.
   const item = entry ? asItem(entry) : undefined
-  // Blocks of plugins that are off stay in the page but never reach the site (decision 0007). The site reads the
-  // block view of the stored node tree (decision 0014): its renderers render blocks as before.
-  const visibleContent = withoutUnavailableBlocks(blockView(data.content))
-  const content = (item ? bindTemplate(visibleContent, item) : visibleContent) as BlockTree
+  // Built from elements (editor plan C3): the tree as saved; the block view (`content`) is empty.
+  const tree = (data.content as NodeTree | undefined) ?? emptyTree()
   const seo = (item ? itemSeo(entry!) : data.seo ?? {}) as Seo
   const slug = item ? `${(index.templates.get(entry!.collection)?.bases[locale]) ?? ''}/${String(entry!.data[getCollection(entry!.collection)?.slugField ?? ''] ?? '')}` : (data.slug as string | null) ?? ''
   const path = item ? pathOf(index.languages, locale, slug) : pathIn(index, pageId, locale) ?? pathOf(index.languages, locale, slug)
   const imageId = seo.image?.mediaId ?? settings.defaultSeo.image?.mediaId ?? null
   const media = {
     ...item?.media,
-    ...await getPublicMediaById(ctx, [...findMediaReferences(content).map(ref => ref.mediaId), ...(imageId ? [imageId] : [])], locale === index.languages.default ? undefined : locale)
+    ...await getPublicMediaById(ctx, [...findMediaReferences(tree).map(ref => ref.mediaId), ...(imageId ? [imageId] : [])], locale === index.languages.default ? undefined : locale)
   }
   const alternates: Record<string, string> = {}
   for (const code of [index.languages.default, ...index.languages.visible]) {
@@ -252,9 +246,10 @@ async function resolvePage(ctx: ServiceContext, settings: SiteSettings, index: P
       noindex: preview || !!seo.noindex,
       canonical: seo.canonical || `${settings.siteUrl}${path === '/' ? '' : path}`
     },
-    content,
+    content: [],
+    tree,
     media,
-    links: { ...item?.links, ...await linksIn(ctx, index, [content], locale) },
+    links: { ...item?.links, ...await linksIn(ctx, index, [tree], locale) },
     ...(item ? { item } : {}),
     // A draft in preview has no publication yet: its version's time stands in. Item pages: the item's.
     publishedAt: entry && !preview ? entry.publishedAt : published ? toIso(published.publishedAt) : version.createdAt,
@@ -294,14 +289,11 @@ export async function getPreviewPage(ctx: ServiceContext, token: string): Promis
 
 /**
  * A draft for the site's edit route, the website editor's canvas (decision 0021): the page as `getPreviewPage` gives it,
- * and the version's stored node tree in the token's language, which the edit route renders with `@shadestack/render`
- * in edit mode (the editor then sends its unsaved tree in its place). Same token rules as `getPreviewPage`.
+ * with its stored node tree (`tree`), which the edit route renders with `@shadestack/render` in edit mode (the editor
+ * then sends its unsaved tree in its place). Same token rules as `getPreviewPage`.
  */
-export async function getCanvasPage(ctx: ServiceContext, token: string): Promise<PublishedPage & { tree: unknown }> {
-  const page = await getPreviewPage(ctx, token)
-  const payload = readPreviewToken(ctx, token)!
-  const version = await getEntryVersion(ctx, PAGES, payload.subject, payload.versionId, payload.locale ? { locale: payload.locale } : {})
-  return { ...page, tree: version.data.content ?? null }
+export async function getCanvasPage(ctx: ServiceContext, token: string): Promise<PublishedPage> {
+  return getPreviewPage(ctx, token)
 }
 
 // The redirects' read model is with redirects.

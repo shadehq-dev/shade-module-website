@@ -32,7 +32,7 @@
       "none": "Geen waarschuwingen.",
       "warnings": "{count} waarschuwing | {count} waarschuwingen",
       "editor": "Visuele editor",
-      "editorHelp": "Bekijk de pagina zoals de site hem toont, op elke schermbreedte, en orden de blokken: toevoegen, verplaatsen, kopiëren en verwijderen.",
+      "editorHelp": "Bekijk de pagina zoals de site hem toont, op elke schermbreedte, en bouw hem op uit elementen: koppen, tekst, afbeeldingen, links en de secties eromheen toevoegen, ordenen en aanpassen.",
       "openEditor": "Openen in de visuele editor"
     },
     "builds": {
@@ -80,14 +80,6 @@
       },
       "preview": {
         "unavailable": "Geen voorbeeld"
-      },
-      "css": {
-        "title": "Eigen CSS",
-        "description": "Je eigen CSS, bovenop het thema en de blokken op elke pagina. Het voorbeeld laat het zien terwijl je typt.",
-        "label": "CSS",
-        "help": "Gebruik de themavariabelen, zoals var(--color-primary). De opbouw van blokken kan veranderen met updates; alleen bestanden en lettertypen van de site zelf.",
-        "save": "CSS opslaan",
-        "saved": "Eigen CSS opgeslagen"
       },
       "webFonts": {
         "title": "Weblettertypen",
@@ -186,25 +178,15 @@
       "openForm": "Bewerken in het formulier",
       "path": "Waar het geselecteerde onderdeel staat",
       "nothingSelected": "Klik op een onderdeel van de pagina om het te selecteren.",
-      "kinds": {
-        "element": "Element",
-        "text": "Tekst",
-        "component": "Component",
-        "if": "Voorwaarde",
-        "each": "Herhaling",
-        "slot": "Slot",
-        "island": "Eiland",
-        "embed": "Ingesloten HTML"
-      },
       "unavailable": "De pagina kan hier niet getoond worden",
       "expired": "De link naar de pagina is verlopen. Laad dit scherm opnieuw om hem weer te tonen.",
       "failed": "De site kon de nieuwste versie van de pagina niet tonen. Controleer of de previewserver van de site draait en laad dit scherm daarna opnieuw.",
-      "add": "Blok toevoegen",
+      "add": "Element toevoegen",
       "undo": "Ongedaan maken (Ctrl+Z)",
       "redo": "Opnieuw doen (Ctrl+Shift+Z)",
       "cannotDoThat": "Dat kan hier niet",
-      "copied": "{count} blok gekopieerd | {count} blokken gekopieerd",
-      "nothingToPaste": "Kopieer eerst een of meer blokken en plak ze dan hier.",
+      "copied": "{count} element gekopieerd | {count} elementen gekopieerd",
+      "nothingToPaste": "Kopieer eerst een of meer elementen en plak ze dan hier.",
       "saved": "Pagina opgeslagen als nieuw concept. Publiceer hem vanuit het formulier als hij klaar is.",
       "saveFailed": "De pagina kon niet worden opgeslagen",
       "conflict": {
@@ -218,11 +200,112 @@
         "confirm": "Opnieuw laden en mijn wijzigingen weggooien"
       },
       "structure": {
-        "title": "Blokken op deze pagina",
-        "empty": "Deze pagina heeft nog geen blokken. Voeg er een toe om te beginnen.",
-        "fold": "Blokken erin verbergen",
-        "unfold": "Blokken erin tonen",
-        "keys": "Sleep een blok om het te verplaatsen, of gebruik Alt met de pijltjestoetsen. Ctrl+C, Ctrl+X en Ctrl+V kopiëren, knippen en plakken; Ctrl+D dupliceert; Delete verwijdert; Ctrl+Z maakt ongedaan; Ctrl+S slaat op."
+        "title": "Elementen op deze pagina",
+        "empty": "Deze pagina is leeg. Voeg een element toe om te beginnen, zoals een sectie.",
+        "fold": "Verberg wat erin staat",
+        "unfold": "Toon wat erin staat",
+        "keys": "Sleep een element om het te verplaatsen, of gebruik Alt met de pijltjestoetsen. Ctrl+C, Ctrl+X en Ctrl+V kopiëren, knippen en plakken; Ctrl+D dupliceert; Delete verwijdert; Ctrl+Z maakt ongedaan; Ctrl+S slaat op."
+      },
+      "noPlace": "Daar is hier geen plek voor. Selecteer een element waar het in mag, of waar het na mag komen.",
+      "language": "Taal van de tekst",
+      "picker": {
+        "description": "Het komt in het geselecteerde element als dat mag, anders erna.",
+        "search": "Elementen zoeken…",
+        "none": "Hier past niets. Selecteer eerst een ander element.",
+        "groups": {
+          "layout": "Indeling",
+          "text": "Tekst",
+          "media": "Media",
+          "actions": "Links en knoppen"
+        }
+      },
+      "elements": {
+        "section": "Sectie",
+        "box": "Blok",
+        "header": "Kop van de pagina",
+        "footer": "Voet",
+        "article": "Artikel",
+        "aside": "Kanttekening",
+        "heading": "Kop",
+        "paragraph": "Alinea",
+        "text": "Tekst",
+        "quote": "Citaat",
+        "list": "Lijst",
+        "listItem": "Lijstitem",
+        "bold": "Vette tekst",
+        "image": "Afbeelding",
+        "link": "Link",
+        "button": "Knop"
+      },
+      "words": {
+        "heading": "Kop",
+        "paragraph": "Tekst",
+        "text": "Tekst",
+        "quote": "Citaat",
+        "list": "Item",
+        "listItem": "Item",
+        "bold": "Vet",
+        "link": "Link",
+        "button": "Knop"
+      },
+      "tags": {
+        "section": "Sectie",
+        "div": "Blok",
+        "header": "Kop van de pagina",
+        "footer": "Voet",
+        "article": "Artikel",
+        "aside": "Kanttekening",
+        "nav": "Navigatie",
+        "main": "Hoofdinhoud",
+        "h1": "Kop 1",
+        "h2": "Kop 2",
+        "h3": "Kop 3",
+        "h4": "Kop 4",
+        "h5": "Kop 5",
+        "h6": "Kop 6",
+        "p": "Alinea",
+        "blockquote": "Citaat",
+        "ul": "Lijst",
+        "ol": "Genummerde lijst",
+        "li": "Lijstitem",
+        "strong": "Vet",
+        "em": "Nadruk",
+        "span": "Span",
+        "small": "Kleine letters",
+        "mark": "Markering",
+        "img": "Afbeelding",
+        "a": "Link",
+        "button": "Knop",
+        "figure": "Figuur",
+        "figcaption": "Bijschrift"
+      },
+      "attributes": {
+        "href": "Adres (een pad op de site, of https, mailto of tel)",
+        "target": "Opent in",
+        "rel": "Relatie",
+        "src": "Afbeelding",
+        "alt": "Beschrijving voor schermlezers",
+        "type": "Soort",
+        "id": "Anker (id)",
+        "title": "Tooltip",
+        "aria-label": "Naam voor schermlezers",
+        "width": "Breedte",
+        "height": "Hoogte",
+        "loading": "Laden",
+        "cite": "Adres van de bron",
+        "start": "Begint bij",
+        "reversed": "Telt af",
+        "disabled": "Uitgeschakeld",
+        "name": "Naam",
+        "value": "Waarde"
+      },
+      "settings": {
+        "title": "Instellingen",
+        "tag": "Element",
+        "none": "Geen",
+        "text": "Tekst",
+        "several": "Er zijn meerdere elementen geselecteerd. Selecteer er één om de instellingen te wijzigen.",
+        "nothing": "Selecteer een element om de instellingen te wijzigen."
       }
     }
   }

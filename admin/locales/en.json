@@ -32,7 +32,7 @@
       "none": "No warnings.",
       "warnings": "{count} warning | {count} warnings",
       "editor": "Visual editor",
-      "editorHelp": "See the page as the site shows it, at each screen width, and arrange its blocks: add, move, copy and remove them.",
+      "editorHelp": "See the page as the site shows it, at each screen width, and build it from elements: add, arrange and change headings, text, images, links and the sections around them.",
       "openEditor": "Open in the visual editor"
     },
     "builds": {
@@ -80,14 +80,6 @@
       },
       "preview": {
         "unavailable": "No preview"
-      },
-      "css": {
-        "title": "Custom CSS",
-        "description": "Your own CSS, applied on top of the theme and the blocks on every page. The preview shows it as you type.",
-        "label": "CSS",
-        "help": "Use the theme variables, such as var(--color-primary). Block markup can change with updates; the site's own files and fonts only.",
-        "save": "Save CSS",
-        "saved": "Custom CSS saved"
       },
       "webFonts": {
         "title": "Web fonts",
@@ -186,25 +178,15 @@
       "openForm": "Edit in the form",
       "path": "Where the selected part is",
       "nothingSelected": "Click a part of the page to select it.",
-      "kinds": {
-        "element": "Element",
-        "text": "Text",
-        "component": "Component",
-        "if": "Condition",
-        "each": "Repeat",
-        "slot": "Slot",
-        "island": "Island",
-        "embed": "Embedded HTML"
-      },
       "unavailable": "The page can't be shown here",
       "expired": "The link to the page expired. Reload this screen to show it again.",
       "failed": "The site could not show the latest version of the page. Check that the site's preview server is running, then reload this screen.",
-      "add": "Add block",
+      "add": "Add element",
       "undo": "Undo (Ctrl+Z)",
       "redo": "Redo (Ctrl+Shift+Z)",
       "cannotDoThat": "That can't be done here",
-      "copied": "{count} block copied | {count} blocks copied",
-      "nothingToPaste": "Copy one or more blocks first, then paste them here.",
+      "copied": "{count} element copied | {count} elements copied",
+      "nothingToPaste": "Copy one or more elements first, then paste them here.",
       "saved": "Page saved as a new draft. Publish it from its form when it is ready.",
       "saveFailed": "The page could not be saved",
       "conflict": {
@@ -218,11 +200,112 @@
         "confirm": "Reload and lose my changes"
       },
       "structure": {
-        "title": "Blocks on this page",
-        "empty": "This page has no blocks yet. Add one to start.",
-        "fold": "Hide the blocks inside",
-        "unfold": "Show the blocks inside",
-        "keys": "Drag a block to move it, or use Alt with the arrow keys. Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste; Ctrl+D duplicates; Delete removes; Ctrl+Z undoes; Ctrl+S saves."
+        "title": "Elements on this page",
+        "empty": "This page is empty. Add an element to start, such as a section.",
+        "fold": "Hide what is inside",
+        "unfold": "Show what is inside",
+        "keys": "Drag an element to move it, or use Alt with the arrow keys. Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste; Ctrl+D duplicates; Delete removes; Ctrl+Z undoes; Ctrl+S saves."
+      },
+      "noPlace": "There is no place for that here. Select an element that may hold it, or one it may follow.",
+      "language": "Language of the text",
+      "picker": {
+        "description": "It goes inside the selected element when that may hold it, else after it.",
+        "search": "Search elements…",
+        "none": "Nothing fits here. Select another element first.",
+        "groups": {
+          "layout": "Layout",
+          "text": "Text",
+          "media": "Media",
+          "actions": "Links and buttons"
+        }
+      },
+      "elements": {
+        "section": "Section",
+        "box": "Box",
+        "header": "Header",
+        "footer": "Footer",
+        "article": "Article",
+        "aside": "Side note",
+        "heading": "Heading",
+        "paragraph": "Paragraph",
+        "text": "Text",
+        "quote": "Quote",
+        "list": "List",
+        "listItem": "List item",
+        "bold": "Bold text",
+        "image": "Image",
+        "link": "Link",
+        "button": "Button"
+      },
+      "words": {
+        "heading": "Heading",
+        "paragraph": "Text",
+        "text": "Text",
+        "quote": "Quote",
+        "list": "Item",
+        "listItem": "Item",
+        "bold": "Bold",
+        "link": "Link",
+        "button": "Button"
+      },
+      "tags": {
+        "section": "Section",
+        "div": "Box",
+        "header": "Header",
+        "footer": "Footer",
+        "article": "Article",
+        "aside": "Side note",
+        "nav": "Navigation",
+        "main": "Main content",
+        "h1": "Heading 1",
+        "h2": "Heading 2",
+        "h3": "Heading 3",
+        "h4": "Heading 4",
+        "h5": "Heading 5",
+        "h6": "Heading 6",
+        "p": "Paragraph",
+        "blockquote": "Quote",
+        "ul": "List",
+        "ol": "Numbered list",
+        "li": "List item",
+        "strong": "Bold",
+        "em": "Emphasis",
+        "span": "Span",
+        "small": "Small print",
+        "mark": "Highlight",
+        "img": "Image",
+        "a": "Link",
+        "button": "Button",
+        "figure": "Figure",
+        "figcaption": "Caption"
+      },
+      "attributes": {
+        "href": "Address (a path on the site, or https, mailto or tel)",
+        "target": "Opens in",
+        "rel": "Relation",
+        "src": "Image",
+        "alt": "Description for screen readers",
+        "type": "Type",
+        "id": "Anchor (id)",
+        "title": "Tooltip",
+        "aria-label": "Name for screen readers",
+        "width": "Width",
+        "height": "Height",
+        "loading": "Loading",
+        "cite": "Source address",
+        "start": "Starts at",
+        "reversed": "Counts down",
+        "disabled": "Disabled",
+        "name": "Name",
+        "value": "Value"
+      },
+      "settings": {
+        "title": "Settings",
+        "tag": "Element",
+        "none": "None",
+        "text": "Text",
+        "several": "Several elements are selected. Select one to change its settings.",
+        "nothing": "Select an element to change its settings."
       }
     }
   }

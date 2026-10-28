@@ -1,55 +1,50 @@
-import { findNode, type NodeTree, type TreeNode } from '@shadestack/tree'
+import { createNodeId, findNode, type NodeTree, type TreeNode } from '@shadestack/tree'
+import { GLOBAL_ATTRIBUTES, tagSpec, type AttributeSpec } from '@shadestack/tree/html'
 import type { CanvasOperation } from '@shadestack/plugin-sdk/shared'
 
 /*
- * The website editor's structure (editor plan C2), without Vue or the DOM: the rows of the structure panel, the
- * selection in page order, where a block goes when moved with the keyboard, what a change sends the canvas, the undo
- * history and the clipboard's format. Pages hold blocks only until C4 and C5 (decision 0014's block profile): every
- * node here is a block, its child blocks in the slot `children`.
+ * The website editor's structure (editor plan C2, C3), without Vue or the DOM: the rows of the structure panel, the
+ * selection in page order, where a node goes when moved with the keyboard, what a change sends the canvas, the undo
+ * history, the clipboard's format, the elements the picker offers and the attributes the settings panel shows. A page
+ * is a tree of elements and text (editor plan C3); an element's children are its `children`.
  */
 
-/** The slot a block's child blocks stand in. */
-const CHILDREN = 'children'
-
-/** Where a block goes, as the blocks' operations take it: inside `parentId` (null: the top level) at `index`. */
-export interface BlockPosition {
+/** Where a node goes, as the tree's operations take it: inside `parentId` (null: the top level) at `index`. */
+export interface NodePosition {
   parentId: string | null
   index: number
 }
 
-/** A block's child blocks. */
-export const childrenOf = (node: TreeNode): TreeNode[] => (node.type === 'component' ? node.slots?.[CHILDREN] ?? [] : [])
+/** An element's children; a text has none. */
+export const childrenOf = (node: TreeNode): TreeNode[] => (node.type === 'element' ? node.children ?? [] : [])
 
-/** One row of the structure panel: a block, how deep it stands and where. */
+/** One row of the structure panel: a node, how deep it stands and where. */
 export interface OutlineRow {
   id: string
-  /** The block's type (its component). */
+  /** The element's tag, or `text`. */
   type: string
   depth: number
   parentId: string | null
   index: number
-  /** Whether it holds child blocks now. */
+  /** Whether it holds other nodes now. */
   hasChildren: boolean
-  /** The types of the blocks it stands in, outermost first (for the nesting rules). */
-  ancestors: string[]
 }
 
-/** Every block in page order, each with its depth; children of collapsed blocks are left out. */
+/** Every node in page order, each with its depth; the children of collapsed nodes are left out. */
 export function outline(tree: NodeTree, collapsed: ReadonlySet<string> = new Set()): OutlineRow[] {
   const rows: OutlineRow[] = []
-  const stack: { node: TreeNode, depth: number, parentId: string | null, index: number, ancestors: string[] }[] = tree.nodes.map((node, index) => ({ node, depth: 0, parentId: null, index, ancestors: [] })).reverse()
+  const stack: { node: TreeNode, depth: number, parentId: string | null, index: number }[] = tree.nodes.map((node, index) => ({ node, depth: 0, parentId: null, index })).reverse()
   while (stack.length) {
-    const { node, depth, parentId, index, ancestors } = stack.pop()!
-    const type = node.type === 'component' ? node.component : node.type
+    const { node, depth, parentId, index } = stack.pop()!
     const children = childrenOf(node)
-    rows.push({ id: node.id, type, depth, parentId, index, hasChildren: children.length > 0, ancestors })
+    rows.push({ id: node.id, type: node.type === 'element' ? node.tag : node.type, depth, parentId, index, hasChildren: children.length > 0 })
     if (collapsed.has(node.id)) continue
-    for (let at = children.length - 1; at >= 0; at--) stack.push({ node: children[at]!, depth: depth + 1, parentId: node.id, index: at, ancestors: [...ancestors, type] })
+    for (let at = children.length - 1; at >= 0; at--) stack.push({ node: children[at]!, depth: depth + 1, parentId: node.id, index: at })
   }
   return rows
 }
 
-/** The selected blocks in page order, without those inside another selected block (they go with it). */
+/** The selected nodes in page order, without those inside another selected node (they go with it). */
 export function topSelected(tree: NodeTree, selected: ReadonlySet<string>): string[] {
   const rows = outline(tree)
   const inside = (row: OutlineRow) => {
@@ -69,16 +64,16 @@ export function rangeOf(rows: readonly OutlineRow[], anchor: string, id: string)
   return rows.slice(Math.min(from, to), Math.max(from, to) + 1).map(row => row.id)
 }
 
-/** Keyboard moves: up and down among its siblings, out of its parent, into the block before it. */
+/** Keyboard moves: up and down among its siblings, out of its parent, into the element before it. */
 export type MoveDirection = 'up' | 'down' | 'out' | 'in'
 
 /**
- * Where block `id` goes when moved `direction` (an index as the move operation counts it, after the block left its
- * place), or null when it can't go that way: first or last already, at the top level, or with no block before it. Into
- * the block before it means at the end of that block's children; whether that block may hold it is the nesting rules'
- * to say when the move is made.
+ * Where node `id` goes when moved `direction` (an index as the move operation counts it, after the node left its
+ * place), or null when it can't go that way: first or last already, at the top level, or with no element before it.
+ * Into the element before it means at the end of its children; whether it may hold the node is the nesting rules' to
+ * say when the move is made.
  */
-export function moveTarget(tree: NodeTree, id: string, direction: MoveDirection): BlockPosition | null {
+export function moveTarget(tree: NodeTree, id: string, direction: MoveDirection): NodePosition | null {
   const found = findNode(tree, id)
   if (!found) return null
   const parentId = found.parentId
@@ -93,7 +88,7 @@ export function moveTarget(tree: NodeTree, id: string, direction: MoveDirection)
     }
     case 'in': {
       const before = siblings[found.index - 1]
-      return before ? { parentId: before.id, index: childrenOf(before).length } : null
+      return before?.type === 'element' ? { parentId: before.id, index: childrenOf(before).length } : null
     }
   }
 }
@@ -112,8 +107,17 @@ export function moveOperation(tree: NodeTree, id: string): CanvasOperation {
   return { op: 'move', id, position: { parentId: found.parentId, list: found.list, index: found.index } }
 }
 
+/** The canvas's update of node `id` to what it is in `tree`: its own fields, never what it holds. */
+export function updateOperation(tree: NodeTree, id: string): CanvasOperation {
+  const node = findNode(tree, id)?.node
+  if (!node) throw new Error(`There is no node "${id}"`)
+  const { id: _id, type: _type, ...own } = node as TreeNode & { children?: unknown }
+  delete own.children
+  return { op: 'update', id, patch: own } as CanvasOperation
+}
+
 /**
- * Undo and redo over whole trees: the blocks' operations share what they leave alone, so a tree per step is cheap. At
+ * Undo and redo over whole trees: the tree's operations share what they leave alone, so a tree per step is cheap. At
  * most `limit` steps back; a new change clears what could be redone.
  */
 export class History {
@@ -153,26 +157,120 @@ export class History {
   }
 }
 
-/** What the clipboard holds of copied blocks: plain JSON text, so another tab or page can paste it. */
-const CLIPBOARD_KIND = 'shade:blocks'
-const MAX_CLIPBOARD_BLOCKS = 100
+/** What the clipboard holds of copied nodes: plain JSON text, so another tab or page can paste it. */
+const CLIPBOARD_KIND = 'shade:nodes'
+const MAX_CLIPBOARD_NODES = 100
 
-/** Copied blocks as clipboard text. */
+/** Copied nodes as clipboard text. */
 export function clipboardText(nodes: readonly TreeNode[]): string {
   return JSON.stringify({ kind: CLIPBOARD_KIND, v: 1, nodes })
 }
 
 /**
- * The blocks in clipboard text, or null for anything else (text copied elsewhere, too many blocks). What it gives is
- * still untrusted: the paste operation checks each block as any insert.
+ * The nodes in clipboard text, or null for anything else (text copied elsewhere, too many nodes). What it gives is
+ * still untrusted: the insert operation checks each node.
  */
-export function blocksFromClipboard(text: string): unknown[] | null {
+export function nodesFromClipboard(text: string): unknown[] | null {
   if (!text.startsWith('{') || text.length > 2_000_000) return null
   try {
     const value = JSON.parse(text) as { kind?: unknown, v?: unknown, nodes?: unknown }
     if (value.kind !== CLIPBOARD_KIND || value.v !== 1 || !Array.isArray(value.nodes)) return null
-    return value.nodes.length && value.nodes.length <= MAX_CLIPBOARD_BLOCKS ? value.nodes : null
+    return value.nodes.length && value.nodes.length <= MAX_CLIPBOARD_NODES ? value.nodes : null
   } catch {
     return null
   }
+}
+
+/**
+ * A copy of `node` (untrusted: pasted or duplicated) with a new id for it and everything inside it, so it never takes
+ * another node's id, or another node's local styles (decision 0015). Not a node: given back as it is, for the insert to
+ * refuse.
+ */
+export function withNewIds(node: unknown): unknown {
+  if (!node || typeof node !== 'object') return node
+  const copy = structuredClone(node) as { id?: unknown, children?: unknown }
+  const stack: { id?: unknown, children?: unknown }[] = [copy]
+  while (stack.length) {
+    const next = stack.pop()!
+    next.id = createNodeId()
+    if (Array.isArray(next.children)) stack.push(...next.children.filter((child): child is object => !!child && typeof child === 'object'))
+  }
+  return copy
+}
+
+/** The text of `node` and what it holds, in `locale` (else the first language it has), shortened for a label. */
+export function textOf(node: TreeNode, locale: string, max = 60): string {
+  const parts: string[] = []
+  const stack: TreeNode[] = [node]
+  while (stack.length && parts.join('').length < max) {
+    const next = stack.shift()!
+    if (next.type === 'text' && next.value.kind === 'literal') {
+      const value = next.value.value
+      parts.push(value[locale] ?? Object.values(value)[0] ?? '')
+    }
+    stack.unshift(...childrenOf(next))
+  }
+  const text = parts.join('').replace(/\s+/g, ' ').trim()
+  return text.length > max ? `${text.slice(0, max - 1)}…` : text
+}
+
+// ─── the element picker ──────────────────────────────────────────────────────────────────────────
+
+/** The picker's groups, in order. */
+export const ELEMENT_GROUPS = ['layout', 'text', 'media', 'actions'] as const
+export type ElementGroup = (typeof ELEMENT_GROUPS)[number]
+
+/** One thing the picker offers: a kind of element (its label is `website.editor.elements.<kind>`) and what it starts as. */
+export interface ElementKind {
+  kind: string
+  group: ElementGroup
+  /** A new node of this kind, its text `word` (`website.editor.words.<kind>`) in `locale`, the site's default language. */
+  create: (locale: string, word: string) => TreeNode
+}
+
+const text = (value: string, locale: string): TreeNode => ({ id: createNodeId(), type: 'text', value: { kind: 'literal', value: { [locale]: value } } })
+const element = (tag: string, children: TreeNode[] = [], attributes?: Record<string, unknown>): TreeNode => ({
+  id: createNodeId(),
+  type: 'element',
+  tag,
+  ...(attributes ? { attributes: Object.fromEntries(Object.entries(attributes).map(([name, value]) => [name, { kind: 'literal', value }])) } : {}),
+  children
+} as TreeNode)
+
+/** Every kind of element the picker offers, in its groups. A new text says what it is, to be typed over. */
+export const ELEMENT_KINDS: readonly ElementKind[] = [
+  { kind: 'section', group: 'layout', create: () => element('section') },
+  { kind: 'box', group: 'layout', create: () => element('div') },
+  { kind: 'header', group: 'layout', create: () => element('header') },
+  { kind: 'footer', group: 'layout', create: () => element('footer') },
+  { kind: 'article', group: 'layout', create: () => element('article') },
+  { kind: 'aside', group: 'layout', create: () => element('aside') },
+  { kind: 'heading', group: 'text', create: (locale, word) => element('h2', [text(word, locale)]) },
+  { kind: 'paragraph', group: 'text', create: (locale, word) => element('p', [text(word, locale)]) },
+  { kind: 'text', group: 'text', create: (locale, word) => text(word, locale) },
+  { kind: 'quote', group: 'text', create: (locale, word) => element('blockquote', [element('p', [text(word, locale)])]) },
+  { kind: 'list', group: 'text', create: (locale, word) => element('ul', [element('li', [text(word, locale)])]) },
+  { kind: 'listItem', group: 'text', create: (locale, word) => element('li', [text(word, locale)]) },
+  { kind: 'bold', group: 'text', create: (locale, word) => element('strong', [text(word, locale)]) },
+  { kind: 'image', group: 'media', create: locale => element('img', [], { alt: { [locale]: '' } }) },
+  { kind: 'link', group: 'actions', create: (locale, word) => element('a', [text(word, locale)], { href: '/' }) },
+  { kind: 'button', group: 'actions', create: (locale, word) => element('button', [text(word, locale)], { type: 'button' }) }
+]
+
+/** Tags an element may be switched to in the settings panel: the others of its family (a heading's levels). */
+export const TAG_FAMILIES: readonly (readonly string[])[] = [
+  ['section', 'div', 'header', 'footer', 'article', 'aside', 'nav', 'main'],
+  ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p'],
+  ['ul', 'ol'],
+  ['strong', 'em', 'span', 'small', 'mark']
+]
+
+/** The tags `tag` may be switched to (itself among them), or only itself. */
+export const tagChoices = (tag: string): readonly string[] => TAG_FAMILIES.find(family => family.includes(tag)) ?? [tag]
+
+/** The attributes the settings panel offers for `tag`: its own, then an id, a title and an accessible name. */
+export function attributesOf(tag: string): [string, AttributeSpec][] {
+  const own = Object.entries(tagSpec(tag)?.attributes ?? {})
+  const global = (['id', 'title', 'aria-label'] as const).map(name => [name, GLOBAL_ATTRIBUTES[name]!] as [string, AttributeSpec])
+  return [...own, ...global]
 }

@@ -51,7 +51,6 @@ export const websitePagesLocales = pgTable('website_pages_locales', {
   slug: text('slug'),
   seoTitle: text('seo_title'),
   seoDescription: text('seo_description'),
-  content: jsonb('content'),
   itemPath: text('item_path')
 }, t => [
   foreignKey({ name: 'website_pages_locales_parent_fk', columns: [t.parentId], foreignColumns: [websitePages.id] }).onDelete('cascade'),
@@ -83,7 +82,6 @@ export const websitePagesVersionsLocales = pgTable('website_pages_versions_local
   slug: text('slug'),
   seoTitle: text('seo_title'),
   seoDescription: text('seo_description'),
-  content: jsonb('content'),
   itemPath: text('item_path')
 }, t => [
   foreignKey({ name: 'website_pages_versions_locales_parent_fk', columns: [t.parentId], foreignColumns: [websitePagesVersions.id] }).onDelete('cascade'),

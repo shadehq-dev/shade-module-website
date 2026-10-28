@@ -1,45 +1,45 @@
 import {
-  blockToNode,
   conflict,
-  createBlockNode,
-  getBlock,
   Id,
-  insertBlockNode,
-  isAvailable,
   ListQuery,
-  moveBlockNode,
-  removeBlockNode,
-  TreeOperationError,
-  updateBlockNode,
   validation,
   type NodeTree,
   type PluginMcpTool,
   type ServiceContext
 } from '@shadestack/plugin-sdk/server'
-import { BlockId, BlockType } from '@shadestack/plugin-sdk/shared'
+import { insertNode, moveNode, removeNode, TreeOperationError, updateNode, type NodePatch, type TreeNode } from '@shadestack/tree'
 import * as z from 'zod'
 import { CreatePageInput, PageStatus } from '../shared/pages'
 import { getPublishedLayout } from './layout'
-import { createPage, getPage, getPageDraftIn, listPages, saveDraft, translatePageBlock } from './pages'
+import { createPage, getPage, listPages, saveDraft, translatePageTexts, untranslatedTexts } from './pages'
 
 /*
  * The website's MCP tools (decision 0013), registered through core's `mcp` manifest part: the AI reads pages and the layout,
- * drafts pages and changes their blocks one at a time. AI actors are `ai`-role users: reads plus drafts only. Every
- * write saves a draft (with the draft's version as base), so AI edits are versioned, attributable (`via: 'mcp'`),
+ * drafts pages and changes their elements one node at a time. AI actors are `ai`-role users: reads plus drafts only.
+ * Every write saves a draft (with the draft's version as base), so AI edits are versioned, attributable (`via: 'mcp'`),
  * reviewable and never live until a person publishes; publishing runs the accessibility check like any publish.
  *
- * Page content is a node tree (decision 0014): `{ version, nodes }`, each block a component node naming its block
- * type, its props as `{ kind: 'literal', value }` and its child blocks in `slots.children`. The block tools take a
- * block's plain props and change the tree with the blocks field's operations; the save runs the gate every save runs
- * (`validateBlocksValue`): no embed, no binding, no node that isn't a block.
+ * Page content is a node tree of elements and text (decision 0014, editor plan C3). The tools change it with the
+ * tree's operations, which check each node they are given and the nesting rules; the save runs the gate every save runs
+ * (`validateTree` with the site's languages): no component, embed or binding, only the tags and attributes allowed.
  */
 
+const NodeId = z.string().regex(/^[A-Za-z][\w-]{0,63}$/).describe('A node id from website_get_page')
+
 const position = z.object({
-  parentId: BlockId.nullable().describe('Container block id, or null for the top level of the page'),
+  parentId: NodeId.nullable().describe('The element to put it in, or null for the top level of the page'),
   index: z.number().int().min(0).describe('Position among the siblings, 0 = first')
 })
 
 const baseVersionId = Id.optional().describe('The draftVersionId from website_get_page: refused when the draft changed since')
+
+/** What `website_update_node` may change: an element's tag, attributes and classes, or a text's value. */
+const NodeChanges = z.object({
+  tag: z.string().max(20).optional(),
+  attributes: z.record(z.string(), z.unknown()).optional(),
+  classes: z.array(z.string()).max(64).optional(),
+  value: z.unknown().optional()
+})
 
 /**
  * Loads the page's draft, applies `edit` and saves the result as a new draft version based on the draft it started
@@ -68,6 +68,8 @@ function tool<I extends z.ZodObject>(spec: { name: string, description: string, 
   return { spec: spec as unknown as PluginMcpTool['spec'], exposure: 'safe-for-ai' }
 }
 
+const TREE_FORMAT = 'Content is a node tree { version: 2, nodes }. An element is { id, type: "element", tag, attributes?: { <name>: { kind: "literal", value } }, classes?: [class ids], children?: [nodes] }; a text is { id, type: "text", value: { kind: "literal", value: { <language>: "text" } } }, with the site\'s default language always. Ids are letters, digits, dashes and underscores, starting with a letter, unique in the page. Tags and attributes are HTML\'s, from an allow-list (no script, style, iframe or on* attributes); a link\'s href is a path on the site or an http(s), mailto or tel address.'
+
 export const websiteTools: PluginMcpTool[] = [
   tool({
     name: 'website_list_pages',
@@ -82,16 +84,13 @@ export const websiteTools: PluginMcpTool[] = [
   }),
   tool({
     name: 'website_get_page',
-    description: 'Get a page with its current draft content: a node tree ({ version, nodes }) whose nodes are blocks, each { id, type: "component", component: <block type>, variant, props: { <name>: { kind: "literal", value } }, slots: { children: [child blocks] } }. Call this before editing a page. With `locale` (one of the site\'s other languages), the text is in that language and `untranslated` lists the paths that still show the default language\'s text.',
+    description: `Get a page with its current draft content. ${TREE_FORMAT} Call this before editing a page. With \`locale\` (one of the site's other languages), \`untranslated\` lists the texts that have nothing in that language yet ({ nodeId, attribute? }).`,
     action: 'collections.website-pages.read',
     readOnly: true,
     input: z.object({ pageId: Id, locale: z.string().max(10).optional() }),
     handler: async (ctx, input) => {
       const page = await getPage(ctx, input.pageId)
-      if (input.locale) {
-        const { content, missing } = await getPageDraftIn(ctx, page.id, input.locale)
-        return { id: page.id, title: page.title, locale: input.locale, draftVersionId: page.draft?.id ?? null, content, untranslated: missing }
-      }
+      const content = page.draft?.content ?? { version: 2, nodes: [] }
       return {
         id: page.id,
         title: page.title,
@@ -101,7 +100,8 @@ export const websiteTools: PluginMcpTool[] = [
         hasUnpublishedChanges: page.hasUnpublishedChanges,
         // Pass this back as `baseVersionId` to the write tools: they refuse when the draft changed since.
         draftVersionId: page.draft?.id ?? null,
-        content: page.draft?.content ?? { version: 2, nodes: [] }
+        content,
+        ...(input.locale ? { locale: input.locale, untranslated: untranslatedTexts(content, input.locale) } : {})
       }
     }
   }),
@@ -118,7 +118,7 @@ export const websiteTools: PluginMcpTool[] = [
   }),
   tool({
     name: 'website_create_draft_page',
-    description: 'Create a new unpublished page. A human must review and publish it. Slugs are lowercase words separated by dashes.',
+    description: `Create a new unpublished page. A human must review and publish it. Slugs are lowercase words separated by dashes. ${TREE_FORMAT}`,
     action: 'collections.website-pages.create',
     readOnly: false,
     input: CreatePageInput.pick({ title: true, slug: true, content: true }),
@@ -128,59 +128,63 @@ export const websiteTools: PluginMcpTool[] = [
     }
   }),
   tool({
-    name: 'website_add_block',
-    description: 'Add a block to a page draft. Props not given use the block defaults; they are validated against the block type (see list_block_types).',
+    name: 'website_add_node',
+    description: `Add an element or a text, with what it holds, to a page draft. ${TREE_FORMAT}`,
     action: 'collections.website-pages.update',
     readOnly: false,
-    input: z.object({ pageId: Id, type: BlockType, variant: z.string().max(60).optional(), props: z.record(z.string(), z.unknown()).default({}), position, baseVersionId }),
+    input: z.object({ pageId: Id, node: z.record(z.string(), z.unknown()), position, baseVersionId }),
     handler: async (ctx, input) => {
-      // Unknown types and blocks of plugins that are off: a readable error instead of createBlockNode's crash.
-      const definition = getBlock(input.type)
-      if (!definition || !isAvailable(input.type)) throw validation(`Unknown block type "${input.type}". Call list_block_types for the available types.`)
-      const node = blockToNode(createBlockNode(input.type, { ...(input.variant !== undefined ? { variant: input.variant } : {}), props: input.props }))
-      const saved = await editDraft(ctx, input.pageId, `AI added a ${definition.label} block`, tree => insertBlockNode(tree, node, input.position), input.baseVersionId)
-      return { ...saved, blockId: node.id }
+      const node = input.node as unknown as TreeNode
+      const saved = await editDraft(ctx, input.pageId, 'AI added to the page', tree => insertNode(tree, node, input.position), input.baseVersionId)
+      return { ...saved, nodeId: node.id }
     }
   }),
   tool({
-    name: 'website_update_block_props',
-    description: 'Change props of a block in a page draft. Only the given props change (shallow merge).',
+    name: 'website_update_node',
+    description: 'Change one node of a page draft: an element\'s tag, attributes or classes (each given replaces the old one), or a text\'s value. What it holds stays.',
     action: 'collections.website-pages.update',
     readOnly: false,
-    input: z.object({ pageId: Id, blockId: BlockId, props: z.record(z.string(), z.unknown()), baseVersionId }),
+    input: z.object({ pageId: Id, nodeId: NodeId, changes: NodeChanges, baseVersionId }),
     handler: async (ctx, input) => {
-      const saved = await editDraft(ctx, input.pageId, 'AI changed a block', tree => updateBlockNode(tree, input.blockId, { props: input.props }), input.baseVersionId)
-      return { ...saved, blockId: input.blockId }
+      const patch = Object.fromEntries(Object.entries(input.changes).filter(([, value]) => value !== undefined)) as NodePatch
+      const saved = await editDraft(ctx, input.pageId, 'AI changed the page', tree => updateNode(tree, input.nodeId, patch), input.baseVersionId)
+      return { ...saved, nodeId: input.nodeId }
     }
   }),
   tool({
-    name: 'website_move_block',
-    description: 'Move a block (with its children) to another position in the same page draft.',
+    name: 'website_move_node',
+    description: 'Move a node (with what it holds) to another position in the same page draft.',
     action: 'collections.website-pages.update',
     readOnly: false,
-    input: z.object({ pageId: Id, blockId: BlockId, position, baseVersionId }),
+    input: z.object({ pageId: Id, nodeId: NodeId, position, baseVersionId }),
     handler: async (ctx, input) => {
-      const saved = await editDraft(ctx, input.pageId, 'AI moved a block', tree => moveBlockNode(tree, input.blockId, input.position), input.baseVersionId)
-      return { ...saved, blockId: input.blockId }
+      const saved = await editDraft(ctx, input.pageId, 'AI moved part of the page', tree => moveNode(tree, input.nodeId, input.position), input.baseVersionId)
+      return { ...saved, nodeId: input.nodeId }
     }
   }),
   tool({
-    name: 'website_remove_block_from_draft',
-    description: 'Remove a block (and its children) from a page draft. The published page is unaffected, and history keeps the old version.',
+    name: 'website_remove_node_from_draft',
+    description: 'Remove a node (and what it holds) from a page draft. The published page is unaffected, and history keeps the old version.',
     action: 'collections.website-pages.update',
     readOnly: false,
-    input: z.object({ pageId: Id, blockId: BlockId, baseVersionId }),
-    handler: async (ctx, input) => editDraft(ctx, input.pageId, 'AI removed a block', tree => removeBlockNode(tree, input.blockId), input.baseVersionId)
+    input: z.object({ pageId: Id, nodeId: NodeId, baseVersionId }),
+    handler: async (ctx, input) => editDraft(ctx, input.pageId, 'AI removed part of the page', tree => removeNode(tree, input.nodeId), input.baseVersionId)
   }),
   tool({
-    name: 'website_translate_block',
-    description: 'Translate the text of one block of a page draft into another of the site\'s languages. `props` holds the translated text props only (strings, and repeater items with their ids); other blocks and languages keep their translations. Read the page with website_get_page and `locale` first.',
+    name: 'website_translate_texts',
+    description: 'Translate texts of a page draft into another of the site\'s languages: each { nodeId, attribute?, text } gives a text node (no attribute) or a text attribute such as an image\'s alt its text in that language; other texts and languages keep theirs. Read the page with website_get_page and `locale` first.',
     action: 'collections.website-pages.update',
     readOnly: false,
-    input: z.object({ pageId: Id, locale: z.string().max(10), blockId: BlockId, props: z.record(z.string(), z.unknown()) }),
+    input: z.object({
+      pageId: Id,
+      locale: z.string().max(10),
+      texts: z.array(z.object({ nodeId: NodeId, attribute: z.string().max(40).optional(), text: z.string().max(10_000) })).min(1).max(500),
+      baseVersionId
+    }),
     handler: async (ctx, input) => {
-      const version = await translatePageBlock(ctx, input.pageId, { locale: input.locale, blockId: input.blockId, props: input.props, note: `AI translated a block into ${input.locale}` })
-      return { pageId: input.pageId, locale: input.locale, blockId: input.blockId, draftVersionId: version.id }
+      const texts = input.texts.map(({ nodeId, attribute, text }) => ({ nodeId, text, ...(attribute !== undefined ? { attribute } : {}) }))
+      const version = await translatePageTexts(ctx, input.pageId, { locale: input.locale, texts, note: `AI translated the page into ${input.locale}`, ...(input.baseVersionId ? { baseVersionId: input.baseVersionId } : {}) })
+      return { pageId: input.pageId, locale: input.locale, draftVersionId: version.id }
     }
   })
 ]

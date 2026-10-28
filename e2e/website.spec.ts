@@ -5,8 +5,8 @@ import { expect, test, type APIRequestContext } from '@playwright/test'
 
 /*
  * The website plugin in the admin (decision 0013), against SHADE's test instance with the plugin installed as a
- * package: switched on, its pages edited as entries, its theme, custom CSS and web fonts, redirects, builds and the
- * Preview address, each on its own screen under /plugins/website.
+ * package: switched on, its pages edited as entries, its theme and web fonts, redirects, builds and the Preview
+ * address, each on its own screen under /plugins/website.
  */
 
 const api = '/api/plugins/website'
@@ -20,11 +20,11 @@ test.beforeAll(async ({ request }) => {
 
 test('edits pages as entries of its collection, with the site\'s own paths kept free', async ({ page }) => {
   const slug = `over-ons-${Date.now()}`
-  const created = await page.request.post('/api/collections/website-pages', { data: { data: { title: 'Over ons', slug, content: [] } } })
+  const created = await page.request.post('/api/collections/website-pages', { data: { data: { title: 'Over ons', slug, content: { version: 2, nodes: [] } } } })
   expect(created.status()).toBe(201)
   const { id } = await created.json() as { id: string }
   // A path the site uses itself is refused, whichever route saves it.
-  const reserved = await page.request.post('/api/collections/website-pages', { data: { data: { title: 'Account', slug: 'account', content: [] } } })
+  const reserved = await page.request.post('/api/collections/website-pages', { data: { data: { title: 'Account', slug: 'account', content: { version: 2, nodes: [] } } } })
   expect(reserved.status()).toBe(422)
   expect(JSON.stringify(await reserved.json())).toContain('is used by the site itself')
 
@@ -39,21 +39,21 @@ test('edits pages as entries of its collection, with the site\'s own paths kept 
 test('publishes a release of two pages when the first one dropped a styled node', async ({ page }) => {
   // Each page's accessibility check runs before the release's transaction; in it, the first page's publish removes
   // its orphan local style, which must not count as a change of what the second page's check checked.
-  const spacer = (id: string) => ({ id, type: 'spacer', variant: 'space', props: { size: 'md' } })
+  const box = (id: string) => ({ id, type: 'element', tag: 'div' })
   const stamp = Date.now()
-  const create = async (title: string, content: unknown[]) => {
-    const created = await page.request.post('/api/collections/website-pages', { data: { data: { title, slug: `${title.toLowerCase()}-${stamp}`, content } } })
+  const create = async (title: string, nodes: unknown[]) => {
+    const created = await page.request.post('/api/collections/website-pages', { data: { data: { title, slug: `${title.toLowerCase()}-${stamp}`, content: { version: 2, nodes } } } })
     expect(created.status()).toBe(201)
     return await created.json() as { id: string, data: Record<string, unknown>, meta: { latestVersionId: string } }
   }
-  const a = await create('Eerste', [spacer('x'), spacer('n')])
+  const a = await create('Eerste', [box('x'), box('n')])
   expect((await page.request.post(`/api/collections/website-pages/${a.id}/publish`, { data: {} })).ok()).toBe(true)
   const red = { rules: [{ declarations: { color: { kind: 'color', hex: '#b91c1c' } } }] }
   const sheet = await (await page.request.get(`${api}/styles`)).json() as { local?: Record<string, unknown> }
   expect((await page.request.put(`${api}/styles`, { data: { ...sheet, local: { ...sheet.local, [a.id]: { x: red, n: red } } } })).ok()).toBe(true)
   const current = await (await page.request.get(`/api/collections/website-pages/${a.id}`)).json() as typeof a
-  expect((await page.request.put(`/api/collections/website-pages/${a.id}`, { data: { data: { ...current.data, content: [spacer('x')] }, baseVersionId: current.meta.latestVersionId } })).ok()).toBe(true)
-  const b = await create('Tweede', [spacer('y')])
+  expect((await page.request.put(`/api/collections/website-pages/${a.id}`, { data: { data: { ...current.data, content: { version: 2, nodes: [box('x')] } }, baseVersionId: current.meta.latestVersionId } })).ok()).toBe(true)
+  const b = await create('Tweede', [box('y')])
 
   const release = await (await page.request.post('/api/releases', { data: { name: `Twee pagina's ${stamp}` } })).json() as { id: string }
   for (const id of [a.id, b.id]) expect((await page.request.post(`/api/releases/${release.id}/items`, { data: { collection: 'website-pages', id } })).status()).toBe(201)
@@ -94,20 +94,6 @@ test('edits, resets and saves the theme, and keeps editors to reading it', async
   expect(theme.ok()).toBe(true)
   expect((await editor.request.put(`${api}/theme`, { data: await theme.json() })).status()).toBe(403)
   await context.close()
-})
-
-test('lets an admin write custom CSS that never closes its style element', async ({ page }) => {
-  await page.goto('/plugins/website/theme')
-  const field = page.getByRole('textbox', { name: 'CSS' })
-  await field.fill('.site-header { border-bottom: 2px solid var(--color-primary); }')
-  await page.getByRole('button', { name: 'Save CSS' }).click()
-  await expect(page.getByText('Custom CSS saved').first()).toBeVisible()
-  expect((await (await page.request.get(`${api}/theme/css`)).json()).css).toContain('.site-header')
-
-  await field.fill('a{}</style><script>alert(1)</script>')
-  await page.getByRole('button', { name: 'Save CSS' }).click()
-  await expect(page.getByText('Must not contain </style')).toBeVisible()
-  expect((await page.request.put(`${api}/theme/css`, { data: { css: '' } })).ok()).toBe(true)
 })
 
 test('adds a self-hosted web font to the theme, which the library then keeps', async ({ page }) => {
@@ -198,7 +184,7 @@ test('rebuilds the site on request through its build hook, a secret setting, and
 })
 
 test('previews a page only with a Preview address, and frames only that address in the admin', async ({ page }) => {
-  const created = await page.request.post('/api/collections/website-pages', { data: { data: { title: `Preview ${Date.now()}`, slug: `preview-${Date.now()}`, content: [] } } })
+  const created = await page.request.post('/api/collections/website-pages', { data: { data: { title: `Preview ${Date.now()}`, slug: `preview-${Date.now()}`, content: { version: 2, nodes: [] } } } })
   const { id } = await created.json() as { id: string }
   expect((await settings(page.request, { previewUrl: null })).ok()).toBe(true)
   expect((await page.request.post(`${api}/pages/${id}/preview`, { data: {} })).status()).toBe(409)
