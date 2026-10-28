@@ -1,0 +1,322 @@
+<script setup lang="ts">
+import { originsOf, propertySpec, PSEUDO_ELEMENTS, STATES, type Breakpoint, type ContainerQuery, type Contribution, type Origin, type PropertyGroup, type PseudoElement, type State, type StyleClass, type StyleSheet, type StyleSource, type StyleValue } from '@shadestack/styles'
+import StyleValueInput from './StyleValueInput.vue'
+import { describeValue, GROUPS, propertiesIn, ruleFor, variableChoices, withClassName, withContainer, withDeclaration, withNewClass, type RuleContext } from './styles'
+
+/**
+ * The style panel (editor plan C3, decision 0015): how the selected element looks. It styles one source at a time:
+ * the element's own (local) styles, the default, or one of its classes, which styles every element that has it. A
+ * change goes to that source's rule for the screen previewed (`breakpoint`, the editor's width buttons), the state
+ * and the pseudo-element picked here, or a container query. Each allowed property has its control; the dot beside
+ * it says where its value comes from (`originsOf`, the same order the compiled CSS has): set here, from a wider screen
+ * or the base, from without the state, from another class, from the element's own styles, or nothing (an inherited
+ * property then comes from the parent). Classes are added (picked, or made by typing a new name), renamed and taken
+ * off here. Every change is emitted whole: `styles` with the new sheet, `classes` with the element's new classes (and
+ * the sheet, when a class was made), each one step of the editor's history; the editor checks it.
+ */
+const props = defineProps<{
+  /** The selected element: its id and classes. */
+  node: { id: string, classes?: readonly string[] | undefined }
+  /** The page's id: its nodes' local styles are kept under it. */
+  treeId: string
+  sheet: StyleSheet
+  /** The breakpoint whose rules the previewed screen edits (null: the base). */
+  breakpoint: string | null
+  editable: boolean
+}>()
+const emit = defineEmits<{
+  styles: [sheet: StyleSheet]
+  classes: [classes: string[], sheet?: StyleSheet]
+}>()
+const { t, te } = useI18n()
+
+// ─── what is being styled ────────────────────────────────────────────────────────────────────────
+
+const LOCAL = '__local'
+/** The source being styled: the element's own styles, or one of its classes (by id). */
+const styling = ref<string>(LOCAL)
+const classes = computed(() => [...(props.node.classes ?? [])])
+watch(classes, (now) => {
+  if (styling.value !== LOCAL && !now.includes(styling.value)) styling.value = LOCAL
+})
+const classOf = (id: string) => props.sheet.classes.find((item: StyleClass) => item.id === id)
+const className = (id: string) => classOf(id)?.name ?? id
+const source = computed<StyleSource>(() => (styling.value === LOCAL ? { kind: 'local', treeId: props.treeId, nodeId: props.node.id } : { kind: 'class', id: styling.value }))
+
+const state = ref<State | null>(null)
+const pseudo = ref<PseudoElement | null>(null)
+const container = ref<string | null>(null)
+const NONE = '__none'
+const stateItems = computed(() => [{ label: t('website.styles.states.none'), value: NONE }, ...STATES.map(item => ({ label: t(`website.styles.states.${item}`), value: item }))])
+const pseudoItems = computed(() => [{ label: t('website.styles.pseudo.none'), value: NONE }, ...PSEUDO_ELEMENTS.map(item => ({ label: t(`website.styles.pseudo.${item}`), value: item }))])
+const containers = computed<ContainerQuery[]>(() => props.sheet.containers ?? [])
+const containerItems = computed(() => [{ label: t('website.styles.containers.none'), value: NONE }, ...containers.value.map((item: ContainerQuery) => ({ label: item.label ?? item.id, value: item.id }))])
+watch(containers, (now) => {
+  if (container.value && !now.some((item: ContainerQuery) => item.id === container.value)) container.value = null
+})
+
+/** The rule a change goes to: a container query instead of the screen, when one is picked. */
+const context = computed<RuleContext>(() => ({ breakpoint: container.value ? null : props.breakpoint, container: container.value, state: state.value, pseudo: pseudo.value }))
+const breakpointLabel = (id: string | null | undefined) => {
+  if (!id) return t('website.styles.base')
+  const point = props.sheet.breakpoints.find((item: Breakpoint) => item.id === id)
+  return point ? `${point.label ?? point.id} · ${point.width}px` : id
+}
+const where = computed(() => (container.value ? containerItems.value.find(item => item.value === container.value)?.label : breakpointLabel(props.breakpoint)))
+
+// ─── where values come from ──────────────────────────────────────────────────────────────────────
+
+const origins = computed(() => originsOf(props.sheet, { treeId: props.treeId, nodeId: props.node.id, classes: classes.value }, {
+  source: source.value,
+  breakpoint: context.value.breakpoint,
+  container: container.value,
+  state: state.value,
+  pseudo: pseudo.value,
+  containers: container.value ? [container.value] : []
+}))
+const rule = computed(() => ruleFor(props.sheet, source.value, context.value))
+const here = (property: string): StyleValue | null => rule.value?.declarations[property] ?? null
+
+/** Where a contribution is set, in words: its class or the element's own styles, its screen, its state. */
+function whereSet(from: Contribution): string {
+  const parts = [from.source.kind === 'class' ? t('website.styles.origin.theClass', { name: className(from.source.id) }) : t('website.styles.origin.ownStyles')]
+  parts.push(from.container ? (containerItems.value.find(item => item.value === from.container)?.label ?? from.container) : breakpointLabel(from.breakpoint))
+  if (from.state) parts.push(t(`website.styles.states.${from.state}`))
+  return parts.join(' · ')
+}
+
+/** The origin's indicator: its colour, and what it says. */
+function indicator(origin: Origin | undefined): { dot: string, text: string } | null {
+  if (!origin) return null
+  const value = origin.value ? describeValue(origin.value) : ''
+  const from = origin.from ? whereSet(origin.from) : ''
+  switch (origin.kind) {
+    case 'here':
+      return { dot: 'bg-primary', text: '' }
+    case 'breakpoint':
+    case 'container':
+    case 'state':
+      return { dot: 'bg-info', text: t('website.styles.origin.inherited', { value, from }) }
+    case 'class':
+    case 'local':
+      return { dot: 'bg-warning', text: t(origin.overridden ? 'website.styles.origin.overridden' : 'website.styles.origin.elsewhere', { value, from }) }
+    case 'none':
+      return null
+  }
+}
+
+// ─── changes ─────────────────────────────────────────────────────────────────────────────────────
+
+function setValue(property: string, value: StyleValue | null) {
+  emit('styles', withDeclaration(props.sheet, source.value, context.value, property, value))
+}
+
+/** Classes the element doesn't have yet, to add. */
+const classItems = computed(() => props.sheet.classes.filter((item: StyleClass) => !classes.value.includes(item.id)).map((item: StyleClass) => ({ label: item.name, value: item.id })))
+const adding = ref<{ label: string, value: string } | undefined>(undefined)
+/** The class menu, closed once a class is added or made, so the panel has the focus again. */
+const menuOpen = ref(false)
+
+function addClass(id: string) {
+  menuOpen.value = false
+  emit('classes', [...classes.value, id])
+  styling.value = id
+}
+function createClass(name: string) {
+  menuOpen.value = false
+  const made = withNewClass(props.sheet, name)
+  emit('classes', [...classes.value, made.id], made.sheet)
+  styling.value = made.id
+}
+function removeClass(id: string) {
+  if (styling.value === id) styling.value = LOCAL
+  emit('classes', classes.value.filter(item => item !== id))
+}
+watch(adding, (picked) => {
+  if (!picked) return
+  addClass(picked.value)
+  adding.value = undefined
+})
+
+const nameTyped = ref('')
+watch(styling, (id) => {
+  nameTyped.value = id === LOCAL ? '' : className(id)
+}, { immediate: true })
+function rename() {
+  if (styling.value === LOCAL || nameTyped.value.trim() === className(styling.value)) return
+  emit('styles', withClassName(props.sheet, styling.value, nameTyped.value))
+}
+const containerTypeItems = computed(() => [{ label: t('website.styles.containerType.none'), value: NONE }, { label: t('website.styles.containerType.inline-size'), value: 'inline-size' }, { label: t('website.styles.containerType.size'), value: 'size' }])
+
+// ─── the properties ──────────────────────────────────────────────────────────────────────────────
+
+const search = ref('')
+const label = (property: string) => (te(`website.styles.properties.${property}`) ? t(`website.styles.properties.${property}`) : property)
+const variables = computed(() => variableChoices(props.sheet))
+/** `content` only on ::before and ::after, where CSS writes it. */
+const shown = (property: string) => property !== 'content' || pseudo.value === 'before' || pseudo.value === 'after'
+const groups = computed(() => {
+  const query = search.value.trim().toLowerCase()
+  return GROUPS.map(group => ({
+    group,
+    properties: propertiesIn(group).filter(property => shown(property) && (!query || property.includes(query) || label(property).toLowerCase().includes(query)))
+  })).filter(item => item.properties.length)
+})
+const setCount = (properties: readonly string[]) => properties.filter(property => here(property) !== null).length
+/** Open sections: those the reader opened, and while searching, every one. */
+const opened = ref<Set<PropertyGroup>>(new Set(['layout', 'spacing', 'typography']))
+const isOpen = (group: PropertyGroup) => !!search.value.trim() || opened.value.has(group)
+function toggle(group: PropertyGroup, open: boolean) {
+  const next = new Set(opened.value)
+  if (open) next.add(group)
+  else next.delete(group)
+  opened.value = next
+}
+</script>
+
+<template>
+  <div class="flex flex-col" data-testid="website-style-panel">
+    <section class="flex flex-col gap-2 border-b border-default p-4">
+      <h3 class="text-xs font-medium text-muted">
+        {{ t('website.styles.styling') }}
+      </h3>
+      <div class="flex flex-wrap gap-1" role="group" :aria-label="t('website.styles.styling')">
+        <UButton
+          :label="t('website.styles.ownStyles')"
+          size="xs"
+          :color="styling === LOCAL ? 'primary' : 'neutral'"
+          :variant="styling === LOCAL ? 'solid' : 'outline'"
+          :aria-pressed="styling === LOCAL"
+          data-testid="website-style-own"
+          @click="styling = LOCAL"
+        />
+        <UFieldGroup v-for="id in classes" :key="id" size="xs">
+          <UButton
+            :label="className(id)"
+            :color="styling === id ? 'primary' : 'neutral'"
+            :variant="styling === id ? 'solid' : 'outline'"
+            :aria-pressed="styling === id"
+            :data-testid="`website-style-class-${id}`"
+            @click="styling = id"
+          />
+          <UButton
+            v-if="editable"
+            icon="i-lucide-x"
+            :color="styling === id ? 'primary' : 'neutral'"
+            :variant="styling === id ? 'solid' : 'outline'"
+            :aria-label="t('website.styles.removeClass', { name: className(id) })"
+            @click="removeClass(id)"
+          />
+        </UFieldGroup>
+      </div>
+      <USelectMenu
+        v-if="editable"
+        v-model="adding"
+        v-model:open="menuOpen"
+        :items="classItems"
+        create-item
+        size="sm"
+        icon="i-lucide-plus"
+        :placeholder="t('website.styles.addClass')"
+        :search-input="{ placeholder: t('website.styles.classSearch') }"
+        :aria-label="t('website.styles.addClass')"
+        data-testid="website-style-add-class"
+        @create="createClass"
+      />
+      <p class="text-xs text-muted">
+        {{ styling === LOCAL ? t('website.styles.ownHint') : t('website.styles.classHint') }}
+      </p>
+      <template v-if="styling !== LOCAL">
+        <UFormField :label="t('website.styles.className')" size="xs">
+          <UInput v-model="nameTyped" size="sm" class="w-full" :disabled="!editable" @change="rename" @keydown.enter="rename" />
+        </UFormField>
+        <UFormField :label="t('website.styles.containerType.label')" :hint="t('website.styles.containerType.hint')" size="xs">
+          <USelect
+            :model-value="classOf(styling)?.container ?? NONE"
+            :items="containerTypeItems"
+            size="sm"
+            class="w-full"
+            :disabled="!editable"
+            @update:model-value="(picked: string) => emit('styles', withContainer(sheet, styling, picked === NONE ? null : picked as 'inline-size' | 'size'))"
+          />
+        </UFormField>
+      </template>
+    </section>
+
+    <section class="flex flex-col gap-2 border-b border-default p-4">
+      <p class="text-xs text-muted" data-testid="website-style-where">
+        {{ t('website.styles.where', { where }) }}
+      </p>
+      <div class="grid grid-cols-2 gap-2">
+        <USelect
+          :model-value="state ?? NONE"
+          :items="stateItems"
+          size="sm"
+          :aria-label="t('website.styles.state')"
+          data-testid="website-style-state"
+          @update:model-value="(picked: string) => state = picked === NONE ? null : picked as State"
+        />
+        <USelect
+          :model-value="pseudo ?? NONE"
+          :items="pseudoItems"
+          size="sm"
+          :aria-label="t('website.styles.part')"
+          @update:model-value="(picked: string) => pseudo = picked === NONE ? null : picked as PseudoElement"
+        />
+      </div>
+      <USelect
+        v-if="containers.length"
+        :model-value="container ?? NONE"
+        :items="containerItems"
+        size="sm"
+        :aria-label="t('website.styles.containers.label')"
+        @update:model-value="(picked: string) => container = picked === NONE ? null : picked"
+      />
+      <UInput v-model="search" icon="i-lucide-search" size="sm" :placeholder="t('website.styles.search')" :aria-label="t('website.styles.search')" />
+    </section>
+
+    <details
+      v-for="item in groups"
+      :key="item.group"
+      :open="isOpen(item.group)"
+      class="border-b border-default"
+      @toggle="(event: Event) => toggle(item.group, (event.target as HTMLDetailsElement).open)"
+    >
+      <summary class="flex cursor-pointer items-center justify-between px-4 py-2.5 text-sm font-medium">
+        {{ t(`website.styles.groups.${item.group}`) }}
+        <UBadge v-if="setCount(item.properties)" :label="String(setCount(item.properties))" size="sm" variant="subtle" />
+      </summary>
+      <div v-if="isOpen(item.group)" class="flex flex-col gap-3 px-4 pb-4">
+        <div v-for="property in item.properties" :key="property" class="flex flex-col gap-1" :data-testid="`website-style-${property}`">
+          <div class="flex items-center justify-between gap-2">
+            <span class="flex min-w-0 items-center gap-1.5 text-xs font-medium">
+              <span class="size-2 shrink-0 rounded-full" :class="indicator(origins.get(property))?.dot ?? 'bg-transparent ring ring-default'" aria-hidden="true" />
+              <span class="truncate">{{ label(property) }}</span>
+            </span>
+            <UButton
+              v-if="editable && here(property)"
+              icon="i-lucide-eraser"
+              color="neutral"
+              variant="ghost"
+              size="xs"
+              :aria-label="t('website.styles.clear', { property: label(property) })"
+              @click="setValue(property, null)"
+            />
+          </div>
+          <p v-if="indicator(origins.get(property))?.text" class="text-xs text-muted" :data-testid="`website-style-origin-${property}`">
+            {{ indicator(origins.get(property))!.text }}
+          </p>
+          <StyleValueInput
+            :model-value="here(property)"
+            :shown="origins.get(property)?.value ?? null"
+            :spec="propertySpec(property)!"
+            :variables="variables"
+            :label="label(property)"
+            :disabled="!editable"
+            @update:model-value="(value: StyleValue) => setValue(property, value)"
+          />
+        </div>
+      </div>
+    </details>
+  </div>
+</template>

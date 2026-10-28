@@ -6,12 +6,13 @@ import { pluginContext, tables } from '@shadestack/plugin-sdk/testing'
 import { FOOTER, NAVIGATION, PAGES } from '../shared/collections'
 import { createCanvasLink, createThemePreviewLink } from '../server/preview'
 import { createRedirect } from '../server/redirects'
+import { getStyles, saveStyles } from '../server/styles'
 import { getTheme, updateTheme } from '../server/theme'
 
 /*
  * The site tests' content (SHADE's site-server.ts runs it once the API has loaded this package, so its tables exist;
  * the plugin is on), moved here with website editing (decision 0013): pages built from elements (editor plan C3), a
- * home page with an image, a section and a link, an about page, a news and a search page, the 404 page, navigation and
+ * home page with an image, a section, a link, a class and a node's own styles, an about page, a news and a search page, the 404 page, navigation and
  * footer in Dutch and English, two redirects and the theme's web font. SHADE's own seed made the site's settings and
  * the image; they are looked up here. The Preview address is the site's own address (astro preview serves /preview).
  */
@@ -58,7 +59,7 @@ export async function seedSite(seed: ServiceContext): Promise<void> {
   const content = tree(
     element('hero', 'section', [
       element('hero-title', 'h1', [text('hero-title-text', 'Welkom bij Voorbeeld', 'Welcome to Example')]),
-      element('hero-intro', 'p', [text('hero-intro-text', 'Alles op één plek.', 'Everything in one place.')]),
+      { ...element('hero-intro', 'p', [text('hero-intro-text', 'Alles op één plek.', 'Everything in one place.')]), classes: ['lead'] },
       element('hero-image', 'img', [], { src: picture, alt: { nl: 'Een blauwe lucht', en: 'A blue sky' } })
     ]),
     // Text only in Dutch: the English page shows it in Dutch.
@@ -69,6 +70,13 @@ export async function seedSite(seed: ServiceContext): Promise<void> {
     element('contact', 'a', [text('contact-text', 'Neem contact op', 'Contact us')], { href: '/over-ons' })
   )
   const home = await createEntry(ctx, PAGES, { data: { title: 'Welkom', slug: '', content } })
+  // A class and a node's own styles (decision 0015), compiled when the page is published.
+  const sheet = await getStyles(ctx)
+  await saveStyles(ctx, {
+    ...sheet,
+    classes: [...sheet.classes, { id: 'lead', name: 'Lead', rules: [{ declarations: { 'font-size': { kind: 'length', value: 1.25, unit: 'rem' } } }] }],
+    local: { ...sheet.local, [home.id]: { 'story-title': { rules: [{ declarations: { color: { kind: 'color', hex: '#0b6e4f' } } }] } } }
+  })
   const homeEn = await saveEntry(ctx, PAGES, home.id, { data: { title: 'Welcome' }, baseVersionId: home.meta.latestVersionId, locale: 'en' })
   await publishEntry(ctx, PAGES, home.id, { versionId: homeEn.meta.latestVersionId! } as never)
 

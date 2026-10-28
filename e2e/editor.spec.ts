@@ -240,3 +240,76 @@ test('changes the selected element\'s settings: its tag, a link\'s address, a te
     server.close()
   }
 })
+
+test('styles the selected element: its own styles and a class, at a breakpoint, with where each value comes from (C3)', async ({ page }) => {
+  const { site, server } = await standIn()
+  // The site's styles are shared by every page: put back as they were.
+  const before = await (await page.request.get('/api/plugins/website/styles')).json() as Record<string, unknown>
+  try {
+    const content = { version: 2, nodes: [
+      { id: 'sec', type: 'element', tag: 'section', children: [
+        { id: 'title', type: 'element', tag: 'h2', children: [{ id: 'title-text', type: 'text', value: { kind: 'literal', value: { nl: 'Welkom' } } }] }
+      ] }
+    ] }
+    const { id, row, sent } = await openEditor(page, site, `Styles ${Date.now()}`, content)
+    const css = async () => (await sent() as { type: string, css?: string }[]).filter(message => message.type === 'styles').at(-1)?.css ?? ''
+    const panel = page.getByTestId('website-style-panel')
+
+    // The editor has the whole window: no admin sidebar, its own header with the way back to the pages.
+    await expect(page.getByRole('link', { name: 'Dashboard' })).toHaveCount(0)
+    await expect(page.getByTestId('website-editor-back')).toHaveAttribute('href', '/collections/website-pages')
+
+    await row('title').click()
+    await page.getByRole('tab', { name: 'Style' }).click()
+    await expect(page.getByTestId('website-style-own')).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByTestId('website-style-where')).toContainText('All screens')
+
+    // A property nothing sets says so; picking a kind of value sets it.
+    const colourRow = panel.getByTestId('website-style-color')
+    await colourRow.getByRole('combobox', { name: 'Colour: Kind of value' }).click()
+    await page.getByRole('option', { name: 'Colour', exact: true }).click()
+    // The heading's own colour: the canvas gets the CSS at once, under the node's own key.
+    const colour = colourRow.getByRole('textbox', { name: 'Colour' })
+    await colour.fill('#ff0000')
+    await colour.press('Tab')
+    await expect.poll(css).toContain(`[data-shade-style="${id}:title"]{color:#ff0000}`)
+    // Undone and done again, with the canvas following (the shortcuts work outside the panel's fields).
+    await row('title').click()
+    await page.keyboard.press('Control+z')
+    await expect.poll(css).not.toContain('#ff0000')
+    await page.keyboard.press('Control+Shift+z')
+    await expect.poll(css).toContain('color:#ff0000')
+
+    // A new class, made by typing its name: the element gets it, and changes go to it.
+    await page.getByRole('button', { name: 'Add a class, or type a new name' }).click()
+    await page.getByPlaceholder('Find a class, or type a new name').fill('Big title')
+    await page.getByRole('option', { name: /Big title/ }).click()
+    await expect(page.getByTestId('website-style-class-big-title')).toHaveAttribute('aria-pressed', 'true')
+    const sizes = (await sent()).filter(message => message.type === 'patch').flatMap(message => message.operations ?? [])
+    expect(sizes).toContainEqual({ op: 'update', id: 'title', patch: expect.objectContaining({ classes: ['big-title'] }) })
+    const sizeRow = panel.getByTestId('website-style-font-size')
+    await sizeRow.getByRole('combobox', { name: 'Size: Kind of value' }).click()
+    await page.getByRole('option', { name: 'Size', exact: true }).click()
+    const size = sizeRow.getByRole('spinbutton', { name: 'Size' })
+    await size.fill('40')
+    await size.press('Tab')
+    await expect.poll(css).toContain('.big-title{font-size:40px}')
+
+    // At the tablet's width the class's colour would lose to the element's own: the indicator says so.
+    await page.getByRole('button', { name: /Tablet/ }).click()
+    await expect(page.getByTestId('website-style-where')).toContainText('Tablet')
+    await expect(panel.getByTestId('website-style-origin-color')).toContainText('this element')
+
+    await page.getByTestId('website-editor-save').click()
+    await expect(page.getByText('Page saved as a new draft').first()).toBeVisible()
+    const stored = await (await page.request.get('/api/plugins/website/styles')).json() as { classes: { id: string, rules: unknown[] }[], local?: Record<string, Record<string, unknown>> }
+    expect(stored.classes.find(item => item.id === 'big-title')?.rules).toEqual([{ declarations: { 'font-size': { kind: 'length', value: 40, unit: 'px' } } }])
+    expect(stored.local?.[id]?.title).toEqual({ rules: [{ declarations: { color: { kind: 'color', hex: '#ff0000' } } }] })
+
+    await expectAccessible(page)
+  } finally {
+    await page.request.put('/api/plugins/website/styles', { data: before })
+    await settings(page.request, { previewUrl: 'http://localhost:4321' })
+    server.close()
+  }
+})

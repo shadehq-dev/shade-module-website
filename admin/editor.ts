@@ -117,23 +117,24 @@ export function updateOperation(tree: NodeTree, id: string): CanvasOperation {
 }
 
 /**
- * Undo and redo over whole trees: the tree's operations share what they leave alone, so a tree per step is cheap. At
+ * Undo and redo over whole states (a tree, or the editor's tree and styles): the tree's operations share what they leave
+ * alone, so a state per step is cheap. At
  * most `limit` steps back; a new change clears what could be redone.
  */
-export class History {
-  private past: NodeTree[] = []
-  private future: NodeTree[] = []
+export class History<T = NodeTree> {
+  private past: T[] = []
+  private future: T[] = []
   constructor(private readonly limit = 100) {}
 
   /** Keeps `before`, the tree a change replaced. */
-  record(before: NodeTree): void {
+  record(before: T): void {
     this.past.push(before)
     if (this.past.length > this.limit) this.past.shift()
     this.future = []
   }
 
   /** The tree before `current`, or null with nothing to undo. */
-  undo(current: NodeTree): NodeTree | null {
+  undo(current: T): T | null {
     const previous = this.past.pop()
     if (!previous) return null
     this.future.push(current)
@@ -141,7 +142,7 @@ export class History {
   }
 
   /** The tree `current` was undone from, or null with nothing to redo. */
-  redo(current: NodeTree): NodeTree | null {
+  redo(current: T): T | null {
     const next = this.future.pop()
     if (!next) return null
     this.past.push(current)

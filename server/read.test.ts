@@ -4,6 +4,7 @@ import { saveEntry, type PreviewLink, type PublishedPage, type PublishedPageSumm
 import { PAGES } from '../shared/collections'
 import { itemPathsOverlap } from './pages'
 import { createCanvasLink, createPreviewLink, createThemePreviewLink } from './preview'
+import { getStyles, saveStyles } from './styles'
 import { getTheme, updateTheme } from './theme'
 import { websiteTest, type WebsiteTest } from './test-support'
 
@@ -52,6 +53,14 @@ describe.skipIf(!TEST_DATABASE_URL)('the website\'s read models', () => {
     return { ...page, latest }
   }
 
+  it('names the nodes of its tree that have local styles, so the renderer marks them (decision 0015)', async () => {
+    const home = await publishedPage('Welkom', '', [hero('h1', 'Welkom bij Voorbeeld')])
+    const sheet = await getStyles(admin())
+    await saveStyles(admin(), { ...sheet, local: { [home.id]: { 'h1-title': { rules: [{ declarations: { color: { kind: 'color', hex: '#0b6e4f' } } }] } } } })
+    const page = await site.read<PublishedPage>('/pages/by-slug', { slug: '' })
+    expect(page.localStyles).toEqual(['h1-title'])
+  })
+
   it('lists every page in every visible language, with translated slugs', async () => {
     const about = await publishedPage('Over ons', 'over-ons', [], { title: 'About us', slug: 'about-us' })
     const home = await publishedPage('Welkom', '')
@@ -88,6 +97,8 @@ describe.skipIf(!TEST_DATABASE_URL)('the website\'s read models', () => {
     // One tree, its text in every language: the renderer picks the page's.
     expect(english).toMatchObject({ locale: 'en', path: '/en', title: 'Welcome', seo: { title: 'Welcome · Voorbeeld', canonical: 'https://example.org/en' }, tree: dutch.tree })
     expect(english.media[imageId]!.alt).toBe('The sky')
+    // No node has local styles yet.
+    expect(dutch.localStyles).toEqual([])
 
     // Slugs are per language; hidden and unknown languages are not public.
     await expect(site.read('/pages/by-slug', { slug: 'about-us' })).rejects.toMatchObject({ code: 'NOT_FOUND' })

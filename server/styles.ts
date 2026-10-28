@@ -179,6 +179,17 @@ export const compileStylesPublishCheck: PublishCheck = async (tx, { id, data }, 
   return []
 }
 
+/**
+ * The ids of `tree`'s nodes that have local styles, by the page's id as their tree id: what a published page carries
+ * (`localStyles`), so the renderer marks them for the compiled CSS.
+ */
+export async function localStyledNodes(db: DbOrTx, pageId: string, tree: unknown): Promise<string[]> {
+  const rows = await db.select({ nodeId: websiteLocalStyles.nodeId }).from(websiteLocalStyles).where(eq(websiteLocalStyles.treeId, pageId))
+  if (!rows.length) return []
+  const shown = idsIn(asNodeTree(tree).nodes, new Set<string>())
+  return rows.map(row => row.nodeId).filter(nodeId => shown.has(nodeId)).sort()
+}
+
 /** The CSS the last publish compiled, for the read API (`/styles.css`). */
 export async function compiledStylesCss(db: DbOrTx): Promise<string> {
   const [row] = await db.select({ css: websiteStyles.compiledCss }).from(websiteStyles).where(eq(websiteStyles.id, ROW_ID))

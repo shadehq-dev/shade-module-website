@@ -1,0 +1,264 @@
+import {
+  ABSOLUTE_UNITS,
+  breakpointsInOrder,
+  CLASS_ID,
+  DEFAULT_FLUID_RANGE,
+  isObjectMember,
+  isReserved,
+  PROPERTIES,
+  RESERVED_CLASS_PREFIXES,
+  type LengthUnit,
+  type PropertyGroup,
+  type PropertySpec,
+  type PseudoElement,
+  type SingleValue,
+  type State,
+  type StyleRule,
+  type StyleSheet,
+  type StyleSource,
+  type StyleValue,
+  type VariableType,
+  type ValueSpec
+} from '@shadestack/styles'
+
+/*
+ * The style panel's own logic (editor plan C3, decision 0015), apart from its screens so it can be tested: which rule
+ * a change goes to, changing one declaration of a class or of a node's local styles, new classes, the screens the
+ * editor previews, and the kinds of value each property takes. Every function gives a new sheet and leaves the one it
+ * was given alone, so the editor's history keeps each step; the editor runs `validateStyles` on the result.
+ */
+
+/** Where a change goes besides its source: the breakpoint (null: the base) or container query, the state, the pseudo-element. */
+export interface RuleContext {
+  breakpoint: string | null
+  container: string | null
+  state: State | null
+  pseudo: PseudoElement | null
+}
+
+const sameContext = (rule: StyleRule, context: RuleContext) =>
+  (rule.breakpoint ?? null) === context.breakpoint && (rule.container ?? null) === context.container
+  && (rule.state ?? null) === context.state && (rule.pseudo ?? null) === context.pseudo
+
+/** The rules of a class or of a node's local styles; none when it has none (yet). */
+export function rulesOf(sheet: StyleSheet, source: StyleSource): readonly StyleRule[] {
+  if (source.kind === 'class') return sheet.classes.find(item => item.id === source.id)?.rules ?? []
+  return sheet.local?.[source.treeId]?.[source.nodeId]?.rules ?? []
+}
+
+/** The source's rule for exactly this context, if it has one. */
+export function ruleFor(sheet: StyleSheet, source: StyleSource, context: RuleContext): StyleRule | undefined {
+  return rulesOf(sheet, source).find(rule => sameContext(rule, context))
+}
+
+/**
+ * The sheet with `property` set to `value` (null: cleared) in `source`'s rule for `context`. The rule is made when
+ * needed and goes when it is left empty; a node's local styles are made the same way and go when they have no rule
+ * left. A class must exist (`withNewClass`).
+ */
+export function withDeclaration(sheet: StyleSheet, source: StyleSource, context: RuleContext, property: string, value: StyleValue | null): StyleSheet {
+  const rules = [...rulesOf(sheet, source)]
+  const at = rules.findIndex(rule => sameContext(rule, context))
+  const declarations = { ...(at < 0 ? {} : rules[at]!.declarations) }
+  if (value === null) delete declarations[property]
+  else declarations[property] = value
+  const rule: StyleRule = {
+    ...(context.breakpoint ? { breakpoint: context.breakpoint } : {}),
+    ...(context.container ? { container: context.container } : {}),
+    ...(context.state ? { state: context.state } : {}),
+    ...(context.pseudo ? { pseudo: context.pseudo } : {}),
+    declarations
+  }
+  if (!Object.keys(declarations).length) {
+    if (at >= 0) rules.splice(at, 1)
+  } else if (at < 0) {
+    rules.push(rule)
+  } else {
+    rules[at] = rule
+  }
+  if (source.kind === 'class') {
+    if (!sheet.classes.some(item => item.id === source.id)) throw new Error(`There is no class "${source.id}"`)
+    return { ...sheet, classes: sheet.classes.map(item => (item.id === source.id ? { ...item, rules } : item)) }
+  }
+  const tree = { ...sheet.local?.[source.treeId] }
+  if (rules.length) tree[source.nodeId] = { rules }
+  else delete tree[source.nodeId]
+  const local = { ...sheet.local }
+  if (Object.keys(tree).length) local[source.treeId] = tree
+  else delete local[source.treeId]
+  const { local: _local, ...rest } = sheet
+  return Object.keys(local).length ? { ...rest, local } : rest
+}
+
+/**
+ * A class id for `name`: its letters and digits, lowercased, with dashes between words (`Button primary` is
+ * `button-primary`), never under SHADE's prefixes (`shade-`, `site-`), and numbered when the sheet has it already.
+ */
+export function classIdFor(sheet: StyleSheet, name: string): string {
+  let base = name.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 56) || 'class'
+  if (isReserved(base, RESERVED_CLASS_PREFIXES) || isObjectMember(base)) base = `c-${base}`
+  const taken = new Set(sheet.classes.map(item => item.id))
+  let id = base
+  for (let number = 2; taken.has(id); number++) id = `${base}-${number}`
+  if (!CLASS_ID.test(id)) throw new Error(`"${name}" can't be a class name`)
+  return id
+}
+
+/** The sheet with a new class named `name`, last in the cascade, and its id. */
+export function withNewClass(sheet: StyleSheet, name: string): { sheet: StyleSheet, id: string } {
+  const id = classIdFor(sheet, name)
+  return { sheet: { ...sheet, classes: [...sheet.classes, { id, name: name.trim().slice(0, 64) || id, rules: [] }] }, id }
+}
+
+/** The sheet with class `id` named `name` (what the editor shows; its id and the elements carrying it stay). */
+export function withClassName(sheet: StyleSheet, id: string, name: string): StyleSheet {
+  const trimmed = name.trim().slice(0, 64)
+  if (!trimmed) return sheet
+  return { ...sheet, classes: sheet.classes.map(item => (item.id === id ? { ...item, name: trimmed } : item)) }
+}
+
+/** The sheet with class `id` a query container (or not), for container queries on it. */
+export function withContainer(sheet: StyleSheet, id: string, container: 'inline-size' | 'size' | null): StyleSheet {
+  return {
+    ...sheet,
+    classes: sheet.classes.map((item) => {
+      if (item.id !== id) return item
+      const { container: _container, ...rest } = item
+      return container ? { ...rest, container } : rest
+    })
+  }
+}
+
+// ─── the screens the editor previews ─────────────────────────────────────────────────────────────
+
+/** A screen the canvas shows: its width (null: the full width) and the breakpoint whose rules it edits (null: the base). */
+export interface Viewport {
+  id: string
+  width: number | null
+  breakpoint: string | null
+  label?: string | undefined
+}
+
+/**
+ * The screens to preview, each editing the rules of what applies there (`breakpoint`, as the cascade has it):
+ * desktop-first, the full width is the base and each breakpoint follows at its width, widest first; mobile-first, the
+ * base is the narrowest screen (the sheet's fluid range starts there) and each breakpoint follows at its width,
+ * narrowest first.
+ */
+export function viewportsOf(sheet: Pick<StyleSheet, 'base' | 'breakpoints' | 'fluid'>): Viewport[] {
+  const breakpoints = breakpointsInOrder(sheet).map(point => ({ id: point.id, width: point.width, breakpoint: point.id, label: point.label }))
+  if (sheet.base === 'mobile-first') {
+    return [{ id: 'base', width: (sheet.fluid ?? DEFAULT_FLUID_RANGE).minViewport, breakpoint: null }, ...breakpoints]
+  }
+  return [{ id: 'full', width: null, breakpoint: null }, ...breakpoints]
+}
+
+// ─── properties and their values ────────────────────────────────────────────────────────────────
+
+/** The panel's sections, in their order, each with its properties in the allow-list's order. */
+export const GROUPS: readonly PropertyGroup[] = ['layout', 'flex', 'grid', 'size', 'spacing', 'position', 'typography', 'background', 'border', 'effects']
+
+export function propertiesIn(group: PropertyGroup): string[] {
+  return Object.entries(PROPERTIES).filter(([, spec]) => spec.group === group).map(([name]) => name)
+}
+
+/** The kinds of single value a property (or a list's item) may take, most usual first. */
+export type ValueChoice = 'keyword' | 'length' | 'number' | 'color' | 'var' | 'fluid' | 'font' | 'angle' | 'time' | 'shadow' | 'image' | 'gradient' | 'tracks' | 'placement' | 'ratio' | 'string'
+
+export function valueChoices(spec: ValueSpec): ValueChoice[] {
+  const choices: ValueChoice[] = []
+  if (spec.length) choices.push('length')
+  if (spec.number) choices.push('number')
+  if (spec.color) choices.push('color')
+  if (spec.font) choices.push('font')
+  if (spec.shadow) choices.push('shadow')
+  if (spec.image) choices.push('image')
+  if (spec.gradient) choices.push('gradient')
+  if (spec.tracks) choices.push('tracks')
+  if (spec.placement) choices.push('placement')
+  if (spec.ratio) choices.push('ratio')
+  if (spec.angle) choices.push('angle')
+  if (spec.time) choices.push('time')
+  if (spec.string) choices.push('string')
+  if (spec.fluid) choices.push('fluid')
+  if (spec.vars?.length) choices.push('var')
+  // Every property takes `inherit`, `initial` and `unset`.
+  choices.push('keyword')
+  return choices
+}
+
+/** Which kind of choice a value is. */
+export function choiceOf(value: SingleValue): ValueChoice {
+  return value.kind
+}
+
+/** A variable the panel may offer: its name and type. */
+export interface VariableChoice { name: string, type: VariableType, label?: string | undefined }
+
+/** Every variable of the sheet, the theme's first: what the panel offers, by the types a property references. */
+export function variableChoices(sheet: StyleSheet): VariableChoice[] {
+  return sheet.variables.flatMap(collection => collection.variables.map(variable => ({ name: variable.name, type: variable.type, label: variable.label })))
+}
+
+/** The variables of the types `spec` may reference, by name. */
+export function variablesFor(sheet: StyleSheet, spec: ValueSpec): VariableChoice[] {
+  return variableChoices(sheet).filter(variable => spec.vars?.includes(variable.type))
+}
+
+const firstUnit = (spec: ValueSpec): LengthUnit => (spec.length?.units.includes('px') ? 'px' : spec.length?.units[0] ?? 'px')
+const clampTo = (value: number, range: { min?: number | undefined, max?: number | undefined } | undefined) => Math.min(range?.max ?? value, Math.max(range?.min ?? value, value))
+
+/** A value of kind `choice` to start from, which the property takes: what the panel sets when that kind is picked. */
+export function startingValue(choice: ValueChoice, spec: ValueSpec, variables: readonly VariableChoice[] = []): SingleValue | null {
+  const px = (value: number) => ({ kind: 'length' as const, value, unit: 'px' as const })
+  switch (choice) {
+    case 'keyword': return { kind: 'keyword', value: spec.keywords?.[0] ?? 'initial' }
+    case 'length': return { kind: 'length', value: clampTo(0, spec.length), unit: firstUnit(spec) }
+    case 'number': return { kind: 'number', value: clampTo(spec.number?.max !== undefined && spec.number.max <= 1 ? 1 : 0, spec.number) }
+    case 'color': return { kind: 'color', hex: '#000000' }
+    case 'var': return variables[0] ? { kind: 'var', name: variables[0].name } : null
+    case 'fluid': return { kind: 'fluid', min: { kind: 'length', value: 1, unit: 'rem' }, max: { kind: 'length', value: 2, unit: 'rem' } }
+    case 'font': return { kind: 'font', families: ['system-ui', 'sans-serif'] }
+    case 'angle': return { kind: 'angle', value: 0, unit: 'deg' }
+    case 'time': return { kind: 'time', value: 200, unit: 'ms' }
+    case 'shadow': return { kind: 'shadow', layers: [{ x: px(0), y: px(2), blur: px(8), color: { kind: 'color', hex: '#00000033' } }] }
+    case 'image': return { kind: 'image', path: '/' }
+    case 'gradient': return { kind: 'gradient', angle: 180, stops: [{ color: { kind: 'color', hex: '#ffffff' } }, { color: { kind: 'color', hex: '#000000' } }] }
+    case 'tracks': return { kind: 'tracks', tracks: [{ kind: 'length', value: 1, unit: 'fr' }, { kind: 'length', value: 1, unit: 'fr' }] }
+    case 'placement': return { kind: 'placement', start: 1, span: 1 }
+    case 'ratio': return { kind: 'ratio', width: 16, height: 9 }
+    case 'string': return { kind: 'string', value: '' }
+  }
+}
+
+/** The units a length of `spec` may use: its own list, else the usual ones. */
+export const unitsOf = (spec: ValueSpec): readonly LengthUnit[] => spec.length?.units ?? ABSOLUTE_UNITS
+
+/** The spec of a property, for one value of a list: the same kinds, not a list. */
+export function itemSpec(spec: PropertySpec): ValueSpec {
+  const { list: _list, position: _position, ...rest } = spec
+  return rest
+}
+
+/** A short text for a value: what the panel shows of a value set elsewhere. */
+export function describeValue(value: StyleValue): string {
+  switch (value.kind) {
+    case 'length': return `${value.value}${value.unit}`
+    case 'number': return String(value.value)
+    case 'angle':
+    case 'time': return `${value.value}${value.unit}`
+    case 'color': return value.hex
+    case 'keyword': return value.value
+    case 'var': return `--${value.name}`
+    case 'fluid': return `${describeValue(value.min)} – ${describeValue(value.max)}`
+    case 'font': return value.families.join(', ')
+    case 'shadow': return value.layers.map(layer => `${describeValue(layer.x)} ${describeValue(layer.y)}`).join(', ')
+    case 'image': return 'mediaId' in value ? 'image' : value.path
+    case 'gradient': return `${value.angle}deg`
+    case 'tracks': return value.tracks.map(track => (track.kind === 'minmax' ? `minmax(${describeValue(track.min)}, ${describeValue(track.max)})` : describeValue(track))).join(' ')
+    case 'placement': return [value.start, value.end ?? (value.span ? `span ${value.span}` : undefined)].filter(part => part !== undefined).join(' / ')
+    case 'ratio': return `${value.width} / ${value.height}`
+    case 'string': return JSON.stringify(value.value)
+    case 'list': return value.items.map(describeValue).join(' ')
+  }
+}

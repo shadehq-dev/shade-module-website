@@ -135,7 +135,8 @@ export default definePlugin({
       { path: '/plugins/website/theme', name: 'website-theme', file: 'admin/ThemePage.vue' },
       { path: '/plugins/website/redirects', name: 'website-redirects', file: 'admin/RedirectsPage.vue' },
       { path: '/plugins/website/builds', name: 'website-builds', file: 'admin/BuildsPage.vue' },
-      { path: '/plugins/website/pages/:id/edit', name: 'website-editor', file: 'admin/EditorPage.vue' }
+      // The visual editor takes the whole window, with its own header and a way back.
+      { path: '/plugins/website/pages/:id/edit', name: 'website-editor', file: 'admin/EditorPage.vue', fullScreen: true }
     ],
     // Its collections (pages, navigation, footer, posts) are in the content navigation, in their group "Site".
     sidebar: {

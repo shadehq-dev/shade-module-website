@@ -1,0 +1,112 @@
+import { describe, expect, it } from 'vitest'
+import { emptyStyleSheet, PROPERTIES, propertySpec, validateStyles, type StyleSheet, type StyleSource } from '@shadestack/styles'
+import en from './locales/en.json'
+import nl from './locales/nl.json'
+import { classIdFor, describeValue, GROUPS, propertiesIn, ruleFor, startingValue, valueChoices, variablesFor, viewportsOf, withClassName, withContainer, withDeclaration, withNewClass, type RuleContext } from './styles'
+
+const base: RuleContext = { breakpoint: null, container: null, state: null, pseudo: null }
+const local: StyleSource = { kind: 'local', treeId: 'page-1', nodeId: 'title' }
+const red = { kind: 'color', hex: '#ff0000' } as const
+const valid = (sheet: StyleSheet) => {
+  const result = validateStyles(sheet)
+  if (!result.ok) throw new Error(JSON.stringify(result.issues))
+  return result.styles
+}
+
+describe('changing one declaration', () => {
+  it('makes a node\'s local styles and its rule when needed, and takes them away when they are left empty', () => {
+    const sheet = emptyStyleSheet()
+    const styled = withDeclaration(sheet, local, base, 'color', red)
+    expect(styled.local).toEqual({ 'page-1': { title: { rules: [{ declarations: { color: red } }] } } })
+    expect(sheet.local).toBeUndefined()
+    valid(styled)
+
+    const hover = withDeclaration(styled, local, { ...base, breakpoint: 'tablet', state: 'hover' }, 'color', { kind: 'color', hex: '#00ff00' })
+    expect(ruleFor(hover, local, { ...base, breakpoint: 'tablet', state: 'hover' })).toEqual({ breakpoint: 'tablet', state: 'hover', declarations: { color: { kind: 'color', hex: '#00ff00' } } })
+    valid(hover)
+
+    const cleared = withDeclaration(withDeclaration(hover, local, base, 'color', null), local, { ...base, breakpoint: 'tablet', state: 'hover' }, 'color', null)
+    expect(cleared.local).toBeUndefined()
+  })
+
+  it('changes a class that exists, and refuses one that doesn\'t', () => {
+    const { sheet, id } = withNewClass(emptyStyleSheet(), 'Button primary')
+    expect(id).toBe('button-primary')
+    const styled = withDeclaration(sheet, { kind: 'class', id }, { ...base, pseudo: 'before' }, 'content', { kind: 'string', value: '→' })
+    expect(styled.classes[0]).toEqual({ id, name: 'Button primary', rules: [{ pseudo: 'before', declarations: { content: { kind: 'string', value: '→' } } }] })
+    valid(styled)
+    expect(() => withDeclaration(sheet, { kind: 'class', id: 'nope' }, base, 'color', red)).toThrow(/no class/)
+  })
+})
+
+describe('classes', () => {
+  it('get ids from their names, never under SHADE\'s prefixes, numbered when taken', () => {
+    const sheet = withNewClass(emptyStyleSheet(), 'Card').sheet
+    expect(classIdFor(sheet, 'Card')).toBe('card-2')
+    expect(classIdFor(sheet, 'Kaart groot')).toBe('kaart-groot')
+    expect(classIdFor(sheet, 'Café')).toBe('cafe')
+    expect(classIdFor(sheet, 'shade-hero')).toBe('c-shade-hero')
+    expect(classIdFor(sheet, 'Site header')).toBe('c-site-header')
+    expect(classIdFor(sheet, 'constructor')).toBe('c-constructor')
+    expect(classIdFor(sheet, '!!!')).toBe('class')
+  })
+
+  it('are renamed and made containers, keeping their id', () => {
+    const { sheet, id } = withNewClass(emptyStyleSheet(), 'Card')
+    expect(withClassName(sheet, id, '  Big card ').classes[0]).toMatchObject({ id, name: 'Big card' })
+    expect(withClassName(sheet, id, '   ')).toBe(sheet)
+    const container = withContainer(sheet, id, 'inline-size')
+    expect(container.classes[0]!.container).toBe('inline-size')
+    expect(withContainer(container, id, null).classes[0]).not.toHaveProperty('container')
+    valid(container)
+  })
+})
+
+describe('the screens the editor previews', () => {
+  it('edit the base at the full width desktop-first, and at the narrowest screen mobile-first', () => {
+    expect(viewportsOf(emptyStyleSheet('desktop-first')).map(item => [item.id, item.width, item.breakpoint])).toEqual([['full', null, null], ['tablet', 991, 'tablet'], ['mobile', 767, 'mobile']])
+    expect(viewportsOf(emptyStyleSheet('mobile-first')).map(item => [item.id, item.width, item.breakpoint])).toEqual([['base', 375, null], ['tablet', 768, 'tablet'], ['desktop', 992, 'desktop']])
+  })
+})
+
+describe('properties and values', () => {
+  it('puts every allowed property in one of the panel\'s sections', () => {
+    expect(GROUPS.flatMap(propertiesIn).sort()).toEqual(Object.keys(PROPERTIES).sort())
+  })
+
+  it('names every allowed property and section in English and Dutch', () => {
+    for (const texts of [en, nl]) {
+      expect(Object.keys(texts.website.styles.properties).sort()).toEqual(Object.keys(PROPERTIES).sort())
+      expect(Object.keys(texts.website.styles.groups).sort()).toEqual([...GROUPS].sort())
+    }
+  })
+
+  it('starts each kind of value a property takes with one it accepts', () => {
+    const sheet = { ...emptyStyleSheet(), variables: [{ id: 'brand', modes: ['light' as const], variables: [{ name: 'brand', type: 'color' as const, values: { light: red } }] }] }
+    for (const [property, spec] of Object.entries(PROPERTIES)) {
+      expect(valueChoices(spec)).toContain('keyword')
+      for (const choice of valueChoices(spec)) {
+        if (spec.list && choice !== 'keyword') continue
+        const value = startingValue(choice, spec, variablesFor(sheet, spec))
+        if (!value) continue
+        const context = { ...base, ...(property === 'content' ? { pseudo: 'before' as const } : {}) }
+        const result = validateStyles(withDeclaration(sheet, local, context, property, value))
+        expect(result.ok, `${property} ${choice}: ${result.ok ? '' : JSON.stringify(result.issues)}`).toBe(true)
+      }
+    }
+  })
+
+  it('offers only the variables of the types a property references', () => {
+    const sheet = { ...emptyStyleSheet(), variables: [{ id: 'theme', modes: ['light' as const], variables: [{ name: 'brand', type: 'color' as const, values: { light: red } }, { name: 'gap', type: 'size' as const, values: { light: { kind: 'length' as const, value: 1, unit: 'rem' as const } } }] }] }
+    expect(variablesFor(sheet, propertySpec('color')!).map(item => item.name)).toEqual(['brand'])
+    expect(variablesFor(sheet, propertySpec('row-gap')!).map(item => item.name)).toEqual(['gap'])
+    expect(variablesFor(sheet, propertySpec('display')!)).toEqual([])
+  })
+
+  it('describes values briefly', () => {
+    expect(describeValue({ kind: 'length', value: 1.5, unit: 'rem' })).toBe('1.5rem')
+    expect(describeValue({ kind: 'var', name: 'color-primary' })).toBe('--color-primary')
+    expect(describeValue({ kind: 'tracks', tracks: [{ kind: 'length', value: 1, unit: 'fr' }, { kind: 'minmax', min: { kind: 'length', value: 10, unit: 'rem' }, max: { kind: 'keyword', value: 'auto' } }] })).toBe('1fr minmax(10rem, auto)')
+    expect(describeValue({ kind: 'list', items: [{ kind: 'keyword', value: 'center' }, { kind: 'length', value: 10, unit: '%' }] })).toBe('center 10%')
+  })
+})

@@ -30,7 +30,7 @@ import { PAGES } from '../shared/collections'
 import { getPublishedLayout } from './layout'
 import { itemSlug, itemTemplates, itemTitle, pathIn, pathIndex, type ItemTemplate, type PathIndex } from './paths'
 import { listPublicRedirects } from './redirects'
-import { compiledStylesCss } from './styles'
+import { compiledStylesCss, localStyledNodes } from './styles'
 import { readThemeTokens } from './theme'
 
 /*
@@ -248,6 +248,7 @@ async function resolvePage(ctx: ServiceContext, settings: SiteSettings, index: P
     },
     content: [],
     tree,
+    localStyles: await localStyledNodes(ctx.db, pageId, tree),
     media,
     links: { ...item?.links, ...await linksIn(ctx, index, [tree], locale) },
     ...(item ? { item } : {}),

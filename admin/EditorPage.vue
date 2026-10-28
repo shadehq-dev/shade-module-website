@@ -2,22 +2,28 @@
 import { duplicateNode, findNode, insertNode, moveNode, removeNode, updateNode, type NodePatch, type NodeTree, type TreeNode } from '@shadestack/tree'
 import { isVoid } from '@shadestack/tree/html'
 import { CANVAS_PROTOCOL_VERSION, CanvasToEditorMessage, type BridgePayload, type CanvasOperation, type EditorToCanvasMessage, type PreviewLink } from '@shadestack/plugin-sdk/shared'
+import { compileStyles, emptyStyleSheet, validateStyles, type StyleSheet } from '@shadestack/styles'
 import { PAGES } from '../shared/collections'
 import { childrenOf, clipboardText, History, insertOperation, moveOperation, moveTarget, nodesFromClipboard, outline, rangeOf, textOf, topSelected, updateOperation, withNewIds, type ElementKind, type MoveDirection, type NodePosition } from './editor'
 import ElementPicker from './ElementPicker.vue'
 import ElementSettings from './ElementSettings.vue'
 import StructurePanel, { type DropZone } from './StructurePanel.vue'
+import StylePanel from './StylePanel.vue'
+import { viewportsOf } from './styles'
 
 /**
- * The website editor (editor plan C1 to C3, decision 0021): a page's draft on the site's own edit route, in an iframe,
+ * The website editor (editor plan C1 to C3, decision 0021), in the whole window (a full-screen page, with its own header
+ * and a way back to the pages): a page's draft on the site's own edit route, in an iframe,
  * at the width of each of the site's breakpoints and in each colour mode, beside the structure panel of its elements
  * and the settings of the selected one. A page is built from HTML elements and text (C3): they are added (the element
  * picker: inside the selected element when it may hold it, else after it), moved (dragged in the panel, or with Alt
  * and the arrow keys), copied, cut, pasted (as JSON on the clipboard, so between pages too), duplicated and removed, one
  * or several at a time, and changed in the settings panel (an element's tag and attributes, a text's words, in the
- * language chosen), with undo and redo; each change goes to the canvas as a patch, and Save makes a new draft version
- * (refused, and said so, when someone saved the page meanwhile). For those who may change pages; others see the page
- * and its structure. The canvas link needs the Preview address.
+ * language chosen), and styled in the style panel (the element's own styles or its classes, at the screen previewed,
+ * decision 0015), with undo and redo over both; each change to the tree goes to the canvas as a patch, and the styles
+ * as the CSS they compile to. Save makes a new draft version (refused, and said so, when someone saved the page
+ * meanwhile), then saves the site's styles, which go live when a page is next published. For those who may change
+ * pages; others see the page, its structure and its styles. The canvas link needs the Preview address.
  */
 const { t, te } = useI18n()
 const route = useRoute()
@@ -35,11 +41,11 @@ const locale = ref(defaultLocale.value)
 const localeItems = computed(() => codes.value.map(code => ({ label: nameOf(code), value: code })))
 
 interface PageEntry { id: string, data: Record<string, unknown> & { title?: string, content?: NodeTree }, meta: { latestVersionId: string | null } }
-interface Breakpoint { id: string, label: string, width: number }
-interface Styles { base: 'desktop-first' | 'mobile-first', breakpoints: Breakpoint[], variables: { modes: string[] }[] }
 
 const { data: entry, error: entryError, refresh: refreshEntry } = await useFetch<PageEntry>(() => `/api/collections/${PAGES}/${id.value}`)
-const { data: styles } = await useFetch<Styles>('/api/plugins/website/styles', { default: () => ({ base: 'desktop-first' as const, breakpoints: [], variables: [] }) })
+const { data: styles, error: stylesError } = await useFetch<StyleSheet>('/api/plugins/website/styles', { default: () => emptyStyleSheet() })
+/** Styles may be changed only once they were read: saving an empty stand-in would replace the site's. */
+const stylesEditable = computed(() => editable.value && !stylesError.value)
 
 useSeoMeta({ title: () => t('website.editor.title', { page: entry.value?.data.title || t('website.editor.untitled') }) })
 
@@ -47,21 +53,28 @@ const EMPTY: NodeTree = { version: 2, nodes: [] }
 /** The tree as last saved (or read), and the editor's draft of it. */
 const saved = shallowRef<NodeTree>(entry.value?.data.content ?? EMPTY)
 const draft = shallowRef<NodeTree>(saved.value)
-const dirty = computed(() => draft.value !== saved.value)
+/** The site's styles as last saved (or read), and the editor's draft of them. */
+const savedSheet = shallowRef<StyleSheet>(styles.value)
+const sheet = shallowRef<StyleSheet>(savedSheet.value)
+const treeDirty = computed(() => draft.value !== saved.value)
+const stylesDirty = computed(() => sheet.value !== savedSheet.value)
+const dirty = computed(() => treeDirty.value || stylesDirty.value)
 useUnsavedGuard(dirty)
 
 // ─── the viewport: the site's breakpoints, and its colour modes ─────────────────────────────────
 
-/** Full width, then each breakpoint at its width, widest first. */
-const viewports = computed(() => [
-  { id: 'full', label: t('website.editor.fullWidth'), width: null as number | null },
-  ...[...styles.value.breakpoints].sort((a, b) => b.width - a.width).map(point => ({ id: point.id, label: `${point.label} · ${point.width}px`, width: point.width }))
-])
-const viewport = ref('full')
+/** The screens the canvas previews (`viewportsOf`): each edits the styles of the breakpoint that applies there. */
+const viewports = computed(() => viewportsOf(sheet.value).map(item => ({
+  ...item,
+  label: item.breakpoint ? `${item.label ?? item.breakpoint} · ${item.width}px` : item.width ? t('website.editor.smallest', { width: item.width }) : t('website.editor.fullWidth')
+})))
+const viewport = ref(viewports.value[0]!.id)
 const frameWidth = computed(() => viewports.value.find(item => item.id === viewport.value)?.width ?? null)
+/** The breakpoint whose rules the style panel changes: the one of the screen previewed. */
+const editingBreakpoint = computed(() => viewports.value.find(item => item.id === viewport.value)?.breakpoint ?? null)
 
 /** A mode switch only when the site's variables have a dark mode: the visitor's own, light or dark. */
-const hasDark = computed(() => styles.value.variables.some(collection => collection.modes.includes('dark')))
+const hasDark = computed(() => sheet.value.variables.some(collection => collection.modes.includes('dark')))
 const modeItems = computed(() => [
   { label: t('website.editor.modes.visitor'), value: 'visitor' },
   { label: t('website.editor.modes.light'), value: 'light' },
@@ -103,6 +116,30 @@ function sendChange(operations: CanvasOperation[] | null) {
   else send({ type: 'tree', tree: draft.value, revision: revision.value })
 }
 
+const { cache: mediaCache, load: loadMedia } = useMedia()
+/** The media library images the styles use (background images), by id. */
+function imagesIn(styles: StyleSheet): string[] {
+  const ids = new Set<string>()
+  JSON.stringify(styles, (key, value: unknown) => {
+    if (key === 'mediaId' && typeof value === 'string') ids.add(value)
+    return value
+  })
+  return [...ids]
+}
+
+/**
+ * Sends the canvas the styles as they compile now (unsaved changes too), in place of the CSS the last publish
+ * compiled. Background images are looked up in the media library first; one that is gone is left out.
+ */
+async function sendStyles() {
+  const styles = sheet.value
+  await Promise.all(imagesIn(styles).filter(mediaId => !mediaCache.value[mediaId]).map(loadMedia))
+  if (styles !== sheet.value) return
+  const result = compileStyles(styles, { resolveMedia: mediaId => mediaCache.value[mediaId]?.url ?? null })
+  if (result.ok) send({ type: 'styles', css: result.css })
+}
+watch(sheet, () => void sendStyles())
+
 // The token lasts 10 minutes: a new one before it ends, sent to the canvas for its next renders.
 let renew: ReturnType<typeof setInterval> | undefined
 onMounted(async () => {
@@ -141,6 +178,9 @@ const path = computed(() => {
 
 /** The one selected node, whose settings the panel shows. */
 const current = computed<TreeNode | null>(() => (selected.value.size === 1 ? findNode(draft.value, [...selected.value][0]!)?.node ?? null : null))
+/** The side panel's tab for an element: its settings, or its style. */
+const panel = ref<'settings' | 'style'>('settings')
+const panelTabs = computed(() => [{ label: t('website.editor.settings.tab'), value: 'settings' }, { label: t('website.styles.tab'), value: 'style' }])
 
 /** Selects `ids` here and on the canvas (the last one outlined there). */
 function select(ids: string[]) {
@@ -174,7 +214,9 @@ function fold(rowId: string) {
 
 // ─── changes, undo and redo ──────────────────────────────────────────────────────────────────────
 
-const history = new History()
+/** What one step of the history holds: the tree and the styles, so undo takes back either. */
+interface EditorState { tree: NodeTree, sheet: StyleSheet }
+const history = new History<EditorState>()
 /** Bumped on every change, so the undo and redo buttons follow the history. */
 const steps = ref(0)
 const canUndo = computed(() => steps.value >= 0 && history.canUndo)
@@ -186,44 +228,61 @@ interface Change {
   operations: CanvasOperation[] | null
   /** What is selected after it. */
   select?: string[]
+  /** The styles after it, when it changes them. */
+  sheet?: StyleSheet
 }
 
-/** Makes a change: kept for undo, sent to the canvas. What the page's rules refuse is said, and changes nothing. */
+/**
+ * Makes a change: kept for undo, sent to the canvas. What the page's rules or the styles' checks (`validateStyles`)
+ * refuse is said, and changes nothing.
+ */
 function change(run: (tree: NodeTree) => Change): boolean {
   if (!editable.value) return false
   const before = draft.value
   let result: Change
+  let styles = sheet.value
   try {
     result = run(before)
+    if (result.sheet && result.sheet !== styles) {
+      const checked = validateStyles(result.sheet)
+      if (!checked.ok) throw new Error(checked.issues[0]!.message)
+      styles = checked.styles
+    }
   } catch (error) {
     toast.add({ title: t('website.editor.cannotDoThat'), description: error instanceof Error ? error.message : String(error), color: 'warning' })
     return false
   }
-  if (result.tree === before) return false
-  history.record(before)
+  if (result.tree === before && styles === sheet.value) return false
+  history.record({ tree: before, sheet: sheet.value })
   steps.value++
-  draft.value = result.tree
-  sendChange(result.operations)
+  if (result.tree !== before) {
+    draft.value = result.tree
+    sendChange(result.operations)
+  }
+  sheet.value = styles
   if (result.select) select(result.select)
   return true
 }
 
-function undo() {
-  const previous = history.undo(draft.value)
-  if (!previous) return
+/** Puts back a state of the history: the tree (sent whole to the canvas when it differs) and the styles. */
+function restore(state: EditorState) {
   steps.value++
-  draft.value = previous
-  selected.value = new Set([...selected.value].filter(selectedId => findNode(previous, selectedId)))
-  sendChange(null)
+  if (state.tree !== draft.value) {
+    draft.value = state.tree
+    selected.value = new Set([...selected.value].filter(selectedId => findNode(state.tree, selectedId)))
+    sendChange(null)
+  }
+  sheet.value = state.sheet
+}
+
+function undo() {
+  const previous = history.undo({ tree: draft.value, sheet: sheet.value })
+  if (previous) restore(previous)
 }
 
 function redo() {
-  const next = history.redo(draft.value)
-  if (!next) return
-  steps.value++
-  draft.value = next
-  selected.value = new Set([...selected.value].filter(selectedId => findNode(next, selectedId)))
-  sendChange(null)
+  const next = history.redo({ tree: draft.value, sheet: sheet.value })
+  if (next) restore(next)
 }
 
 /**
@@ -305,6 +364,22 @@ function moveSelected(direction: MoveDirection) {
   if (ids.length !== 1) return
   const position = moveTarget(draft.value, ids[0]!, direction)
   if (position) move(ids[0]!, position)
+}
+
+/** A change from the style panel to the styles alone. */
+function changeStyles(next: StyleSheet) {
+  change(tree => ({ tree, operations: null, sheet: next }))
+}
+
+/** The selected element's classes, from the style panel, with the styles when it made a class. */
+function changeClasses(classes: string[], next?: StyleSheet) {
+  const target = current.value?.id
+  if (!target) return
+  change((tree) => {
+    // An empty list, not none: the canvas's patch replaces only the fields it is given.
+    const updated = updateNode(tree, target, { classes } as NodePatch)
+    return { tree: updated, operations: [updateOperation(updated, target)], ...(next ? { sheet: next } : {}) }
+  })
 }
 
 /** A change from the settings panel to the selected node. */
@@ -393,18 +468,31 @@ function onDrop(dragged: string, target: string, zone: DropZone) {
 const saving = ref(false)
 const conflict = ref(false)
 
+/**
+ * Saves the page, then the styles: in that order, since the styles keep local styles only of nodes a saved version of
+ * the page has. When someone saved the page meanwhile, neither is saved.
+ */
 async function save() {
   if (!editable.value || !dirty.value || saving.value || !entry.value) return
   saving.value = true
   try {
-    const result = await $fetch<PageEntry>(`/api/collections/${PAGES}/${id.value}`, {
-      method: 'PUT',
-      body: { data: { ...entry.value.data, content: draft.value }, baseVersionId: entry.value.meta.latestVersionId }
-    })
-    entry.value = result
-    // What the server stored is the saved tree; the canvas shows it.
-    saved.value = draft.value = result.data.content ?? EMPTY
-    sendChange(null)
+    if (treeDirty.value) {
+      const result = await $fetch<PageEntry>(`/api/collections/${PAGES}/${id.value}`, {
+        method: 'PUT',
+        body: { data: { ...entry.value.data, content: draft.value }, baseVersionId: entry.value.meta.latestVersionId }
+      })
+      entry.value = result
+      // What the server stored is the saved tree; the canvas shows it.
+      saved.value = draft.value = result.data.content ?? EMPTY
+      sendChange(null)
+    }
+    if (stylesDirty.value) {
+      const sent = sheet.value
+      const stored = await $fetch<StyleSheet>('/api/plugins/website/styles', { method: 'PUT', body: sent })
+      // What the server stored is the saved styles; changes made while saving stay unsaved.
+      savedSheet.value = stored
+      if (sheet.value === sent) sheet.value = stored
+    }
     toast.add({ title: t('website.editor.saved'), color: 'success' })
   } catch (error) {
     if (apiErrorOf(error)?.code === 'CONFLICT') conflict.value = true
@@ -438,6 +526,7 @@ useEventListener(window, 'message', (event: MessageEvent) => {
       send({ type: 'tree', tree: draft.value, revision: revision.value })
       if (message.type === 'ready') {
         sendMode()
+        void sendStyles()
         const last = [...selected.value].at(-1)
         if (last) send({ type: 'select', id: last, label: labels.value[last]?.label })
       }
@@ -499,72 +588,79 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
 </script>
 
 <template>
-  <UDashboardPanel id="website-editor" :ui="{ body: 'p-0 sm:p-0' }">
-    <template #header>
-      <UDashboardNavbar :title="entry?.data.title || t('website.editor.untitled')">
-        <template #leading>
-          <UDashboardSidebarCollapse />
-        </template>
-        <template #right>
-          <UButton
-            color="neutral"
-            variant="ghost"
-            icon="i-lucide-file-pen"
-            :label="t('website.editor.openForm')"
-            :to="`/collections/${PAGES}/${id}`"
-          />
-          <UButton
-            v-if="editable"
-            :label="t('website.common.save')"
-            :disabled="!dirty"
-            :loading="saving"
-            data-testid="website-editor-save"
-            @click="save"
-          />
-        </template>
-      </UDashboardNavbar>
-      <UDashboardToolbar>
-        <template #left>
-          <div v-if="editable" class="flex items-center gap-1">
-            <UButton icon="i-lucide-plus" :label="t('website.editor.add')" size="sm" @click="pickerOpen = true" />
-            <UButton icon="i-lucide-undo-2" color="neutral" variant="ghost" size="sm" :aria-label="t('website.editor.undo')" :disabled="!canUndo" @click="undo" />
-            <UButton icon="i-lucide-redo-2" color="neutral" variant="ghost" size="sm" :aria-label="t('website.editor.redo')" :disabled="!canRedo" @click="redo" />
-          </div>
-          <UFieldGroup :aria-label="t('website.editor.width')">
-            <UButton
-              v-for="item in viewports"
-              :key="item.id"
-              :label="item.label"
-              :color="viewport === item.id ? 'primary' : 'neutral'"
-              :variant="viewport === item.id ? 'solid' : 'outline'"
-              :aria-pressed="viewport === item.id"
-              size="sm"
-              @click="viewport = item.id"
-            />
-          </UFieldGroup>
-        </template>
-        <template #right>
-          <USelect
-            v-if="localeItems.length > 1"
-            v-model="locale"
-            :items="localeItems"
-            :aria-label="t('website.editor.language')"
-            size="sm"
-            class="w-44"
-          />
-          <USelect
-            v-if="hasDark"
-            v-model="mode"
-            :items="modeItems"
-            :aria-label="t('website.editor.mode')"
-            size="sm"
-            class="w-44"
-          />
-        </template>
-      </UDashboardToolbar>
-    </template>
-
-    <template #body>
+  <!-- The whole window (a full-screen page, without the admin's sidebar): a header with the way back, then the editor. -->
+  <div id="website-editor" class="flex min-h-0 flex-1 flex-col bg-default">
+    <header class="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-default px-3 py-2" data-testid="website-editor-header">
+      <UButton
+        icon="i-lucide-arrow-left"
+        color="neutral"
+        variant="ghost"
+        size="sm"
+        :label="t('website.editor.back')"
+        :to="`/collections/${PAGES}`"
+        data-testid="website-editor-back"
+      />
+      <div class="flex min-w-0 items-center gap-2">
+        <h1 class="truncate text-sm font-semibold">
+          {{ entry?.data.title || t('website.editor.untitled') }}
+        </h1>
+        <UBadge v-if="dirty" :label="t('website.editor.unsaved')" color="warning" variant="subtle" size="sm" />
+      </div>
+      <USeparator orientation="vertical" class="h-6" />
+      <div v-if="editable" class="flex items-center gap-1">
+        <UButton icon="i-lucide-plus" :label="t('website.editor.add')" size="sm" @click="pickerOpen = true" />
+        <UButton icon="i-lucide-undo-2" color="neutral" variant="ghost" size="sm" :aria-label="t('website.editor.undo')" :disabled="!canUndo" @click="undo" />
+        <UButton icon="i-lucide-redo-2" color="neutral" variant="ghost" size="sm" :aria-label="t('website.editor.redo')" :disabled="!canRedo" @click="redo" />
+      </div>
+      <UFieldGroup :aria-label="t('website.editor.width')">
+        <UButton
+          v-for="item in viewports"
+          :key="item.id"
+          :label="item.label"
+          :color="viewport === item.id ? 'primary' : 'neutral'"
+          :variant="viewport === item.id ? 'solid' : 'outline'"
+          :aria-pressed="viewport === item.id"
+          size="sm"
+          @click="viewport = item.id"
+        />
+      </UFieldGroup>
+      <div class="ms-auto flex items-center gap-2">
+        <USelect
+          v-if="localeItems.length > 1"
+          v-model="locale"
+          :items="localeItems"
+          :aria-label="t('website.editor.language')"
+          size="sm"
+          class="w-40"
+        />
+        <USelect
+          v-if="hasDark"
+          v-model="mode"
+          :items="modeItems"
+          :aria-label="t('website.editor.mode')"
+          size="sm"
+          class="w-40"
+        />
+        <UButton
+          color="neutral"
+          variant="ghost"
+          icon="i-lucide-file-pen"
+          size="sm"
+          :label="t('website.editor.openForm')"
+          :to="`/collections/${PAGES}/${id}`"
+        />
+        <UButton
+          v-if="editable"
+          :label="t('website.common.save')"
+          :disabled="!dirty"
+          :loading="saving"
+          size="sm"
+          data-testid="website-editor-save"
+          @click="save"
+        />
+      </div>
+    </header>
+    <main class="min-h-0 flex-1">
       <div class="flex h-full min-h-0 flex-col">
         <UEmpty
           v-if="entryError || linkError"
@@ -611,14 +707,15 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
               </p>
             </aside>
             <!-- At a breakpoint's width the canvas keeps it, scrolling sideways when the screen is narrower. -->
-            <div class="min-w-0 flex-1 overflow-auto bg-muted p-4">
+            <!-- Focusable, so a keyboard scrolls it too when a breakpoint is wider than the screen. -->
+            <div class="flex min-w-0 flex-1 flex-col overflow-auto bg-muted p-4" tabindex="0" role="region" :aria-label="t('website.editor.canvas')">
               <iframe
                 v-if="link"
                 ref="frame"
                 :src="link.url"
                 :title="t('website.editor.canvas')"
                 :style="frameWidth ? { width: `${frameWidth}px` } : undefined"
-                class="mx-auto block h-full rounded-md bg-white shadow-sm ring ring-default"
+                class="mx-auto block min-h-0 flex-1 shrink-0 rounded-md bg-white shadow-sm ring ring-default"
                 :class="frameWidth ? '' : 'w-full'"
                 data-testid="website-canvas"
               />
@@ -627,8 +724,28 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
               <h2 class="border-b border-default px-4 py-3 text-sm font-medium">
                 {{ current ? labels[current.id]?.label : t('website.editor.settings.title') }}
               </h2>
+              <UTabs
+                v-if="current?.type === 'element'"
+                v-model="panel"
+                :items="panelTabs"
+                :content="false"
+                variant="link"
+                size="sm"
+                class="border-b border-default px-2"
+              />
+              <StylePanel
+                v-if="current?.type === 'element' && panel === 'style'"
+                :key="current.id"
+                :node="current"
+                :tree-id="id"
+                :sheet="sheet"
+                :breakpoint="editingBreakpoint"
+                :editable="stylesEditable"
+                @styles="changeStyles"
+                @classes="changeClasses"
+              />
               <ElementSettings
-                v-if="current"
+                v-else-if="current"
                 :key="current.id"
                 :node="current"
                 :locale="locale"
@@ -657,6 +774,6 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
         </template>
       </div>
       <ElementPicker v-model:open="pickerOpen" :allowed="pickable" @pick="onPick" />
-    </template>
-  </UDashboardPanel>
+    </main>
+  </div>
 </template>
