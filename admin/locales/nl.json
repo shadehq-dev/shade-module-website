@@ -217,7 +217,8 @@
           "layout": "Indeling",
           "text": "Tekst",
           "media": "Media",
-          "actions": "Links en knoppen"
+          "actions": "Links en knoppen",
+          "data": "Gegevens"
         }
       },
       "elements": {
@@ -236,7 +237,9 @@
         "bold": "Vette tekst",
         "image": "Afbeelding",
         "link": "Link",
-        "button": "Knop"
+        "button": "Knop",
+        "if": "Toon als",
+        "each": "Herhaal voor elk"
       },
       "words": {
         "heading": "Kop",
@@ -247,7 +250,11 @@
         "listItem": "Item",
         "bold": "Vet",
         "link": "Link",
-        "button": "Knop"
+        "button": "Knop",
+        "if": "Getoond als de voorwaarde klopt",
+        "each": "Item",
+        "else": "Anders getoond",
+        "empty": "Hier staat nog niets"
       },
       "tags": {
         "section": "Sectie",
@@ -307,11 +314,22 @@
         "text": "Tekst",
         "several": "Er zijn meerdere elementen geselecteerd. Selecteer er één om de instellingen te wijzigen.",
         "nothing": "Selecteer een element om de instellingen te wijzigen.",
-        "tab": "Instellingen"
+        "tab": "Instellingen",
+        "list": "Geselecteerd: een deel van de voorwaarde of de lijst. Wat je nu toevoegt, komt hier."
       },
       "smallest": "Kleinste scherm · {width}px",
       "back": "Pagina's",
-      "unsaved": "Niet opgeslagen wijzigingen"
+      "unsaved": "Niet opgeslagen wijzigingen",
+      "lists": {
+        "if": {
+          "then": "Als het klopt",
+          "else": "Anders"
+        },
+        "each": {
+          "children": "Voor elk item",
+          "empty": "Als er geen zijn"
+        }
+      }
     },
     "styles": {
       "tab": "Stijl",
@@ -627,6 +645,34 @@
         "shadow": "Schaduw",
         "number": "Getal"
       }
+    },
+    "data": {
+      "tab": "Gegevens",
+      "shows": "Toont",
+      "fixed": "Vast",
+      "fromData": "Uit gegevens",
+      "fixedHelp": "De woorden typ je op het tabblad Instellingen, in elke taal.",
+      "formula": "Formule",
+      "formulaFor": "Formule voor {name}",
+      "formulaPlaceholder": "Bijvoorbeeld entry.title",
+      "suggestions": "Suggesties",
+      "showsNow": "Toont nu:",
+      "nothing": "(niets)",
+      "noValueYet": "Nog geen waarde om te tonen: er zijn geen gepubliceerde items om het mee te proberen.",
+      "picker": "Wat je hier kunt gebruiken",
+      "nothingToBind": "Geen van de instellingen van dit element kan uit gegevens komen.",
+      "ifHelp": "Wat hierin staat, staat alleen op de pagina als de voorwaarde klopt. Anders wordt het helemaal weggelaten, niet verborgen.",
+      "condition": "Voorwaarde",
+      "alwaysShown": "Nog geen voorwaarde: wat hierin staat, wordt altijd getoond.",
+      "otherwise": "Anders iets tonen",
+      "eachHelp": "Wat hierin staat, wordt herhaald voor elk item, gevuld met de gegevens van dat item.",
+      "source": "Items uit",
+      "itemName": "Naam van elk item",
+      "itemNameHelp": "Lees binnenin de velden van een item met deze naam: {name}.title.",
+      "key": "Waaraan de items te onderscheiden zijn",
+      "none": "Iets tonen als er geen items zijn",
+      "change": "Wijzigen",
+      "bind": "{name} uit gegevens halen"
     }
   }
 }

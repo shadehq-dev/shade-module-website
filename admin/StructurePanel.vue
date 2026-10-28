@@ -2,7 +2,8 @@
 import type { OutlineRow } from './editor'
 
 /**
- * The website editor's structure panel (editor plan C2, C3): the page's elements and texts as a tree, in page order. A
+ * The website editor's structure panel (editor plan C2, C3, C4): the page's elements and texts as a tree, in page order,
+ * with an If's and an Each's lists as rows of their own (selecting one adds there; a drop on one goes in it). A
  * click selects one (Ctrl or Cmd adds or removes one, Shift a range); the chevron folds what an element holds away.
  * They are dragged to a new place: onto the top or bottom of a row (before or after it) or its middle (inside it, at
  * the end), only where the editor says a drop is allowed (`allowed`, the tree's nesting rules). Moving, copying and the rest by
@@ -47,7 +48,7 @@ function zoneAt(event: DragEvent, row: OutlineRow): DropZone | null {
   if (!dragged.value || dragged.value === row.id) return null
   const box = (event.currentTarget as HTMLElement).getBoundingClientRect()
   const share = (event.clientY - box.top) / box.height
-  const zones: DropZone[] = share < 0.25 ? ['before'] : share > 0.75 ? ['after'] : ['inside', share < 0.5 ? 'before' : 'after']
+  const zones: DropZone[] = row.type === 'list' ? ['inside'] : share < 0.25 ? ['before'] : share > 0.75 ? ['after'] : ['inside', share < 0.5 ? 'before' : 'after']
   return zones.find(zone => props.allowed(dragged.value!, row.id, zone)) ?? null
 }
 
@@ -95,7 +96,7 @@ watch(() => [...props.selected][0], async (id) => {
         :aria-selected="selected.has(row.id)"
         :aria-expanded="row.hasChildren ? !collapsed.has(row.id) : undefined"
         :tabindex="selected.has(row.id) || (!selected.size && row === rows[0]) ? 0 : -1"
-        :draggable="editable"
+        :draggable="editable && row.type !== 'list'"
         class="group flex cursor-pointer items-center gap-1 border-y-2 border-transparent py-1 pe-2 outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset"
         :class="[
           selected.has(row.id) ? 'bg-primary/10 text-highlighted' : 'hover:bg-elevated',
@@ -123,8 +124,8 @@ watch(() => [...props.selected][0], async (id) => {
           @click.stop="emit('fold', row.id)"
         />
         <span v-else class="inline-block w-6 shrink-0" />
-        <UIcon v-if="editable" name="i-lucide-grip-vertical" class="size-4 shrink-0 text-dimmed opacity-0 group-hover:opacity-100" />
-        <span class="truncate font-medium">{{ labels[row.id]?.label ?? row.type }}</span>
+        <UIcon v-if="editable && row.type !== 'list'" name="i-lucide-grip-vertical" class="size-4 shrink-0 text-dimmed opacity-0 group-hover:opacity-100" />
+        <span class="truncate" :class="row.type === 'list' ? 'text-xs text-muted italic' : 'font-medium'">{{ labels[row.id]?.label ?? row.type }}</span>
         <span v-if="labels[row.id]?.summary" class="truncate text-muted">{{ labels[row.id]!.summary }}</span>
       </li>
     </ul>

@@ -1,5 +1,6 @@
 import {
   assertCan,
+  bindableValues,
   findEntryLinks,
   findMediaReferences,
   fontFacesCss,
@@ -26,7 +27,7 @@ import {
   type SiteSettings
 } from '@shadestack/plugin-sdk/server'
 import { emptyTree, type NodeTree } from '@shadestack/tree'
-import { PAGES } from '../shared/collections'
+import { PAGES, pages } from '../shared/collections'
 import { getPublishedLayout } from './layout'
 import { itemSlug, itemTemplates, itemTitle, pathIn, pathIndex, type ItemTemplate, type PathIndex } from './paths'
 import { listPublicRedirects } from './redirects'
@@ -249,6 +250,8 @@ async function resolvePage(ctx: ServiceContext, settings: SiteSettings, index: P
     content: [],
     tree,
     localStyles: await localStyledNodes(ctx.db, pageId, tree),
+    // What the tree's bindings read as `entry` (editor plan C4): the page's own fields.
+    entry: bindableValues(pages.fields, data),
     media,
     links: { ...item?.links, ...await linksIn(ctx, index, [tree], locale) },
     ...(item ? { item } : {}),

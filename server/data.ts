@@ -1,0 +1,44 @@
+import {
+  assertCan,
+  fieldsExpressionType,
+  listDataSources,
+  readSiteSettings,
+  resolveDataSource,
+  SITE_EXPRESSION_TYPE,
+  sourceItemType,
+  sourceItemValue,
+  type ServiceContext
+} from '@shadestack/plugin-sdk/server'
+import { PAGES, pages } from '../shared/collections'
+import { SAMPLE_ITEMS, type EditorData } from '../shared/data'
+
+/*
+ * The website editor's data (editor plan C4): what a page's bindings may read, the same types the save checks them
+ * with (`treeTypes`), and a few published items of a source as live values. Permission: reading pages; the sources
+ * give published content only.
+ */
+
+/** The types, the data sources and the site's values for the Data tab. */
+export async function editorData(ctx: ServiceContext): Promise<EditorData> {
+  assertCan(ctx.actor, `collections.${PAGES}.read`)
+  const [settings, sources] = await Promise.all([readSiteSettings(ctx.db), listDataSources(ctx)])
+  return {
+    types: {
+      entry: fieldsExpressionType(pages.fields),
+      site: SITE_EXPRESSION_TYPE,
+      sources: Object.fromEntries(sources.map(source => [source.name, sourceItemType(source.item)]))
+    },
+    sources: sources.map(({ item: _item, ...source }) => source),
+    site: { name: settings.siteName, url: settings.siteUrl }
+  }
+}
+
+/**
+ * The first `SAMPLE_ITEMS` published items of `source` with these parameters, as bindings read them
+ * (`sourceItemValue`). NOT_FOUND for a source that doesn't exist or is off; VALIDATION for parameters it refuses.
+ */
+export async function sampleItems(ctx: ServiceContext, source: string, parameters: unknown): Promise<Record<string, unknown>[]> {
+  assertCan(ctx.actor, `collections.${PAGES}.read`)
+  const items = await resolveDataSource(ctx, source, parameters)
+  return items.slice(0, SAMPLE_ITEMS).map(sourceItemValue)
+}

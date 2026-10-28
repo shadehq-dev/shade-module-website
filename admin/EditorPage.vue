@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { duplicateNode, findNode, insertNode, moveNode, removeNode, updateNode, type NodePatch, type NodeTree, type TreeNode } from '@shadestack/tree'
-import { isVoid } from '@shadestack/tree/html'
+import { childrenIn, createNodeId, duplicateNode, findNode, insertNode, listNames, moveNode, removeNode, updateNode, walkNodes, type ListName, type NodePatch, type NodeTree, type TreeNode } from '@shadestack/tree'
 import { CANVAS_PROTOCOL_VERSION, CanvasToEditorMessage, type BridgePayload, type CanvasOperation, type EditorToCanvasMessage, type PreviewLink } from '@shadestack/plugin-sdk/shared'
 import { compileStyles, emptyStyleSheet, validateStyles, type StyleSheet } from '@shadestack/styles'
 import { PAGES } from '../shared/collections'
-import { childrenOf, clipboardText, History, insertOperation, moveOperation, moveTarget, nodesFromClipboard, outline, rangeOf, textOf, topSelected, updateOperation, withNewIds, type ElementKind, type MoveDirection, type NodePosition } from './editor'
+import type { EditorData } from '../shared/data'
+import type { LiveValues } from './bindings'
+import { clipboardText, History, insertOperation, listOfRow, moveOperation, moveTarget, nodesFromClipboard, outline, rangeOf, textOf, topSelected, updateOperation, withNewIds, type ElementKind, type KindContext, type MoveDirection, type NodePosition } from './editor'
+import DataPanel from './DataPanel.vue'
 import ElementPicker from './ElementPicker.vue'
 import ElementSettings from './ElementSettings.vue'
 import StructurePanel, { type DropZone } from './StructurePanel.vue'
@@ -20,7 +22,9 @@ import { viewportsOf } from './styles'
  * and the arrow keys), copied, cut, pasted (as JSON on the clipboard, so between pages too), duplicated and removed, one
  * or several at a time, and changed in the settings panel (an element's tag and attributes, a text's words, in the
  * language chosen), and styled in the style panel (the element's own styles or its classes, at the screen previewed,
- * decision 0015), with undo and redo over both; each change to the tree goes to the canvas as a patch, and the styles
+ * decision 0015), and bound to data in the Data tab (editor plan C4: a text, an attribute, an If's condition, an Each's
+ * source; If and Each come from the picker too), with undo and redo over all of it; each change to the tree goes to the
+ * canvas as a patch, and the styles
  * as the CSS they compile to. Save makes a new draft version (refused, and said so, when someone saved the page
  * meanwhile), then saves the site's styles, which go live when a page is next published. For those who may change
  * pages; others see the page, its structure and its styles. The canvas link needs the Preview address.
@@ -48,6 +52,9 @@ const { data: styles, error: stylesError } = await useFetch<StyleSheet>('/api/pl
 const stylesEditable = computed(() => editable.value && !stylesError.value)
 
 useSeoMeta({ title: () => t('website.editor.title', { page: entry.value?.data.title || t('website.editor.untitled') }) })
+
+/** What bindings may read (the types the save checks them with), the data sources and the site's values (editor plan C4). */
+const { data: editorData } = await useFetch<EditorData>('/api/plugins/website/data')
 
 const EMPTY: NodeTree = { version: 2, nodes: [] }
 /** The tree as last saved (or read), and the editor's draft of it. */
@@ -151,6 +158,36 @@ onMounted(async () => {
 })
 onBeforeUnmount(() => clearInterval(renew))
 
+// ─── live values, for the Data tab ───────────────────────────────────────────────────────────────
+
+/** The first published items of each source an Each loops over, by the source and its settings as JSON. */
+const samples = new Map<string, Promise<Record<string, unknown>[]>>()
+/** The first item of each Each's source, by the Each's id. */
+const firstItems = shallowRef<Record<string, Record<string, unknown> | undefined>>({})
+
+function sampleOf(source: { source: string, parameters?: Record<string, unknown> | undefined }): Promise<Record<string, unknown>[]> {
+  const key = JSON.stringify([source.source, source.parameters ?? {}])
+  if (!samples.has(key)) {
+    samples.set(key, $fetch<Record<string, unknown>[]>('/api/plugins/website/data/items', { query: { source: source.source, parameters: JSON.stringify(source.parameters ?? {}) } }).catch(() => []))
+  }
+  return samples.get(key)!
+}
+
+watch(draft, async (tree) => {
+  const loops: { id: string, source: { source: string, parameters?: Record<string, unknown> | undefined } }[] = []
+  walkNodes(tree, (node) => {
+    if (node.type === 'each' && node.source.kind === 'literal') loops.push({ id: node.id, source: node.source.value })
+  })
+  const found = await Promise.all(loops.map(async loop => [loop.id, (await sampleOf(loop.source))[0]] as const))
+  if (tree === draft.value) firstItems.value = Object.fromEntries(found)
+}, { immediate: true })
+
+/** What `entry`, `site` and each loop's item hold now: the page as last saved, the site, each source's first item. */
+const liveValues = computed<LiveValues>(() => {
+  const { content: _content, ...fields } = entry.value?.data ?? {}
+  return { entry: fields, site: editorData.value?.site ?? {}, items: firstItems.value }
+})
+
 // ─── the structure and the selection ─────────────────────────────────────────────────────────────
 
 const collapsed = ref<Set<string>>(new Set())
@@ -162,10 +199,17 @@ let anchor: string | null = null
 /** An element's name in the panel: what it is (`website.editor.tags.<tag>`), else its tag. */
 const tagLabel = (tag: string) => (te(`website.editor.tags.${tag}`) ? t(`website.editor.tags.${tag}`) : `<${tag}>`)
 
+/** A row's name: an element's tag, a text, an If or an Each, or one of their lists (`website.editor.lists.<type>.<list>`). */
+function rowLabel(row: { id: string, type: string, list: ListName }): string {
+  if (row.type === 'text' || row.type === 'if' || row.type === 'each') return t(`website.editor.elements.${row.type}`)
+  if (row.type === 'list') return t(`website.editor.lists.${findNode(draft.value, listOfRow(row.id)!.nodeId)?.node.type ?? 'if'}.${row.list}`)
+  return tagLabel(row.type)
+}
+
 const labels = computed(() => Object.fromEntries(rows.value.map((row) => {
-  const node = findNode(draft.value, row.id)?.node
-  const summary = node ? textOf(node, locale.value) : ''
-  return [row.id, { label: row.type === 'text' ? t('website.editor.elements.text') : tagLabel(row.type), ...(summary ? { summary } : {}) }]
+  const node = row.type === 'list' ? null : findNode(draft.value, row.id)?.node
+  const summary = node && node.type !== 'if' && node.type !== 'each' ? textOf(node, locale.value) : ''
+  return [row.id, { label: rowLabel(row), ...(summary ? { summary } : {}) }]
 })))
 
 /** The selected node and the elements it stands in, outermost first. */
@@ -178,17 +222,37 @@ const path = computed(() => {
 
 /** The one selected node, whose settings the panel shows. */
 const current = computed<TreeNode | null>(() => (selected.value.size === 1 ? findNode(draft.value, [...selected.value][0]!)?.node ?? null : null))
-/** The side panel's tab for an element: its settings, or its style. */
-const panel = ref<'settings' | 'style'>('settings')
-const panelTabs = computed(() => [{ label: t('website.editor.settings.tab'), value: 'settings' }, { label: t('website.styles.tab'), value: 'style' }])
+/** A list of an If or an Each, when its row is the one selected: what is added goes there. */
+const currentList = computed(() => (selected.value.size === 1 ? listOfRow([...selected.value][0]!) : null))
+/** The side panel's tab: a node's settings, an element's style, or what it reads (an If and an Each have only that). */
+const panel = ref<'settings' | 'style' | 'data'>('settings')
+const panelTabs = computed(() => [
+  { label: t('website.editor.settings.tab'), value: 'settings' },
+  ...(current.value?.type === 'element' ? [{ label: t('website.styles.tab'), value: 'style' }] : []),
+  { label: t('website.data.tab'), value: 'data' }
+])
+const logicNode = computed(() => current.value?.type === 'if' || current.value?.type === 'each')
+/** The attribute (or `value`, a text's) the Data tab starts at, after the settings' bind button. */
+const dataFocus = ref<string | null>(null)
+
+function bind(name: string) {
+  dataFocus.value = name
+  panel.value = 'data'
+}
+watch(() => current.value?.id, () => {
+  dataFocus.value = null
+  if (panel.value === 'style' && current.value?.type !== 'element') panel.value = 'settings'
+})
 
 /** Selects `ids` here and on the canvas (the last one outlined there). */
 function select(ids: string[]) {
   selected.value = new Set(ids)
   const last = ids.at(-1) ?? null
   if (ids.length === 1) anchor = last
-  send({ type: 'select', id: last, ...(last && labels.value[last] ? { label: labels.value[last]!.label } : {}) })
-  if (last) send({ type: 'scroll-to', id: last })
+  // A list's row outlines its If or Each on the canvas.
+  const shown = last ? listOfRow(last)?.nodeId ?? last : null
+  send({ type: 'select', id: shown, ...(shown && labels.value[shown] ? { label: labels.value[shown]!.label } : {}) })
+  if (shown) send({ type: 'scroll-to', id: shown })
 }
 
 function onSelect(rowId: string, how: 'only' | 'toggle' | 'range') {
@@ -286,11 +350,13 @@ function redo() {
 }
 
 /**
- * Where `nodes` go: inside the last selected element, at its end, when it may hold them (a section takes a heading);
- * else right after it (a heading after a heading); with nothing selected, at the end of the page. Null when the
- * nesting rules allow neither.
+ * Where `nodes` go: at the end of the selected list of an If or an Each; inside the last selected element (or If, or
+ * Each: its first list), at its end, when it may hold them (a section takes a heading); else right after it (a heading
+ * after a heading); with nothing selected, at the end of the page. Null when the nesting rules allow neither.
  */
 function placeFor(tree: NodeTree, nodes: readonly unknown[]): NodePosition | null {
+  const list = currentList.value
+  const owner = list ? findNode(tree, list.nodeId)?.node : null
   const last = topSelected(tree, selected.value).at(-1)
   const found = last ? findNode(tree, last) : null
   const fits = (position: NodePosition) => {
@@ -301,12 +367,13 @@ function placeFor(tree: NodeTree, nodes: readonly unknown[]): NodePosition | nul
       return false
     }
   }
-  const candidates: NodePosition[] = !found
-    ? [{ parentId: null, index: tree.nodes.length }]
-    : [
-        ...(found.node.type === 'element' && !isVoid(found.node.tag) ? [{ parentId: found.node.id, index: childrenOf(found.node).length }] : []),
-        { parentId: found.parentId, index: found.index + 1 }
-      ]
+  const into = (node: TreeNode, list: ListName): NodePosition => ({ parentId: node.id, list, index: childrenIn(node, list).length })
+  const first = found ? listNames(found.node)[0] : undefined
+  const candidates: NodePosition[] = owner && list
+    ? [into(owner, list.list)]
+    : !found
+        ? [{ parentId: null, index: tree.nodes.length }]
+        : [...(first ? [into(found.node, first)] : []), { parentId: found.parentId, list: found.list, index: found.index + 1 }]
   return candidates.find(fits) ?? null
 }
 
@@ -392,6 +459,25 @@ function update(patch: NodePatch) {
   })
 }
 
+/**
+ * Adds or empties the Otherwise of the selected If, or what its Each shows when there are no items (the Data tab): a
+ * new one starts with a paragraph to type over.
+ */
+function setList(list: ListName, on: boolean) {
+  const target = current.value
+  if (!target) return
+  change((tree) => {
+    const owner = findNode(tree, target.id)!.node
+    if (on) {
+      const paragraph: TreeNode = { id: createNodeId(), type: 'element', tag: 'p', children: [{ id: createNodeId(), type: 'text', value: { kind: 'literal', value: { [defaultLocale.value]: t(`website.editor.words.${list}`) } } }] }
+      const next = insertNode(tree, paragraph, { parentId: target.id, list, index: 0 })
+      return { tree: next, operations: [insertOperation(next, paragraph.id)] }
+    }
+    const ids = childrenIn(owner, list).map(node => node.id)
+    return { tree: ids.reduce((next, removed) => removeNode(next, removed), tree), operations: ids.map(removed => ({ op: 'remove' as const, id: removed })) }
+  })
+}
+
 // ─── the clipboard ───────────────────────────────────────────────────────────────────────────────
 
 /** The last copy, for when the browser won't let the admin read the clipboard. */
@@ -423,10 +509,24 @@ async function paste() {
 // ─── adding elements ─────────────────────────────────────────────────────────────────────────────
 
 const pickerOpen = ref(false)
+/** What a new Each loops over: the first data source, each item shown by its title (or its first text field). */
+const kindContext = computed<KindContext>(() => {
+  const first = editorData.value?.sources[0]
+  if (!first) return {}
+  const fields = editorData.value!.types.sources[first.name]?.fields ?? {}
+  const field = Object.hasOwn(fields, 'title') ? 'title' : Object.keys(fields).find(name => fields[name]!.kind === 'text' && name !== 'id')
+  return { source: { name: first.name, ...(field ? { field } : {}) } }
+})
 /** A new element of `kind`, its text in the default language. */
-const created = (kind: ElementKind) => kind.create(defaultLocale.value, t(`website.editor.words.${kind.kind}`))
-/** Offered when there is a place for it. */
-const pickable = (kind: ElementKind) => placeFor(draft.value, [created(kind)]) !== null
+const created = (kind: ElementKind) => kind.create(defaultLocale.value, t(`website.editor.words.${kind.kind}`), kindContext.value)
+/** Offered when it can be made (an Each needs a data source) and there is a place for it. */
+function pickable(kind: ElementKind): boolean {
+  try {
+    return placeFor(draft.value, [created(kind)]) !== null
+  } catch {
+    return false
+  }
+}
 
 function onPick(kind: ElementKind) {
   insertAll([created(kind)])
@@ -439,10 +539,19 @@ function dropPosition(dragged: string, target: string, zone: DropZone): NodePosi
   const row = outline(draft.value).find(item => item.id === target)
   const from = findNode(draft.value, dragged)
   if (!row || !from) return null
-  if (zone === 'inside') return { parentId: row.id, index: childrenOf(findNode(draft.value, row.id)!.node).length }
+  // A list's row takes a drop inside it only: at its end.
+  if (row.type === 'list') {
+    const owner = findNode(draft.value, row.parentId!)?.node
+    return zone === 'inside' && owner ? { parentId: owner.id, list: row.list, index: childrenIn(owner, row.list).length } : null
+  }
+  if (zone === 'inside') {
+    const node = findNode(draft.value, row.id)!.node
+    const list = listNames(node)[0]
+    return list ? { parentId: row.id, list, index: childrenIn(node, list).length } : null
+  }
   const index = zone === 'before' ? row.index : row.index + 1
   // Leaving a place before it in the same list moves it one up.
-  return { parentId: row.parentId, index: from.parentId === row.parentId && from.index < index ? index - 1 : index }
+  return { parentId: row.parentId, list: row.list, index: from.parentId === row.parentId && from.list === row.list && from.index < index ? index - 1 : index }
 }
 
 /** Whether the nesting rules let `dragged` stand there (never inside itself): the move is tried, and kept only if it may. */
@@ -725,7 +834,7 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
                 {{ current ? labels[current.id]?.label : t('website.editor.settings.title') }}
               </h2>
               <UTabs
-                v-if="current?.type === 'element'"
+                v-if="current && !logicNode"
                 v-model="panel"
                 :items="panelTabs"
                 :content="false"
@@ -733,8 +842,22 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
                 size="sm"
                 class="border-b border-default px-2"
               />
+              <DataPanel
+                v-if="current && editorData && (logicNode || panel === 'data')"
+                :key="`${current.id}:${dataFocus ?? ''}`"
+                :node="current"
+                :tree="draft"
+                :data="editorData"
+                :values="liveValues"
+                :locale="locale"
+                :default-locale="defaultLocale"
+                :editable="editable"
+                :focus="dataFocus"
+                @change="update"
+                @list="setList"
+              />
               <StylePanel
-                v-if="current?.type === 'element' && panel === 'style'"
+                v-else-if="current?.type === 'element' && panel === 'style'"
                 :key="current.id"
                 :node="current"
                 :tree-id="id"
@@ -751,7 +874,11 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
                 :locale="locale"
                 :editable="editable"
                 @change="update"
+                @bind="bind"
               />
+              <p v-else-if="currentList" class="p-4 text-sm text-muted">
+                {{ t('website.editor.settings.list') }}
+              </p>
               <p v-else class="p-4 text-sm text-muted">
                 {{ selected.size > 1 ? t('website.editor.settings.several') : t('website.editor.settings.nothing') }}
               </p>

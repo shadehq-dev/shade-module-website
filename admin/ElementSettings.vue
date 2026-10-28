@@ -1,20 +1,25 @@
 <script setup lang="ts">
-import type { NodePatch, TreeNode } from '@shadestack/tree'
+import type { Expression, NodePatch, TreeNode } from '@shadestack/tree'
 import type { AttributeSpec } from '@shadestack/tree/html'
+import { attributeType, formulaOf } from './bindings'
 import { attributesOf, tagChoices } from './editor'
 
 /**
  * The selected node's settings (editor plan C3): an element's tag (among its family: a heading's levels), its
  * attributes as its tag allows them (a link's address, an image's file and description) and a text's words, in the
  * language being edited (`locale`). A change is made when a field is left or a choice is made, as one step of the
- * editor's history (`change` with the node's new fields); the page's rules check it there.
+ * editor's history (`change` with the node's new fields); the page's rules check it there. What comes from data
+ * (editor plan C4) shows its formula here and is changed in the Data tab (`bind`, with the attribute's name, or
+ * `value` for a text); an attribute that may come from data has a button that goes there.
  */
 const props = defineProps<{ node: TreeNode, locale: string, editable: boolean }>()
-const emit = defineEmits<{ change: [patch: NodePatch] }>()
+const emit = defineEmits<{ change: [patch: NodePatch], bind: [name: string] }>()
 const { t, te } = useI18n()
 
 type Literal = { kind: 'literal', value: unknown }
 const literalOf = (value: unknown): unknown => ((value as Literal | undefined)?.kind === 'literal' ? (value as Literal).value : undefined)
+/** The formula of a value that comes from data, or null for a fixed one. */
+const formulaFor = (value: unknown): string | null => ((value as { kind?: string } | undefined)?.kind === 'binding' ? formulaOf((value as { expression: Expression }).expression) : null)
 
 const element = computed(() => (props.node.type === 'element' ? props.node : null))
 const attributes = computed(() => (element.value ? attributesOf(element.value.tag) : []))
@@ -86,7 +91,13 @@ const choicesOf = (spec: AttributeSpec) => [{ label: t('website.editor.settings.
         />
       </UFormField>
       <template v-for="[name, spec] in attributes" :key="name">
-        <UFormField v-if="spec.kind === 'image' && editable" :label="label(name)">
+        <UFormField v-if="formulaFor(element.attributes?.[name])" :label="label(name)">
+          <div class="flex items-center gap-2">
+            <code class="min-w-0 flex-1 truncate rounded-sm bg-elevated px-2 py-1 text-xs">= {{ formulaFor(element.attributes?.[name]) }}</code>
+            <UButton :label="t('website.data.change')" icon="i-lucide-variable" color="neutral" variant="outline" size="xs" @click="emit('bind', name)" />
+          </div>
+        </UFormField>
+        <UFormField v-else-if="spec.kind === 'image' && editable" :label="label(name)">
           <FieldImage
             :model-value="imageOf(name)"
             :field="imageField(name)"
@@ -114,16 +125,34 @@ const choicesOf = (spec: AttributeSpec) => [{ label: t('website.editor.settings.
           :label="label(name)"
           :hint="spec.kind === 'text' ? locale : undefined"
         >
-          <UInput
-            v-model="values[name]"
-            :type="spec.kind === 'number' ? 'number' : 'text'"
-            :disabled="!editable"
-            class="w-full"
-            @change="commitAttribute(name, spec)"
-          />
+          <div class="flex items-center gap-1">
+            <UInput
+              v-model="values[name]"
+              :type="spec.kind === 'number' ? 'number' : 'text'"
+              :disabled="!editable"
+              class="w-full"
+              @change="commitAttribute(name, spec)"
+            />
+            <UButton
+              v-if="editable && attributeType(spec)"
+              icon="i-lucide-variable"
+              color="neutral"
+              variant="ghost"
+              size="sm"
+              :aria-label="t('website.data.bind', { name: label(name) })"
+              :data-testid="`website-bind-${name}`"
+              @click="emit('bind', name)"
+            />
+          </div>
         </UFormField>
       </template>
     </template>
+    <UFormField v-else-if="node.type === 'text' && formulaFor(node.value)" :label="t('website.editor.settings.text')">
+      <div class="flex items-center gap-2">
+        <code class="min-w-0 flex-1 truncate rounded-sm bg-elevated px-2 py-1 text-xs">= {{ formulaFor(node.value) }}</code>
+        <UButton :label="t('website.data.change')" icon="i-lucide-variable" color="neutral" variant="outline" size="xs" @click="emit('bind', 'value')" />
+      </div>
+    </UFormField>
     <UFormField v-else-if="node.type === 'text'" :label="t('website.editor.settings.text')" :hint="locale">
       <UTextarea
         v-model="values.value"

@@ -217,7 +217,8 @@
           "layout": "Layout",
           "text": "Text",
           "media": "Media",
-          "actions": "Links and buttons"
+          "actions": "Links and buttons",
+          "data": "Data"
         }
       },
       "elements": {
@@ -236,7 +237,9 @@
         "bold": "Bold text",
         "image": "Image",
         "link": "Link",
-        "button": "Button"
+        "button": "Button",
+        "if": "Show if",
+        "each": "Repeat for each"
       },
       "words": {
         "heading": "Heading",
@@ -247,7 +250,11 @@
         "listItem": "Item",
         "bold": "Bold",
         "link": "Link",
-        "button": "Button"
+        "button": "Button",
+        "if": "Shown when the condition holds",
+        "each": "Item",
+        "else": "Shown otherwise",
+        "empty": "Nothing here yet"
       },
       "tags": {
         "section": "Section",
@@ -307,11 +314,22 @@
         "text": "Text",
         "several": "Several elements are selected. Select one to change its settings.",
         "nothing": "Select an element to change its settings.",
-        "tab": "Settings"
+        "tab": "Settings",
+        "list": "Selected: one part of the condition or the list. What you add now goes here."
       },
       "smallest": "Smallest screen · {width}px",
       "back": "Pages",
-      "unsaved": "Unsaved changes"
+      "unsaved": "Unsaved changes",
+      "lists": {
+        "if": {
+          "then": "When it holds",
+          "else": "Otherwise"
+        },
+        "each": {
+          "children": "For each item",
+          "empty": "When there are none"
+        }
+      }
     },
     "styles": {
       "tab": "Style",
@@ -627,6 +645,34 @@
         "shadow": "Shadow",
         "number": "Number"
       }
+    },
+    "data": {
+      "tab": "Data",
+      "shows": "Shows",
+      "fixed": "Fixed",
+      "fromData": "From data",
+      "fixedHelp": "The words are typed in the Settings tab, in each language.",
+      "formula": "Formula",
+      "formulaFor": "Formula for {name}",
+      "formulaPlaceholder": "For example entry.title",
+      "suggestions": "Suggestions",
+      "showsNow": "Shows now:",
+      "nothing": "(nothing)",
+      "noValueYet": "No value to show yet: there are no published items to try it with.",
+      "picker": "What you can use here",
+      "nothingToBind": "None of this element's settings can come from data.",
+      "ifHelp": "What this holds is on the page only when the condition holds. Otherwise it is left out of the page entirely, not hidden.",
+      "condition": "Condition",
+      "alwaysShown": "No condition yet: what this holds is always shown.",
+      "otherwise": "Show something otherwise",
+      "eachHelp": "What this holds is repeated for each item, filled with that item's data.",
+      "source": "Items from",
+      "itemName": "Name of each item",
+      "itemNameHelp": "Inside, read an item's fields with this name: {name}.title.",
+      "key": "What tells the items apart",
+      "none": "Show something when there are no items",
+      "change": "Change",
+      "bind": "Take {name} from data"
     }
   }
 }

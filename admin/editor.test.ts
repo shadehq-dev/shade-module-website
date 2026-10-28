@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { findNode, insertNode, SCHEMA_VERSION, updateNode, validateTree, type NodeTree, type TreeNode } from '@shadestack/tree'
-import { attributesOf, clipboardText, ELEMENT_KINDS, History, insertOperation, moveOperation, moveTarget, nodesFromClipboard, outline, rangeOf, tagChoices, textOf, topSelected, updateOperation, withNewIds } from './editor'
+import { createExpressionChecker, findNode, insertNode, SCHEMA_VERSION, updateNode, validateTree, type NodeTree, type TreeNode } from '@shadestack/tree'
+import { attributesOf, clipboardText, ELEMENT_KINDS, History, insertOperation, listOfRow, moveOperation, moveTarget, nodesFromClipboard, outline, rangeOf, tagChoices, textOf, topSelected, updateOperation, withNewIds } from './editor'
 
 /*
  * The website editor's structure (editor plan C2, C3) without Vue: the panel's rows, the selection, keyboard moves, what
@@ -39,6 +39,43 @@ describe('the structure panel\'s rows', () => {
   })
 })
 
+/** A page with an If (with an Otherwise) and an Each over the posts (editor plan C4). */
+const logic: NodeTree = {
+  version: SCHEMA_VERSION,
+  nodes: [
+    { id: 'when', type: 'if', condition: { kind: 'literal', value: true }, then: [element('yes', 'p', [text('yes-text', { nl: 'Ja' })])], else: [element('no', 'p')] },
+    {
+      id: 'posts',
+      type: 'each',
+      source: { kind: 'literal', value: { source: 'collection:posts' } },
+      item: 'post',
+      key: { type: 'path', root: 'post', keys: ['id'] },
+      children: [{ id: 'post-title', type: 'text', value: { kind: 'binding', expression: { type: 'path', root: 'post', keys: ['title'] } } }]
+    } as TreeNode
+  ]
+}
+
+describe('the structure of If and Each', () => {
+  it('shows each of their lists as a row, empty ones too, with what each list holds below it', () => {
+    expect(outline(logic).map(row => [row.id, row.type, row.depth, row.list])).toEqual([
+      ['when', 'if', 0, 'children'], ['when:then', 'list', 1, 'then'], ['yes', 'p', 2, 'then'], ['yes-text', 'text', 3, 'children'], ['when:else', 'list', 1, 'else'], ['no', 'p', 2, 'else'],
+      ['posts', 'each', 0, 'children'], ['posts:children', 'list', 1, 'children'], ['post-title', 'text', 2, 'children'], ['posts:empty', 'list', 1, 'empty']
+    ])
+    expect(listOfRow('posts:empty')).toEqual({ nodeId: 'posts', list: 'empty' })
+    expect(listOfRow('posts')).toBeNull()
+    // A list's row is no node: it is never acted on.
+    expect(topSelected(logic, new Set(['when:else', 'no']))).toEqual(['no'])
+    expect(textOf(findNode(logic, 'posts')!.node, 'nl')).toBe('= post.title')
+  })
+
+  it('moves within a list, out of it, and into an If\'s first list', () => {
+    expect(moveTarget(logic, 'no', 'out')).toEqual({ parentId: null, list: 'children', index: 1 })
+    expect(moveTarget(logic, 'posts', 'in')).toEqual({ parentId: 'when', list: 'then', index: 1 })
+    const copy = withNewIds(findNode(logic, 'when')!.node) as TreeNode
+    expect(outline({ version: SCHEMA_VERSION, nodes: [copy] }).filter(row => row.type !== 'list' && findNode(logic, row.id))).toEqual([])
+  })
+})
+
 describe('the selection', () => {
   it('acts on the selected nodes in page order, without those inside another selected one', () => {
     expect(topSelected(tree, new Set(['end', 'txt', 'sec', 'title']))).toEqual(['title', 'sec', 'end'])
@@ -55,10 +92,10 @@ describe('the selection', () => {
 
 describe('keyboard moves', () => {
   it('go up and down among siblings, out of the parent, and into the element before', () => {
-    expect(moveTarget(tree, 'sec', 'up')).toEqual({ parentId: null, index: 0 })
-    expect(moveTarget(tree, 'sec', 'down')).toEqual({ parentId: null, index: 2 })
-    expect(moveTarget(tree, 'box', 'out')).toEqual({ parentId: null, index: 2 })
-    expect(moveTarget(tree, 'end', 'in')).toEqual({ parentId: 'sec', index: 1 })
+    expect(moveTarget(tree, 'sec', 'up')).toEqual({ parentId: null, list: 'children', index: 0 })
+    expect(moveTarget(tree, 'sec', 'down')).toEqual({ parentId: null, list: 'children', index: 2 })
+    expect(moveTarget(tree, 'box', 'out')).toEqual({ parentId: null, list: 'children', index: 2 })
+    expect(moveTarget(tree, 'end', 'in')).toEqual({ parentId: 'sec', list: 'children', index: 1 })
   })
 
   it('go nowhere past an end, out of the top level, into nothing or into a text', () => {
@@ -138,13 +175,16 @@ describe('the clipboard', () => {
 
 describe('the element picker and the settings', () => {
   it('offers elements a page saved with them takes, their text in the site\'s default language', () => {
+    const expressions = createExpressionChecker({ sources: () => ({ kind: 'object', fields: { id: { kind: 'text' }, title: { kind: 'text' } } }) })
     for (const kind of ELEMENT_KINDS) {
-      const node = kind.create('nl', 'Woord')
+      const node = kind.create('nl', 'Woord', { source: { name: 'collection:posts', field: 'title' } })
       // A list item stands in a list; the others anywhere a page's top level may hold them.
       const holder = kind.kind === 'listItem' ? [element('list', 'ul', [node])] : kind.kind === 'text' || kind.kind === 'bold' ? [element('p', 'p', [node])] : [node]
-      const checked = validateTree({ version: SCHEMA_VERSION, nodes: holder }, { languages: { default: 'nl' } })
+      const checked = validateTree({ version: SCHEMA_VERSION, nodes: holder }, { languages: { default: 'nl' }, expressions })
       expect(checked.ok, `${kind.kind}: ${JSON.stringify(checked.ok ? null : checked.issues)}`).toBe(true)
     }
+    // An Each needs a source to loop over.
+    expect(() => ELEMENT_KINDS.find(kind => kind.kind === 'each')!.create('nl', 'Woord', {})).toThrow()
   })
 
   it('switches a tag within its family, and lists the attributes a tag takes', () => {

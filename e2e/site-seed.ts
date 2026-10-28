@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm'
 import { PREVIEW_FILE } from '@shadestack/e2e/site-paths'
 import { createEntry, listMedia, publishEntry, readSiteSettings, saveEntry, uploadMedia, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import { pluginContext, tables } from '@shadestack/plugin-sdk/testing'
-import { FOOTER, NAVIGATION, PAGES } from '../shared/collections'
+import { FOOTER, NAVIGATION, PAGES, POSTS } from '../shared/collections'
 import { createCanvasLink, createThemePreviewLink } from '../server/preview'
 import { createRedirect } from '../server/redirects'
 import { getStyles, saveStyles } from '../server/styles'
@@ -12,8 +12,9 @@ import { getTheme, updateTheme } from '../server/theme'
 /*
  * The site tests' content (SHADE's site-server.ts runs it once the API has loaded this package, so its tables exist;
  * the plugin is on), moved here with website editing (decision 0013): pages built from elements (editor plan C3), a
- * home page with an image, a section, a link, a class and a node's own styles, an about page, a news and a search page, the 404 page, navigation and
- * footer in Dutch and English, two redirects and the theme's web font. SHADE's own seed made the site's settings and
+ * home page with an image, a section, a link, a class and a node's own styles, an about page, a news page bound to data
+ * (its title, the site's name and the newest posts, editor plan C4), a search page, the 404 page, navigation and
+ * footer in Dutch and English, two posts, two redirects and the theme's web font. SHADE's own seed made the site's settings and
  * the image; they are looked up here. The Preview address is the site's own address (astro preview serves /preview).
  */
 
@@ -30,6 +31,8 @@ const element = (id: string, tag: string, children: unknown[] = [], attributes: 
   children
 })
 const tree = (...nodes: unknown[]) => ({ version: 2, nodes })
+/** A text that shows what `root.key` holds (editor plan C4). */
+const bound = (id: string, root: string, key: string) => ({ id, type: 'text', value: { kind: 'binding', expression: { type: 'path', root, keys: [key] } } })
 
 async function mediaNamed(ctx: ServiceContext, filename: string): Promise<string> {
   const found = (await listMedia(ctx, { search: filename })).items.find(item => item.filename === filename)
@@ -93,9 +96,28 @@ export async function seedSite(seed: ServiceContext): Promise<void> {
     element('search-title', 'h1', [text('search-title-text', 'Zoeken')])
   ) } })
   await publishEntry(ctx, PAGES, searchPage.id, {})
+  for (const [title, date] of [['De werkplaats is open', '2026-10-01'], ['Nieuwe fietsenrekken', '2026-10-15']]) {
+    const post = await createEntry(ctx, POSTS, { data: { title, slug: title.toLowerCase().replace(/\W+/g, '-'), date } })
+    await publishEntry(ctx, POSTS, post.id, {})
+  }
+  // Its title, the site's name (when it has one) and the newest posts, from data (editor plan C4).
   const news = await createEntry(ctx, PAGES, { data: { title: 'Nieuws', slug: 'nieuws', content: tree(
-    element('news-title', 'h1', [text('news-title-text', 'Nieuws')]),
-    element('news-text', 'p', [text('news-text-text', 'Wat er speelt op de voorbeeld.')])
+    element('news-title', 'h1', [bound('news-title-text', 'entry', 'title')]),
+    {
+      id: 'news-named',
+      type: 'if',
+      condition: { kind: 'binding', expression: { type: 'binary', operator: '!=', left: { type: 'path', root: 'site', keys: ['name'] }, right: { type: 'literal', value: '' } } },
+      then: [element('news-text', 'p', [text('news-text-text', 'Wat er speelt in '), bound('news-text-site', 'site', 'name')])]
+    },
+    {
+      id: 'news-posts',
+      type: 'each',
+      source: { kind: 'literal', value: { source: `collection:${POSTS}`, parameters: { limit: 6 } } },
+      item: 'post',
+      key: { type: 'path', root: 'post', keys: ['id'] },
+      children: [element('news-post', 'article', [element('news-post-title', 'h2', [bound('news-post-title-text', 'post', 'title')])])],
+      empty: [element('news-none', 'p', [text('news-none-text', 'Nog geen nieuws.')])]
+    }
   ) } })
   await publishEntry(ctx, PAGES, news.id, {})
 

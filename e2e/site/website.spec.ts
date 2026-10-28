@@ -17,6 +17,15 @@ test('builds the pages, navigation and footer it keeps', async ({ page }) => {
   await expect(page.getByRole('img', { name: 'A blue sky' })).toBeVisible()
 })
 
+test('builds a page bound to data: its own title, the site\'s name and the newest posts (editor plan C4)', async ({ page }) => {
+  await page.goto('/nieuws')
+  await expect(page.getByRole('heading', { level: 1, name: 'Nieuws' })).toBeVisible()
+  await expect(page.locator('main')).toContainText('Wat er speelt in Voorbeeld')
+  // Newest first, one article each; the list's "none" text is left out of the page.
+  await expect(page.locator('main').getByRole('heading', { level: 2 })).toHaveText(['Nieuwe fietsenrekken', 'De werkplaats is open'])
+  await expect(page.locator('main')).not.toContainText('Nog geen nieuws')
+})
+
 test('gives the site its redirects, its theme and its styles', async ({ page }) => {
   const rules = await (await page.request.get('/redirects.caddy')).text()
   expect(rules).toContain('/team')

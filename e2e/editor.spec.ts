@@ -210,7 +210,7 @@ test('changes the selected element\'s settings: its tag, a link\'s address, a te
 
     // The link's address, made when the field is left.
     await row('more').click()
-    const address = settingsPanel.getByLabel(/Address/)
+    const address = settingsPanel.getByRole('textbox', { name: /Address/ })
     await address.fill('/contact')
     await address.press('Tab')
     await expect.poll(updates).toContainEqual({ op: 'update', id: 'more', patch: expect.objectContaining({ attributes: { href: { kind: 'literal', value: '/contact' } } }) })
@@ -309,6 +309,84 @@ test('styles the selected element: its own styles and a class, at a breakpoint, 
     await expectAccessible(page)
   } finally {
     await page.request.put('/api/plugins/website/styles', { data: before })
+    await settings(page.request, { previewUrl: 'http://localhost:4321' })
+    server.close()
+  }
+})
+
+test('binds a page to data: a text to its title, a list of posts, a condition, checked as typed (C4)', async ({ page }) => {
+  const { site, server } = await standIn()
+  try {
+    // A published post, for the live values.
+    const stamp = Date.now()
+    const post = await page.request.post('/api/collections/website-posts', { data: { data: { title: `Bericht ${stamp}`, slug: `bericht-${stamp}` } } })
+    expect(post.status()).toBe(201)
+    expect((await page.request.post(`/api/collections/website-posts/${(await post.json() as { id: string }).id}/publish`, { data: {} })).ok()).toBe(true)
+
+    const content = { version: 2, nodes: [
+      { id: 'sec', type: 'element', tag: 'section', children: [
+        { id: 'title', type: 'element', tag: 'h2', children: [{ id: 'title-text', type: 'text', value: { kind: 'literal', value: { nl: 'Welkom' } } }] }
+      ] }
+    ] }
+    const title = `Data ${stamp}`
+    const { id, row, sent } = await openEditor(page, site, title, content)
+    const updates = async () => (await sent()).filter(message => message.type === 'patch').flatMap(message => message.operations ?? [])
+    const panel = page.getByTestId('website-data-panel')
+
+    // The heading's text from the page's title: checked as typed, with what it shows now.
+    await row('title-text').click()
+    await page.getByRole('tab', { name: 'Data' }).click()
+    await panel.getByRole('radio', { name: 'From data' }).check()
+    const formula = panel.getByRole('combobox', { name: 'Formula' })
+    await formula.fill('entry.price')
+    await expect(panel.getByTestId('website-formula-problem')).toBeVisible()
+    await formula.fill('entry.ti')
+    // The suggestion puts the name in.
+    await page.getByRole('option', { name: /entry\.title/ }).click()
+    await expect(formula).toHaveValue('entry.title')
+    await expect(panel.getByTestId('website-formula-value')).toContainText(title)
+    await formula.press('Enter')
+    await expect.poll(updates).toContainEqual({ op: 'update', id: 'title-text', patch: { value: { kind: 'binding', expression: { type: 'path', root: 'entry', keys: ['title'] } } } })
+    // The settings show it, with the way back to the Data tab.
+    await page.getByRole('tab', { name: 'Settings' }).click()
+    await expect(page.getByTestId('website-element-settings')).toContainText('= entry.title')
+
+    // A list of the posts, from the picker's Data group, inside the section.
+    await row('sec').click()
+    await page.getByRole('button', { name: 'Add element' }).click()
+    await page.getByRole('button', { name: 'Repeat for each' }).click()
+    await expect(page.getByTestId('website-element-picker')).toBeHidden()
+    await expect(page.getByTestId('website-structure')).toContainText('For each item')
+    await expect(page.getByTestId('website-structure')).toContainText('When there are none')
+    await page.getByTestId('website-data-source').click()
+    await page.getByRole('option', { name: 'Posts' }).click()
+    // The picker shows the item, with the newest post's title.
+    await expect(page.getByTestId('website-data-picker')).toContainText('item')
+    await expect(page.getByTestId('website-data-picker')).toContainText(`Bericht ${stamp}`)
+    await panel.getByRole('switch', { name: 'Show something when there are no items' }).click()
+    await expect(page.locator('[role="treeitem"][data-id$=":empty"] + [role="treeitem"]')).toContainText('Paragraph')
+
+    // A condition on the item, inside the list: refused while it reads what isn't there.
+    await page.getByRole('button', { name: 'Add element' }).click()
+    await page.getByRole('button', { name: 'Show if' }).click()
+    await expect(page.getByTestId('website-element-picker')).toBeHidden()
+    const condition = panel.getByRole('combobox', { name: 'Condition' })
+    await condition.fill('item.price > 3')
+    await expect(panel.getByTestId('website-formula-problem')).toBeVisible()
+    await condition.fill('item.title != ""')
+    await expect(panel.getByTestId('website-formula-value')).toContainText('true')
+    await condition.press('Enter')
+
+    await expectAccessible(page)
+
+    await page.getByTestId('website-editor-save').click()
+    await expect(page.getByText('Page saved as a new draft').first()).toBeVisible()
+    const stored = await (await page.request.get(`/api/collections/website-pages/${id}`)).json() as { data: { content: { nodes: { children: Record<string, unknown>[] }[] } } }
+    const [heading, each] = stored.data.content.nodes[0]!.children
+    expect(heading).toMatchObject({ children: [{ value: { kind: 'binding' } }] })
+    expect(each).toMatchObject({ type: 'each', source: { kind: 'literal', value: { source: 'collection:website-posts' } }, empty: [{ tag: 'p' }] })
+    expect((each as { children: Record<string, unknown>[] }).children.find(node => node.type === 'if')).toMatchObject({ condition: { kind: 'binding', expression: { type: 'binary', operator: '!=' } } })
+  } finally {
     await settings(page.request, { previewUrl: 'http://localhost:4321' })
     server.close()
   }

@@ -4,6 +4,7 @@ import { PAGES } from '../shared/collections'
 import { ReportBuildInput } from '../shared/builds'
 import { CreateRedirectInput, RedirectListQuery } from '../shared/redirects'
 import { accessibilityWarnings } from './accessibility'
+import { editorData, sampleItems } from './data'
 import { listBuilds, reportBuild, rebuildNow } from './builds'
 import { listPages } from './pages'
 import { createCanvasLink, createLayoutPreviewLink, createPreviewLink, createThemePreviewLink } from './preview'
@@ -14,6 +15,18 @@ import { getTheme, updateTheme } from './theme'
 /** The language of a preview: one of the site's (the service checks which), the default when left out. */
 const PreviewInput = z.object({ versionId: Id.optional(), locale: z.string().max(10).optional() })
 const LayoutPreviewInput = z.object({ locale: z.string().max(10).optional() })
+/** A data source and its parameters as JSON, for its live values. */
+const SampleQuery = z.object({
+  source: z.string().max(100),
+  parameters: z.string().max(4000).default('{}').transform((text, issue) => {
+    try {
+      return JSON.parse(text) as unknown
+    } catch {
+      issue.addIssue({ code: 'custom', message: 'Invalid JSON' })
+      return z.NEVER
+    }
+  })
+})
 
 /**
  * Thin: parse, call the service, return. The editors' routes (`auth: 'session'`, the default) are served at
@@ -58,6 +71,17 @@ export const routes: PluginRoute[] = [
       assertCan(ctx.actor, 'collections.website-pages.read')
       const page = await getEntry(ctx, PAGES, request.params.id ?? '')
       return accessibilityWarnings(ctx.db, page.id)
+    }
+  },
+
+  // ─── the editor's data (editor plan C4): what bindings read, the sources, a few live items ───
+  { method: 'GET', path: '/data', handler: ctx => editorData(ctx) },
+  {
+    method: 'GET',
+    path: '/data/items',
+    handler: (ctx, request) => {
+      const { source, parameters } = parseInput(SampleQuery, request.query)
+      return sampleItems(ctx, source, parameters)
     }
   },
 

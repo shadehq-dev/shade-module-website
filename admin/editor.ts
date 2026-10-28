@@ -1,4 +1,4 @@
-import { createNodeId, findNode, type NodeTree, type TreeNode } from '@shadestack/tree'
+import { childLists, childrenIn, createNodeId, findNode, listNames, type Expression, type ListName, type NodeTree, type TreeNode } from '@shadestack/tree'
 import { GLOBAL_ATTRIBUTES, tagSpec, type AttributeSpec } from '@shadestack/tree/html'
 import type { CanvasOperation } from '@shadestack/plugin-sdk/shared'
 
@@ -6,47 +6,92 @@ import type { CanvasOperation } from '@shadestack/plugin-sdk/shared'
  * The website editor's structure (editor plan C2, C3), without Vue or the DOM: the rows of the structure panel, the
  * selection in page order, where a node goes when moved with the keyboard, what a change sends the canvas, the undo
  * history, the clipboard's format, the elements the picker offers and the attributes the settings panel shows. A page
- * is a tree of elements and text (editor plan C3); an element's children are its `children`.
+ * is a tree of elements and text (editor plan C3), with If / Else and Each nodes (C4): an element holds its `children`,
+ * an If its `then` and `else`, an Each its `children` (shown for each item) and `empty` (shown when there are none).
  */
 
-/** Where a node goes, as the tree's operations take it: inside `parentId` (null: the top level) at `index`. */
+/** Where a node goes, as the tree's operations take it: in `list` (default `children`) of `parentId` (null: the top level) at `index`. */
 export interface NodePosition {
   parentId: string | null
+  list?: ListName
   index: number
 }
 
-/** An element's children; a text has none. */
-export const childrenOf = (node: TreeNode): TreeNode[] => (node.type === 'element' ? node.children ?? [] : [])
+/** The lists the structure panel shows a node's children in: an If's and an Each's both, even while empty; an element's own. */
+export function listsOf(node: TreeNode): ListName[] {
+  return node.type === 'if' || node.type === 'each' ? [...listNames(node)] : childLists(node).map(([list]) => list)
+}
 
-/** One row of the structure panel: a node, how deep it stands and where. */
+/** Every node `node` holds directly, in its lists' order. */
+export const childrenOf = (node: TreeNode): TreeNode[] => childLists(node).flatMap(([, children]) => children)
+
+/**
+ * One row of the structure panel: a node, or one of the lists of an If or an Each (its row's id is `<node id>:<list>`,
+ * never a node's, as node ids hold no `:`), how deep it stands and where.
+ */
 export interface OutlineRow {
   id: string
-  /** The element's tag, or `text`. */
+  /** The element's tag, `text`, `if`, `each`, or `list` for a list's row. */
   type: string
   depth: number
   parentId: string | null
+  /** The list it stands in, or (a list's row) the list it is. */
+  list: ListName
   index: number
-  /** Whether it holds other nodes now. */
+  /** Whether it holds other nodes (or lists) now. */
   hasChildren: boolean
 }
 
-/** Every node in page order, each with its depth; the children of collapsed nodes are left out. */
+/** The row id of a list of an If or an Each. */
+export const listRowId = (nodeId: string, list: ListName): string => `${nodeId}:${list}`
+
+/** The node and list a list's row stands for, or null for a node's row. */
+export function listOfRow(id: string): { nodeId: string, list: ListName } | null {
+  const at = id.indexOf(':')
+  return at < 0 ? null : { nodeId: id.slice(0, at), list: id.slice(at + 1) as ListName }
+}
+
+type OutlineStep
+  = | { node: TreeNode, depth: number, parentId: string | null, list: ListName, index: number }
+    | { header: ListName, owner: TreeNode, depth: number }
+
+/**
+ * Every node in page order, each with its depth, with an If's and an Each's lists as rows of their own; the insides of
+ * collapsed nodes are left out.
+ */
 export function outline(tree: NodeTree, collapsed: ReadonlySet<string> = new Set()): OutlineRow[] {
   const rows: OutlineRow[] = []
-  const stack: { node: TreeNode, depth: number, parentId: string | null, index: number }[] = tree.nodes.map((node, index) => ({ node, depth: 0, parentId: null, index })).reverse()
+  const stack: OutlineStep[] = tree.nodes.map((node, index): OutlineStep => ({ node, depth: 0, parentId: null, list: 'children', index })).reverse()
+  const pushList = (owner: TreeNode, list: ListName, depth: number) => {
+    const children = childrenIn(owner, list)
+    for (let at = children.length - 1; at >= 0; at--) stack.push({ node: children[at]!, depth, parentId: owner.id, list, index: at })
+  }
   while (stack.length) {
-    const { node, depth, parentId, index } = stack.pop()!
-    const children = childrenOf(node)
-    rows.push({ id: node.id, type: node.type === 'element' ? node.tag : node.type, depth, parentId, index, hasChildren: children.length > 0 })
+    const step = stack.pop()!
+    if ('header' in step) {
+      rows.push({ id: listRowId(step.owner.id, step.header), type: 'list', depth: step.depth, parentId: step.owner.id, list: step.header, index: -1, hasChildren: childrenIn(step.owner, step.header).length > 0 })
+      continue
+    }
+    const { node, depth, parentId, list, index } = step
+    const logic = node.type === 'if' || node.type === 'each'
+    rows.push({ id: node.id, type: node.type === 'element' ? node.tag : node.type, depth, parentId, list, index, hasChildren: logic || childrenOf(node).length > 0 })
     if (collapsed.has(node.id)) continue
-    for (let at = children.length - 1; at >= 0; at--) stack.push({ node: children[at]!, depth: depth + 1, parentId: node.id, index: at })
+    const lists = listsOf(node)
+    for (let at = lists.length - 1; at >= 0; at--) {
+      if (logic) {
+        pushList(node, lists[at]!, depth + 2)
+        stack.push({ header: lists[at]!, owner: node, depth: depth + 1 })
+      } else {
+        pushList(node, lists[at]!, depth + 1)
+      }
+    }
   }
   return rows
 }
 
-/** The selected nodes in page order, without those inside another selected node (they go with it). */
+/** The selected nodes in page order, without those inside another selected node (they go with it), nor lists' rows. */
 export function topSelected(tree: NodeTree, selected: ReadonlySet<string>): string[] {
-  const rows = outline(tree)
+  const rows = outline(tree).filter(row => row.type !== 'list')
   const inside = (row: OutlineRow) => {
     for (let parent = row.parentId; parent; parent = rows.find(other => other.id === parent)?.parentId ?? null) {
       if (selected.has(parent)) return true
@@ -64,7 +109,7 @@ export function rangeOf(rows: readonly OutlineRow[], anchor: string, id: string)
   return rows.slice(Math.min(from, to), Math.max(from, to) + 1).map(row => row.id)
 }
 
-/** Keyboard moves: up and down among its siblings, out of its parent, into the element before it. */
+/** Keyboard moves: up and down among its siblings, out of its parent, into the element (or If, or Each) before it. */
 export type MoveDirection = 'up' | 'down' | 'out' | 'in'
 
 /**
@@ -76,19 +121,21 @@ export type MoveDirection = 'up' | 'down' | 'out' | 'in'
 export function moveTarget(tree: NodeTree, id: string, direction: MoveDirection): NodePosition | null {
   const found = findNode(tree, id)
   if (!found) return null
-  const parentId = found.parentId
-  const siblings = found.parent ? childrenOf(found.parent) : tree.nodes
+  const { parentId, list } = found
+  const siblings = found.parent ? childrenIn(found.parent, list) : tree.nodes
   switch (direction) {
-    case 'up': return found.index > 0 ? { parentId, index: found.index - 1 } : null
-    case 'down': return found.index < siblings.length - 1 ? { parentId, index: found.index + 1 } : null
+    case 'up': return found.index > 0 ? { parentId, list, index: found.index - 1 } : null
+    case 'down': return found.index < siblings.length - 1 ? { parentId, list, index: found.index + 1 } : null
     case 'out': {
       if (!found.parent) return null
       const parent = findNode(tree, found.parent.id)!
-      return { parentId: parent.parentId, index: parent.index + 1 }
+      return { parentId: parent.parentId, list: parent.list, index: parent.index + 1 }
     }
     case 'in': {
       const before = siblings[found.index - 1]
-      return before?.type === 'element' ? { parentId: before.id, index: childrenOf(before).length } : null
+      // Into its first list: an element's children, an If's `then`, an Each's items.
+      const into = before ? listNames(before)[0] : undefined
+      return before && into ? { parentId: before.id, list: into, index: childrenIn(before, into).length } : null
     }
   }
 }
@@ -189,14 +236,24 @@ export function nodesFromClipboard(text: string): unknown[] | null {
  */
 export function withNewIds(node: unknown): unknown {
   if (!node || typeof node !== 'object') return node
-  const copy = structuredClone(node) as { id?: unknown, children?: unknown }
-  const stack: { id?: unknown, children?: unknown }[] = [copy]
+  type Copy = Record<string, unknown>
+  const copy = structuredClone(node) as Copy
+  const stack: Copy[] = [copy]
   while (stack.length) {
     const next = stack.pop()!
     next.id = createNodeId()
-    if (Array.isArray(next.children)) stack.push(...next.children.filter((child): child is object => !!child && typeof child === 'object'))
+    for (const list of ['children', 'then', 'else', 'empty'] as const) {
+      const nodes = next[list]
+      if (Array.isArray(nodes)) stack.push(...nodes.filter((child): child is Copy => !!child && typeof child === 'object'))
+    }
   }
   return copy
+}
+
+/** A path expression as text (`post.title`), else `…`. */
+function pathText(expression: Expression): string {
+  const path = expression as { type?: string, root?: string, keys?: unknown[] }
+  return path.type === 'path' ? [path.root, ...(path.keys ?? [])].join('.') : '…'
 }
 
 /** The text of `node` and what it holds, in `locale` (else the first language it has), shortened for a label. */
@@ -205,6 +262,8 @@ export function textOf(node: TreeNode, locale: string, max = 60): string {
   const stack: TreeNode[] = [node]
   while (stack.length && parts.join('').length < max) {
     const next = stack.shift()!
+    // A bound text shows what it reads (`= post.title`).
+    if (next.type === 'text' && next.value.kind === 'binding') parts.push(`= ${pathText(next.value.expression)} `)
     if (next.type === 'text' && next.value.kind === 'literal') {
       const value = next.value.value
       parts.push(value[locale] ?? Object.values(value)[0] ?? '')
@@ -217,16 +276,27 @@ export function textOf(node: TreeNode, locale: string, max = 60): string {
 
 // ─── the element picker ──────────────────────────────────────────────────────────────────────────
 
-/** The picker's groups, in order. */
-export const ELEMENT_GROUPS = ['layout', 'text', 'media', 'actions'] as const
+/** The picker's groups, in order: `data` holds If and Each (editor plan C4). */
+export const ELEMENT_GROUPS = ['layout', 'text', 'media', 'actions', 'data'] as const
 export type ElementGroup = (typeof ELEMENT_GROUPS)[number]
+
+/**
+ * What a new Each loops over: a data source (the first the site has, to be changed in the Data tab), and the field
+ * of its items its text shows when they have a text field (`title`).
+ */
+export interface KindContext {
+  source?: { name: string, field?: string }
+}
 
 /** One thing the picker offers: a kind of element (its label is `website.editor.elements.<kind>`) and what it starts as. */
 export interface ElementKind {
   kind: string
   group: ElementGroup
-  /** A new node of this kind, its text `word` (`website.editor.words.<kind>`) in `locale`, the site's default language. */
-  create: (locale: string, word: string) => TreeNode
+  /**
+   * A new node of this kind, its text `word` (`website.editor.words.<kind>`) in `locale`, the site's default language.
+   * An Each needs `context.source`, and isn't offered without one.
+   */
+  create: (locale: string, word: string, context: KindContext) => TreeNode
 }
 
 const text = (value: string, locale: string): TreeNode => ({ id: createNodeId(), type: 'text', value: { kind: 'literal', value: { [locale]: value } } })
@@ -237,6 +307,28 @@ const element = (tag: string, children: TreeNode[] = [], attributes?: Record<str
   ...(attributes ? { attributes: Object.fromEntries(Object.entries(attributes).map(([name, value]) => [name, { kind: 'literal', value }])) } : {}),
   children
 } as TreeNode)
+
+/** A new If: shows what it holds (`true`) until its condition is set in the Data tab. */
+function ifNode(locale: string, word: string): TreeNode {
+  return { id: createNodeId(), type: 'if', condition: { kind: 'literal', value: true }, then: [element('p', [text(word, locale)])] }
+}
+
+/** A new Each over `source`'s items, each shown as a paragraph of its `field` (else the word), told apart by its id. */
+function eachNode(locale: string, word: string, context: KindContext): TreeNode {
+  const source = context.source
+  if (!source) throw new Error('An Each needs a data source')
+  const shown: TreeNode = source.field
+    ? { id: createNodeId(), type: 'text', value: { kind: 'binding', expression: { type: 'path', root: 'item', keys: [source.field] } as Expression } }
+    : text(word, locale)
+  return {
+    id: createNodeId(),
+    type: 'each',
+    source: { kind: 'literal', value: { source: source.name } },
+    item: 'item',
+    key: { type: 'path', root: 'item', keys: ['id'] } as Expression,
+    children: [element('p', [shown])]
+  }
+}
 
 /** Every kind of element the picker offers, in its groups. A new text says what it is, to be typed over. */
 export const ELEMENT_KINDS: readonly ElementKind[] = [
@@ -255,7 +347,9 @@ export const ELEMENT_KINDS: readonly ElementKind[] = [
   { kind: 'bold', group: 'text', create: (locale, word) => element('strong', [text(word, locale)]) },
   { kind: 'image', group: 'media', create: locale => element('img', [], { alt: { [locale]: '' } }) },
   { kind: 'link', group: 'actions', create: (locale, word) => element('a', [text(word, locale)], { href: '/' }) },
-  { kind: 'button', group: 'actions', create: (locale, word) => element('button', [text(word, locale)], { type: 'button' }) }
+  { kind: 'button', group: 'actions', create: (locale, word) => element('button', [text(word, locale)], { type: 'button' }) },
+  { kind: 'if', group: 'data', create: ifNode },
+  { kind: 'each', group: 'data', create: eachNode }
 ]
 
 /** Tags an element may be switched to in the settings panel: the others of its family (a heading's levels). */

@@ -9,14 +9,16 @@ import {
   isAvailable,
   readSiteSettings,
   reportError,
+  treeTypes,
   type DbOrTx,
   type NodeTree,
   type PublishCheck,
   type PublishPrecheck,
   type ServerAccessibilityResult
 } from '@shadestack/plugin-sdk/server'
-import { describeComponent, validateTree, walkNodes, type ComponentInterface, type ComponentLookup } from '@shadestack/tree'
+import { createExpressionChecker, describeComponent, validateTree, walkNodes, type ComponentInterface, type ComponentLookup } from '@shadestack/tree'
 import type { StyleSheet } from '@shadestack/styles'
+import { pages } from '../shared/collections'
 import { readStyleSheet } from './styles'
 import { websiteAccessibility, websiteComponents } from './website.sql'
 
@@ -70,7 +72,8 @@ async function inputOf(db: DbOrTx, id: string, content: unknown): Promise<{ issu
   const library = await libraryOf(db)
   const blocks = blockTreeRules()
   const lookup: ComponentLookup = name => library.get(name)?.interface ?? blocks.components?.(name)
-  const checked = validateTree(tree, { ...blocks, components: lookup })
+  // Its bindings read what they read when it was saved (editor plan C4): the page's fields, the site, the sources.
+  const checked = validateTree(tree, { ...blocks, components: lookup, expressions: createExpressionChecker(treeTypes(pages.fields)) })
   if (!checked.ok) return { issues: issuesOf(checked.issues.map(issue => ({ message: `The page doesn't fit its components as they are now: ${issue.message}` }))) }
   const { languages } = await readSiteSettings(db)
   const components: Record<string, { tree?: NodeTree, code?: boolean, treeId?: string, defaults?: Record<string, unknown> }> = {}
