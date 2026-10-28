@@ -69,8 +69,9 @@ async function inputOf(db: DbOrTx, id: string, data: Record<string, unknown>): P
   const library = await libraryOf(db)
   const blocks = blockTreeRules()
   const lookup: ComponentLookup = name => library.get(name)?.interface ?? blocks.components?.(name)
-  // Its bindings read what they read when it was saved (editor plan C4): the page's fields (a template's item), the site, the sources.
-  const checked = validateTree(tree, { ...blocks, components: lookup, expressions: createExpressionChecker(treeTypes(pages.fields, templateFor)) })
+  // Its bindings read what they read when it was saved (editor plan C4): the page's fields (a template's item), the site, the
+  // sources. Its embeds were allowed when it was saved (C5b).
+  const checked = validateTree(tree, { ...blocks, components: lookup, embeds: true, expressions: createExpressionChecker(treeTypes(pages.fields, templateFor)) })
   if (!checked.ok) return { issues: issuesOf(checked.issues.map(issue => ({ message: `The page doesn't fit its components as they are now: ${issue.message}` }))) }
   const { languages } = await readSiteSettings(db)
   const components: Record<string, { tree?: NodeTree, code?: boolean, treeId?: string, defaults?: Record<string, unknown>, variants?: unknown, defaultVariant?: string }> = {}

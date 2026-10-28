@@ -27,6 +27,19 @@ test('builds a page using a library component: its property, its slot, its varia
   await expect(page.getByRole('heading', { level: 2, name: 'Our workshops' })).toBeVisible()
 })
 
+test('builds a page with a starter component and embedded HTML (editor plan C5b)', async ({ page }) => {
+  await page.goto('/over-ons')
+  // The Call to action starter as a banner: its headline and button from the page, its look from its own styles and class.
+  const cta = page.locator('main section').filter({ has: page.getByRole('heading', { level: 2, name: 'Kom langs' }) })
+  await expect(cta).toHaveClass(/\bcta-banner\b/)
+  await expect(cta.getByRole('link', { name: 'Plan een bezoek' })).toHaveAttribute('href', '/contact')
+  // The embed, cleaned: its paragraph and link kept.
+  await expect(page.locator('main').getByText('Onze kaart')).toBeVisible()
+  await expect(page.locator('main').getByRole('link', { name: 'vind je hier' })).toHaveAttribute('href', '/contact')
+  await page.goto('/en/about-us')
+  await expect(page.getByRole('heading', { level: 2, name: 'Come by' })).toBeVisible()
+})
+
 test('builds a page bound to data: its own title, the site\'s name and the newest posts (editor plan C4)', async ({ page }) => {
   await page.goto('/nieuws')
   await expect(page.getByRole('heading', { level: 1, name: 'Nieuws' })).toBeVisible()

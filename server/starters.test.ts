@@ -1,0 +1,123 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { createEntry, publishEntry, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
+import type { PublishedPage, ServiceContext } from '@shadestack/plugin-sdk/server'
+import { PAGES, POSTS } from '../shared/collections'
+import type { LibraryEntry } from '../shared/components'
+import { addStarter, createComponent, getComponent, listStarters, updateComponent } from './components'
+import { getStyles } from './styles'
+import { websiteTest, type WebsiteTest } from './test-support'
+
+/*
+ * The starter components (editor plan C5b): the old blocks rebuilt from elements, added by an admin when they choose,
+ * each an ordinary component once added, with its own styles and its variants' classes; every one of them used on a
+ * page that saves, publishes and passes the accessibility check.
+ */
+describe.skipIf(!TEST_DATABASE_URL)('the starter components', () => {
+  let site: WebsiteTest
+
+  beforeEach(async () => {
+    site = await websiteTest()
+  })
+  afterEach(async () => {
+    await site.drop()
+  })
+
+  const admin = (): ServiceContext => site.ctx('admin')
+  const POSTS_SOURCE = `collection:${POSTS}`
+
+  /** An instance of `component` with its required properties set to its defaults, or to `props`. */
+  const instance = (id: string, component: LibraryEntry, props: Record<string, unknown> = {}) => {
+    const values: Record<string, unknown> = {}
+    for (const [name, property] of Object.entries(component.props)) {
+      if (Object.hasOwn(props, name)) values[name] = { kind: 'literal', value: props[name] }
+      else if (property.required) values[name] = { kind: 'literal', value: component.defaults[name] }
+    }
+    return { id, type: 'component', component: component.name, props: values }
+  }
+
+  it('are listed for editors, and added by admins only', async () => {
+    const listed = await listStarters(site.ctx('editor'), 'nl')
+    expect(listed.map(starter => starter.name)).toEqual(['section', 'spacer', 'columns', 'grid', 'text', 'hero', 'call-to-action', 'feature-item', 'features', 'faq-item', 'faq', 'download', 'list', 'cards', 'account'])
+    expect(listed.find(starter => starter.name === 'hero')).toEqual({ name: 'hero', label: 'Opening', added: false })
+    expect(listed.find(starter => starter.name === 'list')).toEqual({ name: 'list', label: 'Lijst', source: true })
+    await expect(addStarter(site.ctx('editor'), 'hero', {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(addStarter(admin(), 'nope', {})).rejects.toMatchObject({ code: 'NOT_FOUND' })
+  })
+
+  it('become ordinary components, with their own styles and their variants\' classes, in the admin\'s language', async () => {
+    const hero = await addStarter(admin(), 'hero', { locale: 'nl' })
+    expect(hero).toMatchObject({ name: 'hero', label: 'Opening', defaultVariant: 'centered', variants: { split: { label: 'Tekst links, afbeelding rechts', classes: ['hero-split'] } } })
+    expect(hero.props.headline).toEqual({ type: 'text', label: 'Kop', required: true })
+    // Every language of the site: Dutch for Dutch, English for the others.
+    expect(hero.defaults.headline).toEqual({ nl: 'Een kop die zegt wat je doet', en: 'A headline that says what you do', de: 'A headline that says what you do' })
+    const styles = await getStyles(admin())
+    expect(styles.classes.map(item => item.id)).toEqual(expect.arrayContaining(['hero-centered', 'hero-split']))
+    expect(Object.keys(styles.local?.['component-hero'] ?? {})).toEqual(expect.arrayContaining(['hero-root', 'hero-title', 'hero-primary']))
+    expect((await listStarters(admin(), 'en')).find(starter => starter.name === 'hero')?.added).toBe(true)
+    // Added once: the library's component is left alone.
+    await expect(addStarter(admin(), 'hero', {})).rejects.toMatchObject({ code: 'CONFLICT' })
+    // Changed like any other.
+    const { name: _name, updatedAt: _updatedAt, ...input } = hero
+    await updateComponent(admin(), 'hero', { ...input, label: 'Banner' })
+    expect((await getComponent(admin(), 'hero')).label).toBe('Banner')
+  })
+
+  it('bring the components their slots take, and leave those the library has', async () => {
+    await addStarter(admin(), 'faq', {})
+    expect((await getComponent(admin(), 'faq-item')).label).toBe('Question')
+    expect((await getComponent(admin(), 'faq')).slots.questions).toEqual({ label: 'Questions', allow: ['faq-item'] })
+    // A feature item made before is kept as it is.
+    await createComponent(admin(), 'feature-item', {
+      label: 'My feature',
+      tree: { version: 2, nodes: [{ id: 'f', type: 'element', tag: 'h3', children: [{ id: 'ft', type: 'text', value: { kind: 'binding', expression: { type: 'path', root: 'props', keys: ['title'] } } }] }] },
+      props: { title: { type: 'text', label: 'Title', required: true }, text: { type: 'text', label: 'Text' } }
+    })
+    await addStarter(admin(), 'features', {})
+    expect((await getComponent(admin(), 'feature-item')).label).toBe('My feature')
+  })
+
+  it('show a data source chosen when List and Cards are added, once per source', async () => {
+    await expect(addStarter(admin(), 'list', {})).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(addStarter(admin(), 'list', { source: 'collection:nope' })).rejects.toMatchObject({ code: 'VALIDATION' })
+    const list = await addStarter(admin(), 'list', { source: POSTS_SOURCE })
+    expect(list).toMatchObject({ name: `list-${POSTS}`, label: 'List: Posts', props: { items: { type: 'source', source: POSTS_SOURCE } } })
+    await expect(addStarter(admin(), 'list', { source: POSTS_SOURCE })).rejects.toMatchObject({ code: 'CONFLICT' })
+  })
+
+  it('all go on one page, with an embed, that saves, publishes and passes the accessibility check', async () => {
+    const names = ['section', 'spacer', 'columns', 'grid', 'text', 'hero', 'call-to-action', 'features', 'faq', 'download', 'account']
+    for (const name of names) await addStarter(admin(), name, { locale: 'nl' })
+    const list = await addStarter(admin(), 'list', { locale: 'nl', source: POSTS_SOURCE })
+    const cards = await addStarter(admin(), 'cards', { locale: 'nl', source: POSTS_SOURCE })
+    const post = await createEntry(admin(), POSTS, { data: { title: 'Nieuwe werkplaats', slug: 'nieuwe-werkplaats', excerpt: 'De voorbeeld groeit.' } })
+    await publishEntry(admin(), POSTS, post.id, {})
+
+    const library = Object.fromEntries(await Promise.all([...names, list.name, cards.name].map(async name => [name, await getComponent(admin(), name)] as const)))
+    const nodes = [
+      { ...instance('hero', library.hero!), variant: 'split' },
+      instance('section', library.section!),
+      { ...instance('spacer', library.spacer!), variant: 'small' },
+      instance('columns', library.columns!),
+      { ...instance('grid', library.grid!), variant: 'two' },
+      instance('text', library.text!),
+      { ...instance('cta', library['call-to-action']!), variant: 'banner' },
+      instance('features', library.features!),
+      { ...instance('faq', library.faq!), variant: 'two-columns' },
+      instance('download', library.download!, { file: { kind: 'url', url: '/uploads/brochure.pdf' }, title: { nl: 'Brochure' } }),
+      instance('list', library[list.name]!, { items: { source: POSTS_SOURCE, parameters: { limit: 3 } } }),
+      instance('cards', library[cards.name]!),
+      instance('account', library.account!),
+      // An embed, which an admin may add: its publish's checks take it too.
+      { id: 'map', type: 'embed', html: '<p>Onze kaart</p>' }
+    ]
+    const page = await createEntry(admin(), PAGES, { data: { title: 'Alles', slug: 'alles', content: { version: 2, nodes } } })
+    try {
+      await publishEntry(admin(), PAGES, page.id, {})
+    } catch (error) {
+      throw new Error(JSON.stringify((error as { issues?: unknown }).issues ?? error))
+    }
+    const published = await site.read<PublishedPage>('/pages/by-slug', { slug: 'alles' })
+    // The page carries every component it uses, the item components its starters hold too.
+    expect(Object.keys(published.components).sort()).toEqual([...names, list.name, cards.name, 'faq-item', 'feature-item'].sort())
+  })
+})

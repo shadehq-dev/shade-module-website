@@ -244,7 +244,8 @@
         "each": "Repeat for each",
         "serverIsland": "Part per visitor",
         "clientIsland": "Interactive part",
-        "slot": "Slot"
+        "slot": "Slot",
+        "embed": "Embedded HTML"
       },
       "words": {
         "heading": "Heading",
@@ -262,7 +263,8 @@
         "empty": "Nothing here yet",
         "serverIsland": "Welcome back, ",
         "clientIsland": "Show more",
-        "slot": "What a use puts here"
+        "slot": "What a use puts here",
+        "embed": "Your HTML here"
       },
       "tags": {
         "section": "Section",
@@ -774,6 +776,37 @@
         "confirm": "Remove"
       }
     },
+    "starters": {
+      "title": "Starter components",
+      "intro": "Ready-made components to start from. Add one and it joins the library above as an ordinary component: change its elements, properties and looks as you like. Its looks are classes named after it, on the Site styles screen.",
+      "introRead": "Ready-made components an admin can add to the library.",
+      "add": "Add",
+      "addNamed": "Add {component}",
+      "inLibrary": "In the library",
+      "added": "Added {component} to the library",
+      "addFailed": "Could not add the starter component",
+      "sourceTitle": "Add {component}",
+      "sourceHelp": "Choose the data it shows. Each page that uses it then picks how many items, and in what order. To show other data too, add it again for that data.",
+      "source": "Data",
+      "noSources": "The site has no data to show yet: add a collection with a public API first.",
+      "help": {
+        "section": "A band of the page that holds any content, optionally on a surface.",
+        "spacer": "Empty space between parts of a page: small, medium or large.",
+        "columns": "Content side by side, as many columns as fit; one column on small screens.",
+        "grid": "Items in rows of two, three or four; one per row on small screens.",
+        "text": "Rich text at a comfortable reading width, boxed or at full width.",
+        "hero": "The opening of a page: a headline, text, buttons and an image, centred or split.",
+        "call-to-action": "A headline with buttons that asks the visitor to act: a card, a banner or one row.",
+        "feature-item": "One feature: a title, a sentence and an optional icon. Features holds these.",
+        "features": "A headline and a grid of features. Adds Feature too.",
+        "faq-item": "One question that opens to show its answer. FAQ holds these.",
+        "faq": "A headline and questions that open to show their answers. Adds Question too.",
+        "download": "A file to download, with its title and a description.",
+        "list": "A list of items from your data, such as the newest posts, each linking to its page.",
+        "cards": "Cards of items from your data, with their image and summary.",
+        "account": "Greets signed-in visitors and links to their account; invites others to sign in."
+      }
+    },
     "componentPanel": {
       "label": "Name of the component",
       "props": "Properties",
@@ -785,7 +818,9 @@
         "toggle": "On or off",
         "choice": "Choice",
         "link": "Link",
-        "image": "Image"
+        "image": "Image",
+        "source": "Items of a data source",
+        "class": "Style class"
       },
       "removeProp": "Remove {name}",
       "propLabel": "Name of {name} in the editor",
@@ -810,7 +845,9 @@
       "newVariant": "New variant",
       "variantRule": "Lowercase words with dashes, not used yet",
       "defaultVariant": "Default variant",
-      "noDefaultVariant": "None"
+      "noDefaultVariant": "None",
+      "source": "The data source of {name}",
+      "sourcePick": "Choose the data source its items come from"
     },
     "instance": {
       "help": "A use of {component}. Fill in its properties here; its elements are changed on the Components screen.",
@@ -820,6 +857,12 @@
       "useDefault": "The default",
       "linkHelp": "An address on the site or https://…",
       "richtextHelp": "{label} shows the component's default, or comes from data (Data tab)."
+    },
+    "embed": {
+      "help": "HTML for what no element or component covers, such as a map or a booking widget. Scripts, event handlers and script links are refused when you save, and the rest is cleaned when the page is shown.",
+      "locked": "Only someone who may embed HTML changes this. You can save the page with it as it is.",
+      "html": "HTML",
+      "limit": "At most {count} characters."
     }
   }
 }

@@ -2,22 +2,25 @@
 import { Name } from '@shadestack/tree'
 import type { StyleSheet } from '@shadestack/styles'
 import { COMPONENT_PROPERTY_TYPES, ComponentKey, type ComponentInput } from '../shared/components'
+import type { EditorData } from '../shared/data'
 
 /**
  * A component's own settings in the visual editor (editor plan C5), beside its elements: its name in the editor, its
- * properties (what each use fills in: a text, a number, on or off, a choice, a link, an image; each with a name, maybe
- * required, maybe a default), its slots (placed in its tree from the picker; named here) and its variants (each a name
+ * properties (what each use fills in: a text, a number, on or off, a choice, a link, an image, a style class, or the
+ * items of a data source its tree loops over, C5b; each with a name, maybe required, maybe a default), its slots (placed in its tree from the picker; named here) and its variants (each a name
  * and the classes it adds to the component's top elements; one may be the default). What its tree reads of a
  * property is `props.<name>`, in the Data tab. Changes are kept in the editor until Save (`change`, the whole of it).
  */
 export type ComponentMeta = Omit<ComponentInput, 'tree' | 'slots'> & { slotLabels: Record<string, string> }
 
-const props = defineProps<{ meta: ComponentMeta, slots: string[], sheet: StyleSheet, locale: string, editable: boolean }>()
+const props = defineProps<{ meta: ComponentMeta, slots: string[], sheet: StyleSheet, sources: EditorData['sources'], locale: string, editable: boolean }>()
 const emit = defineEmits<{ change: [meta: ComponentMeta] }>()
 const { t } = useI18n()
 
 const change = (patch: Partial<ComponentMeta>) => emit('change', { ...props.meta, ...patch })
-const typeItems = computed(() => COMPONENT_PROPERTY_TYPES.filter(type => type !== 'source' && type !== 'class').map(type => ({ label: t(`website.componentPanel.types.${type}`), value: type })))
+const typeItems = computed(() => COMPONENT_PROPERTY_TYPES.map(type => ({ label: t(`website.componentPanel.types.${type}`), value: type })))
+const label = useLabel()
+const sourceItems = computed(() => props.sources.map((source: EditorData['sources'][number]) => ({ label: label(source.label), value: source.name })))
 type Property = ComponentMeta['props'][string]
 
 // ─── properties ─────────────────────────────────────────────────────────────────────────────────
@@ -35,7 +38,7 @@ function setProperty(name: string, property: Property | undefined) {
 
 function setType(name: string, type: Property['type']) {
   const current = props.meta.props[name]!
-  const { choices: _choices, translatable: _translatable, ...rest } = current
+  const { choices: _choices, translatable: _translatable, source: _source, ...rest } = current
   const defaults = { ...props.meta.defaults }
   delete defaults[name]
   change({ props: { ...props.meta.props, [name]: { ...rest, type, ...(type === 'choice' ? { choices: ['one'] } : {}) } }, defaults })
@@ -59,6 +62,18 @@ function setTextDefault(name: string, typed: string) {
   if (typed) next[props.locale] = typed
   else delete next[props.locale]
   setDefault(name, Object.keys(next).length ? next : undefined)
+}
+
+/**
+ * The one data source a source property takes: its tree reads that source's item fields, and each use picks only its
+ * settings. Its default is the source as it comes, so the component shows items before a use sets anything.
+ */
+function setSource(name: string, source: string) {
+  const { source: _source, ...rest } = props.meta.props[name]!
+  const defaults = { ...props.meta.defaults }
+  if (source) defaults[name] = { source }
+  else delete defaults[name]
+  change({ props: { ...props.meta.props, [name]: source ? { ...rest, source } : rest }, defaults })
 }
 
 const newProperty = ref('')
@@ -146,6 +161,28 @@ const defaultItems = computed(() => [{ label: t('website.componentPanel.noDefaul
           @change="(event: Event) => setDefault(String(name), (event.target as HTMLInputElement).value === '' ? undefined : Number((event.target as HTMLInputElement).value))"
         />
         <USwitch v-else-if="property.type === 'toggle'" :model-value="meta.defaults[name] === true" :label="t('website.componentPanel.defaultOn')" :disabled="!editable" @update:model-value="(on: boolean) => setDefault(String(name), on)" />
+        <USelect
+          v-else-if="property.type === 'source'"
+          :model-value="property.source ?? ''"
+          :items="sourceItems"
+          :aria-label="t('website.componentPanel.source', { name })"
+          :placeholder="t('website.componentPanel.sourcePick')"
+          :disabled="!editable"
+          size="sm"
+          class="w-full"
+          :data-testid="`website-prop-${name}-source`"
+          @update:model-value="(source: string) => setSource(String(name), source)"
+        />
+        <USelect
+          v-else-if="property.type === 'class'"
+          :model-value="String(meta.defaults[name] ?? '')"
+          :items="[{ label: t('website.componentPanel.noDefault'), value: '' }, ...classItems]"
+          :aria-label="t('website.componentPanel.default', { name })"
+          :disabled="!editable"
+          size="sm"
+          class="w-full"
+          @update:model-value="(value: string) => setDefault(String(name), value || undefined)"
+        />
         <USelect
           v-else-if="property.type === 'choice'"
           :model-value="String(meta.defaults[name] ?? '')"

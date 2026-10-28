@@ -578,3 +578,57 @@ test('builds components: made on the Components screen, used on a page with its 
     server.close()
   }
 })
+
+test('adds starter components from the Components screen, uses one on a page, and embeds HTML (C5b)', async ({ page }) => {
+  test.setTimeout(90_000)
+  const { site, server } = await standIn()
+  const stamp = Date.now()
+  try {
+    const content = { version: 2, nodes: [{ id: 'sec', type: 'element', tag: 'section', children: [{ id: 'intro', type: 'element', tag: 'p', children: [{ id: 'intro-text', type: 'text', value: { kind: 'literal', value: { nl: 'Welkom' } } }] }] }] }
+    const { id, row } = await openEditor(page, site, `Starters ${stamp}`, content)
+
+    // The Components screen: a starter added to the library, once.
+    await page.goto('/plugins/website/components')
+    const hero = page.getByTestId('website-starter-hero')
+    await hero.getByRole('button', { name: 'Add Hero' }).click()
+    await expect(hero.getByText('In the library')).toBeVisible()
+    await expect(page.getByTestId('website-component-hero')).toBeVisible()
+    // List asks which data it shows.
+    await page.getByTestId('website-starter-list').getByRole('button', { name: 'Add List' }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByTestId('website-starter-source').click()
+    await page.getByRole('option', { name: 'Posts', exact: true }).click()
+    await dialog.getByRole('button', { name: 'Add', exact: true }).click()
+    await expect(dialog).toBeHidden()
+    await expect(page.getByTestId('website-component-list-website-posts')).toBeVisible()
+    await expectAccessible(page)
+
+    // On the page: the hero from the picker, its headline filled in; then an embed.
+    await page.goto(`/plugins/website/pages/${id}/edit`)
+    await row('sec').click()
+    await page.getByRole('button', { name: 'Add element' }).click()
+    await page.getByRole('button', { name: 'Hero', exact: true }).click()
+    await expect(page.getByTestId('website-element-picker')).toBeHidden()
+    const settingsPanel = page.getByTestId('website-instance-settings')
+    await settingsPanel.getByTestId('website-instance-prop-headline').fill('Welkom in de werkplaats')
+    await settingsPanel.getByTestId('website-instance-prop-headline').press('Tab')
+    await row('intro').click()
+    await page.getByRole('button', { name: 'Add element' }).click()
+    await page.getByRole('button', { name: 'Embedded HTML', exact: true }).click()
+    await expect(page.getByTestId('website-element-picker')).toBeHidden()
+    await page.getByTestId('website-embed-html').fill('<p>Onze kaart</p>')
+    await page.getByTestId('website-embed-html').press('Tab')
+    await expectAccessible(page)
+    await page.getByTestId('website-editor-save').click()
+    await expect(page.getByText('Page saved as a new draft').first()).toBeVisible()
+    const saved = await (await page.request.get(`/api/collections/website-pages/${id}`)).json() as { data: { content: { nodes: { children: Record<string, unknown>[] }[] } } }
+    expect(saved.data.content.nodes[0]!.children).toEqual([
+      expect.objectContaining({ id: 'intro' }),
+      expect.objectContaining({ type: 'embed', html: '<p>Onze kaart</p>' }),
+      expect.objectContaining({ type: 'component', component: 'hero', props: expect.objectContaining({ headline: { kind: 'literal', value: expect.objectContaining({ nl: 'Welkom in de werkplaats' }) } }) })
+    ])
+  } finally {
+    await settings(page.request, { previewUrl: 'http://localhost:4321' })
+    server.close()
+  }
+})

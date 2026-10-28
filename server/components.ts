@@ -1,8 +1,10 @@
 import { asc, eq, inArray, or, sql } from 'drizzle-orm'
 import {
   assertCan,
+  can,
   conflict,
   findMediaReferences,
+  listDataSources,
   notFound,
   parseInput,
   readSiteSettings,
@@ -21,6 +23,7 @@ import {
   propertyProblem,
   propertyTypes,
   validateTree,
+  walkNodes,
   type ComponentInterface,
   type ComponentLookup,
   type ComponentProperty,
@@ -29,9 +32,13 @@ import {
   type TreeNode
 } from '@shadestack/tree'
 import { pages } from '../shared/collections'
+import { emptyStyleSheet, validateStyles, type StyleSheet } from '@shadestack/styles'
 import { ComponentInput, ComponentKey, type ComponentUse, type LibraryEntry } from '../shared/components'
+import { AddStarterInput, type StarterInfo } from '../shared/starters'
 import { websitePages, websitePagesVersions } from './collections.generated.sql'
-import { websiteComponents, websiteComponentStyles, type ComponentLabels } from './website.sql'
+import { buildStarter, sourceShape, starterList, starterNamed, type BuiltStarter } from './starters'
+import { readStyleSheet } from './styles'
+import { websiteComponents, websiteComponentStyles, websiteStyles, type ComponentLabels } from './website.sql'
 
 /*
  * The component library (decision 0014: components are data; editor plan C5). A component is a node tree with typed
@@ -236,15 +243,37 @@ function placedSlots(tree: NodeTree): Set<string> {
 }
 
 /**
- * Checks `input` as component `name`: its tree as a component's (`validateTree` with `kind: component`, its own
- * properties in scope as `props`, the library's other components), every declared slot placed once and none
- * undeclared, defaults that fit their properties, variants and their classes. Returns the tree as checked.
+ * Which raw HTML embeds a component's tree may hold (editor plan rule 1): any for whoever may manage embeds
+ * (`website.embeds.manage`); for anyone else, only those it held already (`stored`), unchanged.
  */
-async function checkedTree(db: DbOrTx, name: string, input: ComponentInput): Promise<NodeTree> {
+function embedRule(ctx: ServiceContext, stored: NodeTree | null): 'any' | ReadonlyMap<string, string> {
+  if (can(ctx.actor, 'website.embeds.manage')) return 'any'
+  const kept = new Map<string, string>()
+  if (stored) walkNodes(stored, (node) => {
+    if (node.type === 'embed') kept.set(node.id, node.html)
+  })
+  return kept
+}
+
+/**
+ * Checks `input` as component `name`: its tree as a component's (`validateTree` with `kind: component`, its own
+ * properties in scope as `props`, a source property's items as its source's, the library's other components, the
+ * embeds `embeds` lets it hold), every declared slot placed once and none undeclared, defaults that fit their
+ * properties, variants and their classes. Returns the tree as checked.
+ */
+async function checkedTree(db: DbOrTx, name: string, input: ComponentInput, embeds: 'any' | ReadonlyMap<string, string>): Promise<NodeTree> {
   const issues: { path: string, message: string }[] = []
   const props = Object.fromEntries(Object.entries(input.props).map(([prop, { label: _label, ...property }]) => [prop, property])) as Record<string, ComponentProperty>
+  const types = treeTypes(pages.fields)
+  const items: Record<string, NonNullable<ReturnType<NonNullable<typeof types.sources>>>> = {}
   for (const [prop, property] of Object.entries(props)) {
     if (property.type === 'choice' && !property.choices?.length) issues.push({ path: `props.${prop}.choices`, message: 'A choice needs its choices' })
+    if (property.source !== undefined && property.type !== 'source') issues.push({ path: `props.${prop}.source`, message: 'Only a data source property names a source' })
+    if (property.type === 'source' && property.source) {
+      const item = types.sources?.({ source: property.source })
+      if (item) items[prop] = item
+      else issues.push({ path: `props.${prop}.source`, message: `The data source "${property.source}" does not exist` })
+    }
   }
   for (const [prop, value] of Object.entries(input.defaults)) {
     const property = props[prop]
@@ -262,7 +291,8 @@ async function checkedTree(db: DbOrTx, name: string, input: ComponentInput): Pro
     languages: { default: languages.default, others: languages.others.map(other => other.code) },
     // An instance of itself, here or through another component, is a loop: refused.
     components: other => (other === name ? undefined : library(other)),
-    expressions: createExpressionChecker({ ...treeTypes(pages.fields), props: propertyTypes(props) })
+    embeds: true,
+    expressions: createExpressionChecker({ ...types, props: propertyTypes(props, items) })
   })
   if (!checked.ok) issues.push(...checked.issues.map(issue => ({ path: issue.path ? `tree.${issue.path}` : 'tree', message: issue.message })))
   else {
@@ -270,6 +300,11 @@ async function checkedTree(db: DbOrTx, name: string, input: ComponentInput): Pro
     for (const slot of Object.keys(input.slots)) if (!placed.has(slot)) issues.push({ path: `slots.${slot}`, message: `The slot ${slot} is not placed in the component` })
     for (const slot of placed) if (!Object.hasOwn(input.slots, slot)) issues.push({ path: 'tree', message: `The tree places a slot ${slot} the component doesn't declare` })
     for (const used of instancesIn(checked.tree.nodes)) if (used === name) issues.push({ path: 'tree', message: 'A component can\'t hold itself' })
+    if (embeds !== 'any') {
+      walkNodes(checked.tree, (node) => {
+        if (node.type === 'embed' && embeds.get(node.id) !== node.html) issues.push({ path: 'tree', message: 'Only someone who may embed HTML adds or changes an embed' })
+      })
+    }
   }
   if (issues.length) throw validation('Invalid component', issues)
   return (checked as { tree: NodeTree }).tree
@@ -307,7 +342,7 @@ export async function createComponent(ctx: ServiceContext, name: string, raw: un
   return ctx.db.transaction(async (tx) => {
     const [taken] = await tx.select({ name: websiteComponents.name }).from(websiteComponents).where(eq(websiteComponents.name, key))
     if (taken) throw conflict(`There is already a component named ${key}`)
-    const tree = await checkedTree(tx, key, input)
+    const tree = await checkedTree(tx, key, input, embedRule(ctx, null))
     const [row] = await tx.insert(websiteComponents).values({ name: key, ...columnsOf(input, tree), updatedBy: userIdOf(ctx) }).returning()
     await recordAudit(tx, ctx, { action: 'website.components.create', targetType: 'component', targetId: key, summary: `Made the component ${input.label}` })
     return entryOf(row!)
@@ -324,7 +359,7 @@ export async function updateComponent(ctx: ServiceContext, name: string, raw: un
   return ctx.db.transaction(async (tx) => {
     const [current] = await tx.select().from(websiteComponents).where(eq(websiteComponents.name, name)).for('update')
     if (!current) throw notFound('There is no such component')
-    const tree = await checkedTree(tx, name, input)
+    const tree = await checkedTree(tx, name, input, embedRule(ctx, current.tree))
     const uses = await componentUses(tx, name)
     const gone = (kind: 'props' | 'slots' | 'variants', still: (key: string) => boolean) => uses.filter(use => use[kind].some(key => !still(key)))
     const retyped = Object.entries(current.interface.props).filter(([prop, property]) => Object.hasOwn(input.props, prop) && input.props[prop]!.type !== property.type).map(([prop]) => prop)
@@ -351,6 +386,77 @@ export async function deleteComponent(ctx: ServiceContext, name: string): Promis
     await tx.delete(websiteComponents).where(eq(websiteComponents.name, name))
     await recordAudit(tx, ctx, { action: 'website.components.delete', targetType: 'component', targetId: name, summary: `Removed the component ${current.label || name}` })
   })
+}
+
+/** The starter components (editor plan C5b), in `locale`, and which the library has. Permission `website.components.read`. */
+export async function listStarters(ctx: ServiceContext, locale: string): Promise<StarterInfo[]> {
+  assertCan(ctx.actor, 'website.components.read')
+  const names = new Set((await ctx.db.select({ name: websiteComponents.name }).from(websiteComponents)).map(row => row.name))
+  return starterList(locale).map(starter => (starter.source ? starter : { ...starter, added: names.has(starter.name) }))
+}
+
+/**
+ * Adds the starter `name` to the library (editor plan C5b), with the starters its slots take when the library lacks
+ * them (an FAQ's questions). Once added, each is an ordinary component.
+ * - Permission `website.components.manage`. NOT_FOUND for an unknown starter.
+ * - List and Cards need `source`, a data source whose items have a text to show (VALIDATION), and are added once per
+ *   source (`list-posts`). CONFLICT when the library already has a component by its name: it is left alone.
+ * - In one transaction: the components, checked as any component is, their elements' own styles, and the classes of
+ *   their variants the site's styles don't have yet (a class with that id is kept as it is).
+ */
+export async function addStarter(ctx: ServiceContext, name: string, raw: unknown): Promise<LibraryEntry> {
+  assertCan(ctx.actor, 'website.components.manage')
+  const starter = starterNamed(name)
+  if (!starter) throw notFound('There is no such starter')
+  const { locale, source } = parseInput(AddStarterInput, raw)
+  let shape: Exclude<ReturnType<typeof sourceShape>, string> | undefined
+  if (starter.source) {
+    if (!source) throw validation('Choose the data', [{ path: 'source', message: 'Choose which data it shows' }])
+    const info = (await listDataSources(ctx)).find(candidate => candidate.name === source)
+    if (!info) throw validation('Choose the data', [{ path: 'source', message: `The data source "${source}" does not exist` }])
+    const found = sourceShape(info)
+    if (typeof found === 'string') throw validation('Choose the data', [{ path: 'source', message: found }])
+    shape = found
+  }
+  const { languages } = await readSiteSettings(ctx.db)
+  const codes = [languages.default, ...languages.others.map(other => other.code)]
+  return ctx.db.transaction(async (tx) => {
+    const sheet = await readStyleSheet(tx)
+    const options = { locale, languages: codes, sheet, ...(shape ? { source: shape } : {}) }
+    const taken = new Set((await tx.select({ name: websiteComponents.name }).from(websiteComponents)).map(row => row.name))
+    const built = buildStarter(starter, options)
+    if (taken.has(built.name)) throw conflict(`There is already a component named ${built.name}`)
+    const added: BuiltStarter[] = [
+      ...(starter.requires ?? []).filter(required => !taken.has(required)).map(required => buildStarter(starterNamed(required)!, options)),
+      built
+    ]
+    let row: Row | undefined
+    for (const component of added) {
+      const tree = await checkedTree(tx, component.name, component.input, 'any')
+      ;[row] = await tx.insert(websiteComponents).values({ name: component.name, ...columnsOf(component.input, tree), updatedBy: userIdOf(ctx) }).returning()
+    }
+    await addStarterStyles(tx, sheet, added)
+    await recordAudit(tx, ctx, { action: 'website.components.create', targetType: 'component', targetId: built.name, summary: `Added the starter component ${built.input.label}`, meta: { starter: name, with: added.slice(0, -1).map(component => component.name) } })
+    return entryOf(row!)
+  })
+}
+
+/** The starters' own styles and their variants' classes, added to the site's styles, checked as a whole. */
+async function addStarterStyles(tx: DbOrTx, sheet: StyleSheet, added: readonly BuiltStarter[]): Promise<void> {
+  const known = new Set(sheet.classes.map(item => item.id))
+  const classes = added.flatMap(component => component.classes).filter(item => !known.has(item.id))
+  const local = { ...sheet.local, ...Object.fromEntries(added.map(component => [`component-${component.name}`, component.local])) }
+  const result = validateStyles({ ...sheet, classes: [...sheet.classes, ...classes], local })
+  // A starter's styles are written here: one that doesn't pass is a bug in it, not the admin's to fix.
+  if (!result.ok) throw new Error(`Starter styles: ${result.issues.map(issue => `${issue.path}: ${issue.message}`).join('; ')}`)
+  if (classes.length) {
+    const [current] = await tx.select({ sheet: websiteStyles.sheet }).from(websiteStyles).where(eq(websiteStyles.id, 1))
+    const stored = current?.sheet ?? emptyStyleSheet()
+    const next = { ...stored, classes: [...stored.classes, ...result.styles.classes.filter(item => classes.some(added => added.id === item.id))] }
+    await tx.insert(websiteStyles).values({ id: 1, sheet: next }).onConflictDoUpdate({ target: websiteStyles.id, set: { sheet: next, updatedAt: new Date() } })
+  }
+  const rows = added.flatMap(component => Object.entries(result.styles.local?.[`component-${component.name}`] ?? {}).map(([nodeId, style]) => ({ component: component.name, nodeId, style: style as { rules: unknown[] } })))
+  if (rows.length) await tx.insert(websiteComponentStyles).values(rows)
 }
 
 /** Where a component is used, for the editor. Permission `website.components.read`; NOT_FOUND. */

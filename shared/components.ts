@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { Name, type NodeTree, type PROPERTY_TYPES } from '@shadestack/tree'
+import { Name, SourceName, type NodeTree, type PROPERTY_TYPES } from '@shadestack/tree'
 
 /*
  * A component of the website's library as the editor and the server speak of it (editor plan C5): its tree, its typed
@@ -24,7 +24,9 @@ const PropertyInput = z.strictObject({
   label: Label,
   choices: z.array(z.string().min(1).max(80)).min(1).max(50).optional(),
   translatable: z.boolean().optional(),
-  required: z.boolean().optional()
+  required: z.boolean().optional(),
+  /** For a data source property: the one source it takes, whose items its tree reads (`post.title`). */
+  source: SourceName.optional()
 })
 
 /** A component as the editor saves it: its tree, its properties, slots and variants with their names in the editor. */

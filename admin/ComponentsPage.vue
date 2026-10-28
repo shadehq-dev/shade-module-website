@@ -2,15 +2,18 @@
 // Its actions, for `useCan` (the ActionRegistry augmentation).
 import '../shared/actions'
 import { ComponentKey, type ComponentUse, type LibraryEntry } from '../shared/components'
+import type { EditorData } from '../shared/data'
+import type { StarterInfo } from '../shared/starters'
 
 /**
  * The component library (editor plan C5): the site's own building blocks, made of elements like a page, with
  * properties (what each use fills in), slots (where a use puts its own content) and variants. Pages use them from the
  * visual editor's picker; a change shows on every page that uses one. Admins make, open and remove them (opening one
  * edits it in the visual editor); editors see the list. A component that pages still use is not removed: the screen
- * says where it is used.
+ * says where it is used. Below, the starter components (C5b): ready-made ones an admin adds to the library, each an
+ * ordinary component once added; List and Cards ask which data they show.
  */
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const can = useCan()
 const toast = useToast()
 const confirm = useConfirm()
@@ -76,6 +79,37 @@ async function remove(component: LibraryEntry) {
 }
 
 const countOf = (record: Record<string, unknown>) => Object.keys(record).length
+
+// ─── starter components ──────────────────────────────────────────────────────────────────────────
+
+const { data: starters, refresh: refreshStarters } = await useFetch<StarterInfo[]>('/api/plugins/website/components/starters', { query: { locale }, default: () => [] })
+const labelOf = useLabel()
+const adding = ref<string | null>(null)
+const sourceFor = ref<StarterInfo | null>(null)
+const source = ref<string | undefined>(undefined)
+const sources = ref<{ label: string, value: string }[]>([])
+
+/** Adds a starter (List and Cards first ask for their data), then opens it. */
+async function addStarter(starter: StarterInfo, chosen?: string) {
+  if (starter.source && !chosen) {
+    const found = await $fetch<EditorData>('/api/plugins/website/data').catch(() => null)
+    sources.value = (found?.sources ?? []).map(item => ({ label: labelOf(item.label), value: item.name }))
+    source.value = sources.value[0]?.value
+    sourceFor.value = starter
+    return
+  }
+  adding.value = starter.name
+  try {
+    const added = await $fetch<LibraryEntry>(`/api/plugins/website/components/starters/${starter.name}`, { method: 'POST', body: { locale: locale.value.startsWith('nl') ? 'nl' : 'en', ...(chosen ? { source: chosen } : {}) } })
+    sourceFor.value = null
+    toast.add({ title: t('website.starters.added', { component: added.label }), color: 'success' })
+    await Promise.all([refresh(), refreshStarters()])
+  } catch (caught) {
+    toast.add({ title: t('website.starters.addFailed'), description: apiErrorMessage(caught), color: 'error' })
+  } finally {
+    adding.value = null
+  }
+}
 </script>
 
 <template>
@@ -150,8 +184,58 @@ const countOf = (record: Record<string, unknown>) => Object.keys(record).length
           </ul>
         </template>
       </UAlert>
+
+      <section class="mt-6 flex flex-col gap-3" data-testid="website-starters">
+        <div>
+          <h2 class="font-semibold">
+            {{ t('website.starters.title') }}
+          </h2>
+          <p class="max-w-3xl text-sm text-muted">
+            {{ manage ? t('website.starters.intro') : t('website.starters.introRead') }}
+          </p>
+        </div>
+        <ul class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <li v-for="starter in starters" :key="starter.name" class="flex flex-col gap-2 rounded-lg p-4 ring ring-default" :data-testid="`website-starter-${starter.name}`">
+            <h3 class="font-medium">
+              {{ starter.label }}
+            </h3>
+            <p class="text-xs text-muted">
+              {{ t(`website.starters.help.${starter.name}`) }}
+            </p>
+            <div class="mt-auto flex items-center gap-2">
+              <UBadge v-if="starter.added" :label="t('website.starters.inLibrary')" color="neutral" variant="subtle" icon="i-lucide-check" />
+              <UButton
+                v-else-if="manage"
+                :label="t('website.starters.add')"
+                icon="i-lucide-plus"
+                size="sm"
+                color="neutral"
+                variant="outline"
+                :loading="adding === starter.name"
+                :aria-label="t('website.starters.addNamed', { component: starter.label })"
+                @click="addStarter(starter)"
+              />
+            </div>
+          </li>
+        </ul>
+      </section>
     </template>
   </UDashboardPanel>
+
+  <UModal :open="!!sourceFor" :title="t('website.starters.sourceTitle', { component: sourceFor?.label ?? '' })" :description="t('website.starters.sourceHelp')" @update:open="(open: boolean) => { if (!open) sourceFor = null }">
+    <template #body>
+      <form class="flex flex-col gap-4" @submit.prevent="sourceFor && source && addStarter(sourceFor, source)">
+        <UAlert v-if="!sources.length" color="warning" variant="subtle" :description="t('website.starters.noSources')" />
+        <UFormField v-else :label="t('website.starters.source')">
+          <USelect v-model="source" :items="sources" class="w-full" data-testid="website-starter-source" />
+        </UFormField>
+        <div class="flex justify-end gap-2">
+          <UButton :label="t('website.common.cancel')" color="neutral" variant="ghost" @click="sourceFor = null" />
+          <UButton type="submit" :label="t('website.starters.add')" :loading="!!adding" :disabled="!source" />
+        </div>
+      </form>
+    </template>
+  </UModal>
 
   <UModal v-model:open="createOpen" :title="t('website.components.new')" :description="t('website.components.newHelp')">
     <template #body>

@@ -4,7 +4,7 @@ import { PAGES } from '../shared/collections'
 import { ReportBuildInput } from '../shared/builds'
 import { CreateRedirectInput, RedirectListQuery } from '../shared/redirects'
 import { accessibilityWarnings } from './accessibility'
-import { createComponent, deleteComponent, getComponent, listComponents, listComponentUses, updateComponent } from './components'
+import { addStarter, createComponent, deleteComponent, getComponent, listComponents, listComponentUses, listStarters, updateComponent } from './components'
 import { editorData, sampleItems } from './data'
 import { listBuilds, reportBuild, rebuildNow } from './builds'
 import { listPages } from './pages'
@@ -88,6 +88,9 @@ export const routes: PluginRoute[] = [
 
   // ─── the component library (editor plan C5) ───
   { method: 'GET', path: '/components', handler: ctx => listComponents(ctx) },
+  // The starter components (C5b), before `:name`: a starter is not a component until it is added.
+  { method: 'GET', path: '/components/starters', handler: (ctx, request) => listStarters(ctx, String(request.query.locale ?? 'en')) },
+  { method: 'POST', path: '/components/starters/:name', handler: (ctx, request) => addStarter(ctx, request.params.name ?? '', request.body) },
   { method: 'GET', path: '/components/:name', handler: (ctx, request) => getComponent(ctx, request.params.name ?? '') },
   { method: 'GET', path: '/components/:name/uses', handler: (ctx, request) => listComponentUses(ctx, request.params.name ?? '') },
   { method: 'POST', path: '/components/:name', handler: (ctx, request) => createComponent(ctx, request.params.name ?? '', request.body) },

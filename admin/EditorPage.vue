@@ -6,9 +6,10 @@ import { PAGES } from '../shared/collections'
 import { ComponentKey, type LibraryEntry } from '../shared/components'
 import type { EditorData } from '../shared/data'
 import type { LiveValues } from './bindings'
-import { clipboardText, componentKind, componentSelection, freeSlotName, History, insertOperation, listOfRow, listsOf, moveOperation, moveTarget, nodesFromClipboard, outline, rangeOf, slotKind, textOf, topSelected, updateOperation, withNewIds, type ElementKind, type KindContext, type MoveDirection, type NodePosition } from './editor'
+import { clipboardText, componentKind, componentSelection, embedKind, freeSlotName, History, insertOperation, listOfRow, listsOf, moveOperation, moveTarget, nodesFromClipboard, outline, rangeOf, slotKind, textOf, topSelected, updateOperation, withNewIds, type ElementKind, type KindContext, type MoveDirection, type NodePosition } from './editor'
 import ComponentPanel, { type ComponentMeta } from './ComponentPanel.vue'
 import DataPanel from './DataPanel.vue'
+import EmbedSettings from './EmbedSettings.vue'
 import InstanceSettings from './InstanceSettings.vue'
 import ElementPicker from './ElementPicker.vue'
 import ElementSettings from './ElementSettings.vue'
@@ -106,6 +107,8 @@ const savedSheet = shallowRef<StyleSheet>(styles.value)
 const sheet = shallowRef<StyleSheet>(savedSheet.value)
 const treeDirty = computed(() => draft.value !== saved.value)
 const stylesDirty = computed(() => sheet.value !== savedSheet.value)
+/** The site's classes, for a component's class properties (C5b). */
+const classItems = computed(() => sheet.value.classes.map(item => ({ label: item.name, value: item.id })))
 /** A component's own settings as last saved, and the editor's draft of them (not in the undo history). */
 const metaOf = (from: LibraryEntry | null | undefined): ComponentMeta | null => (from
   ? {
@@ -264,7 +267,9 @@ const bindingData = computed<EditorData | null>(() => {
   // A component's own tree reads its properties (C5), as they stand in the editor.
   if (isComponent.value && meta.value) {
     const own = Object.fromEntries(Object.entries(meta.value.props).map(([prop, { label: _label, ...property }]) => [prop, property]))
-    return { ...data, types: { ...data.types, props: propertyTypes(own) } }
+    // A source property's items are its source's (C5b).
+    const items = Object.fromEntries(Object.entries(own).flatMap(([prop, property]) => (property.source && data.types.sources[property.source] ? [[prop, data.types.sources[property.source]!]] : [])))
+    return { ...data, types: { ...data.types, props: propertyTypes(own, items) } }
   }
   if (!source) return data
   return { ...data, types: { ...data.types, entry: data.types.sources[source] ?? { kind: 'object', fields: {} } } }
@@ -301,7 +306,7 @@ const tagLabel = (tag: string) => (te(`website.editor.tags.${tag}`) ? t(`website
 
 /** A row's name: an element's tag, a text, an If, an Each or an island, or a list of an If or Each (`website.editor.lists.<type>.<list>`). */
 function rowLabel(row: { id: string, type: string, list: ListName }): string {
-  if (row.type === 'text' || row.type === 'if' || row.type === 'each') return t(`website.editor.elements.${row.type}`)
+  if (row.type === 'text' || row.type === 'if' || row.type === 'each' || row.type === 'embed') return t(`website.editor.elements.${row.type}`)
   if (row.type === 'island') {
     const island = findNode(draft.value, row.id)?.node
     return t(`website.editor.elements.${island?.type === 'island' && island.render === 'server' ? 'serverIsland' : 'clientIsland'}`)
@@ -703,7 +708,10 @@ const kindContext = computed<KindContext>(() => {
   return { source: { name: first.name, ...(field ? { field } : {}) } }
 })
 /** The library's components the picker offers (never the component being edited), and in a component a new slot. */
+/** Whether raw HTML embeds may be added or changed here: a permission of its own (editor plan rule 1, C5b). */
+const mayEmbed = computed(() => can('website.embeds.manage'))
 const extraKinds = computed<ElementKind[]>(() => [
+  ...(mayEmbed.value ? [embedKind] : []),
   ...library.value.filter(item => item.name !== componentName.value).map(componentKind),
   ...(isComponent.value ? [slotKind(freeSlotName(placedSlots.value))] : [])
 ])
@@ -1075,11 +1083,21 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
                 @styles="changeStyles"
                 @classes="changeClasses"
               />
+              <EmbedSettings
+                v-else-if="current?.type === 'embed'"
+                :key="current.id"
+                :node="current"
+                :editable="editable"
+                :may-embed="mayEmbed"
+                @change="update"
+              />
               <InstanceSettings
                 v-else-if="current?.type === 'component'"
                 :key="current.id"
                 :node="current"
                 :component="libraryByName[current.component]"
+                :sources="editorData?.sources ?? []"
+                :classes="classItems"
                 :locale="locale"
                 :editable="editable"
                 @change="update"
@@ -1099,6 +1117,7 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
                 :meta="meta"
                 :slots="placedSlots"
                 :sheet="sheet"
+                :sources="editorData?.sources ?? []"
                 :locale="locale"
                 :editable="editable"
                 @change="(next: ComponentMeta) => meta = next"

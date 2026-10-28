@@ -1,15 +1,18 @@
 <script setup lang="ts">
-import type { ComponentNode, Expression, NodePatch } from '@shadestack/tree'
+import type { ComponentNode, Expression, NodePatch, SourceLiteral } from '@shadestack/tree'
 import type { LibraryEntry } from '../shared/components'
+import type { EditorData } from '../shared/data'
 import { formulaOf } from './bindings'
+import SourceSettings from './SourceSettings.vue'
 
 /**
  * A component used on the page (editor plan C5): which variant it shows, and what it fills in for each of the
- * component's properties: a text in the language being edited, a number, on or off, a choice, an address, an image.
+ * component's properties: a text in the language being edited, a number, on or off, a choice, an address, an image, a
+ * style class, or which items of its data source it shows (C5b: the source's settings, such as how many).
  * A property left empty shows the component's default; one that comes from data shows its formula, changed in the
  * Data tab (`bind`). The component's own elements are changed where it is made, on the Components screen.
  */
-const props = defineProps<{ node: ComponentNode, component: LibraryEntry | undefined, locale: string, editable: boolean }>()
+const props = defineProps<{ node: ComponentNode, component: LibraryEntry | undefined, sources: EditorData['sources'], classes: { label: string, value: string }[], locale: string, editable: boolean }>()
 const emit = defineEmits<{ change: [patch: NodePatch], bind: [name: string] }>()
 const { t } = useI18n()
 
@@ -53,6 +56,8 @@ const imageOf = (name: string) => {
   const value = literalOf(name)
   return value && typeof value === 'object' && 'mediaId' in value ? value as { mediaId: string } : null
 }
+/** A source property's value: the use's own, else the component's default (its source as it comes). */
+const sourceOf = (name: string) => (literalOf(name) ?? props.component?.defaults[name] ?? null) as SourceLiteral | null
 const addressOf = (name: string) => {
   const value = literalOf(name) as { kind?: string, url?: string } | undefined
   return value?.kind === 'url' ? value.url ?? '' : ''
@@ -99,6 +104,18 @@ const addressOf = (name: string) => {
         </UFormField>
         <UFormField v-else-if="property.type === 'image' && editable" :label="property.label">
           <FieldImage :model-value="imageOf(String(name))" :field="{ kind: 'image', name: String(name), label: property.label }" @update:model-value="(image: { mediaId: string } | null) => setProp(String(name), image ?? undefined)" />
+        </UFormField>
+        <UFormField v-else-if="property.type === 'source'" :label="property.label" :data-testid="`website-instance-prop-${name}`">
+          <SourceSettings :value="sourceOf(String(name))" :sources="sources" :fixed="property.source" :editable="editable" @change="(value: SourceLiteral) => setProp(String(name), value)" />
+        </UFormField>
+        <UFormField v-else-if="property.type === 'class'" :label="property.label">
+          <USelect
+            :model-value="String(literalOf(String(name)) ?? '')"
+            :items="[{ label: t('website.instance.useDefault'), value: '' }, ...classes]"
+            :disabled="!editable"
+            class="w-full"
+            @update:model-value="(value: string) => setProp(String(name), value || undefined)"
+          />
         </UFormField>
         <p v-else-if="property.type === 'richtext'" class="text-xs text-muted">
           {{ t('website.instance.richtextHelp', { label: property.label }) }}

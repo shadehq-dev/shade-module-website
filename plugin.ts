@@ -81,8 +81,10 @@ export default definePlugin({
 
   collections: websiteCollections,
   saveChecks: { [PAGES]: allSaveChecks(pageSaveCheck, localStylesSaveCheck) },
-  // A page's tree holds instances of the component library's components (editor plan C5), checked against it.
+  // A page's tree holds instances of the component library's components (editor plan C5), checked against it, and raw
+  // HTML embeds only from whoever may manage them (editor plan rule 1).
   treeComponents: { [PAGES]: componentLookup },
+  treeEmbeds: { [PAGES]: 'website.embeds.manage' },
   // The styles compile last: they lock the styles' one row, so only once the page passed its other checks.
   publishChecks: { [PAGES]: allPublishChecks(templatePublishCheck, accessibilityPublishCheck, compileStylesPublishCheck) },
   // The accessibility check's worker run, before the publish's transaction: it holds no lock or connection while it runs.

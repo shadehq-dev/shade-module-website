@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import type { Expression, ExpressionPlace, ListName, NodePatch, NodeTree, TreeNode } from '@shadestack/tree'
+import type { Expression, ExpressionPlace, ListName, NodePatch, NodeTree, SourceLiteral, TreeNode } from '@shadestack/tree'
 import type { AttributeSpec } from '@shadestack/tree/html'
-import type { DataSourceInfo } from '@shadestack/plugin-sdk/shared'
 import type { LibraryEntry } from '../shared/components'
 import type { EditorData } from '../shared/data'
 import { attributeType, checkerFor, clientIslandOf, dataTree, firstState, islandScope, scopeAt, scopeInside, type LiveValues } from './bindings'
@@ -10,6 +9,7 @@ import ActionsEditor from './ActionsEditor.vue'
 import DataPicker from './DataPicker.vue'
 import FormulaBar from './FormulaBar.vue'
 import IslandState from './IslandState.vue'
+import SourceSettings from './SourceSettings.vue'
 
 /**
  * The Data tab (editor plan C4): what the selected node reads.
@@ -46,7 +46,6 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ change: [patch: NodePatch], list: [list: ListName, on: boolean] }>()
 const { t, te } = useI18n()
-const label = useLabel()
 
 const checker = computed(() => checkerFor(props.data))
 const scope = computed(() => scopeAt(props.tree, props.node.id, props.kind))
@@ -163,26 +162,7 @@ const hasList = (list: ListName) => (props.node.type === 'if' ? list === 'else' 
 
 const each = computed(() => (props.node.type === 'each' ? props.node : null))
 const source = computed(() => (each.value?.source.kind === 'literal' ? each.value.source.value : null))
-type Source = Omit<DataSourceInfo, 'item'>
-type Parameter = Source['parameters'][number]
-const sourceInfo = computed(() => props.data.sources.find((candidate: Source) => candidate.name === source.value?.source))
-const sourceItems = computed(() => props.data.sources.map((candidate: Source) => ({ label: label(candidate.label), value: candidate.name })))
-/** The settings shown: choices and numbers (a relation filter is set in the page's form for now). */
-const parameters = computed(() => (sourceInfo.value?.parameters ?? []).filter((field: Parameter) => field.kind === 'select' || field.kind === 'number'))
-const parameterValue = (name: string) => source.value?.parameters?.[name] ?? (sourceInfo.value?.parameters.find((field: Parameter) => field.name === name) as { defaultValue?: unknown } | undefined)?.defaultValue
-const optionsOf = (field: { kind: string, options?: { label: string, value: string }[] }) => (field.options ?? []).map(option => ({ label: label(option.label), value: option.value }))
-
-function setSource(name: string) {
-  if (name !== source.value?.source) emit('change', { source: { kind: 'literal', value: { source: name } } } as NodePatch)
-}
-
-function setParameter(name: string, value: unknown) {
-  if (!source.value) return
-  const next = { ...source.value.parameters }
-  if (value === undefined || value === null || value === '') delete next[name]
-  else next[name] = value as never
-  emit('change', { source: { kind: 'literal', value: { source: source.value.source, ...(Object.keys(next).length ? { parameters: next } : {}) } } } as NodePatch)
-}
+const setSource = (value: SourceLiteral) => emit('change', { source: { kind: 'literal', value } } as NodePatch)
 
 const itemName = ref('')
 watch(() => each.value?.item, (item) => {
@@ -313,30 +293,7 @@ function commitItemName() {
       <p class="text-sm text-muted">
         {{ t('website.data.eachHelp') }}
       </p>
-      <UFormField :label="t('website.data.source')">
-        <USelect :model-value="source?.source" :items="sourceItems" :disabled="!editable" class="w-full" data-testid="website-data-source" @update:model-value="(name: string) => setSource(name)" />
-      </UFormField>
-      <template v-for="field in parameters" :key="field.name">
-        <UFormField v-if="field.kind === 'select'" :label="label(field.label ?? field.name)">
-          <USelect
-            :model-value="String(parameterValue(field.name) ?? '')"
-            :items="optionsOf(field)"
-            :disabled="!editable"
-            class="w-full"
-            @update:model-value="(value: string) => setParameter(field.name, value)"
-          />
-        </UFormField>
-        <UFormField v-else :label="label(field.label ?? field.name)">
-          <UInputNumber
-            :model-value="Number(parameterValue(field.name) ?? 0)"
-            :min="(field as { min?: number }).min"
-            :max="(field as { max?: number }).max"
-            :disabled="!editable"
-            class="w-full"
-            @update:model-value="(value: number | null) => setParameter(field.name, value ?? undefined)"
-          />
-        </UFormField>
-      </template>
+      <SourceSettings :value="source" :sources="data.sources" :editable="editable" @change="setSource" />
       <UFormField :label="t('website.data.itemName')" :help="t('website.data.itemNameHelp', { name: each.item })">
         <UInput v-model="itemName" :disabled="!editable" class="w-full font-mono" @change="commitItemName" />
       </UFormField>

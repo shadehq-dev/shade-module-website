@@ -293,11 +293,13 @@ export interface ComponentSummary {
   name: string
   label: string
   props: Record<string, { type: string, label: string, required?: boolean, choices?: string[] }>
+  defaults?: Record<string, unknown>
 }
 
 /**
- * The picker's kind for a library component: an instance of it, its required properties filled so it saves (a text
- * says the property's name, a number 0, a choice its first), the rest left to the component's defaults.
+ * The picker's kind for a library component: an instance of it, its required properties filled so it saves (with the
+ * component's default when it has one, else a text says the property's name, a number 0, a choice its first), the
+ * rest left to the component's defaults.
  */
 export function componentKind(component: ComponentSummary): ElementKind {
   return {
@@ -308,14 +310,25 @@ export function componentKind(component: ComponentSummary): ElementKind {
       const props: Record<string, unknown> = {}
       for (const [name, property] of Object.entries(component.props)) {
         if (!property.required) continue
-        const value = property.type === 'text' || property.type === 'richtext'
+        const stand = property.type === 'text' || property.type === 'richtext'
           ? (property.type === 'text' ? { [locale]: property.label } : null)
           : property.type === 'number' ? 0 : property.type === 'toggle' ? false : property.type === 'choice' ? property.choices?.[0] ?? null : null
+        const value = component.defaults && Object.hasOwn(component.defaults, name) ? component.defaults[name] : stand
         if (value !== null) props[name] = { kind: 'literal', value }
       }
       return { id: createNodeId(), type: 'component', component: component.name, ...(Object.keys(props).length ? { props } : {}) } as TreeNode
     }
   }
+}
+
+/**
+ * The picker's kind for a raw HTML embed (editor plan rule 1, C5b): offered only to whoever may add one
+ * (`website.embeds.manage`), a paragraph saying what it is to start with, its HTML written in its settings.
+ */
+export const embedKind: ElementKind = {
+  kind: 'embed',
+  group: 'media',
+  create: (_locale, word) => ({ id: createNodeId(), type: 'embed', html: `<p>${word.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</p>` } as TreeNode)
 }
 
 /** The picker's kind for a slot, in a component's own tree: where an instance's own content goes, named `name`. */

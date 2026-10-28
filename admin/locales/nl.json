@@ -244,7 +244,8 @@
         "each": "Herhaal voor elk",
         "serverIsland": "Deel per bezoeker",
         "clientIsland": "Interactief deel",
-        "slot": "Slot"
+        "slot": "Slot",
+        "embed": "Ingesloten HTML"
       },
       "words": {
         "heading": "Kop",
@@ -262,7 +263,8 @@
         "empty": "Hier staat nog niets",
         "serverIsland": "Welkom terug, ",
         "clientIsland": "Toon meer",
-        "slot": "Wat een gebruik hier zet"
+        "slot": "Wat een gebruik hier zet",
+        "embed": "Je HTML hier"
       },
       "tags": {
         "section": "Sectie",
@@ -774,6 +776,37 @@
         "confirm": "Verwijderen"
       }
     },
+    "starters": {
+      "title": "Startcomponenten",
+      "intro": "Kant-en-klare componenten om mee te beginnen. Voeg er een toe en hij komt als gewoon component in de bibliotheek hierboven: pas de elementen, eigenschappen en varianten aan zoals je wilt. De varianten zijn klassen met zijn naam, op het scherm Sitestijlen.",
+      "introRead": "Kant-en-klare componenten die een beheerder aan de bibliotheek kan toevoegen.",
+      "add": "Toevoegen",
+      "addNamed": "{component} toevoegen",
+      "inLibrary": "In de bibliotheek",
+      "added": "{component} toegevoegd aan de bibliotheek",
+      "addFailed": "Het startcomponent kon niet worden toegevoegd",
+      "sourceTitle": "{component} toevoegen",
+      "sourceHelp": "Kies welke gegevens hij toont. Elke pagina die hem gebruikt, kiest dan hoeveel onderdelen, en in welke volgorde. Wil je ook andere gegevens tonen, voeg hem dan nog eens toe voor die gegevens.",
+      "source": "Gegevens",
+      "noSources": "De site heeft nog geen gegevens om te tonen: voeg eerst een collectie met een publieke API toe.",
+      "help": {
+        "section": "Een strook van de pagina die elke inhoud bevat, eventueel op een vlak.",
+        "spacer": "Lege ruimte tussen delen van een pagina: klein, middel of groot.",
+        "columns": "Inhoud naast elkaar, zoveel kolommen als passen; één kolom op kleine schermen.",
+        "grid": "Onderdelen in rijen van twee, drie of vier; één per rij op kleine schermen.",
+        "text": "Opgemaakte tekst op een prettige leesbreedte, in een vlak of over de volle breedte.",
+        "hero": "De opening van een pagina: een kop, tekst, knoppen en een afbeelding, gecentreerd of naast elkaar.",
+        "call-to-action": "Een kop met knoppen die de bezoeker tot actie oproept: een kaart, een banier of één rij.",
+        "feature-item": "Eén kenmerk: een titel, een zin en eventueel een icoon. Kenmerken bevat deze.",
+        "features": "Een kop en een raster van kenmerken. Voegt Kenmerk ook toe.",
+        "faq-item": "Eén vraag die openklapt naar het antwoord. Veelgestelde vragen bevat deze.",
+        "faq": "Een kop en vragen die openklappen naar hun antwoord. Voegt Vraag ook toe.",
+        "download": "Een bestand om te downloaden, met een titel en een omschrijving.",
+        "list": "Een lijst van onderdelen uit je gegevens, zoals de nieuwste berichten, elk met een link naar de eigen pagina.",
+        "cards": "Kaarten van onderdelen uit je gegevens, met hun afbeelding en samenvatting.",
+        "account": "Begroet ingelogde bezoekers en linkt naar hun account; nodigt anderen uit om in te loggen."
+      }
+    },
     "componentPanel": {
       "label": "Naam van het component",
       "props": "Eigenschappen",
@@ -785,7 +818,9 @@
         "toggle": "Aan of uit",
         "choice": "Keuze",
         "link": "Link",
-        "image": "Afbeelding"
+        "image": "Afbeelding",
+        "source": "Onderdelen uit een gegevensbron",
+        "class": "Stijlklasse"
       },
       "removeProp": "{name} verwijderen",
       "propLabel": "Naam van {name} in de editor",
@@ -810,7 +845,9 @@
       "newVariant": "Nieuwe variant",
       "variantRule": "Kleine letters en streepjes, nog niet gebruikt",
       "defaultVariant": "Standaardvariant",
-      "noDefaultVariant": "Geen"
+      "noDefaultVariant": "Geen",
+      "source": "De gegevensbron van {name}",
+      "sourcePick": "Kies de gegevensbron waar de onderdelen uit komen"
     },
     "instance": {
       "help": "Een gebruik van {component}. Vul hier de eigenschappen in; de elementen wijzig je op het scherm Componenten.",
@@ -820,6 +857,12 @@
       "useDefault": "De standaard",
       "linkHelp": "Een adres op de site of https://…",
       "richtextHelp": "{label} toont de standaard van het component, of komt uit gegevens (tabblad Gegevens)."
+    },
+    "embed": {
+      "help": "HTML voor wat geen element of component dekt, zoals een kaart of een boekingswidget. Scripts, event handlers en scriptlinks worden geweigerd bij het opslaan, en de rest wordt opgeschoond als de pagina wordt getoond.",
+      "locked": "Alleen wie HTML mag insluiten, wijzigt dit. Je kunt de pagina opslaan met deze HTML zoals hij is.",
+      "html": "HTML",
+      "limit": "Hooguit {count} tekens."
     }
   }
 }

@@ -21,7 +21,12 @@ export const WEBSITE_ACTIONS = [
   /** See the component library (editor plan C5): everyone who builds pages uses its components. */
   'website.components.read',
   /** Make, change and remove components: a change shows on every page using one, so admins by default (until C6's roles). */
-  'website.components.manage'
+  'website.components.manage',
+  /**
+   * Add and change raw HTML embeds on pages and in components (editor plan rule 1: a separate permission): admins by
+   * default, until C6's roles. Without it, a page's embeds are kept as they are when it is saved.
+   */
+  'website.embeds.manage'
 ] as const
 
 export type WebsiteAction = (typeof WEBSITE_ACTIONS)[number]
@@ -38,5 +43,6 @@ declare module '@shadestack/plugin-sdk/shared' {
     'website.builds.trigger': true
     'website.components.read': true
     'website.components.manage': true
+    'website.embeds.manage': true
   }
 }
