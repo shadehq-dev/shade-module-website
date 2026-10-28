@@ -2,6 +2,7 @@
 import type { Expression, ExpressionPlace, ListName, NodePatch, NodeTree, TreeNode } from '@shadestack/tree'
 import type { AttributeSpec } from '@shadestack/tree/html'
 import type { DataSourceInfo } from '@shadestack/plugin-sdk/shared'
+import type { LibraryEntry } from '../shared/components'
 import type { EditorData } from '../shared/data'
 import { attributeType, checkerFor, clientIslandOf, dataTree, firstState, islandScope, scopeAt, scopeInside, type LiveValues } from './bindings'
 import { attributesOf } from './editor'
@@ -17,6 +18,8 @@ import IslandState from './IslandState.vue'
  * - an If shows what it holds when its condition holds, and may show something otherwise;
  * - an Each repeats what it holds for each item of a data source, with the source's settings (sort, how many, a
  *   filter), the name its item is read by, what tells items apart, and what shows when there are none.
+ * A component used here (C5) takes each property's value from data, as its type allows; in a component's own tree
+ * formulas read its properties (`props.title`, `kind: component`).
  * An island (C4b) is a part shown per visitor (it may read the signed-in visitor) or a part that responds in the
  * browser (it keeps values, `IslandState`); an element inside one of those answers clicks, typing and the like with
  * actions (`ActionsEditor`).
@@ -36,13 +39,17 @@ const props = defineProps<{
   focus?: string | null
   /** The collection the page is the item template of: then `entry` is each of its items (decision 0013). */
   template?: string | null
+  /** Whose tree it is: a page's, or a component's own (C5), whose formulas read `props`. */
+  kind?: 'page' | 'component'
+  /** The library's components by name, for a component used here. */
+  components?: Record<string, LibraryEntry>
 }>()
 const emit = defineEmits<{ change: [patch: NodePatch], list: [list: ListName, on: boolean] }>()
 const { t, te } = useI18n()
 const label = useLabel()
 
 const checker = computed(() => checkerFor(props.data))
-const scope = computed(() => scopeAt(props.tree, props.node.id))
+const scope = computed(() => scopeAt(props.tree, props.node.id, props.kind))
 /** Inside an Each (its key, and what it reads in the picker) its item is in scope; inside an island, its visitor or state. */
 const inner = computed(() => (props.node.type === 'each' ? scopeInside(props.node, scope.value) : props.node.type === 'island' ? islandScope(props.node, scope.value) : scope.value))
 /** The client island the node is (or stands in), whose first values the formulas show. */
@@ -117,6 +124,33 @@ function setAttributeMode(name: string, mode: string) {
     choosingData.value = new Set([...choosingData.value].filter(key => key !== name))
     // Back to fixed: the attribute is left unset, to be filled in the settings.
     if (boundExpression(attributeValue(name))) emit('change', withAttribute(name, undefined))
+  }
+}
+
+// ─── a component used here ───────────────────────────────────────────────────────────────────────
+
+/** What a component property's binding must give, as the save checks it; null for one only set as it is. */
+const PROPERTY_PLACES: Record<string, ExpressionPlace['expected'] | null> = { text: 'text', richtext: 'richtext', number: 'number', toggle: 'boolean', choice: 'text', link: 'link', image: 'image', source: null, class: null }
+const instance = computed(() => (props.node.type === 'component' ? props.node : null))
+const library = computed(() => (instance.value ? props.components?.[instance.value.component] : undefined))
+type LibraryProperty = LibraryEntry['props'][string]
+const bindableProps = computed(() => (Object.entries(library.value?.props ?? {}) as [string, LibraryProperty][]).filter(([, property]) => PROPERTY_PLACES[property.type]))
+const propValue = (name: string) => instance.value?.props?.[name]
+const propMode = (name: string) => (boundExpression(propValue(name)) || choosingData.value.has(name) ? 'data' : 'fixed')
+
+function withProp(name: string, value: unknown): NodePatch {
+  const current = { ...instance.value?.props }
+  if (value === undefined) delete current[name]
+  else current[name] = value as never
+  return { props: current } as NodePatch
+}
+
+function setPropMode(name: string, mode: string) {
+  if (mode === 'data') choosingData.value = new Set([...choosingData.value, name])
+  else {
+    choosingData.value = new Set([...choosingData.value].filter(key => key !== name))
+    // Back to fixed: the property is left to the component's default, to be filled in the settings.
+    if (boundExpression(propValue(name))) emit('change', withProp(name, undefined))
   }
 }
 
@@ -216,6 +250,32 @@ function commitItemName() {
       </div>
     </template>
 
+    <!-- A component used here: its properties from data. -->
+    <template v-else-if="instance">
+      <p v-if="!bindableProps.length" class="text-sm text-muted">
+        {{ t('website.data.nothingToBind') }}
+      </p>
+      <div v-for="[name, property] in bindableProps" :key="name" class="flex flex-col gap-2" :data-testid="`website-data-prop-${name}`">
+        <UFormField :label="property.label">
+          <URadioGroup :model-value="propMode(name)" :items="modeItems" orientation="horizontal" :disabled="!editable" @update:model-value="(mode: string) => setPropMode(name, mode)" />
+        </UFormField>
+        <FormulaBar
+          v-if="propMode(name) === 'data'"
+          :ref="remember(name)"
+          :expression="boundExpression(propValue(name))"
+          :place="{ expected: PROPERTY_PLACES[property.type]!, scope }"
+          :checker="checker"
+          :entries="entries"
+          :values="values"
+          :locale="locale"
+          :label="t('website.data.formulaFor', { name: property.label })"
+          :editable="editable"
+          @focusin="lastBar = name"
+          @commit="(expression: Expression) => emit('change', withProp(name, binding(expression)))"
+        />
+      </div>
+    </template>
+
     <!-- An island: per visitor, or responding in the browser with the values it keeps. -->
     <template v-else-if="node.type === 'island'">
       <p class="text-sm text-muted">
@@ -310,6 +370,6 @@ function commitItemName() {
       @change="(patch: NodePatch) => emit('change', patch)"
     />
 
-    <DataPicker v-if="node.type !== 'element' || bindable.length || clientIsland" :entries="pickerEntries" :editable="editable" @pick="pick" />
+    <DataPicker v-if="(node.type !== 'element' && node.type !== 'component') || bindable.length || clientIsland || bindableProps.length" :entries="pickerEntries" :editable="editable" @pick="pick" />
   </div>
 </template>

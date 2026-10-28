@@ -11,7 +11,8 @@
       "redirects": "Doorverwijzingen",
       "theme": "Thema",
       "builds": "Builds",
-      "styles": "Sitestijlen"
+      "styles": "Sitestijlen",
+      "components": "Componenten"
     },
     "widgets": {
       "pages": "Pagina's",
@@ -218,7 +219,8 @@
           "text": "Tekst",
           "media": "Media",
           "actions": "Links en knoppen",
-          "data": "Gegevens"
+          "data": "Gegevens",
+          "components": "Componenten"
         }
       },
       "elements": {
@@ -241,7 +243,8 @@
         "if": "Toon als",
         "each": "Herhaal voor elk",
         "serverIsland": "Deel per bezoeker",
-        "clientIsland": "Interactief deel"
+        "clientIsland": "Interactief deel",
+        "slot": "Slot"
       },
       "words": {
         "heading": "Kop",
@@ -258,7 +261,8 @@
         "else": "Anders getoond",
         "empty": "Hier staat nog niets",
         "serverIsland": "Welkom terug, ",
-        "clientIsland": "Toon meer"
+        "clientIsland": "Toon meer",
+        "slot": "Wat een gebruik hier zet"
       },
       "tags": {
         "section": "Sectie",
@@ -333,7 +337,15 @@
           "children": "Voor elk item",
           "empty": "Als er geen zijn"
         }
-      }
+      },
+      "backComponents": "Componenten",
+      "makeComponent": "Component maken",
+      "makeHelp": "De geselecteerde elementen worden een component in de bibliotheek, en een gebruik ervan komt hier in hun plaats. Andere pagina's kunnen het dan ook gebruiken.",
+      "made": "Component {component} gemaakt",
+      "makeFailed": "Het component kon niet gemaakt worden",
+      "slot": "Slot: {name}",
+      "componentSaved": "Component opgeslagen",
+      "componentSettings": "Instellingen van het component"
     },
     "styles": {
       "tab": "Stijl",
@@ -731,6 +743,83 @@
       "anyKey": "Elke toets",
       "space": "Spatie",
       "templateNote": "Deze pagina is de sjabloon voor elk item van {collection}: entry is het item waarvoor ze getoond wordt. De getoonde waarden zijn die van het nieuwste gepubliceerde item."
+    },
+    "components": {
+      "title": "Componenten",
+      "intro": "De eigen bouwstenen van de site: gemaakt van elementen zoals een pagina, met eigenschappen die elk gebruik invult, slots waar een gebruik eigen inhoud zet, en varianten. Pagina's gebruiken ze vanuit de visuele editor. Een wijziging is te zien op elke pagina die er een gebruikt, zodra de site opnieuw gebouwd is.",
+      "new": "Nieuw component",
+      "newHelp": "Geef het een naam; daarna bouw je het in de visuele editor.",
+      "label": "Naam",
+      "name": "Naam in code",
+      "nameHelp": "Kleine letters en streepjes, zoals prijs-kaart. Die kan later niet meer veranderen.",
+      "nameRule": "Gebruik kleine letters, cijfers en streepjes, te beginnen met een letter",
+      "nameTaken": "Gebruik kleine letters, cijfers en streepjes, en een naam die nog geen component heeft",
+      "create": "Maken",
+      "createFailed": "Het component kon niet gemaakt worden",
+      "empty": "Nog geen componenten",
+      "emptyHelp": "Maak er hier een, of selecteer elementen in de visuele editor en kies \"Component maken\".",
+      "counts": "{props} eigenschappen · {slots} slots · {variants} varianten",
+      "edit": "Bewerken",
+      "view": "Bekijken",
+      "stillUsed": "{component} wordt nog gebruikt en is dus niet verwijderd",
+      "usePage": "De pagina {page}",
+      "useComponent": "Het component {component}",
+      "closeUses": "Sluiten",
+      "removed": "{component} verwijderd",
+      "removeFailed": "Het component kon niet verwijderd worden",
+      "remove": {
+        "button": "Verwijderen",
+        "title": "{component} verwijderen?",
+        "description": "Geen pagina gebruikt het. Het en zijn eigen stijlen gaan uit de bibliotheek.",
+        "confirm": "Verwijderen"
+      }
+    },
+    "componentPanel": {
+      "label": "Naam van het component",
+      "props": "Eigenschappen",
+      "propsHelp": "Wat elk gebruik van het component invult. De elementen tonen er een met een formule: props.<naam>, op het tabblad Gegevens.",
+      "types": {
+        "text": "Tekst",
+        "richtext": "Opgemaakte tekst",
+        "number": "Getal",
+        "toggle": "Aan of uit",
+        "choice": "Keuze",
+        "link": "Link",
+        "image": "Afbeelding"
+      },
+      "removeProp": "{name} verwijderen",
+      "propLabel": "Naam van {name} in de editor",
+      "propType": "Soort van {name}",
+      "choices": "Keuzes van {name}",
+      "choicesHint": "Keuzes, gescheiden door komma's",
+      "required": "Elk gebruik moet het invullen",
+      "default": "Standaard van {name}",
+      "defaultOn": "Standaard aan",
+      "noDefault": "Geen standaard",
+      "newProp": "Nieuwe eigenschap",
+      "newPropType": "Soort van de nieuwe eigenschap",
+      "propertyRule": "Een naam zoals title of imageAlt, die nog niet gebruikt is",
+      "add": "Toevoegen",
+      "slots": "Slots",
+      "slotsHelp": "Waar een gebruik eigen inhoud zet. Plaats er een met Element toevoegen → Slot; geef het hier een naam.",
+      "variants": "Varianten",
+      "variantsHelp": "Andere uitvoeringen van het component: elk voegt klassen toe aan de buitenste elementen. Een gebruik kiest er een.",
+      "removeVariant": "{name} verwijderen",
+      "variantLabel": "Naam van {name} in de editor",
+      "variantClasses": "Klassen die het toevoegt",
+      "newVariant": "Nieuwe variant",
+      "variantRule": "Kleine letters en streepjes, nog niet gebruikt",
+      "defaultVariant": "Standaardvariant",
+      "noDefaultVariant": "Geen"
+    },
+    "instance": {
+      "help": "Een gebruik van {component}. Vul hier de eigenschappen in; de elementen wijzig je op het scherm Componenten.",
+      "missing": "Het component {name} staat niet meer in de bibliotheek",
+      "variant": "Variant",
+      "defaultVariant": "De standaard",
+      "useDefault": "De standaard",
+      "linkHelp": "Een adres op de site of https://…",
+      "richtextHelp": "{label} toont de standaard van het component, of komt uit gegevens (tabblad Gegevens)."
     }
   }
 }

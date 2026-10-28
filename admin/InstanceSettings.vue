@@ -1,0 +1,109 @@
+<script setup lang="ts">
+import type { ComponentNode, Expression, NodePatch } from '@shadestack/tree'
+import type { LibraryEntry } from '../shared/components'
+import { formulaOf } from './bindings'
+
+/**
+ * A component used on the page (editor plan C5): which variant it shows, and what it fills in for each of the
+ * component's properties: a text in the language being edited, a number, on or off, a choice, an address, an image.
+ * A property left empty shows the component's default; one that comes from data shows its formula, changed in the
+ * Data tab (`bind`). The component's own elements are changed where it is made, on the Components screen.
+ */
+const props = defineProps<{ node: ComponentNode, component: LibraryEntry | undefined, locale: string, editable: boolean }>()
+const emit = defineEmits<{ change: [patch: NodePatch], bind: [name: string] }>()
+const { t } = useI18n()
+
+type Value = { kind: 'literal', value: unknown } | { kind: 'binding', expression: Expression }
+const valueOf = (name: string): Value | undefined => props.node.props?.[name] as Value | undefined
+const literalOf = (name: string): unknown => {
+  const value = valueOf(name)
+  return value?.kind === 'literal' ? value.value : undefined
+}
+const formulaFor = (name: string): string | null => {
+  const value = valueOf(name)
+  return value?.kind === 'binding' ? formulaOf(value.expression) : null
+}
+
+/** The instance's properties with `name` set to `value` (a literal), or left to the default for `undefined`. */
+function setProp(name: string, value: unknown) {
+  const next = { ...props.node.props }
+  if (value === undefined || value === '' || value === null) delete next[name]
+  else next[name] = { kind: 'literal', value } as never
+  emit('change', { props: next } as NodePatch)
+}
+
+/** A text in the language being edited; the other languages keep theirs. Empty in all of them: the default. */
+function setText(name: string, typed: string) {
+  const current = literalOf(name)
+  const next = { ...(current && typeof current === 'object' ? current as Record<string, string> : {}) }
+  if (typed) next[props.locale] = typed
+  else delete next[props.locale]
+  setProp(name, Object.keys(next).length ? next : undefined)
+}
+const textOf = (name: string) => {
+  const value = literalOf(name)
+  return value && typeof value === 'object' ? String((value as Record<string, unknown>)[props.locale] ?? '') : ''
+}
+
+const variantItems = computed(() => [
+  { label: t('website.instance.defaultVariant'), value: '' },
+  ...(Object.entries(props.component?.variants ?? {}) as [string, LibraryEntry['variants'][string]][]).map(([name, variant]) => ({ label: variant.label, value: name }))
+])
+const imageOf = (name: string) => {
+  const value = literalOf(name)
+  return value && typeof value === 'object' && 'mediaId' in value ? value as { mediaId: string } : null
+}
+const addressOf = (name: string) => {
+  const value = literalOf(name) as { kind?: string, url?: string } | undefined
+  return value?.kind === 'url' ? value.url ?? '' : ''
+}
+</script>
+
+<template>
+  <div class="flex flex-col gap-4 p-4" data-testid="website-instance-settings">
+    <UAlert v-if="!component" color="warning" variant="subtle" :title="t('website.instance.missing', { name: node.component })" />
+    <template v-else>
+      <p class="text-xs text-muted">
+        {{ t('website.instance.help', { component: component.label }) }}
+      </p>
+      <UFormField v-if="variantItems.length > 1" :label="t('website.instance.variant')">
+        <USelect :model-value="node.variant ?? ''" :items="variantItems" :disabled="!editable" class="w-full" @update:model-value="(variant: string) => emit('change', { variant: variant || undefined } as NodePatch)" />
+      </UFormField>
+      <template v-for="(property, name) in component.props" :key="name">
+        <UFormField v-if="formulaFor(String(name))" :label="property.label">
+          <div class="flex items-center gap-2">
+            <code class="min-w-0 flex-1 truncate rounded-sm bg-elevated px-2 py-1 text-xs">= {{ formulaFor(String(name)) }}</code>
+            <UButton :label="t('website.data.change')" icon="i-lucide-variable" color="neutral" variant="outline" size="xs" @click="emit('bind', String(name))" />
+          </div>
+        </UFormField>
+        <UFormField v-else-if="property.type === 'text'" :label="property.label" :hint="locale" :required="property.required">
+          <UInput :model-value="textOf(String(name))" :disabled="!editable" class="w-full" :data-testid="`website-instance-prop-${name}`" @change="(event: Event) => setText(String(name), (event.target as HTMLInputElement).value)" />
+        </UFormField>
+        <UFormField v-else-if="property.type === 'number'" :label="property.label" :required="property.required">
+          <UInput :model-value="String(literalOf(String(name)) ?? '')" type="number" :disabled="!editable" class="w-full" @change="(event: Event) => setProp(String(name), (event.target as HTMLInputElement).value === '' ? undefined : Number((event.target as HTMLInputElement).value))" />
+        </UFormField>
+        <UFormField v-else-if="property.type === 'toggle'" :label="property.label">
+          <USwitch :model-value="literalOf(String(name)) === true" :disabled="!editable" @update:model-value="(on: boolean) => setProp(String(name), on)" />
+        </UFormField>
+        <UFormField v-else-if="property.type === 'choice'" :label="property.label" :required="property.required">
+          <USelect
+            :model-value="String(literalOf(String(name)) ?? '')"
+            :items="[{ label: t('website.instance.useDefault'), value: '' }, ...(property.choices ?? []).map((choice: string) => ({ label: choice, value: choice }))]"
+            :disabled="!editable"
+            class="w-full"
+            @update:model-value="(value: string) => setProp(String(name), value || undefined)"
+          />
+        </UFormField>
+        <UFormField v-else-if="property.type === 'link'" :label="property.label" :help="t('website.instance.linkHelp')">
+          <UInput :model-value="addressOf(String(name))" :disabled="!editable" class="w-full" @change="(event: Event) => setProp(String(name), (event.target as HTMLInputElement).value.trim() ? { kind: 'url', url: (event.target as HTMLInputElement).value.trim() } : undefined)" />
+        </UFormField>
+        <UFormField v-else-if="property.type === 'image' && editable" :label="property.label">
+          <FieldImage :model-value="imageOf(String(name))" :field="{ kind: 'image', name: String(name), label: property.label }" @update:model-value="(image: { mediaId: string } | null) => setProp(String(name), image ?? undefined)" />
+        </UFormField>
+        <p v-else-if="property.type === 'richtext'" class="text-xs text-muted">
+          {{ t('website.instance.richtextHelp', { label: property.label }) }}
+        </p>
+      </template>
+    </template>
+  </div>
+</template>

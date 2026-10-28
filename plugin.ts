@@ -3,6 +3,7 @@ import * as z from 'zod'
 import { WEBSITE_ACTIONS } from './shared/actions'
 import { FOOTER, NAVIGATION, PAGES, POSTS, websiteCollections } from './shared/collections'
 import { accessibilityPrecheck, accessibilityPublishCheck } from './server/accessibility'
+import { componentLookup } from './server/components'
 import { collectionTables } from './server/collections.generated.sql'
 import { siteRebuild } from './server/builds'
 import { websiteTools } from './server/mcp'
@@ -80,6 +81,8 @@ export default definePlugin({
 
   collections: websiteCollections,
   saveChecks: { [PAGES]: allSaveChecks(pageSaveCheck, localStylesSaveCheck) },
+  // A page's tree holds instances of the component library's components (editor plan C5), checked against it.
+  treeComponents: { [PAGES]: componentLookup },
   // The styles compile last: they lock the styles' one row, so only once the page passed its other checks.
   publishChecks: { [PAGES]: allPublishChecks(templatePublishCheck, accessibilityPublishCheck, compileStylesPublishCheck) },
   // The accessibility check's worker run, before the publish's transaction: it holds no lock or connection while it runs.
@@ -136,8 +139,10 @@ export default definePlugin({
       { path: '/plugins/website/styles', name: 'website-styles', file: 'admin/StylesPage.vue' },
       { path: '/plugins/website/redirects', name: 'website-redirects', file: 'admin/RedirectsPage.vue' },
       { path: '/plugins/website/builds', name: 'website-builds', file: 'admin/BuildsPage.vue' },
-      // The visual editor takes the whole window, with its own header and a way back.
-      { path: '/plugins/website/pages/:id/edit', name: 'website-editor', file: 'admin/EditorPage.vue', fullScreen: true }
+      { path: '/plugins/website/components', name: 'website-components', file: 'admin/ComponentsPage.vue' },
+      // The visual editor takes the whole window, with its own header and a way back: for a page, or a component.
+      { path: '/plugins/website/pages/:id/edit', name: 'website-editor', file: 'admin/EditorPage.vue', fullScreen: true },
+      { path: '/plugins/website/components/:name/edit', name: 'website-component-editor', file: 'admin/EditorPage.vue', fullScreen: true }
     ],
     // Its collections (pages, navigation, footer, posts) are in the content navigation, in their group "Site".
     sidebar: {
@@ -146,6 +151,7 @@ export default definePlugin({
         { label: 'website.sidebar.redirects', icon: 'i-lucide-signpost', to: '/plugins/website/redirects', requires: 'website.redirects.read' },
         { label: 'website.sidebar.theme', icon: 'i-lucide-palette', to: '/plugins/website/theme', requires: 'website.theme.update' },
         { label: 'website.sidebar.styles', icon: 'i-lucide-swatch-book', to: '/plugins/website/styles', requires: 'website.styles.read' },
+        { label: 'website.sidebar.components', icon: 'i-lucide-component', to: '/plugins/website/components', requires: 'website.components.read' },
         { label: 'website.sidebar.builds', icon: 'i-lucide-rocket', to: '/plugins/website/builds', requires: 'website.builds.read' }
       ]
     },
@@ -163,8 +169,8 @@ export default definePlugin({
     actions: WEBSITE_ACTIONS,
     grants: {
       // As before the move: editors read the theme and styles, keep redirects and rebuild the site; the theme's and the
-      // styles' changes are the admins'.
-      editor: ['website.theme.read', 'website.styles.read', 'website.redirects.read', 'website.redirects.manage', 'website.builds.read', 'website.builds.trigger']
+      // styles' changes are the admins'. Editors use components; making and changing them is the admins' (C5).
+      editor: ['website.theme.read', 'website.styles.read', 'website.redirects.read', 'website.redirects.manage', 'website.builds.read', 'website.builds.trigger', 'website.components.read']
     }
   }
 })

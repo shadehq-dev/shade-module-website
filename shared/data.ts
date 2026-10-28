@@ -11,8 +11,11 @@ import type { TypeEnvironment } from '@shadestack/tree'
 type ObjectType = NonNullable<TypeEnvironment['entry']>
 
 export interface EditorData {
-  /** The types of `entry` (the page's own fields), `site`, `visitor` (in server islands) and each source's items, by source name. */
-  types: { entry: ObjectType, site: ObjectType, visitor: ObjectType, sources: Record<string, ObjectType> }
+  /**
+   * The types of `entry` (the page's own fields), `site`, `visitor` (in server islands) and each source's items, by
+   * source name; in a component's own tree, `props` (its properties, editor plan C5: the editor adds them).
+   */
+  types: { entry: ObjectType, site: ObjectType, visitor: ObjectType, sources: Record<string, ObjectType>, props?: ObjectType }
   /** The data sources: their names, labels and settings (`label`s may be translation keys). */
   sources: Omit<DataSourceInfo, 'item'>[]
   /** What `site` holds, in the site's default language. */

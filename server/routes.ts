@@ -4,10 +4,11 @@ import { PAGES } from '../shared/collections'
 import { ReportBuildInput } from '../shared/builds'
 import { CreateRedirectInput, RedirectListQuery } from '../shared/redirects'
 import { accessibilityWarnings } from './accessibility'
+import { createComponent, deleteComponent, getComponent, listComponents, listComponentUses, updateComponent } from './components'
 import { editorData, sampleItems } from './data'
 import { listBuilds, reportBuild, rebuildNow } from './builds'
 import { listPages } from './pages'
-import { createCanvasLink, createLayoutPreviewLink, createPreviewLink, createThemePreviewLink } from './preview'
+import { createCanvasLink, createComponentCanvasLink, createLayoutPreviewLink, createPreviewLink, createThemePreviewLink } from './preview'
 import { createRedirect, deleteRedirect, listRedirects } from './redirects'
 import { getStyles, saveStyles } from './styles'
 import { getTheme, updateTheme } from './theme'
@@ -84,6 +85,16 @@ export const routes: PluginRoute[] = [
       return sampleItems(ctx, source, parameters)
     }
   },
+
+  // ─── the component library (editor plan C5) ───
+  { method: 'GET', path: '/components', handler: ctx => listComponents(ctx) },
+  { method: 'GET', path: '/components/:name', handler: (ctx, request) => getComponent(ctx, request.params.name ?? '') },
+  { method: 'GET', path: '/components/:name/uses', handler: (ctx, request) => listComponentUses(ctx, request.params.name ?? '') },
+  { method: 'POST', path: '/components/:name', handler: (ctx, request) => createComponent(ctx, request.params.name ?? '', request.body) },
+  { method: 'PUT', path: '/components/:name', handler: (ctx, request) => updateComponent(ctx, request.params.name ?? '', request.body) },
+  { method: 'DELETE', path: '/components/:name', handler: async (ctx, request) => (await deleteComponent(ctx, request.params.name ?? ''), null) },
+  // `{ token, url, expiresAt }`: the component alone on the site's edit route, for the editor's canvas.
+  { method: 'POST', path: '/components/:name/canvas', handler: (ctx, request) => createComponentCanvasLink(ctx, request.params.name ?? '') },
 
   // ─── redirects (decision 0013) ───
   { method: 'GET', path: '/redirects', handler: (ctx, request) => listRedirects(ctx, parseInput(RedirectListQuery, request.query)) },

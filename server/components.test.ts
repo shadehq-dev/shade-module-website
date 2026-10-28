@@ -1,0 +1,132 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { createEntry, publishEntry, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
+import { saveEntry, type PublishedPage, type ServiceContext } from '@shadestack/plugin-sdk/server'
+import { PAGES } from '../shared/collections'
+import type { ComponentInput } from '../shared/components'
+import { componentUses, createComponent, deleteComponent, getComponent, listComponents, updateComponent } from './components'
+import { createComponentCanvasLink } from './preview'
+import { getStyles, saveStyles } from './styles'
+import { websiteTest, type WebsiteTest } from './test-support'
+
+/*
+ * The component library (editor plan C5): components made, changed and removed by admins only; pages holding their
+ * instances, checked against them when saved; a change refused while pages use what it removes, naming them; the
+ * components a page uses given with it to the site, with their own local styles; a component alone on the canvas.
+ */
+describe.skipIf(!TEST_DATABASE_URL)('the component library', () => {
+  let site: WebsiteTest
+
+  beforeEach(async () => {
+    site = await websiteTest()
+  })
+  afterEach(async () => {
+    await site.drop()
+  })
+
+  const admin = (): ServiceContext => site.ctx('admin')
+  const text = (id: string, value: unknown) => ({ id, type: 'text', value })
+  const literal = (nl: string) => ({ kind: 'literal', value: { nl } })
+
+  /** A card: a title (a property), a body (a slot), a raised variant. */
+  const card = (extra: Partial<ComponentInput> = {}): ComponentInput => ({
+    label: 'Card',
+    tree: { version: 2, nodes: [{ id: 'root', type: 'element', tag: 'article', children: [
+      { id: 'heading', type: 'element', tag: 'h2', children: [text('heading-text', { kind: 'binding', expression: { type: 'path', root: 'props', keys: ['title'] } })] },
+      { id: 'body', type: 'slot', name: 'body', fallback: [text('body-empty', literal('Nog niets'))] }
+    ] }] } as never,
+    props: { title: { type: 'text', label: 'Title', required: true }, note: { type: 'text', label: 'Note' } },
+    slots: { body: { label: 'Body' } },
+    variants: { raised: { label: 'Raised', classes: ['raised'] } },
+    defaults: {},
+    ...extra
+  })
+  const instance = (props: Record<string, unknown> = { title: literal('Touw') }, extra: Record<string, unknown> = {}) => ({ id: 'card', type: 'component', component: 'card', props, ...extra })
+
+  async function pageWith(nodes: unknown[], slug = 'kaarten') {
+    const page = await createEntry(admin(), PAGES, { data: { title: 'Kaarten', slug, content: { version: 2, nodes } } })
+    try {
+      await publishEntry(admin(), PAGES, page.id, {})
+    } catch (error) {
+      throw new Error(JSON.stringify((error as { issues?: unknown }).issues))
+    }
+    return page
+  }
+
+  it('is made and changed by admins only, and read by editors', async () => {
+    await expect(createComponent(site.ctx('editor'), 'card', card())).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    const made = await createComponent(admin(), 'card', card())
+    expect(made).toMatchObject({ name: 'card', label: 'Card', props: { title: { type: 'text', label: 'Title', required: true } }, slots: { body: { label: 'Body' } }, variants: { raised: { label: 'Raised', classes: ['raised'] } } })
+    expect((await listComponents(site.ctx('editor'))).map(component => component.name)).toEqual(['card'])
+    await expect(createComponent(admin(), 'card', card())).rejects.toMatchObject({ code: 'CONFLICT' })
+    await expect(updateComponent(site.ctx('editor'), 'card', card())).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(getComponent(admin(), 'nope')).rejects.toMatchObject({ code: 'NOT_FOUND' })
+  })
+
+  it('checks its tree as a component\'s: its own properties, its slots placed, never itself', async () => {
+    const issues = async (input: ComponentInput) => {
+      const error = await createComponent(admin(), 'card', input).then(() => null, (caught: unknown) => caught) as { code?: string, issues?: { path: string }[] } | null
+      expect(error?.code).toBe('VALIDATION')
+      return error!.issues!.map(issue => issue.path)
+    }
+    expect(await issues(card({ props: {} }))).toEqual([expect.stringMatching(/^tree\.nodes\.0\.children\.0\.children\.0\.value/)])
+    expect(await issues(card({ slots: { body: { label: 'Body' }, footer: { label: 'Footer' } } }))).toEqual(['slots.footer'])
+    expect(await issues(card({ slots: {} }))).toEqual(['tree'])
+    expect(await issues(card({ defaults: { title: 3 } }))).toEqual(['defaults.title'])
+    expect(await issues(card({ tree: { version: 2, nodes: [instance()] } as never, slots: {} }))).not.toEqual([])
+  })
+
+  it('takes instances on pages, checked against it, and gives a page the components it uses with their own styles', async () => {
+    await createComponent(admin(), 'card', card())
+    const page = await pageWith([instance({ title: literal('Touw') }, { slots: { body: [text('rope', literal('Sterk'))] }, variant: 'raised' })])
+    // Its own local styles, under its tree id.
+    const sheet = await getStyles(admin())
+    await saveStyles(admin(), { ...sheet, local: { 'component-card': { heading: { rules: [{ declarations: { color: { kind: 'color', hex: '#0b6e4f' } } }] } } } })
+    const published = await site.read<PublishedPage>('/pages/by-slug', { slug: 'kaarten' })
+    expect(Object.keys(published.components)).toEqual(['card'])
+    expect(published.components.card).toMatchObject({ variants: { raised: { classes: ['raised'] } }, localStyles: ['heading'], interface: { root: 'article' } })
+    // A property it doesn't have, a required one missing, a component the library doesn't have.
+    for (const nodes of [[instance({ title: literal('Touw'), price: { kind: 'literal', value: 3 } })], [instance({})], [{ ...instance(), component: 'hero' }]]) {
+      const error = await saveEntry(admin(), PAGES, page.id, { data: { content: { version: 2, nodes } }, baseVersionId: page.meta.latestVersionId }).then(() => null, (caught: unknown) => caught) as { code?: string } | null
+      expect(error?.code).toBe('VALIDATION')
+    }
+  })
+
+  it('refuses a change that removes what pages use, naming them; and its removal while it is used', async () => {
+    await createComponent(admin(), 'card', card())
+    const page = await pageWith([instance({ title: literal('Touw') }, { slots: { body: [text('rope', literal('Sterk'))] }, variant: 'raised' })])
+    expect(await componentUses(site.test.db, 'card')).toEqual([{ kind: 'page', id: page.id, label: 'Kaarten', props: ['title'], slots: ['body'], variants: ['raised'] }])
+
+    const refused = async (input: ComponentInput) => {
+      const error = await updateComponent(admin(), 'card', input).then(() => null, (caught: unknown) => caught) as { code?: string, message?: string } | null
+      expect(error?.code).toBe('CONFLICT')
+      return error!.message
+    }
+    // A property set on the page: removed, or its type changed.
+    const { title: _title, ...withoutTitle } = card().props
+    expect(await refused(card({ props: withoutTitle, tree: { version: 2, nodes: [{ id: 'root', type: 'element', tag: 'article', children: [{ id: 'body', type: 'slot', name: 'body' }] }] } as never }))).toContain('the page Kaarten')
+    expect(await refused(card({ props: { ...card().props, title: { type: 'choice', label: 'Title', choices: ['a'] } } }))).toContain('Kaarten')
+    expect(await refused(card({ variants: {} }))).toContain('Kaarten')
+    // A property no page sets goes; a new one comes; the labels change freely.
+    const changed = await updateComponent(admin(), 'card', card({ label: 'Kaart', props: { title: { type: 'text', label: 'Titel', required: true }, tone: { type: 'choice', label: 'Toon', choices: ['plain', 'loud'] } } }))
+    expect(Object.keys(changed.props)).toEqual(['title', 'tone'])
+    expect(changed.props.title!.label).toBe('Titel')
+
+    await expect(deleteComponent(admin(), 'card')).rejects.toMatchObject({ code: 'CONFLICT' })
+    await saveEntry(admin(), PAGES, page.id, { data: { title: 'Kaarten', slug: 'kaarten', content: { version: 2, nodes: [] } }, baseVersionId: page.meta.latestVersionId })
+    await publishEntry(admin(), PAGES, page.id, {})
+    await deleteComponent(admin(), 'card')
+    expect(await listComponents(admin())).toEqual([])
+  })
+
+  it('shows a component alone on the canvas, on a page that hosts it, with sample values', async () => {
+    await createComponent(admin(), 'card', card({ defaults: { note: { nl: 'Let op' } } }))
+    await pageWith([], '')
+    const link = await createComponentCanvasLink(admin(), 'card')
+    expect(link.url).toMatch(/^https:\/\/preview\.example\.org\/preview\/canvas\?token=/)
+    const canvas = await site.read<PublishedPage>('/canvas', { token: link.token })
+    expect(canvas.component).toEqual({ name: 'card', props: { title: 'Title', note: 'Let op' } })
+    expect(canvas.tree.nodes[0]).toMatchObject({ id: 'root', tag: 'article' })
+    expect(Object.keys(canvas.components)).toEqual(['card'])
+    await expect(createComponentCanvasLink(admin(), 'nope')).rejects.toMatchObject({ code: 'NOT_FOUND' })
+  })
+})

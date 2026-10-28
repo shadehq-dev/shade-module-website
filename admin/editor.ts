@@ -18,10 +18,21 @@ export interface NodePosition {
   index: number
 }
 
-/** The lists the structure panel shows a node's children in: an If's and an Each's both, even while empty; an element's own. */
-export function listsOf(node: TreeNode): ListName[] {
-  return node.type === 'if' || node.type === 'each' ? [...listNames(node)] : childLists(node).map(([list]) => list)
+/** The slots of a component, by its name, as the library declares them (C5): what an instance's lists are. */
+export type SlotsOf = (component: string) => readonly string[]
+
+/**
+ * The lists the structure panel shows a node's children in: an If's and an Each's both, even while empty; a component
+ * instance's slots, each, as the library declares them (`slotsOf`, C5); an element's own.
+ */
+export function listsOf(node: TreeNode, slotsOf: SlotsOf = () => []): ListName[] {
+  if (node.type === 'if' || node.type === 'each') return [...listNames(node)]
+  if (node.type === 'component') return [...new Set([...slotsOf(node.component), ...Object.keys(node.slots ?? {})])].map(name => `slot:${name}` as const)
+  return childLists(node).map(([list]) => list)
 }
+
+/** Whether the structure panel shows a node's lists as rows of their own: an If's, an Each's, an instance's slots. */
+const hasListRows = (node: TreeNode) => node.type === 'if' || node.type === 'each' || node.type === 'component'
 
 /** Every node `node` holds directly, in its lists' order. */
 export const childrenOf = (node: TreeNode): TreeNode[] => childLists(node).flatMap(([, children]) => children)
@@ -43,7 +54,7 @@ export interface OutlineRow {
   hasChildren: boolean
 }
 
-/** The row id of a list of an If or an Each. */
+/** The row id of a list of an If, an Each or an instance's slot. */
 export const listRowId = (nodeId: string, list: ListName): string => `${nodeId}:${list}`
 
 /** The node and list a list's row stands for, or null for a node's row. */
@@ -60,7 +71,7 @@ type OutlineStep
  * Every node in page order, each with its depth, with an If's and an Each's lists as rows of their own; the insides of
  * collapsed nodes are left out.
  */
-export function outline(tree: NodeTree, collapsed: ReadonlySet<string> = new Set()): OutlineRow[] {
+export function outline(tree: NodeTree, collapsed: ReadonlySet<string> = new Set(), slotsOf: SlotsOf = () => []): OutlineRow[] {
   const rows: OutlineRow[] = []
   const stack: OutlineStep[] = tree.nodes.map((node, index): OutlineStep => ({ node, depth: 0, parentId: null, list: 'children', index })).reverse()
   const pushList = (owner: TreeNode, list: ListName, depth: number) => {
@@ -74,10 +85,10 @@ export function outline(tree: NodeTree, collapsed: ReadonlySet<string> = new Set
       continue
     }
     const { node, depth, parentId, list, index } = step
-    const logic = node.type === 'if' || node.type === 'each'
-    rows.push({ id: node.id, type: node.type === 'element' ? node.tag : node.type, depth, parentId, list, index, hasChildren: logic || childrenOf(node).length > 0 })
+    const lists = listsOf(node, slotsOf)
+    const logic = hasListRows(node)
+    rows.push({ id: node.id, type: node.type === 'element' ? node.tag : node.type, depth, parentId, list, index, hasChildren: (logic && lists.length > 0) || childrenOf(node).length > 0 })
     if (collapsed.has(node.id)) continue
-    const lists = listsOf(node)
     for (let at = lists.length - 1; at >= 0; at--) {
       if (logic) {
         pushList(node, lists[at]!, depth + 2)
@@ -275,10 +286,74 @@ export function textOf(node: TreeNode, locale: string, max = 60): string {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text
 }
 
+// ─── components (editor plan C5) ─────────────────────────────────────────────────────────────────
+
+/** What the editor knows of a library component to make an instance: its name, label and properties. */
+export interface ComponentSummary {
+  name: string
+  label: string
+  props: Record<string, { type: string, label: string, required?: boolean, choices?: string[] }>
+}
+
+/**
+ * The picker's kind for a library component: an instance of it, its required properties filled so it saves (a text
+ * says the property's name, a number 0, a choice its first), the rest left to the component's defaults.
+ */
+export function componentKind(component: ComponentSummary): ElementKind {
+  return {
+    kind: `component:${component.name}`,
+    label: component.label,
+    group: 'components',
+    create: (locale) => {
+      const props: Record<string, unknown> = {}
+      for (const [name, property] of Object.entries(component.props)) {
+        if (!property.required) continue
+        const value = property.type === 'text' || property.type === 'richtext'
+          ? (property.type === 'text' ? { [locale]: property.label } : null)
+          : property.type === 'number' ? 0 : property.type === 'toggle' ? false : property.type === 'choice' ? property.choices?.[0] ?? null : null
+        if (value !== null) props[name] = { kind: 'literal', value }
+      }
+      return { id: createNodeId(), type: 'component', component: component.name, ...(Object.keys(props).length ? { props } : {}) } as TreeNode
+    }
+  }
+}
+
+/** The picker's kind for a slot, in a component's own tree: where an instance's own content goes, named `name`. */
+export function slotKind(name: string): ElementKind {
+  return {
+    kind: 'slot',
+    group: 'components',
+    create: (locale, word) => ({ id: createNodeId(), type: 'slot', name, fallback: [element('p', [text(word, locale)])] } as TreeNode)
+  }
+}
+
+/** A free slot name: `content`, then `content2`, … */
+export function freeSlotName(taken: readonly string[]): string {
+  for (let at = 1; ; at++) {
+    const name = at === 1 ? 'content' : `content${at}`
+    if (!taken.includes(name)) return name
+  }
+}
+
+/** The ids of the nodes a selection makes a component of, if they can: siblings in one list, in page order. */
+export function componentSelection(tree: NodeTree, ids: readonly string[]): { parentId: string | null, list: ListName, index: number, nodes: TreeNode[] } | null {
+  const found = ids.map(nodeId => findNode(tree, nodeId))
+  if (!found.length || found.some(item => !item)) return null
+  const first = found[0]!
+  if (found.some(item => item!.parentId !== first.parentId || item!.list !== first.list)) return null
+  const sorted = [...found].sort((a, b) => a!.index - b!.index)
+  // Next to each other: a component replaces them in one place.
+  if (sorted.some((item, at) => item!.index !== sorted[0]!.index + at)) return null
+  return { parentId: first.parentId, list: first.list, index: sorted[0]!.index, nodes: sorted.map(item => item!.node) }
+}
+
 // ─── the element picker ──────────────────────────────────────────────────────────────────────────
 
-/** The picker's groups, in order: `data` holds If, Each and the islands (editor plan C4). */
-export const ELEMENT_GROUPS = ['layout', 'text', 'media', 'actions', 'data'] as const
+/**
+ * The picker's groups, in order: `data` holds If, Each and the islands (editor plan C4), `components` the library's
+ * components (and, in a component's own tree, a slot: C5).
+ */
+export const ELEMENT_GROUPS = ['layout', 'text', 'media', 'actions', 'data', 'components'] as const
 export type ElementGroup = (typeof ELEMENT_GROUPS)[number]
 
 /**
@@ -289,10 +364,14 @@ export interface KindContext {
   source?: { name: string, field?: string }
 }
 
-/** One thing the picker offers: a kind of element (its label is `website.editor.elements.<kind>`) and what it starts as. */
+/**
+ * One thing the picker offers: a kind of element (its label is `website.editor.elements.<kind>`, or `label`: a library
+ * component's own name) and what it starts as.
+ */
 export interface ElementKind {
   kind: string
   group: ElementGroup
+  label?: string
   /**
    * A new node of this kind, its text `word` (`website.editor.words.<kind>`) in `locale`, the site's default language.
    * An Each needs `context.source`, and isn't offered without one.

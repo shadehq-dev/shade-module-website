@@ -15,11 +15,14 @@ import {
   type ServiceContext
 } from '@shadestack/plugin-sdk/server'
 import { compileStyles, emptyStyleSheet, styleReferences, themeVariables, validateStyles, type LocalStyle, type StyleSheet } from '@shadestack/styles'
-import { idsIn } from '@shadestack/tree'
+import { idsIn, type NodeTree } from '@shadestack/tree'
 import { PAGES } from '../shared/collections'
 import { websitePages, websitePagesVersions } from './collections.generated.sql'
 import { readThemeTokens } from './theme'
-import { websiteLocalStyles, websiteStyles } from './website.sql'
+import { websiteComponents, websiteComponentStyles, websiteLocalStyles, websiteStyles } from './website.sql'
+
+/** The tree id a component's own nodes' local styles are kept under (editor plan C5): `component-<name>`. */
+const COMPONENT_TREE = 'component-'
 
 /*
  * The site's styles (decisions 0013, 0015), kept beside the trees: breakpoints, container queries, variables and
@@ -43,13 +46,15 @@ const userIdOf = (ctx: ServiceContext) => (ctx.actor && ctx.actor.id !== SYSTEM_
 
 /** The whole sheet as validation and the compiler see it: the theme's variables first, then the stored sheet, then every local style. */
 export async function readStyleSheet(db: DbOrTx): Promise<StyleSheet> {
-  const [[row], local, theme] = await Promise.all([
+  const [[row], pageStyles, componentStyles, theme] = await Promise.all([
     db.select().from(websiteStyles).where(eq(websiteStyles.id, ROW_ID)),
     db.select().from(websiteLocalStyles),
+    db.select().from(websiteComponentStyles),
     readThemeTokens(db)
   ])
   const stored = row?.sheet ?? emptyStyleSheet()
   const byTree: Record<string, Record<string, LocalStyle>> = {}
+  const local = [...pageStyles, ...componentStyles.map(style => ({ treeId: `${COMPONENT_TREE}${style.component}`, nodeId: style.nodeId, style: style.style }))]
   for (const style of local) (byTree[style.treeId] ??= {})[style.nodeId] = style.style as LocalStyle
   return {
     ...stored,
@@ -95,19 +100,30 @@ export async function saveStyles(ctx: ServiceContext, input: unknown): Promise<S
     if (sheet.base !== before && atBreakpoints) {
       throw validation('Invalid styles', [{ path: 'base', message: 'The starting point (desktop-first or mobile-first) can change only while no style is set at a breakpoint' }])
     }
-    const known = trees.length ? new Set((await tx.select({ id: websitePages.id }).from(websitePages).where(inArray(websitePages.id, trees))).map(row => row.id)) : new Set<string>()
-    const unknown = trees.filter(tree => !known.has(tree))
-    if (unknown.length) throw validation('Invalid styles', unknown.map(tree => ({ path: `local.${tree}`, message: 'Local styles belong to a page of the site' })))
+    // A tree is a page (by its id) or a component (`component-<name>`, C5).
+    const pageTrees = trees.filter(tree => !tree.startsWith(COMPONENT_TREE))
+    const componentTrees = trees.filter(tree => tree.startsWith(COMPONENT_TREE))
+    const pagesKnown = pageTrees.length ? new Set((await tx.select({ id: websitePages.id }).from(websitePages).where(inArray(websitePages.id, pageTrees.filter(tree => /^[0-9a-f-]{36}$/i.test(tree))))).map(row => row.id)) : new Set<string>()
+    const components = componentTrees.length
+      ? new Map((await tx.select({ name: websiteComponents.name, tree: websiteComponents.tree }).from(websiteComponents).where(inArray(websiteComponents.name, componentTrees.map(tree => tree.slice(COMPONENT_TREE.length))))).map(row => [`${COMPONENT_TREE}${row.name}`, row.tree]))
+      : new Map<string, NodeTree>()
+    const unknown = trees.filter(tree => !pagesKnown.has(tree) && !components.has(tree))
+    if (unknown.length) throw validation('Invalid styles', unknown.map(tree => ({ path: `local.${tree}`, message: 'Local styles belong to a page or a component of the site' })))
     for (const tree of trees) {
       const nodes = local![tree]!
-      for (const orphan of orphansOf(tree, Object.keys(nodes), await shownNodeIds(tx, tree))) delete nodes[orphan]
+      const shown = components.has(tree) ? idsIn(components.get(tree)!.nodes) : await shownNodeIds(tx, tree)
+      for (const orphan of orphansOf(tree, Object.keys(nodes), shown)) delete nodes[orphan]
     }
     const stored = { ...sheet, variables: sheet.variables.filter(collection => collection.id !== THEME_COLLECTION) }
     await tx.insert(websiteStyles).values({ id: ROW_ID, sheet: stored, updatedBy: userIdOf(ctx) })
       .onConflictDoUpdate({ target: websiteStyles.id, set: { sheet: stored, updatedBy: userIdOf(ctx), updatedAt: new Date() } })
     await tx.delete(websiteLocalStyles)
-    const rows = Object.entries(local ?? {}).flatMap(([treeId, nodes]) => Object.entries(nodes).map(([nodeId, style]) => ({ treeId, nodeId, style: style as { rules: unknown[] } })))
+    await tx.delete(websiteComponentStyles)
+    const all = Object.entries(local ?? {}).flatMap(([treeId, nodes]) => Object.entries(nodes).map(([nodeId, style]) => ({ treeId, nodeId, style: style as { rules: unknown[] } })))
+    const rows = all.filter(row => !row.treeId.startsWith(COMPONENT_TREE))
+    const componentRows = all.filter(row => row.treeId.startsWith(COMPONENT_TREE)).map(row => ({ component: row.treeId.slice(COMPONENT_TREE.length), nodeId: row.nodeId, style: row.style }))
     for (let at = 0; at < rows.length; at += 500) await tx.insert(websiteLocalStyles).values(rows.slice(at, at + 500))
+    for (let at = 0; at < componentRows.length; at += 500) await tx.insert(websiteComponentStyles).values(componentRows.slice(at, at + 500))
     await recordAudit(tx, ctx, { action: 'website.styles.update', targetType: 'styles', summary: 'Changed the site\'s styles', meta: { classes: sheet.classes.length, localStyles: rows.length } })
   })
   return readStyleSheet(ctx.db)

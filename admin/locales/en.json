@@ -11,7 +11,8 @@
       "redirects": "Redirects",
       "theme": "Theme",
       "builds": "Builds",
-      "styles": "Site styles"
+      "styles": "Site styles",
+      "components": "Components"
     },
     "widgets": {
       "pages": "Pages",
@@ -218,7 +219,8 @@
           "text": "Text",
           "media": "Media",
           "actions": "Links and buttons",
-          "data": "Data"
+          "data": "Data",
+          "components": "Components"
         }
       },
       "elements": {
@@ -241,7 +243,8 @@
         "if": "Show if",
         "each": "Repeat for each",
         "serverIsland": "Part per visitor",
-        "clientIsland": "Interactive part"
+        "clientIsland": "Interactive part",
+        "slot": "Slot"
       },
       "words": {
         "heading": "Heading",
@@ -258,7 +261,8 @@
         "else": "Shown otherwise",
         "empty": "Nothing here yet",
         "serverIsland": "Welcome back, ",
-        "clientIsland": "Show more"
+        "clientIsland": "Show more",
+        "slot": "What a use puts here"
       },
       "tags": {
         "section": "Section",
@@ -333,7 +337,15 @@
           "children": "For each item",
           "empty": "When there are none"
         }
-      }
+      },
+      "backComponents": "Components",
+      "makeComponent": "Make a component",
+      "makeHelp": "The selected elements become a component in the library, and a use of it takes their place here. Other pages can then use it too.",
+      "made": "Made the component {component}",
+      "makeFailed": "The component could not be made",
+      "slot": "Slot: {name}",
+      "componentSaved": "Component saved",
+      "componentSettings": "Component settings"
     },
     "styles": {
       "tab": "Style",
@@ -731,6 +743,83 @@
       "anyKey": "Any key",
       "space": "Space",
       "templateNote": "This page is the template for every item of {collection}: entry is the item it is shown for. The values shown are its newest published item's."
+    },
+    "components": {
+      "title": "Components",
+      "intro": "The site's own building blocks: made of elements like a page, with properties that each use fills in, slots where a use puts its own content, and variants. Pages use them from the visual editor. A change shows on every page that uses one once the site is next built.",
+      "new": "New component",
+      "newHelp": "Give it a name; you then build it in the visual editor.",
+      "label": "Name",
+      "name": "Name in code",
+      "nameHelp": "Lowercase words with dashes, such as price-card. It can't be changed later.",
+      "nameRule": "Use lowercase letters, digits and dashes, starting with a letter",
+      "nameTaken": "Use lowercase letters, digits and dashes, and a name no component has yet",
+      "create": "Make it",
+      "createFailed": "The component could not be made",
+      "empty": "No components yet",
+      "emptyHelp": "Make one here, or select elements in the visual editor and choose \"Make a component\".",
+      "counts": "{props} properties · {slots} slots · {variants} variants",
+      "edit": "Edit",
+      "view": "View",
+      "stillUsed": "{component} is still used, so it is not removed",
+      "usePage": "The page {page}",
+      "useComponent": "The component {component}",
+      "closeUses": "Close",
+      "removed": "Removed {component}",
+      "removeFailed": "The component could not be removed",
+      "remove": {
+        "button": "Remove",
+        "title": "Remove {component}?",
+        "description": "No page uses it. It and its own styles are removed from the library.",
+        "confirm": "Remove"
+      }
+    },
+    "componentPanel": {
+      "label": "Name of the component",
+      "props": "Properties",
+      "propsHelp": "What each use of the component fills in. Its elements show one with a formula: props.<name>, in the Data tab.",
+      "types": {
+        "text": "Text",
+        "richtext": "Rich text",
+        "number": "Number",
+        "toggle": "On or off",
+        "choice": "Choice",
+        "link": "Link",
+        "image": "Image"
+      },
+      "removeProp": "Remove {name}",
+      "propLabel": "Name of {name} in the editor",
+      "propType": "Type of {name}",
+      "choices": "Choices of {name}",
+      "choicesHint": "Choices, separated by commas",
+      "required": "Each use must fill it in",
+      "default": "Default of {name}",
+      "defaultOn": "On by default",
+      "noDefault": "No default",
+      "newProp": "New property",
+      "newPropType": "Type of the new property",
+      "propertyRule": "A name such as title or imageAlt, not used yet",
+      "add": "Add",
+      "slots": "Slots",
+      "slotsHelp": "Where a use puts its own content. Place one with Add element → Slot; name it here.",
+      "variants": "Variants",
+      "variantsHelp": "Other looks of the component: each adds classes to its outer elements. A use picks one.",
+      "removeVariant": "Remove {name}",
+      "variantLabel": "Name of {name} in the editor",
+      "variantClasses": "Classes it adds",
+      "newVariant": "New variant",
+      "variantRule": "Lowercase words with dashes, not used yet",
+      "defaultVariant": "Default variant",
+      "noDefaultVariant": "None"
+    },
+    "instance": {
+      "help": "A use of {component}. Fill in its properties here; its elements are changed on the Components screen.",
+      "missing": "The component {name} is no longer in the library",
+      "variant": "Variant",
+      "defaultVariant": "The default",
+      "useDefault": "The default",
+      "linkHelp": "An address on the site or https://…",
+      "richtextHelp": "{label} shows the component's default, or comes from data (Data tab)."
     }
   }
 }

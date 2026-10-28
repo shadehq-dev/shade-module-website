@@ -493,3 +493,88 @@ test('binds an item template to the item it is shown for, with the newest item a
     server.close()
   }
 })
+
+test('builds components: made on the Components screen, used on a page with its property filled, made from a selection, kept while used (C5)', async ({ page }) => {
+  test.setTimeout(90_000)
+  const { site, server } = await standIn()
+  const stamp = Date.now()
+  try {
+    // A page first: the component canvas shows the component on one, and the page uses it below.
+    const content = { version: 2, nodes: [{ id: 'sec', type: 'element', tag: 'section', children: [{ id: 'intro', type: 'element', tag: 'p', children: [{ id: 'intro-text', type: 'text', value: { kind: 'literal', value: { nl: 'Welkom' } } }] }] }] }
+    const { id, row } = await openEditor(page, site, `Components ${stamp}`, content)
+
+    // A new component, opened in the visual editor.
+    await page.goto('/plugins/website/components')
+    await page.getByTestId('website-components-new').click()
+    await page.getByTestId('website-component-label').fill(`Price card ${stamp}`)
+    await page.getByRole('button', { name: 'Make it' }).click()
+    await expect(page).toHaveURL(new RegExp(`/plugins/website/components/price-card-${stamp}/edit$`))
+    // Its own settings: shown while nothing is selected, and from the header's button (the stand-in canvas selects its
+    // first element once it has the tree).
+    const structure = page.getByTestId('website-structure')
+    await expect(structure.locator('[role="treeitem"][data-id="root"]')).toHaveAttribute('aria-selected', 'true')
+    await page.getByTestId('website-component-settings').click()
+    const panel = page.getByTestId('website-component-panel')
+    await expect(panel).toBeVisible()
+    // A property, then a heading inside its box that shows it.
+    await panel.getByTestId('website-prop-new-name').fill('title')
+    await panel.getByRole('button', { name: 'Add', exact: true }).first().click()
+    await expect(panel.getByTestId('website-prop-title')).toBeVisible()
+    await structure.locator('[role="treeitem"][data-id="root"]').click()
+    await page.getByRole('button', { name: 'Add element' }).click()
+    await page.getByRole('button', { name: 'Heading', exact: true }).click()
+    await expect(page.getByTestId('website-element-picker')).toBeHidden()
+    await structure.getByRole('treeitem', { name: /^Text/ }).click()
+    await page.getByRole('tab', { name: 'Data' }).click()
+    const data = page.getByTestId('website-data-panel')
+    await data.getByRole('radio', { name: 'From data' }).check()
+    const formula = data.getByRole('combobox', { name: 'Formula' })
+    await formula.fill('props.title')
+    await expect(data.getByTestId('website-formula-value')).toContainText('title')
+    await formula.press('Enter')
+    await expectAccessible(page)
+    await page.getByTestId('website-editor-save').click()
+    await expect(page.getByText('Component saved').first()).toBeVisible()
+    const stored = await (await page.request.get(`/api/plugins/website/components/price-card-${stamp}`)).json() as { props: Record<string, unknown>, tree: { nodes: { children: { tag: string }[] }[] } }
+    expect(Object.keys(stored.props)).toEqual(['title'])
+    expect(stored.tree.nodes[0]!.children.map(node => node.tag)).toEqual(['h2'])
+
+    // On the page: from the picker's Components group, its property filled in Settings.
+    await page.goto(`/plugins/website/pages/${id}/edit`)
+    await row('sec').click()
+    await page.getByRole('button', { name: 'Add element' }).click()
+    await page.getByRole('button', { name: `Price card ${stamp}` }).click()
+    await expect(page.getByTestId('website-element-picker')).toBeHidden()
+    const settingsPanel = page.getByTestId('website-instance-settings')
+    await expect(settingsPanel).toBeVisible()
+    await settingsPanel.getByTestId('website-instance-prop-title').fill('Touw')
+    await settingsPanel.getByTestId('website-instance-prop-title').press('Tab')
+
+    // The intro paragraph becomes a component of its own, used in its place.
+    await row('intro').click()
+    await page.getByTestId('website-make-component').click()
+    await page.getByTestId('website-make-label').fill(`Intro ${stamp}`)
+    await page.getByRole('dialog').getByRole('button', { name: 'Make a component' }).click()
+    await expect(page.getByText(`Made the component Intro ${stamp}`).first()).toBeVisible()
+    await expect(row('intro')).toHaveCount(0)
+    await expect(page.getByRole('dialog')).toBeHidden()
+    await expectAccessible(page)
+    await page.getByTestId('website-editor-save').click()
+    await expect(page.getByText('Page saved as a new draft').first()).toBeVisible()
+    const saved = await (await page.request.get(`/api/collections/website-pages/${id}`)).json() as { data: { content: { nodes: { children: Record<string, unknown>[] }[] } } }
+    expect(saved.data.content.nodes[0]!.children).toEqual([
+      expect.objectContaining({ type: 'component', component: `intro-${stamp}` }),
+      expect.objectContaining({ type: 'component', component: `price-card-${stamp}`, props: { title: { kind: 'literal', value: { nl: 'Touw' } } } })
+    ])
+
+    // Still used: not removed, and the screen says where.
+    await page.goto('/plugins/website/components')
+    await expect(page.getByTestId(`website-component-price-card-${stamp}`)).toBeVisible()
+    await expectAccessible(page)
+    await page.getByTestId(`website-component-price-card-${stamp}`).getByRole('button', { name: 'Remove' }).click()
+    await expect(page.getByTestId('website-component-uses')).toContainText(`Components ${stamp}`)
+  } finally {
+    await settings(page.request, { previewUrl: 'http://localhost:4321' })
+    server.close()
+  }
+})

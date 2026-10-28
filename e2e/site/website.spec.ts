@@ -17,6 +17,16 @@ test('builds the pages, navigation and footer it keeps', async ({ page }) => {
   await expect(page.getByRole('img', { name: 'A blue sky' })).toBeVisible()
 })
 
+test('builds a page using a library component: its property, its slot, its variant (editor plan C5)', async ({ page }) => {
+  await page.goto('/over-ons')
+  const feature = page.locator('main article').filter({ hasText: 'Onze werkplaatsen' })
+  await expect(feature.getByRole('heading', { level: 2, name: 'Onze werkplaatsen' })).toBeVisible()
+  await expect(feature).toContainText('Drie werkplaatsen, één voorbeeld.')
+  await expect(feature).toHaveClass(/\blead\b/)
+  await page.goto('/en/about-us')
+  await expect(page.getByRole('heading', { level: 2, name: 'Our workshops' })).toBeVisible()
+})
+
 test('builds a page bound to data: its own title, the site\'s name and the newest posts (editor plan C4)', async ({ page }) => {
   await page.goto('/nieuws')
   await expect(page.getByRole('heading', { level: 1, name: 'Nieuws' })).toBeVisible()

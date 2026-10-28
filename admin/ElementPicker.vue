@@ -3,9 +3,10 @@ import { ELEMENT_GROUPS, ELEMENT_KINDS, type ElementKind } from './editor'
 
 /**
  * The elements a page is built from (editor plan C3), grouped and searchable: only those the nesting rules allow where
- * the new element goes (`allowed`). Picking one emits its kind.
+ * the new element goes (`allowed`). The library's components come after them (`extra`, C5), by their own names.
+ * Picking one emits its kind.
  */
-const props = defineProps<{ allowed: (kind: ElementKind) => boolean }>()
+const props = defineProps<{ allowed: (kind: ElementKind) => boolean, extra?: readonly ElementKind[] }>()
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ pick: [kind: ElementKind] }>()
 const { t } = useI18n()
@@ -15,11 +16,14 @@ watch(open, (value) => {
   if (value) search.value = ''
 })
 
+/** What the picker calls a kind: its own name (a component's), else the element's. */
+const labelOf = (kind: ElementKind) => kind.label ?? t(`website.editor.elements.${kind.kind}`)
+
 const groups = computed(() => {
   const words = search.value.trim().toLowerCase()
   return ELEMENT_GROUPS.map(group => ({
     group,
-    kinds: ELEMENT_KINDS.filter(kind => kind.group === group && props.allowed(kind) && (!words || t(`website.editor.elements.${kind.kind}`).toLowerCase().includes(words)))
+    kinds: [...ELEMENT_KINDS, ...props.extra ?? []].filter(kind => kind.group === group && props.allowed(kind) && (!words || labelOf(kind).toLowerCase().includes(words)))
   })).filter(entry => entry.kinds.length)
 })
 
@@ -58,7 +62,7 @@ function pickFirst() {
             <UButton
               v-for="kind in entry.kinds"
               :key="kind.kind"
-              :label="t(`website.editor.elements.${kind.kind}`)"
+              :label="labelOf(kind)"
               color="neutral"
               variant="outline"
               class="justify-start"

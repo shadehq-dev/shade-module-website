@@ -1,7 +1,8 @@
 import { desc, eq } from 'drizzle-orm'
-import { assertCan, conflict, createPreviewToken, getEntry, getEntryVersion, notFound, readSiteSettings, validation, type PreviewLink, type ServiceContext } from '@shadestack/plugin-sdk/server'
+import { assertCan, conflict, createPreviewToken, getEntry, getEntryVersion, notFound, readPreviewToken, readSiteSettings, validation, type PreviewLink, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import { PAGES } from '../shared/collections'
 import { websitePages } from './collections.generated.sql'
+import { websiteComponents } from './website.sql'
 import { siteAddresses } from './builds'
 
 /*
@@ -45,6 +46,24 @@ export async function createPreviewLink(ctx: ServiceContext, pageId: string, ver
 export async function createCanvasLink(ctx: ServiceContext, pageId: string, locale?: string): Promise<PreviewLink> {
   const link = await createPreviewLink(ctx, pageId, undefined, locale)
   return { ...link, url: link.url.replace('/preview?token=', '/preview/canvas?token=') }
+}
+
+/**
+ * A link to a component alone on the site's edit route, for the editor's canvas (editor plan C5): the canvas link of
+ * a page that hosts it (the home page, else the page changed last: its layout and styles around the component), with
+ * the component as the token's subject (`component:<name>`). Permissions `website.components.read` and the page's.
+ * NOT_FOUND for a component that doesn't exist, or a site without pages.
+ */
+export async function createComponentCanvasLink(ctx: ServiceContext, name: string): Promise<PreviewLink> {
+  assertCan(ctx.actor, 'website.components.read')
+  const [component] = await ctx.db.select({ name: websiteComponents.name }).from(websiteComponents).where(eq(websiteComponents.name, name))
+  if (!component) throw notFound('There is no such component')
+  const [home] = await ctx.db.select({ id: websitePages.id }).from(websitePages).where(eq(websitePages.slug, '')).limit(1)
+  const [host] = home ? [home] : await ctx.db.select({ id: websitePages.id }).from(websitePages).orderBy(desc(websitePages.updatedAt)).limit(1)
+  if (!host) throw notFound('Create a page first: a component is shown on one')
+  const link = await createPreviewLink(ctx, host.id, undefined)
+  const { token, expiresAt } = createPreviewToken(ctx, { subject: `component:${name}`, versionId: readPreviewToken(ctx, link.token)!.versionId })
+  return { token, url: link.url.replace(/\/preview\?token=.*$/, `/preview/canvas?token=${encodeURIComponent(token)}`), expiresAt: expiresAt.toISOString() }
 }
 
 /** A preview link to the home page in `locale`, for the header and footer. NOT_FOUND without a home page yet. */

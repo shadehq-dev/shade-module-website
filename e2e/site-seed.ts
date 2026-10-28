@@ -4,6 +4,7 @@ import { PREVIEW_FILE } from '@shadestack/e2e/site-paths'
 import { createEntry, listMedia, publishEntry, readSiteSettings, saveEntry, uploadMedia, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import { pluginContext, tables } from '@shadestack/plugin-sdk/testing'
 import { FOOTER, NAVIGATION, PAGES, POSTS } from '../shared/collections'
+import { createComponent } from '../server/components'
 import { createCanvasLink, createThemePreviewLink } from '../server/preview'
 import { createRedirect } from '../server/redirects'
 import { getStyles, saveStyles } from '../server/styles'
@@ -12,7 +13,8 @@ import { getTheme, updateTheme } from '../server/theme'
 /*
  * The site tests' content (SHADE's site-server.ts runs it once the API has loaded this package, so its tables exist;
  * the plugin is on), moved here with website editing (decision 0013): pages built from elements (editor plan C3), a
- * home page with an image, a section, a link, a class and a node's own styles, an about page, a news page bound to data
+ * home page with an image, a section, a link, a class and a node's own styles, an about page with a library component
+ * (a feature: its title a property, its text a slot, a raised variant; editor plan C5), a news page bound to data
  * (its title, the site's name and the newest posts, editor plan C4; a greeting per visitor and a "show more" that
  * responds in the browser, C4b; each post linked to its own page), the posts' item template (each post at
  * /berichten/<slug>, its title and address from the post, decision 0013), a search page, the 404 page, navigation and
@@ -53,9 +55,29 @@ export async function seedSite(seed: ServiceContext): Promise<void> {
   const webFont = await uploadMedia(ctx, { filename: 'test-font.woff2', data: font })
   await updateTheme(ctx, { ...(await getTheme(ctx)), webFonts: [{ family: 'Voorbeeld Sans', mediaId: webFont.id, weight: 'variable', style: 'normal' }] })
 
+  // A component of the library: a title from its property, its text from the page (a slot), a raised variant.
+  await createComponent(ctx, 'feature', {
+    label: 'Feature',
+    tree: tree(element('feature-root', 'article', [
+      element('feature-title', 'h2', [bound('feature-title-text', 'props', 'title')]),
+      { id: 'feature-body', type: 'slot', name: 'body', fallback: [element('feature-empty', 'p', [text('feature-empty-text', 'Binnenkort meer.')])] }
+    ])),
+    props: { title: { type: 'text', label: 'Title', required: true } },
+    slots: { body: { label: 'Body' } },
+    variants: { raised: { label: 'Raised', classes: ['lead'] } },
+    defaults: {}
+  })
   const about = await createEntry(ctx, PAGES, { data: { title: 'Over ons', slug: 'over-ons', content: tree(
     element('about-title', 'h1', [text('about-title-text', 'Over ons', 'About us')]),
-    element('about-text', 'p', [text('about-text-text', 'Wij zijn Voorbeeld.', 'We are Example.')])
+    element('about-text', 'p', [text('about-text-text', 'Wij zijn Voorbeeld.', 'We are Example.')]),
+    {
+      id: 'about-feature',
+      type: 'component',
+      component: 'feature',
+      variant: 'raised',
+      props: { title: { kind: 'literal', value: { nl: 'Onze werkplaatsen', en: 'Our workshops' } } },
+      slots: { body: [element('about-feature-text', 'p', [text('about-feature-text-text', 'Drie werkplaatsen, één voorbeeld.')])] }
+    }
   ) } })
   const aboutEn = await saveEntry(ctx, PAGES, about.id, { data: { title: 'About us', slug: 'about-us' }, baseVersionId: about.meta.latestVersionId, locale: 'en' })
   await publishEntry(ctx, PAGES, about.id, { versionId: aboutEn.meta.latestVersionId! } as never)

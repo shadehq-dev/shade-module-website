@@ -28,7 +28,11 @@ import {
   type SiteSettings
 } from '@shadestack/plugin-sdk/server'
 import { emptyTree, type NodeTree } from '@shadestack/tree'
+import { eq } from 'drizzle-orm'
 import { PAGES, pages } from '../shared/collections'
+import { websitePagesVersions } from './collections.generated.sql'
+import { componentMedia, componentsForTree } from './components'
+import { websiteComponents, websiteComponentStyles } from './website.sql'
 import { getPublishedLayout } from './layout'
 import { itemSlug, itemTemplates, itemTitle, pathIn, pathIndex, type ItemTemplate, type PathIndex } from './paths'
 import { listPublicRedirects } from './redirects'
@@ -211,7 +215,7 @@ async function itemPathIn(ctx: ServiceContext, index: PathIndex, entry: Publishe
  * The shared resolution of `getPublicPage` and `getPreviewPage`: a page version in a language, with SEO defaults
  * applied, its media inlined and its page links as paths.
  */
-async function resolvePage(ctx: ServiceContext, settings: SiteSettings, index: PathIndex, pageId: string, versionId: string, locale: string, preview: boolean, entry?: PublishedEntry): Promise<PublishedPage> {
+async function resolvePage(ctx: ServiceContext, settings: SiteSettings, index: PathIndex, pageId: string, versionId: string, locale: string, preview: boolean, entry?: PublishedEntry, canvas = false): Promise<PublishedPage> {
   const version = await getEntryVersion(ctx, PAGES, pageId, versionId, locale === index.languages.default ? {} : { locale })
   const data: Data = version.data
   // An item page: its SEO comes from the item, which the page carries for the bindings editor plan C4 brings.
@@ -222,9 +226,11 @@ async function resolvePage(ctx: ServiceContext, settings: SiteSettings, index: P
   const slug = item ? `${(index.templates.get(entry!.collection)?.bases[locale]) ?? ''}/${String(entry!.data[getCollection(entry!.collection)?.slugField ?? ''] ?? '')}` : (data.slug as string | null) ?? ''
   const path = item ? pathOf(index.languages, locale, slug) : pathIn(index, pageId, locale) ?? pathOf(index.languages, locale, slug)
   const imageId = seo.image?.mediaId ?? settings.defaultSeo.image?.mediaId ?? null
+  // The library components the tree uses (editor plan C5); on the canvas, the whole library, as any may be added.
+  const components = await componentsForTree(ctx.db, tree, canvas)
   const media = {
     ...item?.media,
-    ...await getPublicMediaById(ctx, [...findMediaReferences(tree).map(ref => ref.mediaId), ...(imageId ? [imageId] : [])], locale === index.languages.default ? undefined : locale)
+    ...await getPublicMediaById(ctx, [...findMediaReferences(tree).map(ref => ref.mediaId), ...componentMedia(components), ...(imageId ? [imageId] : [])], locale === index.languages.default ? undefined : locale)
   }
   const alternates: Record<string, string> = {}
   for (const code of [index.languages.default, ...index.languages.visible]) {
@@ -254,6 +260,7 @@ async function resolvePage(ctx: ServiceContext, settings: SiteSettings, index: P
     // What the tree's bindings read as `entry` (editor plan C4): the page's own fields, or on an item page the item it
     // is built for, as an Each reads one (decision 0013).
     entry: item ? sourceItemValue({ id: item.id, data: bindableValues(getCollection(item.collection)?.fields ?? [], item.data), path }) : bindableValues(pages.fields, data),
+    components,
     media,
     links: { ...item?.links, ...await linksIn(ctx, index, [tree], locale) },
     ...(item ? { item } : {}),
@@ -272,7 +279,7 @@ async function resolvePage(ctx: ServiceContext, settings: SiteSettings, index: P
  * - The page version named in the token (NOT_FOUND when the page or version is gone), resolved like `getPublicPage`
  *   in the token's language (hidden languages too), with `seo.noindex` forced on.
  */
-export async function getPreviewPage(ctx: ServiceContext, token: string): Promise<PublishedPage> {
+export async function getPreviewPage(ctx: ServiceContext, token: string, canvas = false): Promise<PublishedPage> {
   assertCan(ctx.actor, 'content.read')
   const payload = readPreviewToken(ctx, token)
   if (!payload) throw unauthorized('Preview link expired')
@@ -282,15 +289,62 @@ export async function getPreviewPage(ctx: ServiceContext, token: string): Promis
   const locale = payload.locale ?? languages.default
   const withPreviewed = locale === languages.default || languages.visible.includes(locale) ? languages : { ...languages, visible: [...languages.visible, locale] }
   const index = await pathIndex(ctx.db, withPreviewed)
+  // A component alone on the canvas (editor plan C5), on the page that hosts it.
+  if (payload.subject.startsWith('component:')) return componentCanvas(ctx, settings, index, payload.subject.slice('component:'.length), payload.versionId, locale)
   // An item template shows its newest published item (or none: bindings stay empty).
   const version = await getEntryVersion(ctx, PAGES, payload.subject, payload.versionId)
   const collection = typeof version.data.templateFor === 'string' ? version.data.templateFor : null
   if (collection) {
     const sample = await listPublicEntries(ctx, collection, { perPage: 1, page: 1, ...(locale === languages.default ? {} : { locale }) }).catch(() => null)
     const entry: PublishedEntry = sample?.items[0] ?? { id: payload.subject, collection, data: {}, media: {}, links: {}, publishedAt: version.createdAt, updatedAt: version.createdAt }
-    return resolvePage(ctx, settings, index, payload.subject, payload.versionId, locale, true, entry)
+    return resolvePage(ctx, settings, index, payload.subject, payload.versionId, locale, true, entry, canvas)
   }
-  return resolvePage(ctx, settings, index, payload.subject, payload.versionId, locale, true)
+  return resolvePage(ctx, settings, index, payload.subject, payload.versionId, locale, true, undefined, canvas)
+}
+
+/**
+ * What a component's properties show on the canvas, as the renderer reads them: its defaults (a text in the page's
+ * language), and for a property without one a stand-in (a text says its name).
+ */
+function sampleProps(row: typeof websiteComponents.$inferSelect, locale: string, fallback: string): Record<string, unknown> {
+  const labels = row.labels?.props ?? {}
+  const textIn = (value: unknown) => {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return value
+    const text = value as Record<string, unknown>
+    return 'mediaId' in text || 'kind' in text || 'source' in text ? value : text[locale] ?? text[fallback] ?? ''
+  }
+  return Object.fromEntries(Object.entries(row.interface.props).map(([name, property]) => {
+    if (Object.hasOwn(row.defaults, name)) return [name, property.type === 'text' || property.type === 'richtext' ? textIn(row.defaults[name]) : row.defaults[name]]
+    switch (property.type) {
+      case 'text': return [name, labels[name] ?? name]
+      case 'number': return [name, 0]
+      case 'toggle': return [name, false]
+      case 'choice': return [name, property.choices?.[0] ?? '']
+      default: return [name, null]
+    }
+  }))
+}
+
+/**
+ * The canvas of a component alone (editor plan C5): the page that hosts it (its layout, its language) with the
+ * component's own tree as the tree, its sample properties, the whole library, and the component's nodes with local
+ * styles. NOT_FOUND for a component that is gone.
+ */
+async function componentCanvas(ctx: ServiceContext, settings: SiteSettings, index: PathIndex, name: string, versionId: string, locale: string): Promise<PublishedPage> {
+  const [row] = await ctx.db.select().from(websiteComponents).where(eq(websiteComponents.name, name))
+  if (!row) throw notFound('There is no such component')
+  const [version] = await ctx.db.select({ pageId: websitePagesVersions.parentId }).from(websitePagesVersions).where(eq(websitePagesVersions.id, versionId))
+  if (!version) throw notFound('Page not found')
+  const host = await resolvePage(ctx, settings, index, version.pageId, versionId, locale, true, undefined, true)
+  const styled = await ctx.db.select({ nodeId: websiteComponentStyles.nodeId }).from(websiteComponentStyles).where(eq(websiteComponentStyles.component, name))
+  const media = await getPublicMediaById(ctx, findMediaReferences(row.tree).map(ref => ref.mediaId), locale === index.languages.default ? undefined : locale)
+  return {
+    ...host,
+    tree: row.tree,
+    component: { name, props: sampleProps(row, locale, index.languages.default) },
+    localStyles: styled.map(style => style.nodeId).sort(),
+    media: { ...host.media, ...media }
+  }
 }
 
 /**
@@ -299,7 +353,7 @@ export async function getPreviewPage(ctx: ServiceContext, token: string): Promis
  * then sends its unsaved tree in its place). Same token rules as `getPreviewPage`.
  */
 export async function getCanvasPage(ctx: ServiceContext, token: string): Promise<PublishedPage> {
-  return getPreviewPage(ctx, token)
+  return getPreviewPage(ctx, token, true)
 }
 
 // The redirects' read model is with redirects.

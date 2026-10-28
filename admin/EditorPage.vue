@@ -1,12 +1,15 @@
 <script setup lang="ts">
-import { childrenIn, createNodeId, duplicateNode, findNode, insertNode, listNames, moveNode, removeNode, updateNode, walkNodes, type ListName, type NodePatch, type NodeTree, type TreeNode } from '@shadestack/tree'
+import { childrenIn, createNodeId, duplicateNode, findNode, idsIn, insertNode, listNames, moveNode, propertyTypes, removeNode, updateNode, walkNodes, type ComponentInterface, type ListName, type NodePatch, type NodeTree, type TreeNode, type TreeRules } from '@shadestack/tree'
 import { CANVAS_PROTOCOL_VERSION, CanvasToEditorMessage, type BridgePayload, type CanvasOperation, type EditorToCanvasMessage, type PreviewLink } from '@shadestack/plugin-sdk/shared'
 import { compileStyles, emptyStyleSheet, validateStyles, type StyleSheet } from '@shadestack/styles'
 import { PAGES } from '../shared/collections'
+import { ComponentKey, type LibraryEntry } from '../shared/components'
 import type { EditorData } from '../shared/data'
 import type { LiveValues } from './bindings'
-import { clipboardText, History, insertOperation, listOfRow, moveOperation, moveTarget, nodesFromClipboard, outline, rangeOf, textOf, topSelected, updateOperation, withNewIds, type ElementKind, type KindContext, type MoveDirection, type NodePosition } from './editor'
+import { clipboardText, componentKind, componentSelection, freeSlotName, History, insertOperation, listOfRow, listsOf, moveOperation, moveTarget, nodesFromClipboard, outline, rangeOf, slotKind, textOf, topSelected, updateOperation, withNewIds, type ElementKind, type KindContext, type MoveDirection, type NodePosition } from './editor'
+import ComponentPanel, { type ComponentMeta } from './ComponentPanel.vue'
 import DataPanel from './DataPanel.vue'
+import InstanceSettings from './InstanceSettings.vue'
 import ElementPicker from './ElementPicker.vue'
 import ElementSettings from './ElementSettings.vue'
 import StructurePanel, { type DropZone } from './StructurePanel.vue'
@@ -28,6 +31,13 @@ import { viewportsOf } from './styles'
  * as the CSS they compile to. Save makes a new draft version (refused, and said so, when someone saved the page
  * meanwhile), then saves the site's styles, which go live when a page is next published. For those who may change
  * pages; others see the page, its structure and its styles. The canvas link needs the Preview address.
+ *
+ * The same editor builds a library component (editor plan C5, `/plugins/website/components/<name>/edit`, admins): its
+ * own tree on the canvas, alone on a page that hosts it, with the Component tab (shown while nothing is selected) for its
+ * properties, slots and variants, its formulas reading `props`, its local styles under `component-<name>`; Save keeps
+ * the component. On a page, components come from the picker, their properties are filled in Settings (or from data),
+ * their slots are rows of the structure panel; an admin makes a component of the selected elements ("Make a
+ * component"), which takes their place and their own styles.
  */
 const { t, te } = useI18n()
 const route = useRoute()
@@ -36,7 +46,12 @@ const confirm = useConfirm()
 const can = useCan()
 const label = useLabel()
 const id = computed(() => String(route.params.id ?? ''))
-const editable = computed(() => can(`collections.${PAGES}.update`))
+/** The component being edited (C5), or null for a page. */
+const componentName = computed(() => (route.params.name ? String(route.params.name) : null))
+const isComponent = computed(() => componentName.value !== null)
+/** The tree id its local styles are kept under (decision 0015): the page's id, or `component-<name>`. */
+const treeId = computed(() => (isComponent.value ? `component-${componentName.value}` : id.value))
+const editable = computed(() => (isComponent.value ? can('website.components.manage') : can(`collections.${PAGES}.update`)))
 const { languages, codes, load: loadLanguages, nameOf } = useLanguages()
 await loadLanguages().catch(() => null)
 /** The site's default language: new text is written in it, as every text needs it. */
@@ -47,26 +62,73 @@ const localeItems = computed(() => codes.value.map(code => ({ label: nameOf(code
 
 interface PageEntry { id: string, data: Record<string, unknown> & { title?: string, content?: NodeTree }, meta: { latestVersionId: string | null } }
 
-const { data: entry, error: entryError, refresh: refreshEntry } = await useFetch<PageEntry>(() => `/api/collections/${PAGES}/${id.value}`)
+const { data: entry, error: pageError, refresh: refreshEntry } = await useFetch<PageEntry>(() => `/api/collections/${PAGES}/${id.value}`, { immediate: !isComponent.value })
+const { data: component, error: componentError } = await useFetch<LibraryEntry>(() => `/api/plugins/website/components/${componentName.value}`, { immediate: isComponent.value })
+const entryError = computed(() => pageError.value ?? componentError.value)
+/** The component library: what the picker offers, what instances are, their slots and their properties. */
+const { data: library, refresh: refreshLibrary } = await useFetch<LibraryEntry[]>('/api/plugins/website/components', { default: () => [] })
+const libraryByName = computed<Record<string, LibraryEntry>>(() => Object.fromEntries(library.value.map(item => [item.name, item])))
+/** A component's slots, by its name, for the structure panel. */
+const slotsOf = (name: string) => Object.keys(libraryByName.value[name]?.slots ?? {})
+/**
+ * The tree's rules for the editor's operations: a component's own tree may hold slots; instances are checked against
+ * the library (their properties, slots and variants).
+ */
+const rules = computed<TreeRules>(() => ({
+  kind: isComponent.value ? 'component' : 'page',
+  components: (name) => {
+    const found = libraryByName.value[name]
+    if (!found || name === componentName.value) return undefined
+    return {
+      props: Object.fromEntries(Object.entries(found.props).map(([prop, { label: _label, ...property }]) => [prop, property])),
+      slots: Object.fromEntries(Object.entries(found.slots).map(([slot, { label: _label, ...rest }]) => [slot, rest])),
+      variants: Object.keys(found.variants)
+    } as ComponentInterface
+  }
+}))
 const { data: styles, error: stylesError } = await useFetch<StyleSheet>('/api/plugins/website/styles', { default: () => emptyStyleSheet() })
 /** Styles may be changed only once they were read: saving an empty stand-in would replace the site's. */
 const stylesEditable = computed(() => editable.value && !stylesError.value)
 
-useSeoMeta({ title: () => t('website.editor.title', { page: entry.value?.data.title || t('website.editor.untitled') }) })
+/** What the header and the tab call it: the page's title, or the component's name. */
+const subjectTitle = computed(() => (isComponent.value ? component.value?.label ?? componentName.value ?? '' : entry.value?.data.title || t('website.editor.untitled')))
+useSeoMeta({ title: () => t('website.editor.title', { page: subjectTitle.value }) })
 
 /** What bindings may read (the types the save checks them with), the data sources and the site's values (editor plan C4). */
 const { data: editorData } = await useFetch<EditorData>('/api/plugins/website/data')
 
 const EMPTY: NodeTree = { version: 2, nodes: [] }
 /** The tree as last saved (or read), and the editor's draft of it. */
-const saved = shallowRef<NodeTree>(entry.value?.data.content ?? EMPTY)
+const saved = shallowRef<NodeTree>((isComponent.value ? component.value?.tree : entry.value?.data.content) ?? EMPTY)
 const draft = shallowRef<NodeTree>(saved.value)
 /** The site's styles as last saved (or read), and the editor's draft of them. */
 const savedSheet = shallowRef<StyleSheet>(styles.value)
 const sheet = shallowRef<StyleSheet>(savedSheet.value)
 const treeDirty = computed(() => draft.value !== saved.value)
 const stylesDirty = computed(() => sheet.value !== savedSheet.value)
-const dirty = computed(() => treeDirty.value || stylesDirty.value)
+/** A component's own settings as last saved, and the editor's draft of them (not in the undo history). */
+const metaOf = (from: LibraryEntry | null | undefined): ComponentMeta | null => (from
+  ? {
+      label: from.label,
+      props: from.props,
+      slotLabels: Object.fromEntries(Object.entries(from.slots).map(([slot, { label: slotLabel }]) => [slot, slotLabel])),
+      variants: from.variants,
+      ...(from.defaultVariant ? { defaultVariant: from.defaultVariant } : {}),
+      defaults: from.defaults
+    }
+  : null)
+const savedMeta = shallowRef<ComponentMeta | null>(metaOf(component.value))
+const meta = shallowRef<ComponentMeta | null>(savedMeta.value)
+const metaDirty = computed(() => meta.value !== savedMeta.value)
+/** The slots a component's tree places, in order. */
+const placedSlots = computed(() => {
+  const names: string[] = []
+  walkNodes(draft.value, (node) => {
+    if (node.type === 'slot' && !names.includes(node.name)) names.push(node.name)
+  })
+  return names
+})
+const dirty = computed(() => treeDirty.value || stylesDirty.value || metaDirty.value)
 useUnsavedGuard(dirty)
 
 // ─── the viewport: the site's breakpoints, and its colour modes ─────────────────────────────────
@@ -103,7 +165,8 @@ const revision = ref(0)
 async function fetchLink(): Promise<PreviewLink | null> {
   try {
     linkError.value = null
-    return await $fetch<PreviewLink>(`/api/plugins/website/pages/${id.value}/canvas`, { method: 'POST' })
+    const path = isComponent.value ? `/api/plugins/website/components/${componentName.value}/canvas` : `/api/plugins/website/pages/${id.value}/canvas`
+    return await $fetch<PreviewLink>(path, { method: 'POST' })
   } catch (error) {
     linkError.value = apiErrorMessage(error)
     return null
@@ -197,9 +260,21 @@ watch(templateSource, async (source) => {
 const bindingData = computed<EditorData | null>(() => {
   const data = editorData.value
   const source = templateSource.value
-  if (!data || !source) return data ?? null
+  if (!data) return null
+  // A component's own tree reads its properties (C5), as they stand in the editor.
+  if (isComponent.value && meta.value) {
+    const own = Object.fromEntries(Object.entries(meta.value.props).map(([prop, { label: _label, ...property }]) => [prop, property]))
+    return { ...data, types: { ...data.types, props: propertyTypes(own) } }
+  }
+  if (!source) return data
   return { ...data, types: { ...data.types, entry: data.types.sources[source] ?? { kind: 'object', fields: {} } } }
 })
+/** A component's properties as its formulas show them now: their defaults (a text in the language edited), else their names. */
+const sampleProps = computed<Record<string, unknown>>(() => Object.fromEntries(Object.entries(meta.value?.props ?? {}).map(([prop, property]) => {
+  const value = meta.value!.defaults[prop]
+  if (value === undefined) return [prop, property.type === 'text' ? property.label : null]
+  return [prop, value && typeof value === 'object' && !Array.isArray(value) && property.type === 'text' ? (value as Record<string, unknown>)[locale.value] ?? '' : value]
+})))
 /** The label of the collection this page is the template of, for the Data tab. */
 const templateLabel = computed(() => {
   const source = templateSource.value
@@ -210,13 +285,13 @@ const templateLabel = computed(() => {
 /** What `entry`, `site` and each loop's item hold now: the page as last saved (a template's newest item), the site, each source's first item. */
 const liveValues = computed<LiveValues>(() => {
   const { content: _content, ...fields } = entry.value?.data ?? {}
-  return { entry: templateSource.value ? templateItem.value ?? {} : fields, site: editorData.value?.site ?? {}, items: firstItems.value }
+  return { entry: templateSource.value ? templateItem.value ?? {} : fields, site: editorData.value?.site ?? {}, items: firstItems.value, ...(isComponent.value ? { props: sampleProps.value } : {}) }
 })
 
 // ─── the structure and the selection ─────────────────────────────────────────────────────────────
 
 const collapsed = ref<Set<string>>(new Set())
-const rows = computed(() => outline(draft.value, collapsed.value))
+const rows = computed(() => outline(draft.value, collapsed.value, slotsOf))
 const selected = ref<Set<string>>(new Set())
 /** Where a Shift click's range starts. */
 let anchor: string | null = null
@@ -231,7 +306,20 @@ function rowLabel(row: { id: string, type: string, list: ListName }): string {
     const island = findNode(draft.value, row.id)?.node
     return t(`website.editor.elements.${island?.type === 'island' && island.render === 'server' ? 'serverIsland' : 'clientIsland'}`)
   }
-  if (row.type === 'list') return t(`website.editor.lists.${findNode(draft.value, listOfRow(row.id)!.nodeId)?.node.type ?? 'if'}.${row.list}`)
+  if (row.type === 'component') {
+    const instance = findNode(draft.value, row.id)?.node
+    return instance?.type === 'component' ? libraryByName.value[instance.component]?.label ?? instance.component : row.type
+  }
+  if (row.type === 'slot') {
+    const slot = findNode(draft.value, row.id)?.node
+    return t('website.editor.slot', { name: slot?.type === 'slot' ? meta.value?.slotLabels[slot.name] ?? slot.name : '' })
+  }
+  if (row.type === 'list') {
+    const owner = findNode(draft.value, listOfRow(row.id)!.nodeId)?.node
+    // An instance's slot: its name in the library.
+    if (owner?.type === 'component') return libraryByName.value[owner.component]?.slots[row.list.slice(5)]?.label ?? row.list.slice(5)
+    return t(`website.editor.lists.${owner?.type ?? 'if'}.${row.list}`)
+  }
   return tagLabel(row.type)
 }
 
@@ -390,20 +478,25 @@ function placeFor(tree: NodeTree, nodes: readonly unknown[]): NodePosition | nul
   const found = last ? findNode(tree, last) : null
   const fits = (position: NodePosition) => {
     try {
-      nodes.reduce<NodeTree>((next, node, offset) => insertNode(next, withNewIds(node) as TreeNode, { ...position, index: position.index + offset }), tree)
+      nodes.reduce<NodeTree>((next, node, offset) => insertNode(next, withNewIds(node) as TreeNode, { ...position, index: position.index + offset }, rules.value), tree)
       return true
     } catch {
       return false
     }
   }
   const into = (node: TreeNode, list: ListName): NodePosition => ({ parentId: node.id, list, index: childrenIn(node, list).length })
-  const first = found ? listNames(found.node)[0] : undefined
+  const first = found ? firstList(found.node) : undefined
   const candidates: NodePosition[] = owner && list
     ? [into(owner, list.list)]
     : !found
         ? [{ parentId: null, index: tree.nodes.length }]
         : [...(first ? [into(found.node, first)] : []), { parentId: found.parentId, list: found.list, index: found.index + 1 }]
   return candidates.find(fits) ?? null
+}
+
+/** The list something goes into when it goes inside `node`: an element's children, an If's `then`, an instance's first slot. */
+function firstList(node: TreeNode): ListName | undefined {
+  return node.type === 'component' ? listsOf(node, slotsOf)[0] : listNames(node)[0]
 }
 
 /** Inserts `nodes` (new ones, or pasted ones under new ids) where `placeFor` says, and selects them. */
@@ -415,7 +508,7 @@ function insertAll(nodes: readonly unknown[]) {
     let next = tree
     nodes.forEach((given, offset) => {
       const node = withNewIds(given) as TreeNode
-      next = insertNode(next, node, { ...position, index: position.index + offset })
+      next = insertNode(next, node, { ...position, index: position.index + offset }, rules.value)
       ids.push(node.id)
     })
     return { tree: next, operations: ids.map(inserted => insertOperation(next, inserted)), select: ids }
@@ -434,7 +527,7 @@ function duplicate() {
     let next = tree
     const copies: string[] = []
     for (const original of topSelected(tree, selected.value)) {
-      const result = duplicateNode(next, original)
+      const result = duplicateNode(next, original, rules.value)
       next = result.tree
       copies.push(result.id)
     }
@@ -450,7 +543,7 @@ function inPageOrder(tree: NodeTree, ids: readonly string[]): string[] {
 
 function move(nodeId: string, position: NodePosition) {
   change((tree) => {
-    const next = moveNode(tree, nodeId, position)
+    const next = moveNode(tree, nodeId, position, rules.value)
     return { tree: next, operations: [moveOperation(next, nodeId)], select: [nodeId] }
   })
 }
@@ -473,7 +566,7 @@ function changeClasses(classes: string[], next?: StyleSheet) {
   if (!target) return
   change((tree) => {
     // An empty list, not none: the canvas's patch replaces only the fields it is given.
-    const updated = updateNode(tree, target, { classes } as NodePatch)
+    const updated = updateNode(tree, target, { classes } as NodePatch, rules.value)
     return { tree: updated, operations: [updateOperation(updated, target)], ...(next ? { sheet: next } : {}) }
   })
 }
@@ -483,7 +576,7 @@ function update(patch: NodePatch) {
   const target = current.value?.id
   if (!target) return
   change((tree) => {
-    const next = updateNode(tree, target, patch)
+    const next = updateNode(tree, target, patch, rules.value)
     return { tree: next, operations: [updateOperation(next, target)] }
   })
 }
@@ -499,12 +592,75 @@ function setList(list: ListName, on: boolean) {
     const owner = findNode(tree, target.id)!.node
     if (on) {
       const paragraph: TreeNode = { id: createNodeId(), type: 'element', tag: 'p', children: [{ id: createNodeId(), type: 'text', value: { kind: 'literal', value: { [defaultLocale.value]: t(`website.editor.words.${list}`) } } }] }
-      const next = insertNode(tree, paragraph, { parentId: target.id, list, index: 0 })
+      const next = insertNode(tree, paragraph, { parentId: target.id, list, index: 0 }, rules.value)
       return { tree: next, operations: [insertOperation(next, paragraph.id)] }
     }
     const ids = childrenIn(owner, list).map(node => node.id)
     return { tree: ids.reduce((next, removed) => removeNode(next, removed), tree), operations: ids.map(removed => ({ op: 'remove' as const, id: removed })) }
   })
+}
+
+// ─── making a component of the selection (C5) ────────────────────────────────────────────────────
+
+/** The selected nodes, when they can become a component: next to each other in one list. */
+const selection = computed(() => (isComponent.value ? null : componentSelection(draft.value, topSelected(draft.value, selected.value))))
+const canMakeComponent = computed(() => !isComponent.value && can('website.components.manage') && editable.value && !!selection.value)
+const makeOpen = ref(false)
+const makeLabel = ref('')
+const makeName = ref('')
+const makeNameTouched = ref(false)
+watch(makeLabel, (value) => {
+  if (!makeNameTouched.value) makeName.value = slugify(value).slice(0, 54)
+})
+const makeNameValid = computed(() => ComponentKey.safeParse(makeName.value).success && !libraryByName.value[makeName.value])
+const making = ref(false)
+
+function openMake() {
+  makeLabel.value = ''
+  makeName.value = ''
+  makeNameTouched.value = false
+  makeOpen.value = true
+}
+
+/**
+ * Makes a component of the selected nodes: saved in the library at once (with them as its tree, their ids kept), then,
+ * as an editor change (undone like any), an instance takes their place and their own styles move to the component.
+ * The page keeps the change once it is saved.
+ */
+async function makeComponent() {
+  const chosen = selection.value
+  if (!chosen || !makeLabel.value.trim() || !makeNameValid.value) return
+  making.value = true
+  try {
+    const name = makeName.value
+    await $fetch(`/api/plugins/website/components/${name}`, { method: 'POST', body: { label: makeLabel.value.trim(), tree: { version: 2, nodes: chosen.nodes } } })
+    await refreshLibrary()
+    makeOpen.value = false
+    const moved = idsIn(chosen.nodes)
+    const own = sheet.value.local?.[treeId.value] ?? {}
+    const styled = Object.fromEntries(Object.entries(own).filter(([nodeId]) => moved.has(nodeId)))
+    const local = { ...sheet.value.local }
+    if (Object.keys(styled).length) {
+      local[treeId.value] = Object.fromEntries(Object.entries(own).filter(([nodeId]) => !moved.has(nodeId)))
+      local[`component-${name}`] = styled
+    }
+    change((tree) => {
+      const instance: TreeNode = { id: createNodeId(), type: 'component', component: name }
+      let next = chosen.nodes.reduce((at, node) => removeNode(at, node.id), tree)
+      next = insertNode(next, instance, { parentId: chosen.parentId, list: chosen.list, index: chosen.index }, rules.value)
+      return {
+        tree: next,
+        operations: [...chosen.nodes.map(node => ({ op: 'remove' as const, id: node.id })), insertOperation(next, instance.id)],
+        select: [instance.id],
+        ...(Object.keys(styled).length ? { sheet: { ...sheet.value, local } } : {})
+      }
+    })
+    toast.add({ title: t('website.editor.made', { component: makeLabel.value.trim() }), color: 'success' })
+  } catch (error) {
+    toast.add({ title: t('website.editor.makeFailed'), description: apiErrorMessage(error), color: 'error' })
+  } finally {
+    making.value = false
+  }
 }
 
 // ─── the clipboard ───────────────────────────────────────────────────────────────────────────────
@@ -546,8 +702,13 @@ const kindContext = computed<KindContext>(() => {
   const field = Object.hasOwn(fields, 'title') ? 'title' : Object.keys(fields).find(name => fields[name]!.kind === 'text' && name !== 'id')
   return { source: { name: first.name, ...(field ? { field } : {}) } }
 })
+/** The library's components the picker offers (never the component being edited), and in a component a new slot. */
+const extraKinds = computed<ElementKind[]>(() => [
+  ...library.value.filter(item => item.name !== componentName.value).map(componentKind),
+  ...(isComponent.value ? [slotKind(freeSlotName(placedSlots.value))] : [])
+])
 /** A new element of `kind`, its text in the default language. */
-const created = (kind: ElementKind) => kind.create(defaultLocale.value, t(`website.editor.words.${kind.kind}`), kindContext.value)
+const created = (kind: ElementKind) => kind.create(defaultLocale.value, te(`website.editor.words.${kind.kind}`) ? t(`website.editor.words.${kind.kind}`) : '', kindContext.value)
 /** Offered when it can be made (an Each needs a data source) and there is a place for it. */
 function pickable(kind: ElementKind): boolean {
   try {
@@ -565,7 +726,7 @@ function onPick(kind: ElementKind) {
 
 /** Where a drop `zone` of row `target` puts node `dragged`, as the move operation counts (after it left its place). */
 function dropPosition(dragged: string, target: string, zone: DropZone): NodePosition | null {
-  const row = outline(draft.value).find(item => item.id === target)
+  const row = outline(draft.value, new Set(), slotsOf).find(item => item.id === target)
   const from = findNode(draft.value, dragged)
   if (!row || !from) return null
   // A list's row takes a drop inside it only: at its end.
@@ -575,7 +736,7 @@ function dropPosition(dragged: string, target: string, zone: DropZone): NodePosi
   }
   if (zone === 'inside') {
     const node = findNode(draft.value, row.id)!.node
-    const list = listNames(node)[0]
+    const list = firstList(node)
     return list ? { parentId: row.id, list, index: childrenIn(node, list).length } : null
   }
   const index = zone === 'before' ? row.index : row.index + 1
@@ -589,7 +750,7 @@ function allowed(dragged: string, target: string, zone: DropZone): boolean {
   const position = dropPosition(dragged, target, zone)
   if (!position) return false
   try {
-    moveNode(draft.value, dragged, position)
+    moveNode(draft.value, dragged, position, rules.value)
     return true
   } catch {
     return false
@@ -611,10 +772,21 @@ const conflict = ref(false)
  * the page has. When someone saved the page meanwhile, neither is saved.
  */
 async function save() {
-  if (!editable.value || !dirty.value || saving.value || !entry.value) return
+  if (!editable.value || !dirty.value || saving.value || (!entry.value && !isComponent.value)) return
   saving.value = true
   try {
-    if (treeDirty.value) {
+    if (isComponent.value && (treeDirty.value || metaDirty.value) && meta.value) {
+      // The component: its tree and settings in one, its slots as its tree places them.
+      const { slotLabels, ...settings } = meta.value
+      const slots = Object.fromEntries(placedSlots.value.map(slot => [slot, { label: slotLabels[slot] ?? slot }]))
+      const result = await $fetch<LibraryEntry>(`/api/plugins/website/components/${componentName.value}`, { method: 'PUT', body: { ...settings, slots, tree: draft.value } })
+      component.value = result
+      savedMeta.value = meta.value = metaOf(result)
+      saved.value = draft.value = result.tree
+      sendChange(null)
+      await refreshLibrary()
+    }
+    if (!isComponent.value && treeDirty.value && entry.value) {
       const result = await $fetch<PageEntry>(`/api/collections/${PAGES}/${id.value}`, {
         method: 'PUT',
         body: { data: { ...entry.value.data, content: draft.value }, baseVersionId: entry.value.meta.latestVersionId }
@@ -631,9 +803,10 @@ async function save() {
       savedSheet.value = stored
       if (sheet.value === sent) sheet.value = stored
     }
-    toast.add({ title: t('website.editor.saved'), color: 'success' })
+    toast.add({ title: isComponent.value ? t('website.editor.componentSaved') : t('website.editor.saved'), color: 'success' })
   } catch (error) {
-    if (apiErrorOf(error)?.code === 'CONFLICT') conflict.value = true
+    // A page saved by someone else meanwhile; a component's refusal says why (what pages still use).
+    if (!isComponent.value && apiErrorOf(error)?.code === 'CONFLICT') conflict.value = true
     else toast.add({ title: t('website.editor.saveFailed'), description: apiErrorMessage(error), color: 'error' })
   } finally {
     saving.value = false
@@ -734,13 +907,13 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
         color="neutral"
         variant="ghost"
         size="sm"
-        :label="t('website.editor.back')"
-        :to="`/collections/${PAGES}`"
+        :label="isComponent ? t('website.editor.backComponents') : t('website.editor.back')"
+        :to="isComponent ? '/plugins/website/components' : `/collections/${PAGES}`"
         data-testid="website-editor-back"
       />
       <div class="flex min-w-0 items-center gap-2">
         <h1 class="truncate text-sm font-semibold">
-          {{ entry?.data.title || t('website.editor.untitled') }}
+          {{ subjectTitle }}
         </h1>
         <UBadge v-if="dirty" :label="t('website.editor.unsaved')" color="warning" variant="subtle" size="sm" />
       </div>
@@ -749,6 +922,8 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
         <UButton icon="i-lucide-plus" :label="t('website.editor.add')" size="sm" @click="pickerOpen = true" />
         <UButton icon="i-lucide-undo-2" color="neutral" variant="ghost" size="sm" :aria-label="t('website.editor.undo')" :disabled="!canUndo" @click="undo" />
         <UButton icon="i-lucide-redo-2" color="neutral" variant="ghost" size="sm" :aria-label="t('website.editor.redo')" :disabled="!canRedo" @click="redo" />
+        <UButton v-if="isComponent" icon="i-lucide-sliders-horizontal" color="neutral" variant="outline" size="sm" :label="t('website.editor.componentSettings')" data-testid="website-component-settings" @click="select([])" />
+        <UButton v-if="canMakeComponent" icon="i-lucide-component" color="neutral" variant="outline" size="sm" :label="t('website.editor.makeComponent')" data-testid="website-make-component" @click="openMake" />
       </div>
       <UFieldGroup :aria-label="t('website.editor.width')">
         <UButton
@@ -780,6 +955,7 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
           class="w-40"
         />
         <UButton
+          v-if="!isComponent"
           color="neutral"
           variant="ghost"
           icon="i-lucide-file-pen"
@@ -873,6 +1049,8 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
               />
               <DataPanel
                 v-if="current && bindingData && (logicNode || panel === 'data')"
+                :kind="isComponent ? 'component' : 'page'"
+                :components="libraryByName"
                 :key="`${current.id}:${dataFocus ?? ''}`"
                 :node="current"
                 :tree="draft"
@@ -890,12 +1068,22 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
                 v-else-if="current?.type === 'element' && panel === 'style'"
                 :key="current.id"
                 :node="current"
-                :tree-id="id"
+                :tree-id="treeId"
                 :sheet="sheet"
                 :breakpoint="editingBreakpoint"
                 :editable="stylesEditable"
                 @styles="changeStyles"
                 @classes="changeClasses"
+              />
+              <InstanceSettings
+                v-else-if="current?.type === 'component'"
+                :key="current.id"
+                :node="current"
+                :component="libraryByName[current.component]"
+                :locale="locale"
+                :editable="editable"
+                @change="update"
+                @bind="bind"
               />
               <ElementSettings
                 v-else-if="current"
@@ -905,6 +1093,15 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
                 :editable="editable"
                 @change="update"
                 @bind="bind"
+              />
+              <ComponentPanel
+                v-else-if="isComponent && meta && !selected.size"
+                :meta="meta"
+                :slots="placedSlots"
+                :sheet="sheet"
+                :locale="locale"
+                :editable="editable"
+                @change="(next: ComponentMeta) => meta = next"
               />
               <p v-else-if="currentList" class="p-4 text-sm text-muted">
                 {{ t('website.editor.settings.list') }}
@@ -930,7 +1127,23 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
           </nav>
         </template>
       </div>
-      <ElementPicker v-model:open="pickerOpen" :allowed="pickable" @pick="onPick" />
+      <ElementPicker v-model:open="pickerOpen" :allowed="pickable" :extra="extraKinds" @pick="onPick" />
+      <UModal v-model:open="makeOpen" :title="t('website.editor.makeComponent')" :description="t('website.editor.makeHelp')">
+        <template #body>
+          <form class="flex flex-col gap-4" @submit.prevent="makeComponent">
+            <UFormField :label="t('website.components.label')" required>
+              <UInput v-model="makeLabel" class="w-full" autofocus data-testid="website-make-label" />
+            </UFormField>
+            <UFormField :label="t('website.components.name')" :help="t('website.components.nameHelp')" :error="makeName && !makeNameValid ? t('website.components.nameTaken') : undefined">
+              <UInput v-model="makeName" class="w-full font-mono" @input="makeNameTouched = true" />
+            </UFormField>
+            <div class="flex justify-end gap-2">
+              <UButton :label="t('website.common.cancel')" color="neutral" variant="ghost" @click="makeOpen = false" />
+              <UButton type="submit" :label="t('website.editor.makeComponent')" :loading="making" :disabled="!makeLabel.trim() || !makeNameValid" />
+            </div>
+          </form>
+        </template>
+      </UModal>
     </main>
   </div>
 </template>

@@ -16,11 +16,12 @@ import {
   type PublishPrecheck,
   type ServerAccessibilityResult
 } from '@shadestack/plugin-sdk/server'
-import { createExpressionChecker, describeComponent, validateTree, walkNodes, type ComponentInterface, type ComponentLookup } from '@shadestack/tree'
+import { createExpressionChecker, validateTree, walkNodes, type ComponentLookup } from '@shadestack/tree'
 import type { StyleSheet } from '@shadestack/styles'
 import { pages } from '../shared/collections'
 import { readStyleSheet } from './styles'
-import { websiteAccessibility, websiteComponents } from './website.sql'
+import { componentsForTree, libraryOf } from './components'
+import { websiteAccessibility } from './website.sql'
 
 /*
  * Publishing a page checks it (decisions 0013, 0016), whichever route publishes it (the entry routes, releases,
@@ -51,13 +52,6 @@ function componentNames(tree: NodeTree): Set<string> {
   return names
 }
 
-/** The library components by name, with what their trees say of themselves (`describeComponent`). */
-async function libraryOf(db: DbOrTx): Promise<Map<string, { tree: NodeTree, interface: ComponentInterface, defaults: Record<string, unknown> }>> {
-  const rows = await db.select().from(websiteComponents)
-  const rules = blockTreeRules()
-  return new Map(rows.map(row => [row.name, { tree: row.tree, defaults: row.defaults, interface: { ...row.interface, ...describeComponent(row.tree, rules) } as ComponentInterface }]))
-}
-
 /** The page's issues under the publish's paths. */
 const issuesOf = (issues: readonly { message: string }[], max = 20) => issues.slice(0, max).map(issue => ({ path: 'data.content', message: issue.message }))
 
@@ -79,19 +73,21 @@ async function inputOf(db: DbOrTx, id: string, data: Record<string, unknown>): P
   const checked = validateTree(tree, { ...blocks, components: lookup, expressions: createExpressionChecker(treeTypes(pages.fields, templateFor)) })
   if (!checked.ok) return { issues: issuesOf(checked.issues.map(issue => ({ message: `The page doesn't fit its components as they are now: ${issue.message}` }))) }
   const { languages } = await readSiteSettings(db)
-  const components: Record<string, { tree?: NodeTree, code?: boolean, treeId?: string, defaults?: Record<string, unknown> }> = {}
+  const components: Record<string, { tree?: NodeTree, code?: boolean, treeId?: string, defaults?: Record<string, unknown>, variants?: unknown, defaultVariant?: string }> = {}
+  // The library components it uses, those they use included, with their own tree ids (`component-<name>`, C5).
+  for (const [name, used] of Object.entries(await componentsForTree(db, tree))) {
+    components[name] = { tree: used.tree, treeId: `component-${name}`, defaults: used.defaults, variants: used.variants, ...(used.defaultVariant ? { defaultVariant: used.defaultVariant } : {}) }
+  }
   for (const name of componentNames(tree)) {
-    const own = library.get(name)
     // A block of a plugin that is off is no component the site renders: it is missing.
-    if (own) components[name] = { tree: own.tree, treeId: name, defaults: own.defaults as never }
-    else if (getBlock(name) && isAvailable(name)) components[name] = { code: true }
+    if (!components[name] && getBlock(name) && isAvailable(name)) components[name] = { code: true }
   }
   return {
     input: {
       page: { id, tree },
       layout: { main: true },
       components: components as never,
-      styles: stylesFor(await readStyleSheet(db), [id, ...Object.keys(components)]),
+      styles: stylesFor(await readStyleSheet(db), [id, ...Object.keys(components).map(name => `component-${name}`)]),
       languages: { default: languages.default, others: languages.others.map(other => other.code) }
     }
   }

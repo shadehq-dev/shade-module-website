@@ -17,7 +17,11 @@ export const WEBSITE_ACTIONS = [
   /** See the site's builds and whether it is up to date. */
   'website.builds.read',
   /** Rebuild the site now ("Rebuild now"). */
-  'website.builds.trigger'
+  'website.builds.trigger',
+  /** See the component library (editor plan C5): everyone who builds pages uses its components. */
+  'website.components.read',
+  /** Make, change and remove components: a change shows on every page using one, so admins by default (until C6's roles). */
+  'website.components.manage'
 ] as const
 
 export type WebsiteAction = (typeof WEBSITE_ACTIONS)[number]
@@ -32,5 +36,7 @@ declare module '@shadestack/plugin-sdk/shared' {
     'website.redirects.manage': true
     'website.builds.read': true
     'website.builds.trigger': true
+    'website.components.read': true
+    'website.components.manage': true
   }
 }

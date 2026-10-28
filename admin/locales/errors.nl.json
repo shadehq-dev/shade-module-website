@@ -1,13 +1,17 @@
 {
+  "A choice needs its choices": "Een keuze heeft keuzes nodig",
+  "A component can't hold itself": "Een component kan zichzelf niet bevatten",
   "A path cannot redirect to itself": "Een adres kan niet naar zichzelf doorverwijzen",
   "A published page lives at this path: change or unpublish the page first": "Op dit pad staat een gepubliceerde pagina: wijzig of depubliceer die pagina eerst",
   "Add the site's build hook in the plugin's settings first": "Voeg eerst de build-hook van de site toe in de instellingen van de plugin",
   "Choose a WOFF2 font file from the media library": "Kies een WOFF2-lettertypebestand uit de mediabibliotheek",
   "Create a page first to preview the theme": "Maak eerst een pagina om het thema te bekijken",
+  "Create a page first: a component is shown on one": "Maak eerst een pagina: een component wordt op een pagina getoond",
   "Invalid JSON": "Ongeldige JSON",
+  "Invalid component": "Ongeldig component",
   "Invalid input": "Controleer de invoer",
   "Invalid styles": "Controleer de stijlen",
-  "Local styles belong to a page of the site": "Eigen stijlen horen bij een pagina van de site",
+  "Local styles belong to a page or a component of the site": "Eigen stijlen horen bij een pagina of een component van de site",
   "No build hook configured": "Er is geen build-hook ingesteld",
   "One of the site's other languages": "Een van de andere talen van de site",
   "Page not found": "Pagina niet gevonden",
@@ -19,5 +23,6 @@
   "The page's components, styles or languages changed while it was being checked: publish it again": "De componenten, stijlen of talen van de pagina zijn gewijzigd terwijl de pagina werd gecontroleerd: publiceer hem opnieuw",
   "The starting point (desktop-first or mobile-first) can change only while no style is set at a breakpoint": "Het uitgangspunt (desktop eerst of mobiel eerst) kan alleen veranderen zolang er geen stijl bij een breekpunt is ingesteld",
   "There is no Preview address: set it in the website plugin's settings to see a live preview": "Er is geen voorbeeldadres: stel het in bij de instellingen van de websiteplugin om een live voorbeeld te zien",
-  "There is no home page yet to show the header and footer on": "Er is nog geen homepage om de kop en voettekst op te tonen"
+  "There is no home page yet to show the header and footer on": "Er is nog geen homepage om de kop en voettekst op te tonen",
+  "There is no such component": "Dat component bestaat niet"
 }

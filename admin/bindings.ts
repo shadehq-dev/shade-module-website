@@ -14,12 +14,13 @@ import type { EditorData } from '../shared/data'
 type ObjectType = EditorData['types']['entry']
 
 /**
- * The scope a node's own values are read in: the page's fields, the site, each Each it stands in (not in `empty`), and
- * the island it stands in: a server island's visitor, a client island's state.
+ * The scope a node's own values are read in: the page's fields, the site, in a component's own tree its properties
+ * (`props`, C5), each Each it stands in (not in `empty`), and the island it stands in: a server island's visitor, a
+ * client island's state.
  */
-export function scopeAt(tree: NodeTree, id: string): Scope {
+export function scopeAt(tree: NodeTree, id: string, kind: 'page' | 'component' = 'page'): Scope {
   const found = findNode(tree, id)
-  const scope: Scope = { roots: ['entry', 'site'], items: [], state: [] }
+  const scope: Scope = { roots: kind === 'component' ? ['entry', 'site', 'props'] : ['entry', 'site'], items: [], state: [] }
   if (!found) return scope
   // Each ancestor leads down through a list: an Each's item is in scope in its `children`, not in its `empty`.
   return found.ancestors.reduce<Scope>((outer, { node, list }) => {
@@ -77,6 +78,7 @@ export function checkerFor(data: EditorData): ExpressionChecker {
     entry: data.types.entry,
     site: data.types.site,
     visitor: data.types.visitor,
+    ...(data.types.props ? { props: data.types.props } : {}),
     sources: source => Object.hasOwn(data.types.sources, source.source) ? data.types.sources[source.source] : undefined
   })
 }
@@ -133,6 +135,8 @@ export interface LiveValues {
   site: Record<string, unknown>
   items: Record<string, Record<string, unknown> | undefined>
   state?: Record<string, unknown>
+  /** In a component's own tree: its properties' sample values (C5). */
+  props?: Record<string, unknown>
 }
 
 /** A client island's state's first values (literals only), by name. */
@@ -167,6 +171,7 @@ export function dataTree(scope: Scope, data: EditorData, values: LiveValues): Da
   const root = (name: string, type: ObjectType, value: unknown) => roots.push({ path: name, name, type: describeType(type), children: entriesOf(type, name, value, 1) })
   if (scope.roots.includes('entry')) root('entry', data.types.entry, values.entry)
   if (scope.roots.includes('site')) root('site', data.types.site, values.site)
+  if (scope.roots.includes('props') && data.types.props) root('props', data.types.props, values.props)
   if (scope.roots.includes('visitor')) root('visitor', data.types.visitor, undefined)
   if (scope.roots.includes('state')) root('state', { kind: 'object', fields: Object.fromEntries(scope.state.map(state => [state.name, stateType(state)])) }, values.state)
   if (scope.roots.includes('event')) root('event', EVENT_TYPE, undefined)
@@ -181,7 +186,7 @@ export function dataTree(scope: Scope, data: EditorData, values: LiveValues): Da
 /** What `expression` shows now with the live values, shortened, or why it can't say (no item yet, a function's refusal). */
 export function liveValue(expression: Expression, scope: Scope, values: LiveValues, locale: string, timeZone?: string): { value: string } | { problem: string } {
   // The visitor as nobody (the editor shows the page signed out), an event as an empty field.
-  const names: Record<string, unknown> = { entry: values.entry, site: values.site, visitor: { signedIn: false }, state: values.state ?? {}, event: { value: '', checked: false } }
+  const names: Record<string, unknown> = { entry: values.entry, site: values.site, props: values.props ?? {}, visitor: { signedIn: false }, state: values.state ?? {}, event: { value: '', checked: false } }
   for (const item of scope.items) {
     names[item.name] = values.items[item.nodeId] ?? null
     if (item.index) names[item.index] = 0

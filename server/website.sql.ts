@@ -7,7 +7,8 @@ import { websitePages } from './collections.generated.sql'
 
 /*
  * The website plugin's own tables (decision 0013), beside its collections' generated ones: the theme, the site's
- * styles (decision 0015) and the local styles of its trees, the component library (editor plan C5 fills it), redirects
+ * styles (decision 0015) and the local styles of its trees, the component library (editor plan C5) and its components'
+ * local styles, redirects
  * (decision 0013), the site's builds, and the accessibility report of each published page (decision 0016).
  */
 
@@ -51,18 +52,47 @@ export const websiteLocalStyles = pgTable('website_local_styles', {
 ])
 
 /**
- * The component library (decision 0014: components are data, editor plan C5): a stored node tree with its property
- * defaults, by the name instances use. Read on publish: the accessibility check renders instances with it, and
- * `validateTree` checks the page against its interfaces.
+ * The component library (decision 0014: components are data, editor plan C5): a stored node tree with typed
+ * properties, slots and variants, by the name instances use, and what the editor shows of them (`label`, `labels`).
+ * Pages render instances with it, `validateTree` checks pages against its interfaces when they are saved and published,
+ * and the accessibility check renders instances with it.
  */
 export const websiteComponents = pgTable('website_components', {
   name: text('name').primaryKey(),
+  /** Its name in the editor (`Card`); `name` is the id instances use (`card`). */
+  label: text('label').notNull().default(''),
   tree: jsonb('tree').$type<NodeTree>().notNull(),
   /** Its typed properties, slots and variants (`ComponentInterface` without what its tree says of itself). */
   interface: jsonb('interface').$type<Pick<ComponentInterface, 'props' | 'slots' | 'variants'>>().notNull(),
   defaults: jsonb('defaults').$type<Record<string, unknown>>().notNull().default({}),
+  /** Each variant's classes for the component's top elements and the property defaults it changes. */
+  variants: jsonb('variants').$type<Record<string, { classes?: string[], props?: Record<string, unknown> }>>().notNull().default({}),
+  defaultVariant: text('default_variant'),
+  /** The editor's names of its properties, slots and variants: `{ props: { title: 'Title' } }`. */
+  labels: jsonb('labels').$type<ComponentLabels>().notNull().default({}),
+  updatedBy: teamMemberReference('updated_by'),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
 })
+
+/** What the editor calls a component's properties, slots and variants, by their names. */
+export interface ComponentLabels {
+  props?: Record<string, string>
+  slots?: Record<string, string>
+  variants?: Record<string, string>
+}
+
+/**
+ * The local styles of a component's own nodes (decision 0015), by component and node: the site's styles' `local`
+ * under the tree id `component-<name>`. They go with the component.
+ */
+export const websiteComponentStyles = pgTable('website_component_styles', {
+  component: text('component').notNull().references(() => websiteComponents.name, { onDelete: 'cascade', onUpdate: 'cascade' }),
+  nodeId: text('node_id').notNull(),
+  /** `{ rules }`: a `LocalStyle` as `validateStyles` gave it back. */
+  style: jsonb('style').$type<{ rules: unknown[] }>().notNull()
+}, t => [
+  primaryKey({ columns: [t.component, t.nodeId] })
+])
 
 /** Redirects of the site (decision 0013). One per old path. */
 export const websiteRedirects = pgTable('website_redirects', {
@@ -110,4 +140,4 @@ export const websiteAccessibility = pgTable('website_accessibility', {
   checkedAt: timestamp('checked_at', { withTimezone: true }).notNull().defaultNow()
 })
 
-export const websiteTables = { websiteTheme, websiteStyles, websiteLocalStyles, websiteComponents, websiteRedirects, websiteBuilds, websiteAccessibility }
+export const websiteTables = { websiteTheme, websiteStyles, websiteLocalStyles, websiteComponents, websiteComponentStyles, websiteRedirects, websiteBuilds, websiteAccessibility }
