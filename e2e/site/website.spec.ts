@@ -26,6 +26,20 @@ test('builds a page bound to data: its own title, the site\'s name and the newes
   await expect(page.locator('main')).not.toContainText('Nog geen nieuws')
 })
 
+test('builds parts per visitor and parts that respond in the browser (editor plan C4b)', async ({ page }) => {
+  await page.goto('/nieuws')
+  // Rendered per request, for nobody signed in here.
+  await expect(page.getByRole('link', { name: 'Log in voor je eigen overzicht' })).toBeVisible()
+  await expect(page.locator('main')).not.toContainText('Welkom terug')
+  // The button shows and hides more, in the browser.
+  const more = page.getByRole('button', { name: 'Toon meer' })
+  await expect(page.locator('main')).not.toContainText('Elke maand een nieuw fietsenrek.')
+  await more.click()
+  await expect(page.getByText('Elke maand een nieuw fietsenrek.')).toBeVisible()
+  await more.click()
+  await expect(page.getByText('Elke maand een nieuw fietsenrek.')).toBeHidden()
+})
+
 test('gives the site its redirects, its theme and its styles', async ({ page }) => {
   const rules = await (await page.request.get('/redirects.caddy')).text()
   expect(rules).toContain('/team')

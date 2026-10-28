@@ -239,7 +239,9 @@
         "link": "Link",
         "button": "Button",
         "if": "Show if",
-        "each": "Repeat for each"
+        "each": "Repeat for each",
+        "serverIsland": "Part per visitor",
+        "clientIsland": "Interactive part"
       },
       "words": {
         "heading": "Heading",
@@ -254,7 +256,9 @@
         "if": "Shown when the condition holds",
         "each": "Item",
         "else": "Shown otherwise",
-        "empty": "Nothing here yet"
+        "empty": "Nothing here yet",
+        "serverIsland": "Welcome back, ",
+        "clientIsland": "Show more"
       },
       "tags": {
         "section": "Section",
@@ -672,7 +676,60 @@
       "key": "What tells the items apart",
       "none": "Show something when there are no items",
       "change": "Change",
-      "bind": "Take {name} from data"
+      "bind": "Take {name} from data",
+      "serverIslandHelp": "This part is made for each visitor when the page is opened, so it can greet someone who is signed in (visitor.signedIn, visitor.name, visitor.email). Everything else on the page stays the same for everyone.",
+      "clientIslandHelp": "This part responds in the visitor's browser: it keeps values (below), and the buttons, fields and forms inside it change them, go to an address, send a form or call a plugin.",
+      "state": "Values it keeps",
+      "stateHelp": "Each value starts as set here when the page opens, and lives in the visitor's browser until they leave. Read one with state.<name>.",
+      "stateType": "Type of {name}",
+      "stateTypes": {
+        "boolean": "On or off",
+        "text": "Text",
+        "number": "Number",
+        "list": "List"
+      },
+      "startsOn": "Starts on",
+      "firstValue": "First value of {name}",
+      "listStartsEmpty": "A list starts empty.",
+      "newState": "New value",
+      "newStateType": "Type of the new value",
+      "addState": "Add",
+      "removeState": "Remove {name}",
+      "actionsTitle": "What it does",
+      "events": {
+        "click": "When it is clicked",
+        "change": "When it changes",
+        "input": "When something is typed",
+        "submit": "When it is sent",
+        "keydown": "When a key is pressed",
+        "load": "When the part starts"
+      },
+      "actions": {
+        "toggleState": "Switch a value on or off",
+        "setState": "Set a value",
+        "navigate": "Go to an address",
+        "submitForm": "Send a form",
+        "callRoute": "Call a plugin",
+        "playInteraction": "Play an animation"
+      },
+      "addAction": "Add an action…",
+      "addActionTo": "Add an action: {event}",
+      "removeAction": "Remove this action",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "whichState": "Which value",
+      "newValue": "New value",
+      "address": "Address",
+      "whichForm": "Which form",
+      "whichRoute": "Which route",
+      "routePath": "Address of the route",
+      "routePathHelp": "Fill in a part such as :id, for example /items/42.",
+      "sends": "Sends {name}",
+      "fieldName": "Name of a field to send",
+      "addField": "Add field",
+      "whichKey": "Which key",
+      "anyKey": "Any key",
+      "space": "Space"
     }
   }
 }

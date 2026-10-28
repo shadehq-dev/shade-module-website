@@ -7,6 +7,8 @@ import {
   SITE_EXPRESSION_TYPE,
   sourceItemType,
   sourceItemValue,
+  visitorRouteList,
+  VISITOR_EXPRESSION_TYPE,
   type ServiceContext
 } from '@shadestack/plugin-sdk/server'
 import { PAGES, pages } from '../shared/collections'
@@ -18,7 +20,7 @@ import { SAMPLE_ITEMS, type EditorData } from '../shared/data'
  * give published content only.
  */
 
-/** The types, the data sources and the site's values for the Data tab. */
+/** The types, the data sources, the site's values and the routes a client island may call, for the Data tab. */
 export async function editorData(ctx: ServiceContext): Promise<EditorData> {
   assertCan(ctx.actor, `collections.${PAGES}.read`)
   const [settings, sources] = await Promise.all([readSiteSettings(ctx.db), listDataSources(ctx)])
@@ -26,10 +28,12 @@ export async function editorData(ctx: ServiceContext): Promise<EditorData> {
     types: {
       entry: fieldsExpressionType(pages.fields),
       site: SITE_EXPRESSION_TYPE,
+      visitor: VISITOR_EXPRESSION_TYPE,
       sources: Object.fromEntries(sources.map(source => [source.name, sourceItemType(source.item)]))
     },
     sources: sources.map(({ item: _item, ...source }) => source),
-    site: { name: settings.siteName, url: settings.siteUrl }
+    site: { name: settings.siteName, url: settings.siteUrl },
+    routes: visitorRouteList().map(({ plugin, method, path, auth }) => ({ plugin, method, path, auth }))
   }
 }
 

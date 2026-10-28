@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { SCHEMA_VERSION, type NodeTree, type TreeNode } from '@shadestack/tree'
 import type { EditorData } from '../shared/data'
-import { attributeType, checkerFor, checkFormula, completions, dataTree, formulaOf, liveValue, replaceWord, scopeAt, type LiveValues } from './bindings'
+import { actionScope, attributeType, checkerFor, checkFormula, clientIslandOf, completions, dataTree, firstState, formsOf, formulaOf, liveValue, replaceWord, scopeAt, type LiveValues } from './bindings'
 
 /*
  * The website editor's bindings (editor plan C4) without Vue: the scope where a node stands, the data picker's tree
@@ -13,10 +13,12 @@ const data: EditorData = {
   types: {
     entry: { kind: 'object', fields: { title: text, seo: { kind: 'object', fields: { description: { kind: 'optional', type: text } } } } },
     site: { kind: 'object', fields: { name: text, url: { kind: 'url' } } },
+    visitor: { kind: 'object', fields: { signedIn: { kind: 'boolean' }, name: { kind: 'optional', type: text } } },
     sources: { 'collection:posts': { kind: 'object', fields: { id: text, title: text, date: { kind: 'optional', type: { kind: 'date' } } } } }
   },
   sources: [{ name: 'collection:posts', label: 'Posts', parameters: [] }],
-  site: { name: 'Voorbeeld', url: 'https://example.org' }
+  site: { name: 'Voorbeeld', url: 'https://example.org' },
+  routes: []
 }
 
 const tree: NodeTree = {
@@ -47,6 +49,51 @@ describe('the scope', () => {
     expect(entries.map(entry => entry.path)).toEqual(['entry', 'site', 'post', 'at'])
     expect(entries[0]!.children.map(entry => [entry.path, entry.value])).toEqual([['entry.title', 'Nieuws'], ['entry.seo', undefined]])
     expect(entries[2]!.children.find(entry => entry.path === 'post.title')).toMatchObject({ type: 'text', value: 'Eerste bericht' })
+  })
+})
+
+describe('islands (C4b)', () => {
+  const islands: NodeTree = {
+    version: SCHEMA_VERSION,
+    nodes: [
+      { id: 'greet', type: 'island', render: 'server', children: [{ id: 'hello', type: 'text', value: { kind: 'literal', value: { nl: 'Hoi' } } }] },
+      {
+        id: 'menu',
+        type: 'island',
+        render: 'client',
+        state: { open: { type: 'boolean', initial: { kind: 'literal', value: true } }, query: { type: 'text', initial: { kind: 'literal', value: 'werkplaats' } } },
+        children: [
+          { id: 'toggle', type: 'element', tag: 'button', children: [] },
+          { id: 'signup', type: 'element', tag: 'form', attributes: { id: { kind: 'literal', value: 'signup' } }, children: [] }
+        ]
+      } as TreeNode
+    ]
+  }
+
+  it('reads the visitor in a server island, the state in a client island, and the event in an action', () => {
+    expect(scopeAt(islands, 'hello').roots).toEqual(['entry', 'site', 'visitor'])
+    const inside = scopeAt(islands, 'toggle')
+    expect(inside.roots).toEqual(['entry', 'site', 'state'])
+    expect(inside.state.map(state => state.name)).toEqual(['open', 'query'])
+    expect(actionScope(inside).roots).toContain('event')
+    const island = clientIslandOf(islands, 'toggle')!
+    expect(island.id).toBe('menu')
+    expect(clientIslandOf(islands, 'hello')).toBeNull()
+    expect(formsOf(island)).toEqual(['signup'])
+    expect(firstState(island)).toEqual({ open: true, query: 'werkplaats' })
+
+    const values: LiveValues = { entry: {}, site: {}, items: {}, state: firstState(island) }
+    const entries = dataTree(actionScope(inside), data, values)
+    expect(entries.map(entry => entry.path)).toEqual(['entry', 'site', 'state', 'event'])
+    expect(entries[2]!.children.find(entry => entry.path === 'state.query')).toMatchObject({ value: 'werkplaats' })
+
+    const checker = checkerFor(data)
+    expect(checkFormula('visitor.signedIn', { expected: 'boolean', scope: scopeAt(islands, 'hello') }, checker).ok).toBe(true)
+    expect(checkFormula('visitor.phone', { expected: 'text', scope: scopeAt(islands, 'hello') }, checker).ok).toBe(false)
+    expect(checkFormula('visitor.name', { expected: 'text', scope: inside }, checker).ok).toBe(false)
+    const toggled = checkFormula('!state.open', { expected: 'boolean', scope: inside }, checker)
+    if (!toggled.ok) throw new Error(toggled.problems[0]!.message)
+    expect(liveValue(toggled.expression, inside, values, 'nl')).toEqual({ value: 'false' })
   })
 })
 

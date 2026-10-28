@@ -7,7 +7,8 @@ import type { CanvasOperation } from '@shadestack/plugin-sdk/shared'
  * selection in page order, where a node goes when moved with the keyboard, what a change sends the canvas, the undo
  * history, the clipboard's format, the elements the picker offers and the attributes the settings panel shows. A page
  * is a tree of elements and text (editor plan C3), with If / Else and Each nodes (C4): an element holds its `children`,
- * an If its `then` and `else`, an Each its `children` (shown for each item) and `empty` (shown when there are none).
+ * an If its `then` and `else`, an Each its `children` (shown for each item) and `empty` (shown when there are none), an
+ * island (C4b: a part per visitor, or a part that responds in the browser) its `children`.
  */
 
 /** Where a node goes, as the tree's operations take it: in `list` (default `children`) of `parentId` (null: the top level) at `index`. */
@@ -276,7 +277,7 @@ export function textOf(node: TreeNode, locale: string, max = 60): string {
 
 // ─── the element picker ──────────────────────────────────────────────────────────────────────────
 
-/** The picker's groups, in order: `data` holds If and Each (editor plan C4). */
+/** The picker's groups, in order: `data` holds If, Each and the islands (editor plan C4). */
 export const ELEMENT_GROUPS = ['layout', 'text', 'media', 'actions', 'data'] as const
 export type ElementGroup = (typeof ELEMENT_GROUPS)[number]
 
@@ -330,6 +331,40 @@ function eachNode(locale: string, word: string, context: KindContext): TreeNode 
   }
 }
 
+/** A new part shown per visitor (a server island): a greeting by name for the signed-in; nothing for the others. */
+function serverIsland(locale: string, word: string): TreeNode {
+  return {
+    id: createNodeId(),
+    type: 'island',
+    render: 'server',
+    children: [{
+      id: createNodeId(),
+      type: 'if',
+      condition: { kind: 'binding', expression: { type: 'path', root: 'visitor', keys: ['signedIn'] } as Expression },
+      then: [element('p', [text(word, locale), { id: createNodeId(), type: 'text', value: { kind: 'binding', expression: { type: 'path', root: 'visitor', keys: ['name'] } as Expression } }])]
+    }]
+  }
+}
+
+/** A new part that responds in the browser (a client island): a button that shows and hides a paragraph. */
+function clientIsland(locale: string, word: string): TreeNode {
+  const button: TreeNode = {
+    id: createNodeId(),
+    type: 'element',
+    tag: 'button',
+    attributes: { type: { kind: 'literal', value: 'button' } },
+    events: [{ on: 'click', actions: [{ action: 'toggleState', state: 'open' }] }],
+    children: [text(word, locale)]
+  }
+  return {
+    id: createNodeId(),
+    type: 'island',
+    render: 'client',
+    state: { open: { type: 'boolean', initial: { kind: 'literal', value: false } } },
+    children: [button, { id: createNodeId(), type: 'if', condition: { kind: 'binding', expression: { type: 'path', root: 'state', keys: ['open'] } as Expression }, then: [element('p', [text(word, locale)])] }]
+  }
+}
+
 /** Every kind of element the picker offers, in its groups. A new text says what it is, to be typed over. */
 export const ELEMENT_KINDS: readonly ElementKind[] = [
   { kind: 'section', group: 'layout', create: () => element('section') },
@@ -349,7 +384,9 @@ export const ELEMENT_KINDS: readonly ElementKind[] = [
   { kind: 'link', group: 'actions', create: (locale, word) => element('a', [text(word, locale)], { href: '/' }) },
   { kind: 'button', group: 'actions', create: (locale, word) => element('button', [text(word, locale)], { type: 'button' }) },
   { kind: 'if', group: 'data', create: ifNode },
-  { kind: 'each', group: 'data', create: eachNode }
+  { kind: 'each', group: 'data', create: eachNode },
+  { kind: 'serverIsland', group: 'data', create: serverIsland },
+  { kind: 'clientIsland', group: 'data', create: clientIsland }
 ]
 
 /** Tags an element may be switched to in the settings panel: the others of its family (a heading's levels). */

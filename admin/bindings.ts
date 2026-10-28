@@ -1,23 +1,69 @@
 import { createRuntime, describeType, evaluate, FUNCTIONS, parseFormula, printFormula, type ExpressionType, type Span } from '@shadestack/expressions'
 import { BINDABLE_ATTRIBUTES, type AttributeSpec } from '@shadestack/tree/html'
-import { createExpressionChecker, findNode, type EachNode, type Expression, type ExpressionChecker, type ExpressionPlace, type NodeTree, type Scope, type ValueType } from '@shadestack/tree'
+import { createExpressionChecker, EVENT_TYPE, findNode, stateType, type EachNode, type Expression, type ExpressionChecker, type ExpressionPlace, type IslandNode, type NodeTree, type Scope, type ScopeRoot, type ScopeState, type StateDeclaration, type TreeNode, type ValueType } from '@shadestack/tree'
 import type { EditorData } from '../shared/data'
 
 /*
  * The website editor's bindings (editor plan C4), without Vue: what a node may read where it stands, the data picker's
  * tree of it with live values, a formula checked as the save checks it, what it shows now, and the formula bar's
- * autocomplete. A page reads its own fields (`entry`), the site (`site`) and the item of each Each it stands in.
+ * autocomplete. A page reads its own fields (`entry`), the site (`site`) and the item of each Each it stands in; inside a
+ * server island the signed-in visitor (`visitor`), inside a client island its state (`state`), and in an action the
+ * element it runs for (`event`) (C4b).
  */
 
 type ObjectType = EditorData['types']['entry']
 
-/** The scope a node's own values are read in: the page's fields, the site, and each Each it stands in (not in `empty`). */
+/**
+ * The scope a node's own values are read in: the page's fields, the site, each Each it stands in (not in `empty`), and
+ * the island it stands in: a server island's visitor, a client island's state.
+ */
 export function scopeAt(tree: NodeTree, id: string): Scope {
   const found = findNode(tree, id)
   const scope: Scope = { roots: ['entry', 'site'], items: [], state: [] }
   if (!found) return scope
   // Each ancestor leads down through a list: an Each's item is in scope in its `children`, not in its `empty`.
-  return found.ancestors.reduce<Scope>((outer, { node, list }) => node.type === 'each' && list === 'children' ? scopeInside(node, outer) : outer, scope)
+  return found.ancestors.reduce<Scope>((outer, { node, list }) => {
+    if (node.type === 'each' && list === 'children') return scopeInside(node, outer)
+    if (node.type === 'island') return islandScope(node, outer)
+    return outer
+  }, scope)
+}
+
+/** The state a client island declares, as the scope lists it. */
+export function statesOf(island: IslandNode): ScopeState[] {
+  return Object.entries(island.state ?? {}).map(([name, declared]: [string, StateDeclaration]) => ({ name, type: declared.type, ...(declared.items ? { items: declared.items } : {}) }))
+}
+
+/** The scope inside an island: a server island's adds the visitor, a client island's its state. */
+export function islandScope(island: IslandNode, outer: Scope): Scope {
+  const roots: ScopeRoot[] = [...outer.roots, island.render === 'server' ? 'visitor' : 'state']
+  return { ...outer, roots, state: island.render === 'client' ? statesOf(island) : [] }
+}
+
+/** The scope an action runs in: where its element stands, with `event` (the element: `event.value`, `event.checked`). */
+export const actionScope = (scope: Scope): Scope => ({ ...scope, roots: [...scope.roots, 'event'] })
+
+/** The client island a node stands in (whose state its actions change, whose forms they send), or null. */
+export function clientIslandOf(tree: NodeTree, id: string): IslandNode | null {
+  const found = findNode(tree, id)
+  const island = found?.ancestors.map(step => step.node).find((node): node is IslandNode => node.type === 'island')
+  return island?.render === 'client' ? island : null
+}
+
+/** The ids of the forms a client island holds (`submitForm`'s choices): its `form` elements with a fixed `id`. */
+export function formsOf(island: IslandNode): string[] {
+  const ids: string[] = []
+  const stack: TreeNode[] = [...island.children]
+  while (stack.length) {
+    const node = stack.pop()!
+    if (node.type === 'element') {
+      const id = node.attributes?.id
+      if (node.tag === 'form' && id?.kind === 'literal' && typeof id.value === 'string') ids.push(id.value)
+      stack.push(...node.children ?? [])
+    } else if (node.type === 'if') stack.push(...node.then, ...node.else ?? [])
+    else if (node.type === 'each') stack.push(...node.children, ...node.empty ?? [])
+  }
+  return ids.sort()
 }
 
 /** The scope inside an Each (its key, its items' nodes): its item and position added. */
@@ -30,6 +76,7 @@ export function checkerFor(data: EditorData): ExpressionChecker {
   return createExpressionChecker({
     entry: data.types.entry,
     site: data.types.site,
+    visitor: data.types.visitor,
     sources: source => Object.hasOwn(data.types.sources, source.source) ? data.types.sources[source.source] : undefined
   })
 }
@@ -77,11 +124,20 @@ export interface DataEntry {
   children: DataEntry[]
 }
 
-/** What the scope's names hold now: `entry` and `site`, and the first item of each loop (by its Each's id). */
+/**
+ * What the scope's names hold now: `entry` and `site`, the first item of each loop (by its Each's id), and in a client
+ * island its state's first values (`state`, by name); the visitor is unknown in the editor.
+ */
 export interface LiveValues {
   entry: Record<string, unknown>
   site: Record<string, unknown>
   items: Record<string, Record<string, unknown> | undefined>
+  state?: Record<string, unknown>
+}
+
+/** A client island's state's first values (literals only), by name. */
+export function firstState(island: IslandNode | null): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(island?.state ?? {}).map(([name, declared]: [string, StateDeclaration]) => [name, declared.initial.kind === 'literal' ? declared.initial.value : null]))
 }
 
 /** A value shortened for a label: text as it is, a list by its length; nothing, and records (an image, a link), as nothing. */
@@ -111,6 +167,9 @@ export function dataTree(scope: Scope, data: EditorData, values: LiveValues): Da
   const root = (name: string, type: ObjectType, value: unknown) => roots.push({ path: name, name, type: describeType(type), children: entriesOf(type, name, value, 1) })
   if (scope.roots.includes('entry')) root('entry', data.types.entry, values.entry)
   if (scope.roots.includes('site')) root('site', data.types.site, values.site)
+  if (scope.roots.includes('visitor')) root('visitor', data.types.visitor, undefined)
+  if (scope.roots.includes('state')) root('state', { kind: 'object', fields: Object.fromEntries(scope.state.map(state => [state.name, stateType(state)])) }, values.state)
+  if (scope.roots.includes('event')) root('event', EVENT_TYPE, undefined)
   for (const item of scope.items) {
     const type = item.from.kind === 'literal' && Object.hasOwn(data.types.sources, item.from.value.source) ? data.types.sources[item.from.value.source] : undefined
     if (type) root(item.name, type, values.items[item.nodeId])
@@ -121,7 +180,8 @@ export function dataTree(scope: Scope, data: EditorData, values: LiveValues): Da
 
 /** What `expression` shows now with the live values, shortened, or why it can't say (no item yet, a function's refusal). */
 export function liveValue(expression: Expression, scope: Scope, values: LiveValues, locale: string, timeZone?: string): { value: string } | { problem: string } {
-  const names: Record<string, unknown> = { entry: values.entry, site: values.site }
+  // The visitor as nobody (the editor shows the page signed out), an event as an empty field.
+  const names: Record<string, unknown> = { entry: values.entry, site: values.site, visitor: { signedIn: false }, state: values.state ?? {}, event: { value: '', checked: false } }
   for (const item of scope.items) {
     names[item.name] = values.items[item.nodeId] ?? null
     if (item.index) names[item.index] = 0

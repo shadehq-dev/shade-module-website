@@ -3,10 +3,12 @@ import type { Expression, ExpressionPlace, ListName, NodePatch, NodeTree, TreeNo
 import type { AttributeSpec } from '@shadestack/tree/html'
 import type { DataSourceInfo } from '@shadestack/plugin-sdk/shared'
 import type { EditorData } from '../shared/data'
-import { attributeType, checkerFor, dataTree, scopeAt, scopeInside, type LiveValues } from './bindings'
+import { attributeType, checkerFor, clientIslandOf, dataTree, firstState, islandScope, scopeAt, scopeInside, type LiveValues } from './bindings'
 import { attributesOf } from './editor'
+import ActionsEditor from './ActionsEditor.vue'
 import DataPicker from './DataPicker.vue'
 import FormulaBar from './FormulaBar.vue'
+import IslandState from './IslandState.vue'
 
 /**
  * The Data tab (editor plan C4): what the selected node reads.
@@ -15,6 +17,9 @@ import FormulaBar from './FormulaBar.vue'
  * - an If shows what it holds when its condition holds, and may show something otherwise;
  * - an Each repeats what it holds for each item of a data source, with the source's settings (sort, how many, a
  *   filter), the name its item is read by, what tells items apart, and what shows when there are none.
+ * An island (C4b) is a part shown per visitor (it may read the signed-in visitor) or a part that responds in the
+ * browser (it keeps values, `IslandState`); an element inside one of those answers clicks, typing and the like with
+ * actions (`ActionsEditor`).
  * Formulas are typed in the `fx` bar or picked from the data picker, which shows what may be read here with its value
  * now. Each change is one step of the editor's history (`change`); adding or dropping an Otherwise or a "none" list
  * is the editor's (`list`), as it adds or removes nodes. `focus` names an attribute to start at (the settings' bind
@@ -36,9 +41,14 @@ const label = useLabel()
 
 const checker = computed(() => checkerFor(props.data))
 const scope = computed(() => scopeAt(props.tree, props.node.id))
-/** Inside an Each (its key, and what it reads in the picker): its item is in scope. */
-const inner = computed(() => (props.node.type === 'each' ? scopeInside(props.node, scope.value) : scope.value))
-const entries = computed(() => dataTree(inner.value, props.data, props.values))
+/** Inside an Each (its key, and what it reads in the picker) its item is in scope; inside an island, its visitor or state. */
+const inner = computed(() => (props.node.type === 'each' ? scopeInside(props.node, scope.value) : props.node.type === 'island' ? islandScope(props.node, scope.value) : scope.value))
+/** The client island the node is (or stands in), whose first values the formulas show. */
+const clientIsland = computed(() => (props.node.type === 'island' && props.node.render === 'client' ? props.node : clientIslandOf(props.tree, props.node.id)))
+const values = computed<LiveValues>(() => ({ ...props.values, state: firstState(clientIsland.value) }))
+const entries = computed(() => dataTree(inner.value, props.data, values.value))
+/** What the picker lists: an action's names (with `event`) after an action's formula was used, else the node's. */
+const pickerEntries = computed(() => (lastBar.value === 'actions' && actions.value ? actions.value.entries : entries.value))
 
 const binding = (expression: Expression) => ({ kind: 'binding' as const, expression })
 const boundExpression = (value: unknown): Expression | null =>
@@ -53,7 +63,9 @@ const remember = (key: string) => (bar: unknown) => {
   if (bar) bars.set(key, bar as Bar)
   else bars.delete(key)
 }
+const actions = useTemplateRef<InstanceType<typeof ActionsEditor>>('actions')
 function pick(path: string) {
+  if (lastBar.value === 'actions' && actions.value?.insert(path)) return
   const key = lastBar.value && bars.has(lastBar.value) ? lastBar.value : bars.keys().next().value
   if (key) void bars.get(key)?.insert(path)
 }
@@ -199,6 +211,14 @@ function commitItemName() {
       </div>
     </template>
 
+    <!-- An island: per visitor, or responding in the browser with the values it keeps. -->
+    <template v-else-if="node.type === 'island'">
+      <p class="text-sm text-muted">
+        {{ node.render === 'server' ? t('website.data.serverIslandHelp') : t('website.data.clientIslandHelp') }}
+      </p>
+      <IslandState v-if="node.render === 'client'" :island="node" :editable="editable" @change="(state: unknown) => emit('change', { state } as NodePatch)" />
+    </template>
+
     <!-- An If: its condition, and what shows otherwise. -->
     <template v-else-if="node.type === 'if'">
       <p class="text-sm text-muted">
@@ -271,6 +291,20 @@ function commitItemName() {
       <USwitch :model-value="hasList('empty')" :label="t('website.data.none')" :disabled="!editable" @update:model-value="(on: boolean) => emit('list', 'empty', on)" />
     </template>
 
-    <DataPicker v-if="node.type !== 'element' || bindable.length" :entries="entries" :editable="editable" @pick="pick" />
+    <ActionsEditor
+      v-if="node.type === 'element' && clientIsland"
+      ref="actions"
+      :node="node"
+      :island="clientIsland"
+      :scope="scope"
+      :data="data"
+      :values="values"
+      :locale="locale"
+      :editable="editable"
+      @focusin="lastBar = 'actions'"
+      @change="(patch: NodePatch) => emit('change', patch)"
+    />
+
+    <DataPicker v-if="node.type !== 'element' || bindable.length || clientIsland" :entries="pickerEntries" :editable="editable" @pick="pick" />
   </div>
 </template>

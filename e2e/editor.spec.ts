@@ -391,3 +391,70 @@ test('binds a page to data: a text to its title, a list of posts, a condition, c
     server.close()
   }
 })
+
+test('adds parts per visitor and interactive parts, with the values they keep and what their buttons do (C4b)', async ({ page }) => {
+  const { site, server } = await standIn()
+  try {
+    const content = { version: 2, nodes: [{ id: 'sec', type: 'element', tag: 'section', children: [] }] }
+    const { id, row } = await openEditor(page, site, `Islands ${Date.now()}`, content)
+    const structure = page.getByTestId('website-structure')
+    const panel = page.getByTestId('website-data-panel')
+
+    // An interactive part: a button that shows and hides a paragraph, keeping whether it is open.
+    await row('sec').click()
+    await page.getByRole('button', { name: 'Add element' }).click()
+    await page.getByRole('button', { name: 'Interactive part' }).click()
+    await expect(page.getByTestId('website-element-picker')).toBeHidden()
+    await expect(structure.getByRole('treeitem', { name: /Interactive part/ })).toBeVisible()
+    await expect(panel.getByTestId('website-state-open')).toBeVisible()
+    // A text value it keeps too.
+    await panel.getByTestId('website-state-new-name').fill('label')
+    await panel.getByRole('combobox', { name: 'Type of the new value' }).click()
+    await page.getByRole('option', { name: 'Text' }).click()
+    await panel.getByRole('button', { name: 'Add', exact: true }).click()
+    await expect(panel.getByTestId('website-state-label')).toBeVisible()
+
+    // The button switches it, and sets the label from the page's title.
+    await structure.getByRole('treeitem', { name: /Button/ }).click()
+    await page.getByRole('tab', { name: 'Data' }).click()
+    const click = panel.getByTestId('website-event-click')
+    await expect(click.getByTestId('website-action-click-0')).toContainText('Switch a value on or off')
+    await click.getByTestId('website-add-action-click').click()
+    await page.getByRole('option', { name: 'Set a value' }).click()
+    const set = click.getByTestId('website-action-click-1')
+    await set.getByRole('combobox', { name: 'Which value' }).click()
+    await page.getByRole('option', { name: 'state.label' }).click()
+    const value = set.getByRole('combobox', { name: 'New value' })
+    await value.fill('upper(entry.title)')
+    await expect(set.getByTestId('website-formula-value')).toContainText('ISLANDS')
+    // After an action's formula, the data picker offers the island's values and the element's event, and fills it.
+    await expect(page.getByTestId('website-data-picker')).toContainText('state')
+    await expect(page.getByTestId('website-data-picker')).toContainText('event')
+    await value.fill('upper(')
+    await page.getByTestId('website-data-picker').getByRole('button', { name: /^title/ }).first().click()
+    await expect(value).toHaveValue('upper(entry.title')
+    await value.fill('upper(entry.title)')
+    await value.press('Enter')
+
+    // A part per visitor: a greeting by name, for those signed in.
+    await row('sec').click()
+    await page.getByRole('button', { name: 'Add element' }).click()
+    await page.getByRole('button', { name: 'Part per visitor' }).click()
+    await expect(page.getByTestId('website-element-picker')).toBeHidden()
+    await expect(panel).toContainText('visitor.signedIn')
+
+    await expectAccessible(page)
+
+    await page.getByTestId('website-editor-save').click()
+    await expect(page.getByText('Page saved as a new draft').first()).toBeVisible()
+    const stored = await (await page.request.get(`/api/collections/website-pages/${id}`)).json() as { data: { content: { nodes: { children: Record<string, unknown>[] }[] } } }
+    const [client, serverIsland] = stored.data.content.nodes[0]!.children
+    expect(client).toMatchObject({ type: 'island', render: 'client', state: { open: { type: 'boolean' }, label: { type: 'text' } } })
+    const button = (client as { children: { tag?: string, events?: unknown }[] }).children.find(node => node.tag === 'button')
+    expect(button?.events).toEqual([{ on: 'click', actions: [{ action: 'toggleState', state: 'open' }, { action: 'setState', state: 'label', value: expect.objectContaining({ type: 'call' }) }] }])
+    expect(serverIsland).toMatchObject({ type: 'island', render: 'server' })
+  } finally {
+    await settings(page.request, { previewUrl: 'http://localhost:4321' })
+    server.close()
+  }
+})

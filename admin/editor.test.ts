@@ -175,7 +175,10 @@ describe('the clipboard', () => {
 
 describe('the element picker and the settings', () => {
   it('offers elements a page saved with them takes, their text in the site\'s default language', () => {
-    const expressions = createExpressionChecker({ sources: () => ({ kind: 'object', fields: { id: { kind: 'text' }, title: { kind: 'text' } } }) })
+    const expressions = createExpressionChecker({
+      sources: () => ({ kind: 'object', fields: { id: { kind: 'text' }, title: { kind: 'text' } } }),
+      visitor: { kind: 'object', fields: { signedIn: { kind: 'boolean' }, name: { kind: 'optional', type: { kind: 'text' } } } }
+    })
     for (const kind of ELEMENT_KINDS) {
       const node = kind.create('nl', 'Woord', { source: { name: 'collection:posts', field: 'title' } })
       // A list item stands in a list; the others anywhere a page's top level may hold them.

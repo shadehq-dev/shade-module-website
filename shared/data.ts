@@ -1,20 +1,24 @@
 import type { DataSourceInfo } from '@shadestack/plugin-sdk/shared'
+import type { RouteMethod } from '@shadestack/tree'
 import type { TypeEnvironment } from '@shadestack/tree'
 
 /*
  * What the website editor's Data tab needs to bind a page to data (editor plan C4): what its bindings may read, as
- * the save checks it (`treeTypes`), the data sources an Each may loop over, and the site's values.
+ * the save checks it (`treeTypes`), the data sources an Each may loop over, the site's values, and the plugins'
+ * routes a client island may call (C4b).
  */
 
 type ObjectType = NonNullable<TypeEnvironment['entry']>
 
 export interface EditorData {
-  /** The types of `entry` (the page's own fields), `site` and each source's items, by source name. */
-  types: { entry: ObjectType, site: ObjectType, sources: Record<string, ObjectType> }
+  /** The types of `entry` (the page's own fields), `site`, `visitor` (in server islands) and each source's items, by source name. */
+  types: { entry: ObjectType, site: ObjectType, visitor: ObjectType, sources: Record<string, ObjectType> }
   /** The data sources: their names, labels and settings (`label`s may be translation keys). */
   sources: Omit<DataSourceInfo, 'item'>[]
   /** What `site` holds, in the site's default language. */
   site: { name: string, url: string }
+  /** The user and public routes of the plugins that are on, which a client island may call. */
+  routes: { plugin: string, method: RouteMethod, path: string, auth: 'user' | 'public' }[]
 }
 
 /** At most this many items of a source are shown as live values. */

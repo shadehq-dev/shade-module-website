@@ -13,7 +13,8 @@ import { getTheme, updateTheme } from '../server/theme'
  * The site tests' content (SHADE's site-server.ts runs it once the API has loaded this package, so its tables exist;
  * the plugin is on), moved here with website editing (decision 0013): pages built from elements (editor plan C3), a
  * home page with an image, a section, a link, a class and a node's own styles, an about page, a news page bound to data
- * (its title, the site's name and the newest posts, editor plan C4), a search page, the 404 page, navigation and
+ * (its title, the site's name and the newest posts, editor plan C4; a greeting per visitor and a "show more" that
+ * responds in the browser, C4b), a search page, the 404 page, navigation and
  * footer in Dutch and English, two posts, two redirects and the theme's web font. SHADE's own seed made the site's settings and
  * the image; they are looked up here. The Preview address is the site's own address (astro preview serves /preview).
  */
@@ -96,7 +97,7 @@ export async function seedSite(seed: ServiceContext): Promise<void> {
     element('search-title', 'h1', [text('search-title-text', 'Zoeken')])
   ) } })
   await publishEntry(ctx, PAGES, searchPage.id, {})
-  for (const [title, date] of [['De werkplaats is open', '2026-10-01'], ['Nieuwe fietsenrekken', '2026-10-15']]) {
+  for (const [title, date] of [['De werkplaats is open', '2026-10-01'], ['Nieuwe fietsenrekken', '2026-10-15']] as const) {
     const post = await createEntry(ctx, POSTS, { data: { title, slug: title.toLowerCase().replace(/\W+/g, '-'), date } })
     await publishEntry(ctx, POSTS, post.id, {})
   }
@@ -117,6 +118,35 @@ export async function seedSite(seed: ServiceContext): Promise<void> {
       key: { type: 'path', root: 'post', keys: ['id'] },
       children: [element('news-post', 'article', [element('news-post-title', 'h2', [bound('news-post-title-text', 'post', 'title')])])],
       empty: [element('news-none', 'p', [text('news-none-text', 'Nog geen nieuws.')])]
+    },
+    // Per visitor: a greeting by name for the signed-in, a way to sign in for the others.
+    {
+      id: 'news-greeting',
+      type: 'island',
+      render: 'server',
+      children: [{
+        id: 'news-signed-in',
+        type: 'if',
+        condition: { kind: 'binding', expression: { type: 'path', root: 'visitor', keys: ['signedIn'] } },
+        then: [element('news-hello', 'p', [text('news-hello-text', 'Welkom terug, '), bound('news-hello-name', 'visitor', 'name')])],
+        else: [element('news-sign-in', 'a', [text('news-sign-in-text', 'Log in voor je eigen overzicht')], { href: '/account' })]
+      }]
+    },
+    // In the browser: a button that shows and hides more.
+    {
+      id: 'news-more',
+      type: 'island',
+      render: 'client',
+      state: { open: { type: 'boolean', initial: { kind: 'literal', value: false } } },
+      children: [
+        { ...element('news-more-button', 'button', [text('news-more-button-text', 'Toon meer')], { type: 'button' }), events: [{ on: 'click', actions: [{ action: 'toggleState', state: 'open' }] }] },
+        {
+          id: 'news-more-shown',
+          type: 'if',
+          condition: { kind: 'binding', expression: { type: 'path', root: 'state', keys: ['open'] } },
+          then: [element('news-more-text', 'p', [text('news-more-text-text', 'Elke maand een nieuw fietsenrek.')])]
+        }
+      ]
     }
   ) } })
   await publishEntry(ctx, PAGES, news.id, {})

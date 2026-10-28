@@ -48,6 +48,9 @@ describe.skipIf(!TEST_DATABASE_URL)('pages bound to data', () => {
     expect(data.types.sources[`collection:${POSTS}`]!.fields).toMatchObject({ id: { kind: 'text' }, title: { kind: 'text' }, path: { kind: 'optional' } })
     expect(data.sources.find(source => source.name === `collection:${POSTS}`)).toMatchObject({ label: 'Posts', parameters: expect.any(Array) })
     expect(data.site.name).toBe('Voorbeeld')
+    // Islands (C4b): the visitor as server islands read them, and the routes client islands may call.
+    expect(Object.keys(data.types.visitor.fields).sort()).toEqual(['email', 'name', 'signedIn'])
+    expect(data.routes).toEqual(expect.any(Array))
 
     const items = await sampleItems(site.ctx('editor'), `collection:${POSTS}`, { limit: 10 })
     expect(items).toHaveLength(3)

@@ -239,7 +239,9 @@
         "link": "Link",
         "button": "Knop",
         "if": "Toon als",
-        "each": "Herhaal voor elk"
+        "each": "Herhaal voor elk",
+        "serverIsland": "Deel per bezoeker",
+        "clientIsland": "Interactief deel"
       },
       "words": {
         "heading": "Kop",
@@ -254,7 +256,9 @@
         "if": "Getoond als de voorwaarde klopt",
         "each": "Item",
         "else": "Anders getoond",
-        "empty": "Hier staat nog niets"
+        "empty": "Hier staat nog niets",
+        "serverIsland": "Welkom terug, ",
+        "clientIsland": "Toon meer"
       },
       "tags": {
         "section": "Sectie",
@@ -672,7 +676,60 @@
       "key": "Waaraan de items te onderscheiden zijn",
       "none": "Iets tonen als er geen items zijn",
       "change": "Wijzigen",
-      "bind": "{name} uit gegevens halen"
+      "bind": "{name} uit gegevens halen",
+      "serverIslandHelp": "Dit deel wordt voor elke bezoeker gemaakt als de pagina opent, zodat het iemand die is ingelogd kan begroeten (visitor.signedIn, visitor.name, visitor.email). De rest van de pagina blijft voor iedereen gelijk.",
+      "clientIslandHelp": "Dit deel reageert in de browser van de bezoeker: het houdt waarden bij (hieronder), en de knoppen, velden en formulieren erin wijzigen ze, gaan naar een adres, versturen een formulier of roepen een plugin aan.",
+      "state": "Waarden die het bijhoudt",
+      "stateHelp": "Elke waarde begint zoals hier ingesteld als de pagina opent, en blijft in de browser van de bezoeker tot die weggaat. Lees er een met state.<naam>.",
+      "stateType": "Soort van {name}",
+      "stateTypes": {
+        "boolean": "Aan of uit",
+        "text": "Tekst",
+        "number": "Getal",
+        "list": "Lijst"
+      },
+      "startsOn": "Begint aan",
+      "firstValue": "Eerste waarde van {name}",
+      "listStartsEmpty": "Een lijst begint leeg.",
+      "newState": "Nieuwe waarde",
+      "newStateType": "Soort van de nieuwe waarde",
+      "addState": "Toevoegen",
+      "removeState": "{name} verwijderen",
+      "actionsTitle": "Wat het doet",
+      "events": {
+        "click": "Als erop geklikt wordt",
+        "change": "Als het verandert",
+        "input": "Als er iets getypt wordt",
+        "submit": "Als het verstuurd wordt",
+        "keydown": "Als er een toets ingedrukt wordt",
+        "load": "Als het deel start"
+      },
+      "actions": {
+        "toggleState": "Een waarde aan- of uitzetten",
+        "setState": "Een waarde instellen",
+        "navigate": "Naar een adres gaan",
+        "submitForm": "Een formulier versturen",
+        "callRoute": "Een plugin aanroepen",
+        "playInteraction": "Een animatie afspelen"
+      },
+      "addAction": "Een actie toevoegen…",
+      "addActionTo": "Een actie toevoegen: {event}",
+      "removeAction": "Deze actie verwijderen",
+      "moveUp": "Omhoog",
+      "moveDown": "Omlaag",
+      "whichState": "Welke waarde",
+      "newValue": "Nieuwe waarde",
+      "address": "Adres",
+      "whichForm": "Welk formulier",
+      "whichRoute": "Welke route",
+      "routePath": "Adres van de route",
+      "routePathHelp": "Vul een deel zoals :id in, bijvoorbeeld /items/42.",
+      "sends": "Verstuurt {name}",
+      "fieldName": "Naam van een veld om te versturen",
+      "addField": "Veld toevoegen",
+      "whichKey": "Welke toets",
+      "anyKey": "Elke toets",
+      "space": "Spatie"
     }
   }
 }

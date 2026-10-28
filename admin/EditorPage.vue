@@ -199,16 +199,20 @@ let anchor: string | null = null
 /** An element's name in the panel: what it is (`website.editor.tags.<tag>`), else its tag. */
 const tagLabel = (tag: string) => (te(`website.editor.tags.${tag}`) ? t(`website.editor.tags.${tag}`) : `<${tag}>`)
 
-/** A row's name: an element's tag, a text, an If or an Each, or one of their lists (`website.editor.lists.<type>.<list>`). */
+/** A row's name: an element's tag, a text, an If, an Each or an island, or a list of an If or Each (`website.editor.lists.<type>.<list>`). */
 function rowLabel(row: { id: string, type: string, list: ListName }): string {
   if (row.type === 'text' || row.type === 'if' || row.type === 'each') return t(`website.editor.elements.${row.type}`)
+  if (row.type === 'island') {
+    const island = findNode(draft.value, row.id)?.node
+    return t(`website.editor.elements.${island?.type === 'island' && island.render === 'server' ? 'serverIsland' : 'clientIsland'}`)
+  }
   if (row.type === 'list') return t(`website.editor.lists.${findNode(draft.value, listOfRow(row.id)!.nodeId)?.node.type ?? 'if'}.${row.list}`)
   return tagLabel(row.type)
 }
 
 const labels = computed(() => Object.fromEntries(rows.value.map((row) => {
   const node = row.type === 'list' ? null : findNode(draft.value, row.id)?.node
-  const summary = node && node.type !== 'if' && node.type !== 'each' ? textOf(node, locale.value) : ''
+  const summary = node && node.type !== 'if' && node.type !== 'each' && node.type !== 'island' ? textOf(node, locale.value) : ''
   return [row.id, { label: rowLabel(row), ...(summary ? { summary } : {}) }]
 })))
 
@@ -231,7 +235,7 @@ const panelTabs = computed(() => [
   ...(current.value?.type === 'element' ? [{ label: t('website.styles.tab'), value: 'style' }] : []),
   { label: t('website.data.tab'), value: 'data' }
 ])
-const logicNode = computed(() => current.value?.type === 'if' || current.value?.type === 'each')
+const logicNode = computed(() => current.value?.type === 'if' || current.value?.type === 'each' || current.value?.type === 'island')
 /** The attribute (or `value`, a text's) the Data tab starts at, after the settings' bind button. */
 const dataFocus = ref<string | null>(null)
 
