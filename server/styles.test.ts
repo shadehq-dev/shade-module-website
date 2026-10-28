@@ -56,6 +56,18 @@ describe.skipIf(!TEST_DATABASE_URL)('the site\'s styles', () => {
     expect((await getStyles(site.ctx('editor'))).local).toEqual({ [page.id]: { a: red } })
   })
 
+  it('switches the starting point only while no style is set at a breakpoint', async () => {
+    const page = await createEntry(admin(), PAGES, { data: { title: 'Welkom', slug: '', content: { version: 2, nodes: [spacer('a')] } } })
+    // Nothing at a breakpoint: mobile-first.
+    expect((await saveStyles(admin(), { ...sheet(page.id, []), base: 'mobile-first' })).base).toBe('mobile-first')
+    const atTablet = { ...sheet(page.id, []), base: 'mobile-first', classes: [{ id: 'note', name: 'Note', rules: [{ breakpoint: 'tablet', declarations: { color: { kind: 'color', hex: '#b91c1c' } } }] }] }
+    await saveStyles(admin(), atTablet)
+    // A rule at the tablet: the switch is refused, nothing stored; the same starting point still saves.
+    await expect(saveStyles(admin(), { ...atTablet, base: 'desktop-first' })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'base' }] })
+    expect((await getStyles(admin())).base).toBe('mobile-first')
+    await saveStyles(admin(), atTablet)
+  })
+
   it('removes a node\'s local styles when a saved page no longer has it, so a new node with its id gets none', async () => {
     const page = await createEntry(admin(), PAGES, { data: { title: 'Welkom', slug: '', content: { version: 2, nodes: [spacer('a'), spacer('b')] } } })
     await saveStyles(admin(), sheet(page.id, ['a', 'b']))

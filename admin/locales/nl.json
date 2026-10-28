@@ -10,7 +10,8 @@
       "group": "Site",
       "redirects": "Doorverwijzingen",
       "theme": "Thema",
-      "builds": "Builds"
+      "builds": "Builds",
+      "styles": "Sitestijlen"
     },
     "widgets": {
       "pages": "Pagina's",
@@ -550,7 +551,82 @@
         "user-select": "Tekst selecteren"
       },
       "notSet": "Niet ingesteld",
-      "classSearch": "Zoek een klasse, of typ een nieuwe naam"
+      "classSearch": "Zoek een klasse, of typ een nieuwe naam",
+      "siteStyles": "Variabelen, breekpunten en containerquery's van de site"
+    },
+    "siteStyles": {
+      "title": "Sitestijlen",
+      "intro": "Waar het paneel Stijl van de visuele editor op voortbouwt: de schermbreedtes waar stijlen veranderen, containerquery's en de variabelen van de site (kleuren, maten, lettertypen, afrondingen, schaduwen en getallen). Wijzigingen gaan live wanneer er weer een pagina wordt gepubliceerd.",
+      "unavailable": "De stijlen van de site konden niet worden gelezen, dus ze kunnen hier nu niet worden gewijzigd",
+      "cannot": "Dat kan niet",
+      "saved": "Sitestijlen opgeslagen. Ze gaan live wanneer er weer een pagina wordt gepubliceerd.",
+      "saveFailed": "De sitestijlen konden niet worden opgeslagen",
+      "stillUsed": "{what} wordt nog gebruikt en is dus niet verwijderd. Pas eerst dit aan:",
+      "closeUses": "Sluiten",
+      "remove": "Verwijder {name}",
+      "uses": {
+        "class": "de klasse {name}",
+        "variable": "de variabele {name}",
+        "local": "de eigen stijlen van een element op de pagina {page}"
+      },
+      "base": {
+        "title": "Uitgangspunt",
+        "description": "Vanaf welke schermen stijlen beginnen: breekpunten wijzigen ze voor kleinere schermen (desktop eerst) of voor grotere (mobiel eerst).",
+        "desktop-first": "Desktop eerst",
+        "mobile-first": "Mobiel eerst",
+        "locked": "Er zijn stijlen ingesteld bij breekpunten, dus het uitgangspunt kan niet meer worden gewisseld: dat zou omkeren wat elk breekpunt betekent. Wis die stijlen eerst om te wisselen."
+      },
+      "breakpoints": {
+        "title": "Breekpunten",
+        "description": {
+          "desktop-first": "Schermbreedtes waar stijlen veranderen, voor deze breedte en smaller. De editor toont elk ervan.",
+          "mobile-first": "Schermbreedtes waar stijlen veranderen, voor deze breedte en breder. De editor toont elk ervan."
+        },
+        "name": "Naam",
+        "width": "Breedte in pixels",
+        "add": "Breekpunt toevoegen"
+      },
+      "containers": {
+        "title": "Containerquery's",
+        "description": "Stijlen die afhangen van de breedte van een vak in plaats van het scherm: een kaart in een smalle kolom en in een breed raster. Een query hoort bij een klasse die een container is.",
+        "name": "Naam",
+        "class": "Containerklasse",
+        "minWidth": "Vanaf breedte (px)",
+        "maxWidth": "Tot breedte (px)",
+        "add": "Containerquery toevoegen",
+        "none": "Nog geen klasse is een container. Maak er een in de visuele editor: selecteer een element, kies zijn klasse in Stijl en kies \"Container voor containerquery's\"."
+      },
+      "theme": {
+        "title": "Thema",
+        "description": "De kleuren, lettertypen en maten van het thema zijn de eerste variabelen van de site. Ze worden gewijzigd op het scherm Thema.",
+        "open": "Wijzig ze op het scherm Thema"
+      },
+      "variables": {
+        "description": "Variabelen die in stijlen worden gebruikt: wijzig er een en alles wat hem gebruikt volgt.",
+        "collectionName": "Naam van de verzameling",
+        "dark": "Donkere modus",
+        "label": "Naam",
+        "name": "Naam in CSS",
+        "type": "Soort",
+        "add": "Variabele toevoegen"
+      },
+      "collections": {
+        "title": "Nieuwe verzameling",
+        "description": "Variabelen staan in verzamelingen; met een donkere modus heeft elke variabele een lichte en een donkere waarde.",
+        "add": "Verzameling toevoegen"
+      },
+      "modes": {
+        "light": "Licht",
+        "dark": "Donker"
+      },
+      "types": {
+        "color": "Kleur",
+        "size": "Maat",
+        "font": "Lettertype",
+        "radius": "Afronding",
+        "shadow": "Schaduw",
+        "number": "Getal"
+      }
     }
   }
 }

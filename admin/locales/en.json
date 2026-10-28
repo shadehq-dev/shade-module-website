@@ -10,7 +10,8 @@
       "group": "Site",
       "redirects": "Redirects",
       "theme": "Theme",
-      "builds": "Builds"
+      "builds": "Builds",
+      "styles": "Site styles"
     },
     "widgets": {
       "pages": "Pages",
@@ -550,7 +551,82 @@
         "user-select": "Text selection"
       },
       "notSet": "Not set",
-      "classSearch": "Find a class, or type a new name"
+      "classSearch": "Find a class, or type a new name",
+      "siteStyles": "Variables, breakpoints and container queries of the site"
+    },
+    "siteStyles": {
+      "title": "Site styles",
+      "intro": "What the visual editor's Style panel builds on: the screen widths where styles change, container queries, and the site's variables (colours, sizes, fonts, corner radii, shadows and numbers). Changes go live when a page is next published.",
+      "unavailable": "The site's styles could not be read, so they can't be changed here now",
+      "cannot": "That can't be done",
+      "saved": "Site styles saved. They go live when a page is next published.",
+      "saveFailed": "The site styles could not be saved",
+      "stillUsed": "{what} is still used, so it was not removed. Change these first:",
+      "closeUses": "Close",
+      "remove": "Remove {name}",
+      "uses": {
+        "class": "the class {name}",
+        "variable": "the variable {name}",
+        "local": "an element's own styles on the page {page}"
+      },
+      "base": {
+        "title": "Starting point",
+        "description": "Which screens styles start from: breakpoints change them for smaller screens (desktop first) or for larger ones (mobile first).",
+        "desktop-first": "Desktop first",
+        "mobile-first": "Mobile first",
+        "locked": "Styles are set at breakpoints, so the starting point can no longer be switched: switching would turn what each breakpoint means around. Clear those styles first to switch."
+      },
+      "breakpoints": {
+        "title": "Breakpoints",
+        "description": {
+          "desktop-first": "Screen widths where styles change, for this width and narrower. The editor previews each one.",
+          "mobile-first": "Screen widths where styles change, for this width and wider. The editor previews each one."
+        },
+        "name": "Name",
+        "width": "Width in pixels",
+        "add": "Add breakpoint"
+      },
+      "containers": {
+        "title": "Container queries",
+        "description": "Styles that depend on the width of a box rather than the screen: a card in a narrow column and in a wide grid. A query is on a class that is a container.",
+        "name": "Name",
+        "class": "Container class",
+        "minWidth": "From width (px)",
+        "maxWidth": "To width (px)",
+        "add": "Add container query",
+        "none": "No class is a container yet. Make one in the visual editor: select an element, pick its class in Style, and choose \"Container for container queries\"."
+      },
+      "theme": {
+        "title": "Theme",
+        "description": "The theme's colours, fonts and sizes are the site's first variables. They are changed on the Theme screen.",
+        "open": "Change them on the Theme screen"
+      },
+      "variables": {
+        "description": "Variables used in styles: change one here and everything using it follows.",
+        "collectionName": "Collection name",
+        "dark": "Dark mode",
+        "label": "Name",
+        "name": "Name in CSS",
+        "type": "Type",
+        "add": "Add variable"
+      },
+      "collections": {
+        "title": "New collection",
+        "description": "Variables are kept in collections; with a dark mode, each variable has a light and a dark value.",
+        "add": "Add collection"
+      },
+      "modes": {
+        "light": "Light",
+        "dark": "Dark"
+      },
+      "types": {
+        "color": "Colour",
+        "size": "Size",
+        "font": "Font",
+        "radius": "Corner radius",
+        "shadow": "Shadow",
+        "number": "Number"
+      }
     }
   }
 }

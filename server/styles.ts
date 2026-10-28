@@ -72,6 +72,8 @@ export async function getStyles(ctx: ServiceContext): Promise<StyleSheet> {
  *   the caller's object. Local styles only of pages that exist (VALIDATION for another tree id), and only of nodes the
  *   page still shows (its working copy, its published version or a version waiting to be published): those of nodes
  *   that are gone (a stale sheet) are left out, so they never reattach to a new node given that id.
+ * - The starting point (`base`) changes only while no rule is set at a breakpoint (VALIDATION): switching turns what
+ *   every breakpoint means around (Dimitri, 28 October 2026).
  * - In one transaction: the sheet, and every local style replaced. Audited `website.styles.update`. Nothing goes live
  *   until a page is published, which compiles the styles.
  */
@@ -85,6 +87,14 @@ export async function saveStyles(ctx: ServiceContext, input: unknown): Promise<S
   const { local, ...sheet } = result.styles
   const trees = Object.keys(local ?? {})
   await ctx.db.transaction(async (tx) => {
+    // The starting point turns what every breakpoint means around: it changes only while no rule is set at one.
+    const [current] = await tx.select({ sheet: websiteStyles.sheet }).from(websiteStyles).where(eq(websiteStyles.id, ROW_ID))
+    const before = current?.sheet.base ?? emptyStyleSheet().base
+    const atBreakpoints = [...sheet.classes.map(item => item.rules), ...Object.values(local ?? {}).flatMap(nodes => Object.values(nodes).map(style => style.rules))]
+      .some(rules => rules.some(rule => rule.breakpoint !== undefined))
+    if (sheet.base !== before && atBreakpoints) {
+      throw validation('Invalid styles', [{ path: 'base', message: 'The starting point (desktop-first or mobile-first) can change only while no style is set at a breakpoint' }])
+    }
     const known = trees.length ? new Set((await tx.select({ id: websitePages.id }).from(websitePages).where(inArray(websitePages.id, trees))).map(row => row.id)) : new Set<string>()
     const unknown = trees.filter(tree => !known.has(tree))
     if (unknown.length) throw validation('Invalid styles', unknown.map(tree => ({ path: `local.${tree}`, message: 'Local styles belong to a page of the site' })))

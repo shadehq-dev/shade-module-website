@@ -133,6 +133,7 @@ export default definePlugin({
     locales: 'admin/locales',
     pages: [
       { path: '/plugins/website/theme', name: 'website-theme', file: 'admin/ThemePage.vue' },
+      { path: '/plugins/website/styles', name: 'website-styles', file: 'admin/StylesPage.vue' },
       { path: '/plugins/website/redirects', name: 'website-redirects', file: 'admin/RedirectsPage.vue' },
       { path: '/plugins/website/builds', name: 'website-builds', file: 'admin/BuildsPage.vue' },
       // The visual editor takes the whole window, with its own header and a way back.
@@ -144,6 +145,7 @@ export default definePlugin({
       entries: [
         { label: 'website.sidebar.redirects', icon: 'i-lucide-signpost', to: '/plugins/website/redirects', requires: 'website.redirects.read' },
         { label: 'website.sidebar.theme', icon: 'i-lucide-palette', to: '/plugins/website/theme', requires: 'website.theme.update' },
+        { label: 'website.sidebar.styles', icon: 'i-lucide-swatch-book', to: '/plugins/website/styles', requires: 'website.styles.read' },
         { label: 'website.sidebar.builds', icon: 'i-lucide-rocket', to: '/plugins/website/builds', requires: 'website.builds.read' }
       ]
     },
