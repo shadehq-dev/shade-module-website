@@ -7,9 +7,11 @@ import {
   listDataSources,
   notFound,
   parseInput,
+  readPublishedForm,
   readSiteSettings,
   recordAudit,
   SYSTEM_ACTOR_ID,
+  treeFormLookup,
   treeTypes,
   validation,
   type DbOrTx,
@@ -36,7 +38,7 @@ import { emptyStyleSheet, validateStyles, type StyleSheet } from '@shadestack/st
 import { ComponentInput, ComponentKey, type ComponentUse, type LibraryEntry } from '../shared/components'
 import { AddStarterInput, type StarterInfo } from '../shared/starters'
 import { websitePages, websitePagesVersions } from './collections.generated.sql'
-import { buildStarter, sourceShape, starterList, starterNamed, type BuiltStarter } from './starters'
+import { buildStarter, formShape, sourceShape, starterList, starterNamed, type BuiltStarter, type FormShape } from './starters'
 import { readStyleSheet } from './styles'
 import { websiteComponents, websiteComponentStyles, websiteStyles, type ComponentLabels } from './website.sql'
 
@@ -292,6 +294,8 @@ async function checkedTree(db: DbOrTx, name: string, input: ComponentInput, embe
     // An instance of itself, here or through another component, is a loop: refused.
     components: other => (other === name ? undefined : library(other)),
     embeds: true,
+    // A form it sends goes to a published form, its controls named for that form's fields (C5c).
+    forms: await treeFormLookup(db, input.tree),
     expressions: createExpressionChecker({ ...types, props: propertyTypes(props, items) })
   })
   if (!checked.ok) issues.push(...checked.issues.map(issue => ({ path: issue.path ? `tree.${issue.path}` : 'tree', message: issue.message })))
@@ -392,7 +396,7 @@ export async function deleteComponent(ctx: ServiceContext, name: string): Promis
 export async function listStarters(ctx: ServiceContext, locale: string): Promise<StarterInfo[]> {
   assertCan(ctx.actor, 'website.components.read')
   const names = new Set((await ctx.db.select({ name: websiteComponents.name }).from(websiteComponents)).map(row => row.name))
-  return starterList(locale).map(starter => (starter.source ? starter : { ...starter, added: names.has(starter.name) }))
+  return starterList(locale).map(starter => (starter.source || starter.form ? starter : { ...starter, added: names.has(starter.name) }))
 }
 
 /**
@@ -400,7 +404,8 @@ export async function listStarters(ctx: ServiceContext, locale: string): Promise
  * them (an FAQ's questions). Once added, each is an ordinary component.
  * - Permission `website.components.manage`. NOT_FOUND for an unknown starter.
  * - List and Cards need `source`, a data source whose items have a text to show (VALIDATION), and are added once per
- *   source (`list-posts`). CONFLICT when the library already has a component by its name: it is left alone.
+ *   source (`list-posts`). Form needs `form`, a published form, and is added once per form (`form-contact`, C5c).
+ *   CONFLICT when the library already has a component by its name: it is left alone.
  * - In one transaction: the components, checked as any component is, their elements' own styles, and the classes of
  *   their variants the site's styles don't have yet (a class with that id is kept as it is).
  */
@@ -408,7 +413,7 @@ export async function addStarter(ctx: ServiceContext, name: string, raw: unknown
   assertCan(ctx.actor, 'website.components.manage')
   const starter = starterNamed(name)
   if (!starter) throw notFound('There is no such starter')
-  const { locale, source } = parseInput(AddStarterInput, raw)
+  const { locale, source, form } = parseInput(AddStarterInput, raw)
   let shape: Exclude<ReturnType<typeof sourceShape>, string> | undefined
   if (starter.source) {
     if (!source) throw validation('Choose the data', [{ path: 'source', message: 'Choose which data it shows' }])
@@ -420,9 +425,16 @@ export async function addStarter(ctx: ServiceContext, name: string, raw: unknown
   }
   const { languages } = await readSiteSettings(ctx.db)
   const codes = [languages.default, ...languages.others.map(other => other.code)]
+  let formOf: FormShape | undefined
+  if (starter.form) {
+    if (!form) throw validation('Choose the form', [{ path: 'form', message: 'Choose which form it sends' }])
+    const read = await readPublishedForm(ctx, form).catch(() => null)
+    if (!read) throw validation('Choose the form', [{ path: 'form', message: 'There is no published form with this id' }])
+    formOf = formShape(read.form, read.translations, codes)
+  }
   return ctx.db.transaction(async (tx) => {
     const sheet = await readStyleSheet(tx)
-    const options = { locale, languages: codes, sheet, ...(shape ? { source: shape } : {}) }
+    const options = { locale, languages: codes, sheet, ...(shape ? { source: shape } : {}), ...(formOf ? { form: formOf } : {}) }
     const taken = new Set((await tx.select({ name: websiteComponents.name }).from(websiteComponents)).map(row => row.name))
     const built = buildStarter(starter, options)
     if (taken.has(built.name)) throw conflict(`There is already a component named ${built.name}`)

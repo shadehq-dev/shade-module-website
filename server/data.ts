@@ -1,7 +1,10 @@
+import { PAGE_TYPE } from '@shadestack/tree'
 import {
   assertCan,
+  can,
   fieldsExpressionType,
   listDataSources,
+  listPublishedForms,
   readSiteSettings,
   resolveDataSource,
   SITE_EXPRESSION_TYPE,
@@ -23,17 +26,35 @@ import { SAMPLE_ITEMS, type EditorData } from '../shared/data'
 /** The types, the data sources, the site's values and the routes a client island may call, for the Data tab. */
 export async function editorData(ctx: ServiceContext): Promise<EditorData> {
   assertCan(ctx.actor, `collections.${PAGES}.read`)
-  const [settings, sources] = await Promise.all([readSiteSettings(ctx.db), listDataSources(ctx)])
+  const [settings, sources, forms] = await Promise.all([
+    readSiteSettings(ctx.db),
+    listDataSources(ctx),
+    can(ctx.actor, 'collections.forms.read') ? listPublishedForms(ctx) : []
+  ])
+  const codes = [settings.languages.default, ...settings.languages.others.filter(other => other.visible).map(other => other.code)]
   return {
     types: {
       entry: fieldsExpressionType(pages.fields),
       site: SITE_EXPRESSION_TYPE,
+      page: PAGE_TYPE,
       visitor: VISITOR_EXPRESSION_TYPE,
       sources: Object.fromEntries(sources.map(source => [source.name, sourceItemType(source.item)]))
     },
     sources: sources.map(({ item: _item, ...source }) => source),
     site: { name: settings.siteName, url: settings.siteUrl },
+    page: { languages: codes.map(code => ({ code, name: languageName(code), url: code === settings.languages.default ? '/' : `/${code}`, current: code === settings.languages.default })) },
+    forms,
     routes: visitorRouteList().map(({ plugin, method, path, auth }) => ({ plugin, method, path, auth }))
+  }
+}
+
+/** A language's name in itself ("Nederlands", "English"), or its code where the runtime doesn't know it. */
+function languageName(code: string): string {
+  try {
+    const name = new Intl.DisplayNames([code], { type: 'language' }).of(code) ?? code
+    return name.charAt(0).toLocaleUpperCase(code) + name.slice(1)
+  } catch {
+    return code
   }
 }
 

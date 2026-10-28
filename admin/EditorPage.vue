@@ -290,7 +290,7 @@ const templateLabel = computed(() => {
 /** What `entry`, `site` and each loop's item hold now: the page as last saved (a template's newest item), the site, each source's first item. */
 const liveValues = computed<LiveValues>(() => {
   const { content: _content, ...fields } = entry.value?.data ?? {}
-  return { entry: templateSource.value ? templateItem.value ?? {} : fields, site: editorData.value?.site ?? {}, items: firstItems.value, ...(isComponent.value ? { props: sampleProps.value } : {}) }
+  return { entry: templateSource.value ? templateItem.value ?? {} : fields, site: editorData.value?.site ?? {}, page: editorData.value?.page ?? { languages: [] }, items: firstItems.value, ...(isComponent.value ? { props: sampleProps.value } : {}) }
 })
 
 // ─── the structure and the selection ─────────────────────────────────────────────────────────────

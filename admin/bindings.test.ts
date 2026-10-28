@@ -13,11 +13,14 @@ const data: EditorData = {
   types: {
     entry: { kind: 'object', fields: { title: text, seo: { kind: 'object', fields: { description: { kind: 'optional', type: text } } } } },
     site: { kind: 'object', fields: { name: text, url: { kind: 'url' } } },
+    page: { kind: 'object', fields: { languages: { kind: 'list', item: { kind: 'object', fields: { code: text, name: text, url: { kind: 'url' }, current: { kind: 'boolean' } } } } } },
     visitor: { kind: 'object', fields: { signedIn: { kind: 'boolean' }, name: { kind: 'optional', type: text } } },
     sources: { 'collection:posts': { kind: 'object', fields: { id: text, title: text, date: { kind: 'optional', type: { kind: 'date' } } } } }
   },
   sources: [{ name: 'collection:posts', label: 'Posts', parameters: [] }],
   site: { name: 'Voorbeeld', url: 'https://example.org' },
+  page: { languages: [{ code: 'nl', name: 'Nederlands', url: '/', current: true }] },
+  forms: [],
   routes: []
 }
 
@@ -41,14 +44,14 @@ describe('the scope', () => {
   it('holds the page, the site and the item of each loop a node stands in, not in its empty list', () => {
     expect(scopeAt(tree, 'title').items.map(item => item.name)).toEqual(['post'])
     expect(scopeAt(tree, 'none').items).toEqual([])
-    expect(scopeAt(tree, 'posts').roots).toEqual(['entry', 'site'])
+    expect(scopeAt(tree, 'posts').roots).toEqual(['entry', 'site', 'page'])
   })
 
   it('lists what may be read, with live values, for the data picker', () => {
     const entries = dataTree(scopeAt(tree, 'title'), data, values)
-    expect(entries.map(entry => entry.path)).toEqual(['entry', 'site', 'post', 'at'])
+    expect(entries.map(entry => entry.path)).toEqual(['entry', 'site', 'page', 'post', 'at'])
     expect(entries[0]!.children.map(entry => [entry.path, entry.value])).toEqual([['entry.title', 'Nieuws'], ['entry.seo', undefined]])
-    expect(entries[2]!.children.find(entry => entry.path === 'post.title')).toMatchObject({ type: 'text', value: 'Eerste bericht' })
+    expect(entries[3]!.children.find(entry => entry.path === 'post.title')).toMatchObject({ type: 'text', value: 'Eerste bericht' })
   })
 })
 
@@ -71,9 +74,9 @@ describe('islands (C4b)', () => {
   }
 
   it('reads the visitor in a server island, the state in a client island, and the event in an action', () => {
-    expect(scopeAt(islands, 'hello').roots).toEqual(['entry', 'site', 'visitor'])
+    expect(scopeAt(islands, 'hello').roots).toEqual(['entry', 'site', 'page', 'visitor'])
     const inside = scopeAt(islands, 'toggle')
-    expect(inside.roots).toEqual(['entry', 'site', 'state'])
+    expect(inside.roots).toEqual(['entry', 'site', 'page', 'state'])
     expect(inside.state.map(state => state.name)).toEqual(['open', 'query'])
     expect(actionScope(inside).roots).toContain('event')
     const island = clientIslandOf(islands, 'toggle')!
@@ -84,8 +87,8 @@ describe('islands (C4b)', () => {
 
     const values: LiveValues = { entry: {}, site: {}, items: {}, state: firstState(island) }
     const entries = dataTree(actionScope(inside), data, values)
-    expect(entries.map(entry => entry.path)).toEqual(['entry', 'site', 'state', 'event'])
-    expect(entries[2]!.children.find(entry => entry.path === 'state.query')).toMatchObject({ value: 'werkplaats' })
+    expect(entries.map(entry => entry.path)).toEqual(['entry', 'site', 'page', 'state', 'event'])
+    expect(entries[3]!.children.find(entry => entry.path === 'state.query')).toMatchObject({ value: 'werkplaats' })
 
     const checker = checkerFor(data)
     expect(checkFormula('visitor.signedIn', { expected: 'boolean', scope: scopeAt(islands, 'hello') }, checker).ok).toBe(true)

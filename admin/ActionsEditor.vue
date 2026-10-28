@@ -7,8 +7,8 @@ import FormulaBar from './FormulaBar.vue'
 /**
  * What an element inside a client island does (editor plan C4b, decision 0014): for each event its tag answers (a
  * button's click, a field's input, a form's submit, the island starting), the actions it runs, in order:
- * set or switch one of the island's values, go to an address, send one of the island's forms, or call a plugin's
- * route. Formulas here also read the element (`event.value`, `event.checked`). Each change is the element's whole
+ * set or switch one of the island's values, go to an address, submit one of the island's forms, send a form to a
+ * published form of the form builder or search the site (C5c), or call a plugin's route. Formulas here also read the element (`event.value`, `event.checked`). Each change is the element's whole
  * list of events (`change`); the save checks them again. The data picker puts a name into the formula used last here
  * (`insert`).
  */
@@ -60,15 +60,22 @@ function moveAction(on: EventName, index: number, by: -1 | 1) {
 
 // ─── new actions ────────────────────────────────────────────────────────────────────────────────
 
-type Kind = 'toggleState' | 'setState' | 'navigate' | 'submitForm' | 'callRoute'
+type Kind = 'toggleState' | 'setState' | 'navigate' | 'submitForm' | 'sendForm' | 'searchSite' | 'callRoute'
 type Route = EditorData['routes'][number]
 const routeKey = (route: Route) => `${route.plugin} ${route.method} ${route.path}`
-/** The kinds that can be made here: switching needs an on/off value, setting any value, sending a form, a route. */
+const textStates = computed(() => states.value.filter(state => state.type === 'text'))
+const resultStates = computed(() => states.value.filter(state => state.type === 'list' && state.items === 'searchResult'))
+/**
+ * The kinds that can be made here: switching needs an on/off value, setting any value, submitting a form of the
+ * island, sending to a published form a text value for its outcome, searching a list of search results, a route.
+ */
 const kindItems = computed(() => [
   ...(states.value.some(state => state.type === 'boolean') ? ['toggleState'] : []),
   ...(states.value.length ? ['setState'] : []),
   'navigate',
   ...(forms.value.length ? ['submitForm'] : []),
+  ...(props.data.forms.length && textStates.value.length ? ['sendForm'] : []),
+  ...(resultStates.value.length ? ['searchSite'] : []),
   ...(props.data.routes.length ? ['callRoute'] : [])
 ].map(kind => ({ label: t(`website.data.actions.${kind}`), value: kind })))
 const path = (root: string, ...keys: string[]) => ({ type: 'path', root, keys }) as Expression
@@ -82,6 +89,11 @@ function startOf(kind: Kind): Action {
     }
     case 'navigate': return { action: 'navigate', to: { kind: 'literal', value: '/' } }
     case 'submitForm': return { action: 'submitForm', form: forms.value[0]! }
+    case 'sendForm': return { action: 'sendForm', to: props.data.forms[0]!.id, status: textStates.value[0]!.name }
+    case 'searchSite': {
+      const query = textStates.value[0]
+      return { action: 'searchSite', query: query ? path('state', query.name) : { type: 'literal', value: '' } as Expression, results: resultStates.value[0]!.name }
+    }
     case 'callRoute': {
       const route = props.data.routes[0]!
       return { action: 'callRoute', plugin: route.plugin, method: route.method, route: route.path }
@@ -99,6 +111,8 @@ const placeOfState = (name: string) => {
   const state = states.value.find(declared => declared.name === name)
   return { expected: state?.type ?? 'text', scope: scope.value, ...(state ? { type: stateType(state) } : {}) } as const
 }
+const formItems = computed(() => props.data.forms.map((form: { id: string, title: string }) => ({ label: form.title || form.id, value: form.id })))
+const namesOf = (list: readonly { name: string }[]) => list.map(state => ({ label: `state.${state.name}`, value: state.name }))
 const routeItems = computed(() => props.data.routes.map((route: Route) => ({ label: `${route.plugin}: ${route.method} ${route.path}`, value: routeKey(route) })))
 function setRoute(on: EventName, index: number, action: Extract<Action, { action: 'callRoute' }>, key: string) {
   const route = props.data.routes.find((candidate: Route) => routeKey(candidate) === key)
@@ -233,6 +247,57 @@ const modeItems = computed(() => [{ label: t('website.data.fixed'), value: 'fixe
           class="w-full"
           @update:model-value="(form: string) => replaceAction(on, Number(index), { ...action, form })"
         />
+
+        <template v-else-if="action.action === 'sendForm'">
+          <p class="text-xs text-muted">
+            {{ t('website.data.sendFormHelp') }}
+          </p>
+          <USelect
+            :model-value="action.to"
+            :items="formItems"
+            :aria-label="t('website.data.whichPublishedForm')"
+            :disabled="!editable"
+            size="sm"
+            class="w-full"
+            @update:model-value="(to: string) => replaceAction(on, Number(index), { ...action, to })"
+          />
+          <UFormField :label="t('website.data.formStatus')" :help="t('website.data.formStatusHelp')">
+            <USelect
+              :model-value="action.status"
+              :items="namesOf(textStates)"
+              :disabled="!editable"
+              size="sm"
+              class="w-full"
+              @update:model-value="(status: string) => replaceAction(on, Number(index), { ...action, status })"
+            />
+          </UFormField>
+        </template>
+
+        <template v-else-if="action.action === 'searchSite'">
+          <FormulaBar
+            :ref="remember(`${on}-${index}`)"
+            :expression="action.query"
+            @focusin="lastBar = `${on}-${index}`"
+            :place="{ expected: 'text', scope }"
+            :checker="checker"
+            :entries="entries"
+            :values="values"
+            :locale="locale"
+            :label="t('website.data.searchFor')"
+            :editable="editable"
+            @commit="(query: Expression) => replaceAction(on, Number(index), { ...action, query })"
+          />
+          <UFormField :label="t('website.data.searchResults')" :help="t('website.data.searchResultsHelp')">
+            <USelect
+              :model-value="action.results"
+              :items="namesOf(resultStates)"
+              :disabled="!editable"
+              size="sm"
+              class="w-full"
+              @update:model-value="(results: string) => replaceAction(on, Number(index), { ...action, results })"
+            />
+          </UFormField>
+        </template>
 
         <template v-else-if="action.action === 'callRoute'">
           <USelect

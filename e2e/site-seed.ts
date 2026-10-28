@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { eq } from 'drizzle-orm'
 import { PREVIEW_FILE } from '@shadestack/e2e/site-paths'
-import { createEntry, listMedia, publishEntry, readSiteSettings, saveEntry, uploadMedia, type ServiceContext } from '@shadestack/plugin-sdk/server'
+import { createEntry, listMedia, listPublishedForms, publishEntry, readSiteSettings, saveEntry, uploadMedia, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import { pluginContext, tables } from '@shadestack/plugin-sdk/testing'
 import { FOOTER, NAVIGATION, PAGES, POSTS } from '../shared/collections'
 import { addStarter, createComponent } from '../server/components'
@@ -15,10 +15,12 @@ import { getTheme, updateTheme } from '../server/theme'
  * the plugin is on), moved here with website editing (decision 0013): pages built from elements (editor plan C3), a
  * home page with an image, a section, a link, a class and a node's own styles, an about page with a library component
  * (a feature: its title a property, its text a slot, a raised variant; editor plan C5), the Call to action starter as a
- * banner and a raw HTML embed (C5b), a news page bound to data
+ * banner and a raw HTML embed (C5b), the Form starter built from SHADE's contact form and the language switcher (C5c),
+ * a news page bound to data
  * (its title, the site's name and the newest posts, editor plan C4; a greeting per visitor and a "show more" that
  * responds in the browser, C4b; each post linked to its own page), the posts' item template (each post at
- * /berichten/<slug>, its title and address from the post, decision 0013), a search page, the 404 page, navigation and
+ * /berichten/<slug>, its title and address from the post, decision 0013), a search page with the Search starter (C5c),
+ * the 404 page, navigation and
  * footer in Dutch and English, two posts, two redirects and the theme's web font. SHADE's own seed made the site's settings and
  * the image; they are looked up here. The Preview address is the site's own address (astro preview serves /preview).
  */
@@ -70,6 +72,11 @@ export async function seedSite(seed: ServiceContext): Promise<void> {
   })
   // A starter component (C5b), as an admin adds it from the Components screen.
   await addStarter(ctx, 'call-to-action', { locale: 'nl' })
+  // C5c: the form SHADE's seed made, as elements, sent to it; the language switcher; search.
+  const contactForm = (await listPublishedForms(ctx)).find(form => form.title === 'Contact')!
+  const form = await addStarter(ctx, 'form', { locale: 'nl', form: contactForm.id })
+  await addStarter(ctx, 'language-switcher', { locale: 'nl' })
+  await addStarter(ctx, 'search', { locale: 'nl' })
   const about = await createEntry(ctx, PAGES, { data: { title: 'Over ons', slug: 'over-ons', content: tree(
     element('about-title', 'h1', [text('about-title-text', 'Over ons', 'About us')]),
     element('about-text', 'p', [text('about-text-text', 'Wij zijn Voorbeeld.', 'We are Example.')]),
@@ -92,7 +99,9 @@ export async function seedSite(seed: ServiceContext): Promise<void> {
         primaryLabel: { kind: 'literal', value: { nl: 'Plan een bezoek', en: 'Plan a visit' } },
         primaryLink: { kind: 'literal', value: { kind: 'url', url: '/contact' } }
       }
-    }
+    },
+    { id: 'about-form', type: 'component', component: form.name, props: { headline: { kind: 'literal', value: { nl: 'Stel je vraag', en: 'Ask us' } } } },
+    { id: 'about-languages', type: 'component', component: 'language-switcher', props: { label: { kind: 'literal', value: { nl: 'Taal', en: 'Language' } } } }
   ) } })
   const aboutEn = await saveEntry(ctx, PAGES, about.id, { data: { title: 'About us', slug: 'about-us' }, baseVersionId: about.meta.latestVersionId, locale: 'en' })
   await publishEntry(ctx, PAGES, about.id, { versionId: aboutEn.meta.latestVersionId! } as never)
@@ -132,7 +141,13 @@ export async function seedSite(seed: ServiceContext): Promise<void> {
   await createRedirect(ctx, { from: '/café', to: '/over-ons' })
   // Hidden from search engines.
   const searchPage = await createEntry(ctx, PAGES, { data: { title: 'Zoeken', slug: 'zoeken', seo: { noindex: true }, content: tree(
-    element('search-title', 'h1', [text('search-title-text', 'Zoeken')])
+    element('search-title', 'h1', [text('search-title-text', 'Zoeken')]),
+    {
+      id: 'search-box',
+      type: 'component',
+      component: 'search',
+      props: Object.fromEntries(Object.entries({ label: 'Zoek op deze site', buttonLabel: 'Zoeken', found: 'gevonden', noResults: 'Niets gevonden.' }).map(([name, nl]) => [name, { kind: 'literal', value: { nl } }]))
+    }
   ) } })
   await publishEntry(ctx, PAGES, searchPage.id, {})
   for (const [title, date] of [['De werkplaats is open', '2026-10-01'], ['Nieuwe fietsenrekken', '2026-10-15']] as const) {

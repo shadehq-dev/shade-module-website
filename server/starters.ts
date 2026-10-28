@@ -1,4 +1,4 @@
-import type { DataSourceInfo } from '@shadestack/plugin-sdk/server'
+import type { DataSourceInfo, PublishedForm } from '@shadestack/plugin-sdk/server'
 import { parseFormula, type Expression } from '@shadestack/expressions'
 import type { Declarations, LocalStyle, StyleClass, StyleRule, StyleSheet, StyleValue } from '@shadestack/styles'
 import type { JsonValue, NodeTree, Translated, TreeNode } from '@shadestack/tree'
@@ -14,13 +14,15 @@ import type { StarterInfo } from '../shared/starters'
  * An element's own styles beat its classes (decision 0015), so what a variant changes is never in the outer element's
  * own styles: the usual look is a default variant's class (`hero-centered`), and the others replace it.
  * Repeating items are components of their own in a slot (an FAQ holds FAQ questions); List and Cards loop over one
- * data source, chosen when they are added. Search, Form and the language switcher come with C5c.
+ * data source, chosen when they are added. C5c adds Search (a client island searching the site's index), Form (built
+ * from a published form of the form builder, chosen when it is added, and sent to it) and the language switcher (the
+ * page in each language, `page.languages`).
  */
 
 /** Words in the two languages SHADE's admin speaks; a site's other languages take the English. */
 interface Words { en: string, nl: string }
 
-/** What a starter's build gets: the site's languages, its breakpoints, and for List and Cards their data source. */
+/** What a starter's build gets: the site's languages, its breakpoints, for List and Cards their data source, for Form its form. */
 interface BuildContext {
   /** A text in every language of the site. */
   say: (words: Words) => Translated
@@ -28,6 +30,17 @@ interface BuildContext {
   label: (words: Words) => string
   sheet: Pick<StyleSheet, 'base' | 'breakpoints'>
   source?: SourceShape
+  form?: FormShape
+}
+
+/** What Form is built from: a published form, its texts in each of the site's languages. */
+export interface FormShape {
+  id: string
+  title: string
+  fields: { name: string, type: PublishedForm['fields'][number]['type'], required: boolean, label: Translated, help: Translated | null, options: { value: string, label: Translated }[] }[]
+  consent: Translated | null
+  submit: Translated
+  success: Translated
 }
 
 /** What List and Cards show of a data source's items: the fields they bind, found from its item shape. */
@@ -55,6 +68,8 @@ interface Starter {
   requires?: readonly string[]
   /** Whether it loops over a data source, chosen when it is added (`list-posts`). */
   source?: boolean
+  /** Whether it is built from a published form, chosen when it is added (`form-contact`). */
+  form?: boolean
   build: (context: BuildContext) => Omit<BuiltStarter, 'name'>
 }
 
@@ -135,6 +150,11 @@ function gridRules(count: number, sheet: BuildContext['sheet']): StyleRule[] {
 // ─── the starters ────────────────────────────────────────────────────────────────────────────────────────────────
 
 const text = (label: string, extra: { required?: boolean } = {}) => ({ type: 'text' as const, label, ...extra })
+
+/** What a status text shows for `status`, in an output (a live region): `sendForm`'s outcomes. */
+function statusTexts(prefix: string, texts: Record<string, Translated>): TreeNode[] {
+  return Object.entries(texts).map(([status, value]) => when(`${prefix}-${status}`, `state.status == '${status}'`, [words(`${prefix}-${status}-text`, value)]))
+}
 
 const STARTERS: readonly Starter[] = [
   {
@@ -615,6 +635,191 @@ const STARTERS: readonly Starter[] = [
         classes: []
       }
     }
+  },
+  {
+    name: 'search',
+    label: { en: 'Search', nl: 'Zoeken' },
+    build: ({ say, label }) => ({
+      input: {
+        label: label({ en: 'Search', nl: 'Zoeken' }),
+        tree: tree({
+          id: 'search-island',
+          type: 'island',
+          render: 'client',
+          state: {
+            query: { type: 'text', initial: literal('') },
+            results: { type: 'list', items: 'searchResult', initial: literal([]) },
+            searched: { type: 'boolean', initial: literal(false) }
+          },
+          children: [el('search-root', 'search', [
+            {
+              ...el('search-form', 'form', [
+                el('search-label', 'label', [
+                  el('search-label-words', 'span', [show('search-label-text', 'props.label')]),
+                  { ...el('search-input', 'input', [], { type: literal('search'), name: literal('q'), autocomplete: literal('off') }), events: [{ on: 'input', actions: [{ action: 'setState', state: 'query', value: fx('event.value') }] }] } as TreeNode
+                ]),
+                el('search-button', 'button', [show('search-button-text', 'props.buttonLabel')], { type: literal('submit') })
+              ]),
+              events: [{ on: 'submit', actions: [{ action: 'searchSite', query: fx('state.query'), results: 'results' }, { action: 'setState', state: 'searched', value: fx('true') }] }]
+            } as TreeNode,
+            el('search-status', 'output', [when('search-status-if', 'state.searched', [show('search-status-text', 'isEmpty(state.results) ? props.noResults : formatNumber(length(state.results)) + \' \' + props.found')])]),
+            el('search-results', 'ol', [{
+              id: 'search-each',
+              type: 'each',
+              source: bound('state.results'),
+              item: 'result',
+              key: fx('result.url'),
+              children: [el('search-result', 'li', [
+                el('search-result-link', 'a', [show('search-result-title', 'result.title')], { href: bound('result.url') }),
+                el('search-result-excerpt', 'p', [show('search-result-excerpt-text', 'result.excerpt')])
+              ])]
+            } as TreeNode])
+          ])]
+        } as TreeNode),
+        props: {
+          label: text(label({ en: 'Label of the search box', nl: 'Label van het zoekveld' }), { required: true }),
+          buttonLabel: text(label({ en: 'Button', nl: 'Knop' }), { required: true }),
+          found: text(label({ en: 'After the number of results', nl: 'Na het aantal resultaten' }), { required: true }),
+          noResults: text(label({ en: 'When nothing is found', nl: 'Als er niets is gevonden' }), { required: true })
+        },
+        slots: {},
+        variants: {},
+        defaults: {
+          label: say({ en: 'Search this site', nl: 'Zoek op deze site' }),
+          buttonLabel: say({ en: 'Search', nl: 'Zoeken' }),
+          found: say({ en: 'found', nl: 'gevonden' }),
+          noResults: say({ en: 'Nothing found. Try other words.', nl: 'Niets gevonden. Probeer andere woorden.' })
+        }
+      },
+      local: {
+        'search-root': style(stack('space-4')),
+        'search-form': style({ 'display': kw('flex'), 'flex-wrap': kw('wrap'), 'align-items': kw('end'), 'row-gap': v('space-2'), 'column-gap': v('space-2') }),
+        'search-label': style({ ...stack('space-1'), 'flex-grow': num(1) }),
+        'search-input': style({ ...sides('padding', v('space-2'), v('space-3')), ...border(), ...radius(v('radius')), 'font-size': v('text-base') }),
+        'search-button': style({ ...sides('padding', v('space-2'), v('space-4')), ...radius(v('radius')), 'background-color': v('color-primary'), 'color': v('color-primary-contrast'), 'font-weight': num(600) }),
+        'search-status': style({ color: v('color-muted') }),
+        'search-results': style({ ...stack('space-4'), ...sides('padding', px(0)), 'list-style-type': kw('none') }),
+        'search-result': style(stack('space-1')),
+        'search-result-link': style({ 'font-weight': num(600), 'color': v('color-primary') }),
+        'search-result-excerpt': style({ color: v('color-muted') })
+      },
+      classes: []
+    })
+  },
+  {
+    name: 'form',
+    label: { en: 'Form', nl: 'Formulier' },
+    form: true,
+    build: ({ say, label, form }) => {
+      const shape = form!
+      const types = { text: 'text', email: 'email', phone: 'tel', number: 'text', date: 'date' } as const
+      const autocomplete: Partial<Record<string, string>> = { email: 'email', phone: 'tel' }
+      const local: Record<string, LocalStyle> = {}
+      const control = (field: FormShape['fields'][number], id: string): TreeNode => {
+        const own = { name: literal(field.name), ...(field.required ? { required: literal(true) } : {}) }
+        if (field.type === 'textarea') return el(id, 'textarea', [], { ...own, rows: literal(5), maxlength: literal(10_000) })
+        if (field.type === 'select') {
+          return el(id, 'select', [
+            el(`${id}-none`, 'option', [words(`${id}-none-text`, say({ en: 'Choose…', nl: 'Kies…' }))], { value: literal('') }),
+            ...field.options.map((option, at) => el(`${id}-${at}`, 'option', [words(`${id}-${at}-text`, option.label)], { value: literal(option.value) }))
+          ], own)
+        }
+        const type = types[field.type as keyof typeof types] ?? 'text'
+        return el(id, 'input', [], { ...own, type: literal(type), ...(field.type === 'date' ? {} : { maxlength: literal(500) }), ...(autocomplete[field.type] ? { autocomplete: literal(autocomplete[field.type]) } : {}) })
+      }
+      const fields = shape.fields.map((field, at): TreeNode => {
+        const id = `form-field-${at}`
+        const help = field.help ? [el(`${id}-help`, 'small', [words(`${id}-help-text`, field.help)])] : []
+        if (field.type === 'checkbox') {
+          local[id] = style({ 'display': kw('flex'), 'align-items': kw('start'), 'column-gap': v('space-2') })
+          return el(id, 'label', [el(`${id}-control`, 'input', [], { type: literal('checkbox'), name: literal(field.name), ...(field.required ? { required: literal(true) } : {}) }), el(`${id}-words`, 'span', [words(`${id}-text`, field.label), ...help])])
+        }
+        local[id] = style(stack('space-1'))
+        local[`${id}-control`] = style({ ...sides('padding', v('space-2'), v('space-3')), ...border(), ...radius(v('radius')), 'font-size': v('text-base') })
+        return el(id, 'label', [el(`${id}-words`, 'span', [words(`${id}-text`, field.label)]), control(field, `${id}-control`), ...help])
+      })
+      return {
+        input: {
+          label: `${label({ en: 'Form', nl: 'Formulier' })}: ${shape.title}`,
+          tree: tree({
+            id: 'form-island',
+            type: 'island',
+            render: 'client',
+            state: { status: { type: 'text', initial: literal('') } },
+            children: [el('form-root', 'div', [
+              intro('form'),
+              {
+                ...el('form-form', 'form', [
+                  ...fields,
+                  // People leave it empty; what a bot fills in is dropped quietly (core's `submitForm`).
+                  el('form-honeypot', 'div', [el('form-honeypot-label', 'label', [words('form-honeypot-text', say({ en: 'Website', nl: 'Website' })), el('form-honeypot-control', 'input', [], { name: literal('website'), tabindex: literal(-1), autocomplete: literal('off') })])]),
+                  ...(shape.consent ? [el('form-consent', 'label', [el('form-consent-control', 'input', [], { type: literal('checkbox'), name: literal('consent'), required: literal(true) }), el('form-consent-words', 'span', [words('form-consent-text', shape.consent)])])] : []),
+                  el('form-submit', 'button', [words('form-submit-text', shape.submit)], { type: literal('submit') }),
+                  el('form-status', 'output', statusTexts('form-status', {
+                    sending: say({ en: 'Sending…', nl: 'Bezig met versturen…' }),
+                    sent: shape.success,
+                    invalid: say({ en: 'Sending did not work. Check the fields and try again.', nl: 'Het versturen is niet gelukt. Controleer de velden en probeer het opnieuw.' }),
+                    busy: say({ en: 'You just sent this a few times. Please try again in a few minutes.', nl: 'Je hebt net al een paar keer verstuurd. Probeer het over een paar minuten opnieuw.' }),
+                    failed: say({ en: 'Sending did not work. Please try again later.', nl: 'Het versturen is niet gelukt. Probeer het later opnieuw.' })
+                  }))
+                ]),
+                events: [{ on: 'submit', actions: [{ action: 'sendForm', to: shape.id, status: 'status' }] }]
+              } as TreeNode
+            ])]
+          } as TreeNode),
+          props: introProps(label),
+          slots: {},
+          variants: {},
+          defaults: {}
+        },
+        local: {
+          ...introStyles('form'),
+          ...local,
+          'form-root': style({ ...stack('space-6'), 'max-width': rem(40) }),
+          'form-form': style(stack('space-4')),
+          'form-honeypot': style({ display: kw('none') }),
+          ...(shape.consent ? { 'form-consent': style({ 'display': kw('flex'), 'align-items': kw('start'), 'column-gap': v('space-2') }) } : {}),
+          'form-submit': style({ 'justify-self': kw('start'), ...sides('padding', v('space-3'), v('space-6')), ...radius(v('radius')), 'background-color': v('color-primary'), 'color': v('color-primary-contrast'), 'font-weight': num(600) }),
+          'form-status': style({ 'font-weight': num(600) })
+        },
+        classes: []
+      }
+    }
+  },
+  {
+    name: 'language-switcher',
+    label: { en: 'Language switcher', nl: 'Taalkeuze' },
+    build: ({ say, label }) => ({
+      input: {
+        label: label({ en: 'Language switcher', nl: 'Taalkeuze' }),
+        // On a site in one language, nothing: there is nothing to switch to.
+        tree: tree(when('languages-if', 'length(page.languages) > 1', [el('languages-root', 'nav', [el('languages-list', 'ul', [{
+          id: 'languages-each',
+          type: 'each',
+          source: bound('page.languages'),
+          item: 'language',
+          key: fx('language.code'),
+          children: [el('languages-item', 'li', [{
+            id: 'languages-current-if',
+            type: 'if',
+            condition: bound('language.current'),
+            // The page's own language as text, the others as links to the page in them, each named in its own language.
+            then: [el('languages-current', 'span', [show('languages-current-text', 'language.name')], { lang: bound('language.code') })],
+            else: [el('languages-link', 'a', [show('languages-link-text', 'language.name')], { href: bound('language.url'), hreflang: bound('language.code'), lang: bound('language.code') })]
+          } as TreeNode])]
+        } as TreeNode])], { 'aria-label': bound('props.label') })])),
+        props: { label: text(label({ en: 'Name for screen readers', nl: 'Naam voor schermlezers' }), { required: true }) },
+        slots: {},
+        variants: {},
+        defaults: { label: say({ en: 'Language', nl: 'Taal' }) }
+      },
+      local: {
+        'languages-list': style({ 'display': kw('flex'), 'flex-wrap': kw('wrap'), 'column-gap': v('space-4'), 'row-gap': v('space-2'), ...sides('margin', px(0)), ...sides('padding', px(0)), 'list-style-type': kw('none') }),
+        'languages-current': style({ 'font-weight': num(600) }),
+        'languages-link': style({ color: v('color-primary') })
+      },
+      classes: []
+    })
   }
 ]
 
@@ -659,7 +864,8 @@ export function starterList(locale: string): StarterInfo[] {
     name: starter.name,
     label: nl ? starter.label.nl : starter.label.en,
     ...(starter.requires ? { requires: [...starter.requires] } : {}),
-    ...(starter.source ? { source: true } : {})
+    ...(starter.source ? { source: true } : {}),
+    ...(starter.form ? { form: true } : {})
   }))
 }
 
@@ -668,8 +874,15 @@ export function starterNamed(name: string): Starter | undefined {
   return STARTERS.find(starter => starter.name === name)
 }
 
-/** The name a starter is added under: List and Cards by their source (`list-posts`, `cards-commerce-products`). */
-export function starterKey(starter: Starter, source?: string): string {
+/**
+ * The name a starter is added under: List and Cards by their source (`list-posts`, `cards-commerce-products`), Form
+ * by its form's title (`form-contact`; by its id when the title has no letters or digits).
+ */
+export function starterKey(starter: Starter, source?: string, form?: Pick<FormShape, 'id' | 'title'>): string {
+  if (starter.form && form) {
+    const slug = form.title.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+    return `form-${slug || form.id.slice(0, 8)}`.slice(0, 54).replace(/-+$/, '')
+  }
   if (!starter.source || !source) return starter.name
   const short = source.startsWith('collection:') ? source.slice('collection:'.length) : source.replace('.', '-')
   return `${starter.name}-${short}`.slice(0, 54).replace(/-+$/, '')
@@ -696,14 +909,40 @@ export function sourceShape(info: DataSourceInfo): SourceShape | string {
   }
 }
 
+/**
+ * What Form is built from: `form` (the default language's) and its `translations`, in each of `languages` (the
+ * default first); a language without a translation takes the default's texts. A choice is sent as the default
+ * language has it, shown in each language.
+ */
+export function formShape(form: PublishedForm, translations: Readonly<Record<string, PublishedForm>>, languages: readonly string[]): FormShape {
+  const inEach = (pick: (form: PublishedForm) => string): Translated =>
+    Object.fromEntries(languages.map((language, at) => [language, (at === 0 ? '' : pick(translations[language] ?? form)) || pick(form)]))
+  return {
+    id: form.id,
+    title: form.title,
+    fields: form.fields.map((field, index) => ({
+      name: field.id,
+      type: field.type,
+      required: field.required,
+      label: inEach(other => other.fields[index]?.label ?? ''),
+      help: field.help ? inEach(other => other.fields[index]?.help ?? '') : null,
+      options: field.options.map((value, at) => ({ value, label: inEach(other => other.fields[index]?.options[at] ?? '') }))
+    })),
+    consent: form.consent ? inEach(other => other.consent ?? '') : null,
+    submit: inEach(other => other.submitLabel),
+    success: inEach(other => other.successMessage)
+  }
+}
+
 /** `starter` built for a site with these languages and breakpoints, labels in `locale`. */
-export function buildStarter(starter: Starter, options: { locale: string, languages: readonly string[], sheet: BuildContext['sheet'], source?: SourceShape }): BuiltStarter {
+export function buildStarter(starter: Starter, options: { locale: string, languages: readonly string[], sheet: BuildContext['sheet'], source?: SourceShape, form?: FormShape }): BuiltStarter {
   const nl = options.locale.startsWith('nl')
   const built = starter.build({
     say: words => Object.fromEntries(options.languages.map(language => [language, language.startsWith('nl') ? words.nl : words.en])),
     label: words => (nl ? words.nl : words.en),
     sheet: options.sheet,
-    ...(options.source ? { source: options.source } : {})
+    ...(options.source ? { source: options.source } : {}),
+    ...(options.form ? { form: options.form } : {})
   })
-  return { name: starterKey(starter, options.source?.name), ...built }
+  return { name: starterKey(starter, options.source?.name, options.form), ...built }
 }

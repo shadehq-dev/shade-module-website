@@ -40,6 +40,44 @@ test('builds a page with a starter component and embedded HTML (editor plan C5b)
   await expect(page.getByRole('heading', { level: 2, name: 'Come by' })).toBeVisible()
 })
 
+test('sends a form built from elements to SHADE, and links the page in its other language (editor plan C5c)', async ({ page }) => {
+  await page.goto('/over-ons')
+  // The language switcher: this page in English, named in English; Dutch, the page's own, as text.
+  const languages = page.getByRole('navigation', { name: 'Taal' })
+  await expect(languages.getByRole('link', { name: 'English' })).toHaveAttribute('href', '/en/about-us')
+  await expect(languages.getByRole('link', { name: 'English' })).toHaveAttribute('hreflang', 'en')
+  await expect(languages.getByText('Nederlands')).toBeVisible()
+  await expect(languages.getByRole('link', { name: 'Nederlands' })).toHaveCount(0)
+
+  // The contact form, from the form builder's fields; sent after the time a person takes to fill it in.
+  await expect(page.getByRole('heading', { level: 2, name: 'Stel je vraag' })).toBeVisible()
+  await page.getByRole('textbox', { name: 'Naam' }).fill('Ann')
+  await page.getByRole('textbox', { name: 'E-mail' }).fill('ann@example.org')
+  await page.getByRole('textbox', { name: 'Bericht' }).fill('Hoe laat gaat de brug open?')
+  await page.waitForTimeout(3100)
+  // Not ticking the consent box: the browser keeps it from being sent.
+  await page.getByRole('button', { name: 'Verstuur' }).click()
+  await expect(page.getByText('Bedankt, we antwoorden snel.')).toBeHidden()
+  await page.getByRole('checkbox', { name: 'Ik ga akkoord met de privacyverklaring.' }).check()
+  await page.getByRole('button', { name: 'Verstuur' }).click()
+  await expect(page.getByText('Bedankt, we antwoorden snel.')).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'Naam' })).toHaveValue('')
+
+  await page.goto('/en/about-us')
+  await expect(page.getByRole('navigation', { name: 'Language' }).getByRole('link', { name: 'Nederlands' })).toHaveAttribute('href', '/over-ons')
+})
+
+test('searches the built site from a search box built from elements (editor plan C5c)', async ({ page }) => {
+  await page.goto('/zoeken')
+  await page.getByRole('searchbox', { name: 'Zoek op deze site' }).fill('fietsenrekken')
+  await page.getByRole('button', { name: 'Zoeken' }).click()
+  await expect(page.getByRole('link', { name: 'Nieuwe fietsenrekken' })).toBeVisible()
+  await expect(page.locator('main output')).toContainText('gevonden')
+  await page.getByRole('searchbox', { name: 'Zoek op deze site' }).fill('xyzzy')
+  await page.getByRole('button', { name: 'Zoeken' }).click()
+  await expect(page.getByText('Niets gevonden.')).toBeVisible()
+})
+
 test('builds a page bound to data: its own title, the site\'s name and the newest posts (editor plan C4)', async ({ page }) => {
   await page.goto('/nieuws')
   await expect(page.getByRole('heading', { level: 1, name: 'Nieuws' })).toBeVisible()
