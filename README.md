@@ -60,3 +60,9 @@ content every site test builds on.
 pnpm package                                         # dist/website-<version>.shade-plugin.json
 pnpm exec shade-plugin sign dist/website-<version>.shade-plugin.json --name <key name> --key <private key file>
 ```
+
+## Licence
+
+Apache-2.0, like SHADE: see `LICENSE` and `NOTICE`.
+
+The name SHADE and its logo belong to RG Digital and are not covered by the licence: see [TRADEMARKS.md](https://github.com/shadehq-dev/shade/blob/main/TRADEMARKS.md).
