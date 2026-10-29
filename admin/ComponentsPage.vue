@@ -201,8 +201,9 @@ async function addStarter(starter: StarterInfo, chosen?: string) {
             <h3 class="font-medium">
               {{ starter.label }}
             </h3>
+            <UBadge v-if="starter.plugin" :label="t('website.starters.fromPlugin', { plugin: starter.plugin })" color="neutral" variant="subtle" size="sm" class="self-start" />
             <p class="text-xs text-muted">
-              {{ t(`website.starters.help.${starter.name}`) }}
+              {{ starter.description ?? t(`website.starters.help.${starter.name}`) }}
             </p>
             <div class="mt-auto flex items-center gap-2">
               <UBadge v-if="starter.added" :label="t('website.starters.inLibrary')" color="neutral" variant="subtle" icon="i-lucide-check" />

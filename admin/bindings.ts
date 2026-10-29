@@ -18,27 +18,32 @@ type ObjectType = EditorData['types']['entry']
  * (`props`, C5), each Each it stands in (not in `empty`), and the island it stands in: a server island's visitor, a
  * client island's state.
  */
-export function scopeAt(tree: NodeTree, id: string, kind: 'page' | 'component' = 'page'): Scope {
+export function scopeAt(tree: NodeTree, id: string, kind: 'page' | 'component' = 'page', routes: EditorData['routes'] = []): Scope {
   const found = findNode(tree, id)
   const scope: Scope = { roots: kind === 'component' ? ['entry', 'site', 'page', 'props'] : ['entry', 'site', 'page'], items: [], state: [] }
   if (!found) return scope
   // Each ancestor leads down through a list: an Each's item is in scope in its `children`, not in its `empty`.
   return found.ancestors.reduce<Scope>((outer, { node, list }) => {
     if (node.type === 'each' && list === 'children') return scopeInside(node, outer)
-    if (node.type === 'island') return islandScope(node, outer)
+    if (node.type === 'island') return islandScope(node, outer, routes)
     return outer
   }, scope)
 }
 
 /** The state a client island declares, as the scope lists it. */
-export function statesOf(island: IslandNode): ScopeState[] {
-  return Object.entries(island.state ?? {}).map(([name, declared]: [string, StateDeclaration]) => ({ name, type: declared.type, ...(declared.items ? { items: declared.items } : {}) }))
+export function statesOf(island: IslandNode, routes: EditorData['routes'] = []): ScopeState[] {
+  return Object.entries(island.state ?? {}).map(([name, declared]: [string, StateDeclaration]) => {
+    // A route's answer is typed by what its route says it answers (nothing when it is unknown).
+    const route = declared.route
+    const answer = route ? routes.find(candidate => candidate.plugin === route.plugin && candidate.method === route.method && candidate.path === route.route)?.answer : undefined
+    return { name, type: declared.type, ...(declared.items ? { items: declared.items } : {}), ...(route ? { route } : {}), ...(answer ? { answer } : {}) }
+  })
 }
 
 /** The scope inside an island: a server island's adds the visitor, a client island's its state. */
-export function islandScope(island: IslandNode, outer: Scope): Scope {
+export function islandScope(island: IslandNode, outer: Scope, routes: EditorData['routes'] = []): Scope {
   const roots: ScopeRoot[] = [...outer.roots, island.render === 'server' ? 'visitor' : 'state']
-  return { ...outer, roots, state: island.render === 'client' ? statesOf(island) : [] }
+  return { ...outer, roots, state: island.render === 'client' ? statesOf(island, routes) : [] }
 }
 
 /** The scope an action runs in: where its element stands, with `event` (the element: `event.value`, `event.checked`). */

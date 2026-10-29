@@ -50,9 +50,9 @@ const emit = defineEmits<{ change: [patch: NodePatch], list: [list: ListName, on
 const { t, te } = useI18n()
 
 const checker = computed(() => checkerFor(props.data))
-const scope = computed(() => scopeAt(props.tree, props.node.id, props.kind))
+const scope = computed(() => scopeAt(props.tree, props.node.id, props.kind, props.data.routes))
 /** Inside an Each (its key, and what it reads in the picker) its item is in scope; inside an island, its visitor or state. */
-const inner = computed(() => (props.node.type === 'each' ? scopeInside(props.node, scope.value) : props.node.type === 'island' ? islandScope(props.node, scope.value) : scope.value))
+const inner = computed(() => (props.node.type === 'each' ? scopeInside(props.node, scope.value) : props.node.type === 'island' ? islandScope(props.node, scope.value, props.data.routes) : scope.value))
 /** The client island the node is (or stands in), whose first values the formulas show. */
 const clientIsland = computed(() => (props.node.type === 'island' && props.node.render === 'client' ? props.node : clientIslandOf(props.tree, props.node.id)))
 const values = computed<LiveValues>(() => ({ ...props.values, state: firstState(clientIsland.value) }))
@@ -263,7 +263,7 @@ function commitItemName() {
       <p class="text-sm text-muted">
         {{ node.render === 'server' ? t('website.data.serverIslandHelp') : t('website.data.clientIslandHelp') }}
       </p>
-      <IslandState v-if="node.render === 'client'" :island="node" :editable="editable" @change="(state: unknown) => emit('change', { state } as NodePatch)" />
+      <IslandState v-if="node.render === 'client'" :island="node" :routes="data.routes" :editable="editable" @change="(state: unknown) => emit('change', { state } as NodePatch)" />
     </template>
 
     <!-- An If: its condition, and what shows otherwise. -->

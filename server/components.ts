@@ -4,6 +4,7 @@ import {
   can,
   conflict,
   findMediaReferences,
+  findVisitorRoute,
   listDataSources,
   notFound,
   parseInput,
@@ -39,7 +40,7 @@ import { emptyStyleSheet, validateStyles, type StyleSheet } from '@shadestack/st
 import { ComponentInput, ComponentKey, type ComponentUse, type LibraryEntry } from '../shared/components'
 import { AddStarterInput, type StarterInfo } from '../shared/starters'
 import { websitePages, websitePagesVersions } from './collections.generated.sql'
-import { buildStarter, formShape, sourceShape, starterList, starterNamed, type BuiltStarter, type FormShape } from './starters'
+import { buildGivenStarter, buildStarter, formShape, givenStarterInfo, givenStarters, sourceShape, starterList, starterNamed, type BuiltStarter, type FormShape, type GivenStarter } from './starters'
 import { readStyleSheet } from './styles'
 import { websiteComponentInteractions, websiteComponents, websiteComponentStyles, websiteStyles, type ComponentLabels } from './website.sql'
 
@@ -295,6 +296,8 @@ async function checkedTree(db: DbOrTx, name: string, input: ComponentInput, embe
     // An instance of itself, here or through another component, is a loop: refused.
     components: other => (other === name ? undefined : library(other)),
     embeds: true,
+    // Its client islands call plugins' visitor routes that are on, and keep what those say they answer.
+    visitorRoutes: findVisitorRoute,
     // A form it sends goes to a published form, its controls named for that form's fields (C5c).
     forms: await treeFormLookup(db, input.tree),
     expressions: createExpressionChecker({ ...types, props: propertyTypes(props, items) })
@@ -404,11 +407,49 @@ export async function deleteComponent(ctx: ServiceContext, name: string): Promis
   })
 }
 
-/** The starter components (editor plan C5b), in `locale`, and which the library has. Permission `website.components.read`. */
+/**
+ * The starter components (editor plan C5b), the website's own and those other plugins that are on give it (SHADE
+ * decision 0009), in `locale`, and which the library has. Permission `website.components.read`.
+ */
 export async function listStarters(ctx: ServiceContext, locale: string): Promise<StarterInfo[]> {
   assertCan(ctx.actor, 'website.components.read')
   const names = new Set((await ctx.db.select({ name: websiteComponents.name }).from(websiteComponents)).map(row => row.name))
-  return starterList(locale).map(starter => (starter.source || starter.form ? starter : { ...starter, added: names.has(starter.name) }))
+  return [
+    ...starterList(locale).map(starter => (starter.source || starter.form ? starter : { ...starter, added: names.has(starter.name) })),
+    ...givenStarters().map(given => ({ ...givenStarterInfo(given, locale), added: names.has(given.starter.name) }))
+  ]
+}
+
+/**
+ * Adds a starter another plugin gives (SHADE decision 0009), with the ones it holds that the library lacks: its
+ * component checked as any component (a plugin can't give what an admin couldn't build), its styles as any styles.
+ */
+async function addGivenStarter(ctx: ServiceContext, given: GivenStarter, locale: string): Promise<LibraryEntry> {
+  const { languages } = await readSiteSettings(ctx.db)
+  const options = { locale, languages: [languages.default, ...languages.others.map(other => other.code)] }
+  const all = givenStarters().filter(other => other.plugin === given.plugin)
+  return ctx.db.transaction(async (tx) => {
+    const sheet = await readStyleSheet(tx)
+    const taken = new Set((await tx.select({ name: websiteComponents.name }).from(websiteComponents)).map(row => row.name))
+    if (taken.has(given.starter.name)) throw conflict(`There is already a component named ${given.starter.name}`)
+    const held = (given.starter.requires ?? []).filter(name => !taken.has(name)).map((name) => {
+      const found = all.find(other => other.starter.name === name)
+      if (!found) throw validation('The starter can\'t be added', [{ path: 'requires', message: `It holds ${name}, which ${given.plugin} doesn't give` }])
+      return found
+    })
+    const added: BuiltStarter[] = [...held, given].map(one => buildGivenStarter(one, options))
+    let row: Row | undefined
+    for (const component of added) {
+      const parsed = ComponentInput.safeParse(component.input)
+      if (!parsed.success) throw validation('The starter can\'t be added', parsed.error.issues.map(issue => ({ path: issue.path.join('.'), message: issue.message })))
+      // Never raw HTML from another plugin: an embed is the admin's own, behind its own permission.
+      const tree = await checkedTree(tx, component.name, parsed.data, new Map())
+      ;[row] = await tx.insert(websiteComponents).values({ name: component.name, ...columnsOf(parsed.data, tree), updatedBy: userIdOf(ctx) }).returning()
+    }
+    await addStarterStyles(tx, sheet, added, true)
+    await recordAudit(tx, ctx, { action: 'website.components.create', targetType: 'component', targetId: given.starter.name, summary: `Added the starter component ${added.at(-1)!.input.label}`, meta: { starter: given.starter.name, plugin: given.plugin, with: added.slice(0, -1).map(component => component.name) } })
+    return entryOf(row!)
+  })
 }
 
 /**
@@ -424,8 +465,11 @@ export async function listStarters(ctx: ServiceContext, locale: string): Promise
 export async function addStarter(ctx: ServiceContext, name: string, raw: unknown): Promise<LibraryEntry> {
   assertCan(ctx.actor, 'website.components.manage')
   const starter = starterNamed(name)
-  if (!starter) throw notFound('There is no such starter')
+  const given = starter ? undefined : givenStarters().find(other => other.starter.name === name)
+  if (!starter && !given) throw notFound('There is no such starter')
   const { locale, source, form } = parseInput(AddStarterInput, raw)
+  if (given) return addGivenStarter(ctx, given, locale)
+  if (!starter) throw notFound('There is no such starter')
   let shape: Exclude<ReturnType<typeof sourceShape>, string> | undefined
   if (starter.source) {
     if (!source) throw validation('Choose the data', [{ path: 'source', message: 'Choose which data it shows' }])
@@ -465,12 +509,16 @@ export async function addStarter(ctx: ServiceContext, name: string, raw: unknown
   })
 }
 
-/** The starters' own styles and their variants' classes, added to the site's styles, checked as a whole. */
-async function addStarterStyles(tx: DbOrTx, sheet: StyleSheet, added: readonly BuiltStarter[]): Promise<void> {
+/**
+ * The starters' own styles and their variants' classes, added to the site's styles, checked as a whole. The website's
+ * own are written here, so one that doesn't pass is a bug; another plugin's (`given`) are refused as invalid.
+ */
+async function addStarterStyles(tx: DbOrTx, sheet: StyleSheet, added: readonly BuiltStarter[], given = false): Promise<void> {
   const known = new Set(sheet.classes.map(item => item.id))
   const classes = added.flatMap(component => component.classes).filter(item => !known.has(item.id))
   const local = { ...sheet.local, ...Object.fromEntries(added.map(component => [`component-${component.name}`, component.local])) }
   const result = validateStyles({ ...sheet, classes: [...sheet.classes, ...classes], local })
+  if (!result.ok && given) throw validation('The starter\'s styles are invalid', result.issues.map(issue => ({ path: `styles.${issue.path}`, message: issue.message })))
   // A starter's styles are written here: one that doesn't pass is a bug in it, not the admin's to fix.
   if (!result.ok) throw new Error(`Starter styles: ${result.issues.map(issue => `${issue.path}: ${issue.message}`).join('; ')}`)
   if (classes.length) {

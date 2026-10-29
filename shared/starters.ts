@@ -18,6 +18,9 @@ export interface StarterInfo {
   form?: boolean
   /** Whether the library has it already (never for one with a source: it is added once per source). */
   added?: boolean
+  /** The plugin that gives it, when another plugin does (SHADE decision 0009), and what it is for, in the admin's language. */
+  plugin?: string
+  description?: string
 }
 
 /** Adding a starter: the admin's language for its labels, for List and Cards the data source they show, for Form its form. */
@@ -27,3 +30,38 @@ export const AddStarterInput = z.strictObject({
   form: z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, 'The id of a form').optional()
 })
 export type AddStarterInput = z.input<typeof AddStarterInput>
+
+/** Words in English and Dutch, the languages SHADE's admin speaks. */
+const Words = z.strictObject({ en: z.string().trim().min(1).max(300), nl: z.string().trim().min(1).max(300) })
+
+/**
+ * A starter another plugin gives the editor (`contributes: { website: { starters: [...] } }`, SHADE decision 0009): a
+ * component as data, added to the library when an admin chooses, like the website's own starters. Its `name` starts
+ * with the giving plugin's (`appointments-booking`), so plugins never take each other's names. Its texts, in the tree,
+ * its properties' defaults and its labels, are written in English and Dutch (`{ en, nl }`): when it is added, each of
+ * the site's languages takes its own, or the English. Its tree, styles and classes are checked when it is added, as any
+ * component's, so a plugin can't give what an admin couldn't build.
+ */
+export const ContributedStarter = z.strictObject({
+  name: z.string().min(1).max(54).regex(/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/, 'A name such as appointments-booking'),
+  label: Words,
+  description: Words,
+  /** Its contributed starters it holds in its slots, added with it when the library lacks them. */
+  requires: z.array(z.string().max(54)).max(8).optional(),
+  component: z.strictObject({
+    tree: z.unknown(),
+    props: z.record(z.string(), z.strictObject({ type: z.string(), label: Words }).loose()).default({}),
+    slots: z.record(z.string(), z.strictObject({ label: Words, allow: z.array(z.string()).optional() })).default({}),
+    variants: z.record(z.string(), z.strictObject({ label: Words, classes: z.array(z.string()).optional() })).default({}),
+    defaultVariant: z.string().optional(),
+    defaults: z.record(z.string(), z.json()).default({})
+  }),
+  /** Its elements' own styles, by node id (`@shadestack/styles`' `LocalStyle`). */
+  local: z.record(z.string(), z.unknown()).default({}),
+  /** Its variants' classes (`StyleClass`), added to the site's styles when it lacks them. */
+  classes: z.array(z.unknown()).max(32).default([])
+})
+export type ContributedStarter = z.infer<typeof ContributedStarter>
+
+/** What the website plugin accepts under `starters`: a plugin's starters. */
+export const ContributedStarters = z.array(ContributedStarter).max(20)

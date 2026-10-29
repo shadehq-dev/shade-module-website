@@ -413,6 +413,9 @@ test('adds parts per visitor and interactive parts, with the values they keep an
     await page.getByRole('option', { name: 'Text' }).click()
     await panel.getByRole('button', { name: 'Add', exact: true }).click()
     await expect(panel.getByTestId('website-state-label')).toBeVisible()
+    // Kept in the browser, across pages: shared by every interactive part with a kept label.
+    await panel.getByTestId('website-state-kept-label').click()
+    await expect(panel.getByTestId('website-state-kept-label')).toHaveAttribute('aria-checked', 'true')
 
     // The button switches it, and sets the label from the page's title.
     await structure.getByRole('treeitem', { name: /Button/ }).click()
@@ -449,7 +452,7 @@ test('adds parts per visitor and interactive parts, with the values they keep an
     await expect(page.getByText('Page saved as a new draft').first()).toBeVisible()
     const stored = await (await page.request.get(`/api/collections/website-pages/${id}`)).json() as { data: { content: { nodes: { children: Record<string, unknown>[] }[] } } }
     const [client, serverIsland] = stored.data.content.nodes[0]!.children
-    expect(client).toMatchObject({ type: 'island', render: 'client', state: { open: { type: 'boolean' }, label: { type: 'text' } } })
+    expect(client).toMatchObject({ type: 'island', render: 'client', state: { open: { type: 'boolean' }, label: { type: 'text', kept: true } } })
     const button = (client as { children: { tag?: string, events?: unknown }[] }).children.find(node => node.tag === 'button')
     expect(button?.events).toEqual([{ on: 'click', actions: [{ action: 'toggleState', state: 'open' }, { action: 'setState', state: 'label', value: expect.objectContaining({ type: 'call' }) }] }])
     expect(serverIsland).toMatchObject({ type: 'island', render: 'server' })

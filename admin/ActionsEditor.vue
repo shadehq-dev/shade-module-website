@@ -29,7 +29,7 @@ const { t } = useI18n()
 const checker = computed(() => checkerFor(props.data))
 const scope = computed(() => actionScope(props.scope))
 const entries = computed(() => dataTree(scope.value, props.data, props.values))
-const states = computed(() => statesOf(props.island))
+const states = computed(() => statesOf(props.island, props.data.routes))
 const forms = computed(() => formsOf(props.island))
 
 /** The events this element's tag answers, then the island starting (any element may run actions then). */
@@ -66,6 +66,8 @@ type Kind = 'toggleState' | 'setState' | 'navigate' | 'submitForm' | 'sendForm' 
 type Route = EditorData['routes'][number]
 const routeKey = (route: Route) => `${route.plugin} ${route.method} ${route.path}`
 const textStates = computed(() => states.value.filter(state => state.type === 'text'))
+/** The states that keep a route's answer: a call to that route may fill them. */
+const answerStates = (action: Extract<Action, { action: 'callRoute' }>) => states.value.filter(state => state.type === 'answer' && state.route?.plugin === action.plugin && state.route.method === action.method && state.route.route === action.route)
 const resultStates = computed(() => states.value.filter(state => state.type === 'list' && state.items === 'searchResult'))
 /**
  * The kinds that can be made here: switching needs an on/off value, setting any value, submitting a form of the
@@ -74,7 +76,7 @@ const resultStates = computed(() => states.value.filter(state => state.type === 
  */
 const kindItems = computed(() => [
   ...(states.value.some(state => state.type === 'boolean') ? ['toggleState'] : []),
-  ...(states.value.length ? ['setState'] : []),
+  ...(states.value.some(state => state.type !== 'answer') ? ['setState'] : []),
   'navigate',
   ...(forms.value.length ? ['submitForm'] : []),
   ...(props.data.forms.length && textStates.value.length ? ['sendForm'] : []),
@@ -88,7 +90,7 @@ function startOf(kind: Kind): Action {
   switch (kind) {
     case 'toggleState': return { action: 'toggleState', state: states.value.find(state => state.type === 'boolean')!.name }
     case 'setState': {
-      const state = states.value[0]!
+      const state = states.value.find(declared => declared.type !== 'answer')!
       return { action: 'setState', state: state.name, value: path('state', state.name) }
     }
     case 'navigate': return { action: 'navigate', to: { kind: 'literal', value: '/' } }
@@ -112,7 +114,7 @@ function addAction(on: EventName, kind: Kind) {
 
 // ─── the fields of each kind ────────────────────────────────────────────────────────────────────
 
-const stateItems = (onlyOnOff: boolean) => states.value.filter(state => !onlyOnOff || state.type === 'boolean').map(state => ({ label: `state.${state.name}`, value: state.name }))
+const stateItems = (onlyOnOff: boolean) => states.value.filter(state => state.type !== 'answer' && (!onlyOnOff || state.type === 'boolean')).map(state => ({ label: `state.${state.name}`, value: state.name }))
 const placeOfState = (name: string) => {
   const state = states.value.find(declared => declared.name === name)
   return { expected: state?.type ?? 'text', scope: scope.value, ...(state ? { type: stateType(state) } : {}) } as const
@@ -122,14 +124,25 @@ const namesOf = (list: readonly { name: string }[]) => list.map(state => ({ labe
 const routeItems = computed(() => props.data.routes.map((route: Route) => ({ label: `${route.plugin}: ${route.method} ${route.path}`, value: routeKey(route) })))
 function setRoute(on: EventName, index: number, action: Extract<Action, { action: 'callRoute' }>, key: string) {
   const route = props.data.routes.find((candidate: Route) => routeKey(candidate) === key)
-  if (route) replaceAction(on, index, { ...action, plugin: route.plugin, method: route.method, route: route.path })
+  if (!route) return
+  // Its answer state keeps another route's answer: it is left out with the route.
+  const { result: _result, ...rest } = action
+  replaceAction(on, index, { ...rest, plugin: route.plugin, method: route.method, route: route.path })
 }
-function setBody(on: EventName, index: number, action: Extract<Action, { action: 'callRoute' }>, name: string, value: Expression | undefined) {
-  const body = { ...action.body }
-  if (value) body[name] = value
-  else delete body[name]
-  const { body: _body, ...rest } = action
-  replaceAction(on, index, Object.keys(body).length ? { ...rest, body } : rest)
+/** A route call's field sent in its body or its address (`part`), set or (without a value) left out. */
+function setField(on: EventName, index: number, action: Extract<Action, { action: 'callRoute' }>, part: 'body' | 'query', name: string, value: Expression | undefined) {
+  const fields = { ...action[part] }
+  if (value) fields[name] = value
+  else delete fields[name]
+  const rest = { ...action }
+  delete rest[part]
+  replaceAction(on, index, Object.keys(fields).length ? { ...rest, [part]: fields } : rest)
+}
+/** A route call's answer state or status state (`part`), set or (empty) left out. */
+function setKept(on: EventName, index: number, action: Extract<Action, { action: 'callRoute' }>, part: 'result' | 'status', name: string) {
+  const rest = { ...action }
+  delete rest[part]
+  replaceAction(on, index, name ? { ...rest, [part]: name } : rest)
 }
 const newField = ref<Record<string, string>>({})
 
@@ -335,32 +348,55 @@ const modeItems = computed(() => [{ label: t('website.data.fixed'), value: 'fixe
               @change="(event: Event) => replaceAction(on, Number(index), { ...action, route: (event.target as HTMLInputElement).value.trim() })"
             />
           </UFormField>
-          <FormulaBar
-            v-for="(value, name) in action.body ?? {}"
-            :key="name"
-            :ref="remember(`${on}-${index}-${name}`)"
-            @focusin="lastBar = `${on}-${index}-${name}`"
-            :expression="value"
-            :place="{ expected: 'data', scope }"
-            :checker="checker"
-            :entries="entries"
-            :values="values"
-            :locale="locale"
-            :label="t('website.data.sends', { name })"
-            :editable="editable"
-            @commit="(expression: Expression) => setBody(on, Number(index), action, String(name), expression)"
-          />
-          <div v-if="editable" class="flex items-center gap-2">
-            <UInput v-model="newField[`${on}-${index}`]" :aria-label="t('website.data.fieldName')" :placeholder="t('website.data.fieldName')" size="sm" class="min-w-0 flex-1 font-mono" />
-            <UButton
-              :label="t('website.data.addField')"
-              size="sm"
-              color="neutral"
-              variant="outline"
-              :disabled="!/^[A-Za-z_]\w{0,63}$/.test(newField[`${on}-${index}`] ?? '')"
-              @click="setBody(on, Number(index), action, newField[`${on}-${index}`]!, { type: 'literal', value: '' } as Expression); newField[`${on}-${index}`] = ''"
+          <template v-for="part in (['query', 'body'] as const)" :key="part">
+            <FormulaBar
+              v-for="(value, name) in action[part] ?? {}"
+              :key="`${part}-${name}`"
+              :ref="remember(`${on}-${index}-${part}-${name}`)"
+              @focusin="lastBar = `${on}-${index}-${part}-${name}`"
+              :expression="value"
+              :place="{ expected: 'data', scope }"
+              :checker="checker"
+              :entries="entries"
+              :values="values"
+              :locale="locale"
+              :label="t(part === 'query' ? 'website.data.sendsInAddress' : 'website.data.sends', { name })"
+              :editable="editable"
+              @commit="(expression: Expression) => setField(on, Number(index), action, part, String(name), expression)"
             />
-          </div>
+            <div v-if="editable" class="flex items-center gap-2">
+              <UInput v-model="newField[`${on}-${index}-${part}`]" :aria-label="t(`website.data.fieldName.${part}`)" :placeholder="t(`website.data.fieldName.${part}`)" size="sm" class="min-w-0 flex-1 font-mono" />
+              <UButton
+                :label="t(`website.data.addField.${part}`)"
+                size="sm"
+                color="neutral"
+                variant="outline"
+                :disabled="!/^[A-Za-z_]\w{0,63}$/.test(newField[`${on}-${index}-${part}`] ?? '')"
+                @click="setField(on, Number(index), action, part, newField[`${on}-${index}-${part}`]!, { type: 'literal', value: '' } as Expression); newField[`${on}-${index}-${part}`] = ''"
+              />
+            </div>
+          </template>
+          <UFormField :label="t('website.data.keepsAnswer')" :help="answerStates(action).length ? t('website.data.keepsAnswerHelp') : t('website.data.noAnswerState')">
+            <USelect
+              :model-value="action.result ?? ''"
+              :items="[{ label: t('website.data.nowhere'), value: '' }, ...namesOf(answerStates(action))]"
+              :disabled="!editable || !answerStates(action).length"
+              size="sm"
+              class="w-full"
+              :data-testid="`website-route-result-${on}-${index}`"
+              @update:model-value="(name: string) => setKept(on, Number(index), action, 'result', name)"
+            />
+          </UFormField>
+          <UFormField :label="t('website.data.callStatus')" :help="t('website.data.callStatusHelp')">
+            <USelect
+              :model-value="action.status ?? ''"
+              :items="[{ label: t('website.data.nowhere'), value: '' }, ...namesOf(textStates)]"
+              :disabled="!editable || !textStates.length"
+              size="sm"
+              class="w-full"
+              @update:model-value="(name: string) => setKept(on, Number(index), action, 'status', name)"
+            />
+          </UFormField>
         </template>
       </div>
       <USelect

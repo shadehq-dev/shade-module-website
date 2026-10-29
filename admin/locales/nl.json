@@ -704,9 +704,14 @@
         "text": "Tekst",
         "number": "Getal",
         "list": "Lijst",
-        "searchResults": "Zoekresultaten"
+        "searchResults": "Zoekresultaten",
+        "answer": "Antwoord van een route"
       },
       "startsOn": "Begint aan",
+      "kept": "Bewaren in de browser",
+      "keptHelp": "Het blijft als de bezoeker naar een andere pagina gaat of later terugkomt, en elk deel van de site met een bewaarde waarde van deze naam en soort deelt het, zoals een winkelwagen.",
+      "answerOf": "De route waarvan het het antwoord bewaart",
+      "answerHelp": "Het is leeg tot de route antwoordt. Roep de route aan bij de acties van een element en kies deze waarde om het antwoord te bewaren.",
       "firstValue": "Eerste waarde van {name}",
       "listStartsEmpty": "Een lijst begint leeg.",
       "newState": "Nieuwe waarde",
@@ -752,8 +757,21 @@
       "routePath": "Adres van de route",
       "routePathHelp": "Vul een deel zoals :id in, bijvoorbeeld /items/42.",
       "sends": "Verstuurt {name}",
-      "fieldName": "Naam van een veld om te versturen",
-      "addField": "Veld toevoegen",
+      "sendsInAddress": "Verstuurt {name} in het adres",
+      "fieldName": {
+        "query": "Naam van een veld om in het adres te versturen",
+        "body": "Naam van een veld om te versturen"
+      },
+      "addField": {
+        "query": "Aan het adres toevoegen",
+        "body": "Veld toevoegen"
+      },
+      "keepsAnswer": "Bewaart het antwoord in",
+      "keepsAnswerHelp": "Wat de route antwoordt komt in deze waarde, die de elementen van het eiland dan tonen.",
+      "noAnswerState": "Om te bewaren wat die antwoordt, voeg een waarde van de soort Antwoord van een route toe voor deze route.",
+      "callStatus": "Zegt hoe het ging in",
+      "callStatusHelp": "Een tekstwaarde: sending, dan done, refused, busy of failed. Als het niet done is, lopen de acties erna niet.",
+      "nowhere": "Nergens",
       "whichKey": "Welke toets",
       "anyKey": "Elke toets",
       "space": "Spatie",
@@ -797,6 +815,7 @@
       "add": "Toevoegen",
       "addNamed": "{component} toevoegen",
       "inLibrary": "In de bibliotheek",
+      "fromPlugin": "Van {plugin}",
       "added": "{component} toegevoegd aan de bibliotheek",
       "addFailed": "Het startcomponent kon niet worden toegevoegd",
       "sourceTitle": "{component} toevoegen",

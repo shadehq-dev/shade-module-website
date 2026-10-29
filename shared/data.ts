@@ -1,5 +1,5 @@
 import type { DataSourceInfo } from '@shadestack/plugin-sdk/shared'
-import type { RouteMethod } from '@shadestack/tree'
+import type { RouteMethod, ScopeState } from '@shadestack/tree'
 import type { TypeEnvironment } from '@shadestack/tree'
 
 /*
@@ -24,8 +24,11 @@ export interface EditorData {
   page: { languages: { code: string, name: string, url: string, current: boolean }[] }
   /** The published forms a client island may send its form to (C5c), when whoever edits may read them. */
   forms: { id: string, title: string }[]
-  /** The user and public routes of the plugins that are on, which a client island may call. */
-  routes: { plugin: string, method: RouteMethod, path: string, auth: 'user' | 'public' }[]
+  /**
+   * The user and public routes of the plugins that are on, which a client island may call, with what each says it
+   * answers (`answer`), which an answer state keeps.
+   */
+  routes: { plugin: string, method: RouteMethod, path: string, auth: 'user' | 'public', answer?: ScopeState['answer'] }[]
 }
 
 /** At most this many items of a source are shown as live values. */

@@ -35,5 +35,7 @@
   "There is no such component": "Dat component bestaat niet",
   "There is no such page": "Die pagina bestaat niet",
   "There is no such starter": "Dat startcomponent bestaat niet",
+  "The starter can't be added": "Het startcomponent kan niet worden toegevoegd",
+  "The starter's styles are invalid": "De stijlen van het startcomponent kloppen niet",
   "This element's styles are locked: only a designer changes them": "De stijlen van dit element zijn vergrendeld: alleen een ontwerper wijzigt ze"
 }

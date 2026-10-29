@@ -704,9 +704,14 @@
         "text": "Text",
         "number": "Number",
         "list": "List",
-        "searchResults": "Search results"
+        "searchResults": "Search results",
+        "answer": "A route's answer"
       },
       "startsOn": "Starts on",
+      "kept": "Keep in the browser",
+      "keptHelp": "It stays when the visitor goes to another page or comes back later, and every part of the site with a kept value of this name and type shares it, such as a cart.",
+      "answerOf": "The route whose answer it keeps",
+      "answerHelp": "It is empty until the route answers. Call the route from an element's actions and choose this value to keep its answer.",
       "firstValue": "First value of {name}",
       "listStartsEmpty": "A list starts empty.",
       "newState": "New value",
@@ -752,8 +757,21 @@
       "routePath": "Address of the route",
       "routePathHelp": "Fill in a part such as :id, for example /items/42.",
       "sends": "Sends {name}",
-      "fieldName": "Name of a field to send",
-      "addField": "Add field",
+      "sendsInAddress": "Sends {name} in the address",
+      "fieldName": {
+        "query": "Name of a field to send in the address",
+        "body": "Name of a field to send"
+      },
+      "addField": {
+        "query": "Add to the address",
+        "body": "Add field"
+      },
+      "keepsAnswer": "Keeps the answer in",
+      "keepsAnswerHelp": "What the route answers goes in this value, which the island's elements then show.",
+      "noAnswerState": "To keep what it answers, add a value of the type A route's answer for this route.",
+      "callStatus": "Says how it went in",
+      "callStatusHelp": "A text value: sending, then done, refused, busy or failed. When it is not done, the actions after it don't run.",
+      "nowhere": "Nowhere",
       "whichKey": "Which key",
       "anyKey": "Any key",
       "space": "Space",
@@ -797,6 +815,7 @@
       "add": "Add",
       "addNamed": "Add {component}",
       "inLibrary": "In the library",
+      "fromPlugin": "From {plugin}",
       "added": "Added {component} to the library",
       "addFailed": "Could not add the starter component",
       "sourceTitle": "Add {component}",

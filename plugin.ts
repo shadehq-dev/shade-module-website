@@ -2,6 +2,7 @@ import { definePlugin, type PublishCheck, type SaveCheck } from '@shadestack/plu
 import * as z from 'zod'
 import { WEBSITE_ACTIONS } from './shared/actions'
 import { FOOTER, NAVIGATION, PAGES, POSTS, websiteCollections } from './shared/collections'
+import { ContributedStarters } from './shared/starters'
 import { accessibilityPrecheck, accessibilityPublishCheck } from './server/accessibility'
 import { componentLookup } from './server/components'
 import { interactionsPublishCheck, interactionsSaveCheck, pageInteractionLookup } from './server/interactions'
@@ -58,6 +59,10 @@ export default definePlugin({
     allowedSources: {},
     adminPlaces: {}
   },
+
+  // What other plugins may give the editor (SHADE decision 0009): starter components, added to the library when an admin
+  // chooses (the booking form, the cart). Only while they and this plugin are on; never a requirement either way.
+  accepts: { starters: ContributedStarters },
 
   // What the plugin's own reader reads for the read API (decision 0008): its collections, drafts included for previews
   // (signed preview tokens only), the published site (other plugins' public collections' published entries, for their
