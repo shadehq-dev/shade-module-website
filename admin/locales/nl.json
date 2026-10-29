@@ -766,6 +766,11 @@
         "query": "Aan het adres toevoegen",
         "body": "Veld toevoegen"
       },
+      "sendsForm": "Verstuurt een formulier",
+      "sendsFormHelp": "De velden op naam, zoals Versturen naar een formulier dat doet, met wat bots buiten houdt en de toestemmingstekst die de bezoeker aanvinkte.",
+      "sendsNoForm": "Geen formulier",
+      "sendsThisForm": "Het formulier waar het op of in staat",
+      "sendsFormNamed": "Het formulier {form}",
       "keepsAnswer": "Bewaart het antwoord in",
       "keepsAnswerHelp": "Wat de route antwoordt komt in deze waarde, die de elementen van het eiland dan tonen.",
       "noAnswerState": "Om te bewaren wat die antwoordt, voeg een waarde van de soort Antwoord van een route toe voor deze route.",

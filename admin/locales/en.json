@@ -766,6 +766,11 @@
         "query": "Add to the address",
         "body": "Add field"
       },
+      "sendsForm": "Sends a form",
+      "sendsFormHelp": "Its fields by name, as Send to a form does, with what keeps bots out and the consent text the visitor ticked.",
+      "sendsNoForm": "No form",
+      "sendsThisForm": "The form it is on or in",
+      "sendsFormNamed": "The form {form}",
       "keepsAnswer": "Keeps the answer in",
       "keepsAnswerHelp": "What the route answers goes in this value, which the island's elements then show.",
       "noAnswerState": "To keep what it answers, add a value of the type A route's answer for this route.",

@@ -42,7 +42,7 @@ export async function editorData(ctx: ServiceContext): Promise<EditorData> {
     },
     sources: sources.map(({ item: _item, ...source }) => source),
     site: { name: settings.siteName, url: settings.siteUrl },
-    page: { languages: codes.map(code => ({ code, name: languageName(code), url: code === settings.languages.default ? '/' : `/${code}`, current: code === settings.languages.default })) },
+    page: { language: settings.languages.default, languages: codes.map(code => ({ code, name: languageName(code), url: code === settings.languages.default ? '/' : `/${code}`, current: code === settings.languages.default })) },
     forms,
     routes: visitorRouteList().map(({ plugin, method, path, auth, answer }) => ({ plugin, method, path, auth, ...(answer ? { answer } : {}) }))
   }

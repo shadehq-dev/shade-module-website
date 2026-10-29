@@ -138,6 +138,18 @@ function setField(on: EventName, index: number, action: Extract<Action, { action
   delete rest[part]
   replaceAction(on, index, Object.keys(fields).length ? { ...rest, [part]: fields } : rest)
 }
+/** Whether a route call sends a form: none (`''`), the one its element is on or in (`here`), or one by its id. */
+const sendsOf = (action: Extract<Action, { action: 'callRoute' }>) => (action.form === true ? 'here' : action.form ?? '')
+const sendsItems = computed(() => [
+  { label: t('website.data.sendsNoForm'), value: '' },
+  { label: t('website.data.sendsThisForm'), value: 'here' },
+  ...forms.value.map((form: string) => ({ label: t('website.data.sendsFormNamed', { form }), value: form }))
+])
+function setSends(on: EventName, index: number, action: Extract<Action, { action: 'callRoute' }>, sends: string) {
+  const { form: _form, ...rest } = action
+  replaceAction(on, index, sends ? { ...rest, form: sends === 'here' ? true : sends } : rest)
+}
+
 /** A route call's answer state or status state (`part`), set or (empty) left out. */
 function setKept(on: EventName, index: number, action: Extract<Action, { action: 'callRoute' }>, part: 'result' | 'status', name: string) {
   const rest = { ...action }
@@ -376,6 +388,16 @@ const modeItems = computed(() => [{ label: t('website.data.fixed'), value: 'fixe
               />
             </div>
           </template>
+          <UFormField v-if="action.method !== 'GET' && action.method !== 'DELETE'" :label="t('website.data.sendsForm')" :help="t('website.data.sendsFormHelp')">
+            <USelect
+              :model-value="sendsOf(action)"
+              :items="sendsItems"
+              :disabled="!editable"
+              size="sm"
+              class="w-full"
+              @update:model-value="(sends: string) => setSends(on, Number(index), action, sends)"
+            />
+          </UFormField>
           <UFormField :label="t('website.data.keepsAnswer')" :help="answerStates(action).length ? t('website.data.keepsAnswerHelp') : t('website.data.noAnswerState')">
             <USelect
               :model-value="action.result ?? ''"

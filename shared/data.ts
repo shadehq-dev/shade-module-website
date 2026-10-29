@@ -20,8 +20,11 @@ export interface EditorData {
   sources: Omit<DataSourceInfo, 'item'>[]
   /** What `site` holds, in the site's default language. */
   site: { name: string, url: string }
-  /** What `page` holds in the editor (C5c): the site's languages, named in themselves, the default as the page's own. */
-  page: { languages: { code: string, name: string, url: string, current: boolean }[] }
+  /**
+   * What `page` holds in the editor (C5c): its language (the site's default) and the site's languages, named in
+   * themselves, the default as the page's own.
+   */
+  page: { language: string, languages: { code: string, name: string, url: string, current: boolean }[] }
   /** The published forms a client island may send its form to (C5c), when whoever edits may read them. */
   forms: { id: string, title: string }[]
   /**

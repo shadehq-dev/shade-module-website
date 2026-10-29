@@ -4,7 +4,7 @@ import { PREVIEW_FILE } from '@shadestack/e2e/site-paths'
 import { createEntry, listMedia, listPublishedForms, publishEntry, readSiteSettings, saveEntry, uploadMedia, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import { pluginContext, tables } from '@shadestack/plugin-sdk/testing'
 import { FOOTER, NAVIGATION, PAGES, POSTS } from '../shared/collections'
-import { addStarter, createComponent } from '../server/components'
+import { addStarter, createComponent, getComponent, listStarters } from '../server/components'
 import { createCanvasLink } from '../server/preview'
 import { saveTreeInteractions } from '../server/interactions'
 import { createRedirect } from '../server/redirects'
@@ -241,6 +241,15 @@ export async function seedSite(seed: ServiceContext): Promise<void> {
   await publishEntry(ctx, NAVIGATION, '1', { versionId: navigationEn.meta.latestVersionId! } as never)
   const footer = await saveEntry(ctx, FOOTER, '1', { data: { copyright: '© {year} Voorbeeld', columns: [], social: [{ platform: 'github', url: 'https://github.com/shadehq-dev' }] }, baseVersionId: null })
   await publishEntry(ctx, FOOTER, '1', { versionId: footer.meta.latestVersionId! } as never)
+
+  // The starters other plugins give the editor (SHADE decision 0009), each added and on a page of its own at /<name>
+  // (`/appointments-booking`) with its defaults, published (so it passes the accessibility check), for their site tests.
+  for (const given of (await listStarters(ctx, 'nl')).filter(starter => starter.plugin)) {
+    const component = given.added ? await getComponent(ctx, given.name) : await addStarter(ctx, given.name, { locale: 'nl' })
+    const props = Object.fromEntries(Object.entries(component.defaults).map(([name, value]) => [name, { kind: 'literal', value }]))
+    const page = await createEntry(ctx, PAGES, { data: { title: component.label, slug: given.name, content: tree({ id: 'given', type: 'component', component: component.name, props }) } })
+    await publishEntry(ctx, PAGES, page.id, {})
+  }
 
   // The site tests' own data (SHADE's seed wrote the rest): the home page on the canvas.
   const written = JSON.parse(readFileSync(PREVIEW_FILE, 'utf8')) as Record<string, unknown>
