@@ -879,6 +879,55 @@
       "locked": "Alleen wie HTML mag insluiten, wijzigt dit. Je kunt de pagina opslaan met deze HTML zoals hij is.",
       "html": "HTML",
       "limit": "Hooguit {count} tekens."
+    },
+    "locks": {
+      "title": "Vergrendelingen",
+      "help": "Bouwers en inhoudsredacteuren kunnen niet wijzigen wat hier vergrendeld is. Ontwerpers wel.",
+      "structure": "Op zijn plek houden",
+      "structureHelp": "Het kan niet worden verplaatst of verwijderd, en er wordt niets aan toegevoegd of uit gehaald.",
+      "styles": "Stijlen vasthouden",
+      "stylesHelp": "De classes, eigen stijlen en animaties blijven zoals ze zijn.",
+      "properties": "Deze instellingen vasthouden",
+      "nothingKept": "Geen",
+      "locked": "Vergrendeld",
+      "fields": {
+        "tag": "Soort element",
+        "attributes": "Alle attributen",
+        "events": "Wat het doet bij gebruik",
+        "value": "Tekst",
+        "component": "Component",
+        "variant": "Variant",
+        "props": "Alle eigenschappen",
+        "condition": "Voorwaarde",
+        "source": "Waarover het herhaalt",
+        "item": "Naam van het item",
+        "index": "Naam van de positie",
+        "key": "Sleutel",
+        "name": "Naam van het vak",
+        "render": "Waar het draait",
+        "state": "Waarden",
+        "html": "HTML"
+      },
+      "role": {
+        "build": "Bouwer: componenten toevoegen en ordenen",
+        "content": "Inhoudsredacteur: teksten, media en eigenschappen"
+      },
+      "problems": {
+        "add": "Alleen een bouwer of ontwerper voegt iets toe aan een pagina.",
+        "addElement": "Een bouwer voegt componenten uit de bibliotheek toe, geen elementen.",
+        "addLocked": "Dit deel van de pagina is vergrendeld: er kan niets aan worden toegevoegd.",
+        "remove": "Alleen een bouwer of ontwerper verwijdert delen van een pagina.",
+        "removeElement": "Een bouwer verwijdert componenten, geen elementen.",
+        "removeLocked": "Dit deel van de pagina is vergrendeld: het blijft waar het is.",
+        "move": "Alleen een bouwer of ontwerper verplaatst delen van een pagina.",
+        "moveLocked": "Alleen componenten die niet vergrendeld zijn kunnen worden verplaatst, en niet uit of naar een vergrendeld deel.",
+        "locks": "Alleen een ontwerper zet of haalt vergrendelingen.",
+        "fieldLocked": "{field} is vergrendeld.",
+        "designOnly": "Alleen een ontwerper wijzigt {field}.",
+        "binding": "Alleen een ontwerper koppelt een waarde aan gegevens of wijzigt een koppeling."
+      },
+      "attribute": "Attribuut: {name}",
+      "property": "Eigenschap: {name}"
     }
   }
 }

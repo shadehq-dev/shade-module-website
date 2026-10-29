@@ -3,6 +3,7 @@ import {
   actAsPlugin,
   asNodeTree,
   assertCan,
+  can,
   getPublicMediaById,
   normalizeUuid,
   recordAudit,
@@ -15,7 +16,7 @@ import {
   type ServiceContext
 } from '@shadestack/plugin-sdk/server'
 import { compileStyles, emptyStyleSheet, styleReferences, themeVariables, validateStyles, type LocalStyle, type StyleSheet } from '@shadestack/styles'
-import { idsIn, type NodeTree } from '@shadestack/tree'
+import { idsIn, walkNodes, type NodeTree } from '@shadestack/tree'
 import { PAGES } from '../shared/collections'
 import { websitePages, websitePagesVersions } from './collections.generated.sql'
 import { readThemeTokens } from './theme'
@@ -37,6 +38,8 @@ const COMPONENT_TREE = 'component-'
  *   Publishing a page removes those its new published version dropped that nothing else has; saving the styles stores none of nodes that are gone; deleting a
  *   page removes all of its own (on delete cascade).
  * - Publishing a page runs `compileStyles` over the whole sheet and keeps the CSS it gives (`website_styles.compiled_css`).
+ * - A node's `styles` lock (editor plan C6, decision 0022) keeps its own styles: only a designer
+ *   (`website.pages.design`) changes the local styles of a page's node that is locked in its working copy.
  */
 
 const ROW_ID = 1
@@ -114,6 +117,7 @@ export async function saveStyles(ctx: ServiceContext, input: unknown): Promise<S
       const shown = components.has(tree) ? idsIn(components.get(tree)!.nodes) : await shownNodeIds(tx, tree)
       for (const orphan of orphansOf(tree, Object.keys(nodes), shown)) delete nodes[orphan]
     }
+    if (!can(ctx.actor, 'website.pages.design')) await assertStyleLocksKept(tx, local ?? {})
     const stored = { ...sheet, variables: sheet.variables.filter(collection => collection.id !== THEME_COLLECTION) }
     await tx.insert(websiteStyles).values({ id: ROW_ID, sheet: stored, updatedBy: userIdOf(ctx) })
       .onConflictDoUpdate({ target: websiteStyles.id, set: { sheet: stored, updatedBy: userIdOf(ctx), updatedAt: new Date() } })
@@ -152,6 +156,32 @@ async function shownNodeIds(tx: DbOrTx, pageId: string, given: { working?: unkno
     for (const version of kept) add(version.content)
   }
   return ids
+}
+
+/** A JSON value as text with its keys in order, so two copies compare equal whatever order they were stored in. */
+const canonical = (value: unknown): string => JSON.stringify(value, (_key, item: unknown) =>
+  item && typeof item === 'object' && !Array.isArray(item) ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => a.localeCompare(b))) : item)
+
+/**
+ * Refuses (VALIDATION) a change to the local styles of a node whose `styles` lock its page's working copy holds (C6),
+ * for someone who isn't a designer: `local` is every local style as it will be stored.
+ */
+async function assertStyleLocksKept(tx: DbOrTx, local: Record<string, Record<string, unknown>>): Promise<void> {
+  const locked = new Map<string, string[]>()
+  for (const row of await tx.select({ id: websitePages.id, content: websitePages.content }).from(websitePages)) {
+    const nodes: string[] = []
+    walkNodes(asNodeTree(row.content), (node) => {
+      if (node.locks?.styles) nodes.push(node.id)
+    })
+    if (nodes.length) locked.set(row.id, nodes)
+  }
+  if (!locked.size) return
+  const stored = await tx.select().from(websiteLocalStyles).where(inArray(websiteLocalStyles.treeId, [...locked.keys()]))
+  const before = new Map(stored.map(row => [`${row.treeId}/${row.nodeId}`, canonical(row.style)]))
+  const issues = [...locked].flatMap(([pageId, nodes]) => nodes
+    .filter(nodeId => (before.get(`${pageId}/${nodeId}`) ?? null) !== (local[pageId]?.[nodeId] === undefined ? null : canonical(local[pageId]![nodeId])))
+    .map(nodeId => ({ path: `local.${pageId}.${nodeId}`, message: 'This element\'s styles are locked: only a designer changes them' })))
+  if (issues.length) throw validation('Invalid styles', issues)
 }
 
 /** The local styles of `pageId` whose nodes are gone (`styleReferences`), of those named. */

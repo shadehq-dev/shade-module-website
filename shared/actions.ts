@@ -1,8 +1,18 @@
 /**
  * Permissions of the website plugin (decision 0013). Pages, the navigation, the footer and posts have their
  * collections' own (`collections.website-pages.*` …); these are the rest of the website.
+ *
+ * The editor's roles (editor plan C6, decision 0022) on pages: a designer (`website.pages.design`) changes anything,
+ * locks included; a builder (`website.pages.build`) places, moves and removes components from the library and fills
+ * their slots; whoever else may change a page is a content editor: texts, media and properties. Admins and editors
+ * and the AI are designers; a custom role makes builders and content editors, and a data token that may write pages
+ * is a content editor.
  */
 export const WEBSITE_ACTIONS = [
+  /** Change anything on a page: elements, styles, logic, and the locks (C6). */
+  'website.pages.design',
+  /** Place, move and remove components on a page, and fill their slots (C6). */
+  'website.pages.build',
   /** See the theme and its custom CSS. */
   'website.theme.read',
   /** Change the theme and the custom CSS (decision 0013): admins by default, as before. */
@@ -20,11 +30,11 @@ export const WEBSITE_ACTIONS = [
   'website.builds.trigger',
   /** See the component library (editor plan C5): everyone who builds pages uses its components. */
   'website.components.read',
-  /** Make, change and remove components: a change shows on every page using one, so admins by default (until C6's roles). */
+  /** Make, change and remove components: a change shows on every page using one, so admins by default. */
   'website.components.manage',
   /**
    * Add and change raw HTML embeds on pages and in components (editor plan rule 1: a separate permission): admins by
-   * default, until C6's roles. Without it, a page's embeds are kept as they are when it is saved.
+   * default. Without it, a page's embeds are kept as they are when it is saved.
    */
   'website.embeds.manage'
 ] as const
@@ -33,6 +43,8 @@ export type WebsiteAction = (typeof WEBSITE_ACTIONS)[number]
 
 declare module '@shadestack/plugin-sdk/shared' {
   interface ActionRegistry {
+    'website.pages.design': true
+    'website.pages.build': true
     'website.theme.read': true
     'website.theme.update': true
     'website.styles.read': true

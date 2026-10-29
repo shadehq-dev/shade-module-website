@@ -32,5 +32,6 @@
   "There is no home page yet to show the header and footer on": "Er is nog geen homepage om de kop en voettekst op te tonen",
   "There is no published form with this id": "Er is geen gepubliceerd formulier met deze id",
   "There is no such component": "Dat component bestaat niet",
-  "There is no such starter": "Dat startcomponent bestaat niet"
+  "There is no such starter": "Dat startcomponent bestaat niet",
+  "This element's styles are locked: only a designer changes them": "De stijlen van dit element zijn vergrendeld: alleen een ontwerper wijzigt ze"
 }

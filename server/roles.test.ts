@@ -1,0 +1,56 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { createEntry, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
+import { saveEntry, SYSTEM_ACTOR_ID, type ServiceContext, type ShadeError } from '@shadestack/plugin-sdk/server'
+import website from '../plugin'
+import { PAGES } from '../shared/collections'
+import { websiteTest, type WebsiteTest } from './test-support'
+
+/*
+ * The editor's roles on pages (editor plan C6, decision 0022): admins, editors and the AI are designers; whoever may
+ * change a page without `website.pages.design` or `website.pages.build` is a content editor (here a data token that
+ * may write pages, which holds neither), held to texts, media and properties and to the locks, against the stored
+ * page. Builders and custom roles are the core check's tests (`tree-field.test.ts`) and the editor's browser test.
+ */
+describe.skipIf(!TEST_DATABASE_URL)('roles and locks on pages', () => {
+  let site: WebsiteTest
+
+  beforeEach(async () => {
+    site = await websiteTest()
+  })
+  afterEach(async () => {
+    await site.drop()
+  })
+
+  const text = (id: string, nl: string) => ({ id, type: 'text', value: { kind: 'literal', value: { nl } } })
+  const heading = (words: string, locks?: Record<string, unknown>) => ({ id: 'h', type: 'element', tag: 'h1', children: [text('h-text', words)], ...(locks ? { locks } : {}) })
+  const tree = (...nodes: unknown[]) => ({ version: 2, nodes })
+
+  const issuesOf = async (save: Promise<unknown>) => {
+    try {
+      await save
+    } catch (error) {
+      return ((error as ShadeError).issues ?? []).map(issue => issue.message)
+    }
+    return []
+  }
+
+  it('names a designer\'s and a builder\'s actions for pages, and makes admins, editors and the AI designers', () => {
+    expect(website.treeRoles).toEqual({ [PAGES]: { design: 'website.pages.design', build: 'website.pages.build' } })
+    expect(website.permissions?.grants?.editor).toEqual(expect.arrayContaining(['website.pages.design', 'website.pages.build']))
+    expect(website.permissions?.grants?.ai).toEqual(['website.pages.design', 'website.pages.build'])
+  })
+
+  it('lets a content editor change texts but not what is on the page, and nobody past a lock but a designer', async () => {
+    const page = await createEntry(site.ctx('admin'), PAGES, { data: { title: 'Welkom', slug: '', content: tree(heading('Welkom', { properties: ['tag'] })) } })
+    // A data token that may write pages: an editor's, limited to the pages' collection actions.
+    const token = site.ctx('editor', { actor: { id: SYSTEM_ACTOR_ID, role: 'editor', name: 'Token', grants: { [PAGES]: 'write' } } })
+    const save = (ctx: ServiceContext, content: unknown) => saveEntry(ctx, PAGES, page.id, { data: { ...page.data, content }, baseVersionId: page.meta.latestVersionId })
+
+    expect(await issuesOf(save(token, tree(heading('Hallo', { properties: ['tag'] }))))).toEqual([])
+    expect(await issuesOf(save(token, tree(heading('Welkom', { properties: ['tag'] }), { id: 'p', type: 'element', tag: 'p' })))).toEqual(['Only a builder or a designer adds to a page'])
+    expect(await issuesOf(save(token, tree({ ...heading('Welkom', { properties: ['tag'] }), tag: 'h2' })))).toEqual(['tag is locked'])
+    expect(await issuesOf(save(token, tree(heading('Welkom'))))).toEqual(['Only a designer sets or lifts locks'])
+    // An editor is a designer: the lock and the tag change in one save.
+    expect(await issuesOf(save(site.ctx('editor'), tree({ ...heading('Welkom'), tag: 'h2' })))).toEqual([])
+  })
+})

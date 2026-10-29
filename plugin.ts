@@ -85,6 +85,8 @@ export default definePlugin({
   // HTML embeds only from whoever may manage them (editor plan rule 1).
   treeComponents: { [PAGES]: componentLookup },
   treeEmbeds: { [PAGES]: 'website.embeds.manage' },
+  // Who may change what on a page (editor plan C6, decision 0022): designers anything, builders components.
+  treeRoles: { [PAGES]: { design: 'website.pages.design', build: 'website.pages.build' } },
   // The styles compile last: they lock the styles' one row, so only once the page passed its other checks.
   publishChecks: { [PAGES]: allPublishChecks(templatePublishCheck, accessibilityPublishCheck, compileStylesPublishCheck) },
   // The accessibility check's worker run, before the publish's transaction: it holds no lock or connection while it runs.
@@ -171,8 +173,11 @@ export default definePlugin({
     actions: WEBSITE_ACTIONS,
     grants: {
       // As before the move: editors read the theme and styles, keep redirects and rebuild the site; the theme's and the
-      // styles' changes are the admins'. Editors use components; making and changing them is the admins' (C5).
-      editor: ['website.theme.read', 'website.styles.read', 'website.redirects.read', 'website.redirects.manage', 'website.builds.read', 'website.builds.trigger', 'website.components.read']
+      // styles' changes are the admins'. Editors use components; making and changing them is the admins' (C5). Editors
+      // and the AI are designers on pages, as before roles (C6, Dimitri, 29 October 2026): the AI's MCP tools add, move
+      // and remove elements in drafts. Custom roles and data tokens make builders and content editors.
+      ai: ['website.pages.design', 'website.pages.build'],
+      editor: ['website.pages.design', 'website.pages.build', 'website.theme.read', 'website.styles.read', 'website.redirects.read', 'website.redirects.manage', 'website.builds.read', 'website.builds.trigger', 'website.components.read']
     }
   }
 })

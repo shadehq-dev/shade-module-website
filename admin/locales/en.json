@@ -879,6 +879,55 @@
       "locked": "Only someone who may embed HTML changes this. You can save the page with it as it is.",
       "html": "HTML",
       "limit": "At most {count} characters."
+    },
+    "locks": {
+      "title": "Locks",
+      "help": "Builders and content editors can't change what is locked here. Designers can.",
+      "structure": "Keep in place",
+      "structureHelp": "It can't be moved or removed, and nothing is added to it or taken out of it.",
+      "styles": "Keep styles",
+      "stylesHelp": "Its classes, its own styles and its animations stay as they are.",
+      "properties": "Keep these settings",
+      "nothingKept": "None",
+      "locked": "Locked",
+      "fields": {
+        "tag": "Element type",
+        "attributes": "All attributes",
+        "events": "What it does when used",
+        "value": "Text",
+        "component": "Component",
+        "variant": "Variant",
+        "props": "All properties",
+        "condition": "Condition",
+        "source": "What it repeats over",
+        "item": "Item name",
+        "index": "Position name",
+        "key": "Key",
+        "name": "Slot name",
+        "render": "Where it runs",
+        "state": "Values",
+        "html": "HTML"
+      },
+      "role": {
+        "build": "Builder: add and arrange components",
+        "content": "Content editor: texts, media and properties"
+      },
+      "problems": {
+        "add": "Only a builder or a designer adds to a page.",
+        "addElement": "A builder adds components from the library, not elements.",
+        "addLocked": "This part of the page is locked: nothing can be added to it.",
+        "remove": "Only a builder or a designer removes parts of a page.",
+        "removeElement": "A builder removes components, not elements.",
+        "removeLocked": "This part of the page is locked: it stays where it is.",
+        "move": "Only a builder or a designer moves parts of a page.",
+        "moveLocked": "Only components that aren't locked move, and not out of or into a locked part.",
+        "locks": "Only a designer sets or lifts locks.",
+        "fieldLocked": "{field} is locked.",
+        "designOnly": "Only a designer changes {field}.",
+        "binding": "Only a designer binds a value to data or changes a binding."
+      },
+      "attribute": "Attribute: {name}",
+      "property": "Property: {name}"
     }
   }
 }

@@ -14,7 +14,7 @@ export type DropZone = 'before' | 'after' | 'inside'
 const props = defineProps<{
   rows: OutlineRow[]
   /** Each node's name in the panel: what it is, and a few words of its text to tell it apart. */
-  labels: Record<string, { label: string, summary?: string }>
+  labels: Record<string, { label: string, summary?: string, locked?: boolean }>
   selected: ReadonlySet<string>
   collapsed: ReadonlySet<string>
   editable: boolean
@@ -127,6 +127,7 @@ watch(() => [...props.selected][0], async (id) => {
         <UIcon v-if="editable && row.type !== 'list'" name="i-lucide-grip-vertical" class="size-4 shrink-0 text-dimmed opacity-0 group-hover:opacity-100" />
         <span class="truncate" :class="row.type === 'list' ? 'text-xs text-muted italic' : 'font-medium'">{{ labels[row.id]?.label ?? row.type }}</span>
         <span v-if="labels[row.id]?.summary" class="truncate text-muted">{{ labels[row.id]!.summary }}</span>
+        <UIcon v-if="labels[row.id]?.locked" name="i-lucide-lock" class="ms-auto size-3.5 shrink-0 text-muted" :aria-label="t('website.locks.locked')" />
       </li>
     </ul>
   </div>

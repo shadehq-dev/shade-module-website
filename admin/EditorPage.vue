@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { childrenIn, createNodeId, duplicateNode, findNode, idsIn, insertNode, listNames, moveNode, propertyTypes, removeNode, updateNode, walkNodes, type ComponentInterface, type ListName, type NodePatch, type NodeTree, type TreeNode, type TreeRules } from '@shadestack/tree'
+import { childrenIn, createNodeId, duplicateNode, editProblems, findNode, idsIn, insertNode, listNames, mayChangeField, moveNode, propertyTypes, removeNode, updateNode, walkNodes, type ComponentInterface, type EditorRole, type ListName, type NodePatch, type NodeTree, type TreeNode, type TreeRules } from '@shadestack/tree'
 import { CANVAS_PROTOCOL_VERSION, CanvasToEditorMessage, type BridgePayload, type CanvasOperation, type EditorToCanvasMessage, type PreviewLink } from '@shadestack/plugin-sdk/shared'
 import { compileStyles, emptyStyleSheet, validateStyles, type StyleSheet } from '@shadestack/styles'
 import { PAGES } from '../shared/collections'
@@ -11,6 +11,7 @@ import ComponentPanel, { type ComponentMeta } from './ComponentPanel.vue'
 import DataPanel from './DataPanel.vue'
 import EmbedSettings from './EmbedSettings.vue'
 import InstanceSettings from './InstanceSettings.vue'
+import LockSettings from './LockSettings.vue'
 import ElementPicker from './ElementPicker.vue'
 import ElementSettings from './ElementSettings.vue'
 import StructurePanel, { type DropZone } from './StructurePanel.vue'
@@ -39,6 +40,12 @@ import { viewportsOf } from './styles'
  * the component. On a page, components come from the picker, their properties are filled in Settings (or from data),
  * their slots are rows of the structure panel; an admin makes a component of the selected elements ("Make a
  * component"), which takes their place and their own styles.
+ *
+ * On a page, what may be changed follows the editor's role (editor plan C6, decision 0022): a designer
+ * (`website.pages.design`) changes anything and sets the selected node's locks (Settings); a builder
+ * (`website.pages.build`) adds, moves and removes components; anyone else who may change the page changes texts, media
+ * and properties. A change beyond the role, or past a lock of the saved page, is refused as it is made, with what the
+ * save would say (`editProblems`); fields that can't change are read-only.
  */
 const { t, te } = useI18n()
 const route = useRoute()
@@ -53,6 +60,8 @@ const isComponent = computed(() => componentName.value !== null)
 /** The tree id its local styles are kept under (decision 0015): the page's id, or `component-<name>`. */
 const treeId = computed(() => (isComponent.value ? `component-${componentName.value}` : id.value))
 const editable = computed(() => (isComponent.value ? can('website.components.manage') : can(`collections.${PAGES}.update`)))
+/** The editor's role on this page (C6); a component's own tree is a designer's. */
+const role = computed<EditorRole>(() => (isComponent.value || can('website.pages.design') ? 'design' : can('website.pages.build') ? 'build' : 'content'))
 const { languages, codes, load: loadLanguages, nameOf } = useLanguages()
 await loadLanguages().catch(() => null)
 /** The site's default language: new text is written in it, as every text needs it. */
@@ -89,7 +98,7 @@ const rules = computed<TreeRules>(() => ({
 }))
 const { data: styles, error: stylesError } = await useFetch<StyleSheet>('/api/plugins/website/styles', { default: () => emptyStyleSheet() })
 /** Styles may be changed only once they were read: saving an empty stand-in would replace the site's. */
-const stylesEditable = computed(() => editable.value && !stylesError.value)
+const stylesEditable = computed(() => editable.value && !stylesError.value && (role.value === 'design' || !current.value?.locks?.styles))
 
 /** What the header and the tab call it: the page's title, or the component's name. */
 const subjectTitle = computed(() => (isComponent.value ? component.value?.label ?? componentName.value ?? '' : entry.value?.data.title || t('website.editor.untitled')))
@@ -331,7 +340,7 @@ function rowLabel(row: { id: string, type: string, list: ListName }): string {
 const labels = computed(() => Object.fromEntries(rows.value.map((row) => {
   const node = row.type === 'list' ? null : findNode(draft.value, row.id)?.node
   const summary = node && node.type !== 'if' && node.type !== 'each' && node.type !== 'island' ? textOf(node, locale.value) : ''
-  return [row.id, { label: rowLabel(row), ...(summary ? { summary } : {}) }]
+  return [row.id, { label: rowLabel(row), ...(summary ? { summary } : {}), ...(node?.locks ? { locked: true } : {}) }]
 })))
 
 /** The selected node and the elements it stands in, outermost first. */
@@ -429,6 +438,9 @@ function change(run: (tree: NodeTree) => Change): boolean {
   let styles = sheet.value
   try {
     result = run(before)
+    // Beyond the role, or past a lock of the saved page: refused as the save would refuse it (C6).
+    const problem = result.tree !== before && role.value !== 'design' ? editProblems(saved.value, result.tree, role.value)[0] : undefined
+    if (problem) throw new Error(t(`website.locks.problems.${problem.code}`, { field: problem.field ?? '' }))
     if (result.sheet && result.sheet !== styles) {
       const checked = validateStyles(result.sheet)
       if (!checked.ok) throw new Error(checked.issues[0]!.message)
@@ -576,6 +588,16 @@ function changeClasses(classes: string[], next?: StyleSheet) {
   })
 }
 
+/**
+ * Whether the selected node's `field` stays as it is for this editor (C6): its role may not change it, or a lock of the
+ * saved page keeps it (a node added since has none yet).
+ */
+function locked(field: string): boolean {
+  const node = current.value
+  if (!node || role.value === 'design') return false
+  return !mayChangeField(findNode(saved.value, node.id)?.node ?? node, field, role.value)
+}
+
 /** A change from the settings panel to the selected node. */
 function update(patch: NodePatch) {
   const target = current.value?.id
@@ -719,6 +741,8 @@ const extraKinds = computed<ElementKind[]>(() => [
 const created = (kind: ElementKind) => kind.create(defaultLocale.value, te(`website.editor.words.${kind.kind}`) ? t(`website.editor.words.${kind.kind}`) : '', kindContext.value)
 /** Offered when it can be made (an Each needs a data source) and there is a place for it. */
 function pickable(kind: ElementKind): boolean {
+  // A builder adds components from the library, and a content editor nothing (C6).
+  if (role.value === 'content' || (role.value === 'build' && !kind.kind.startsWith('component:'))) return false
   try {
     return placeFor(draft.value, [created(kind)]) !== null
   } catch {
@@ -926,8 +950,16 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
         <UBadge v-if="dirty" :label="t('website.editor.unsaved')" color="warning" variant="subtle" size="sm" />
       </div>
       <USeparator orientation="vertical" class="h-6" />
+      <UBadge
+        v-if="editable && !isComponent && role !== 'design'"
+        :label="t(`website.locks.role.${role}`)"
+        color="neutral"
+        variant="subtle"
+        icon="i-lucide-user-cog"
+        data-testid="website-editor-role"
+      />
       <div v-if="editable" class="flex items-center gap-1">
-        <UButton icon="i-lucide-plus" :label="t('website.editor.add')" size="sm" @click="pickerOpen = true" />
+        <UButton v-if="role !== 'content'" icon="i-lucide-plus" :label="t('website.editor.add')" size="sm" @click="pickerOpen = true" />
         <UButton icon="i-lucide-undo-2" color="neutral" variant="ghost" size="sm" :aria-label="t('website.editor.undo')" :disabled="!canUndo" @click="undo" />
         <UButton icon="i-lucide-redo-2" color="neutral" variant="ghost" size="sm" :aria-label="t('website.editor.redo')" :disabled="!canRedo" @click="redo" />
         <UButton v-if="isComponent" icon="i-lucide-sliders-horizontal" color="neutral" variant="outline" size="sm" :label="t('website.editor.componentSettings')" data-testid="website-component-settings" @click="select([])" />
@@ -1067,7 +1099,7 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
                 :values="liveValues"
                 :locale="locale"
                 :default-locale="defaultLocale"
-                :editable="editable"
+                :editable="editable && role === 'design'"
                 :focus="dataFocus"
                 @change="update"
                 @list="setList"
@@ -1100,6 +1132,7 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
                 :classes="classItems"
                 :locale="locale"
                 :editable="editable"
+                :locked="locked"
                 @change="update"
                 @bind="bind"
               />
@@ -1109,6 +1142,7 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
                 :node="current"
                 :locale="locale"
                 :editable="editable"
+                :locked="locked"
                 @change="update"
                 @bind="bind"
               />
@@ -1128,6 +1162,13 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
               <p v-else class="p-4 text-sm text-muted">
                 {{ selected.size > 1 ? t('website.editor.settings.several') : t('website.editor.settings.nothing') }}
               </p>
+              <LockSettings
+                v-if="current && !isComponent && editable && role === 'design' && panel === 'settings' && !logicNode"
+                :key="`locks-${current.id}`"
+                :node="current"
+                :component="current.type === 'component' ? libraryByName[current.component] : undefined"
+                @change="update"
+              />
             </aside>
           </div>
           <nav :aria-label="t('website.editor.path')" class="flex min-h-10 items-center gap-1 overflow-x-auto border-t border-default px-4 py-2 text-sm" data-testid="website-editor-path">

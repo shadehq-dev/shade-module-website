@@ -681,3 +681,80 @@ test('adds the Form starter for a published form and the Search starter, and off
     server.close()
   }
 })
+
+test('locks parts of a page as a designer, and holds a content editor to texts and to the locks (C6)', async ({ page, browser }) => {
+  const { site, server } = await standIn()
+  const stamp = Date.now()
+  try {
+    const text = (id: string, nl: string) => ({ id, type: 'text', value: { kind: 'literal', value: { nl } } })
+    const content = { version: 2, nodes: [
+      { id: 'sec', type: 'element', tag: 'section', children: [
+        { id: 'title', type: 'element', tag: 'h2', children: [text('title-text', 'Welkom')] },
+        { id: 'more', type: 'element', tag: 'a', attributes: { href: { kind: 'literal', value: '/' } }, children: [text('more-text', 'Lees meer')] }
+      ] }
+    ] }
+    const { id, row } = await openEditor(page, site, `Locks ${stamp}`, content)
+
+    // The admin, a designer, keeps the section in place and the link's address as it is.
+    const locks = page.getByTestId('website-lock-settings')
+    await row('sec').click()
+    await locks.getByRole('switch', { name: 'Keep in place' }).click()
+    await row('more').click()
+    await locks.getByTestId('website-lock-properties').click()
+    await page.getByRole('option', { name: 'Attribute: Address' }).click()
+    await page.keyboard.press('Escape')
+    await expect(row('sec').getByLabel('Locked')).toBeVisible()
+    await page.getByTestId('website-editor-save').click()
+    await expect(page.getByText('Page saved as a new draft').first()).toBeVisible()
+    const stored = async () => (await (await page.request.get(`/api/collections/website-pages/${id}`)).json() as { data: { content: { nodes: { locks?: unknown, children: { locks?: unknown, children: { value: unknown }[] }[] }[] } } }).data.content
+    expect((await stored()).nodes[0]!.locks).toEqual({ structure: true })
+    expect((await stored()).nodes[0]!.children[1]!.locks).toEqual({ properties: ['attributes.href'] })
+
+    // A content editor: a custom role that may change pages, without the designer's or the builder's action.
+    const email = `writer-${stamp}@example.test`
+    const password = `a-long-enough-password-${stamp}`
+    expect((await page.request.post('/api/roles', { data: { key: `texts-${stamp}`, name: `Texts ${stamp}`, actions: ['content.read', 'media.read', 'collections.website-pages.read', 'collections.website-pages.update', 'website.styles.read', 'website.components.read'] } })).ok()).toBe(true)
+    expect((await page.request.post('/api/team', { data: { email, name: 'Tess Texts', role: 'editor', password, customRole: `texts-${stamp}` } })).ok()).toBe(true)
+    const context = await browser.newContext({ storageState: { cookies: [], origins: [] }, extraHTTPHeaders: { 'x-forwarded-for': '203.0.113.61' } })
+    const tess = await context.newPage()
+    await tess.goto('/login')
+    await tess.getByLabel('Email').fill(email)
+    await tess.getByLabel('Password').fill(password)
+    await tess.getByRole('button', { name: 'Sign in', exact: true }).click()
+    await expect(tess).not.toHaveURL(/\/login/)
+
+    // She sees her role, can't add, and finds the locked address read-only.
+    await tess.goto(`/plugins/website/pages/${id}/edit`)
+    await expect(tess.getByTestId('website-editor-role')).toHaveText('Content editor: texts, media and properties')
+    await expect(tess.getByRole('button', { name: 'Add', exact: true })).toHaveCount(0)
+    const rowOf = (rowId: string) => tess.getByTestId('website-structure').locator(`[role="treeitem"][data-id="${rowId}"]`)
+    const settingsPanel = tess.getByTestId('website-element-settings')
+    await rowOf('more').click()
+    await expect(settingsPanel.getByRole('textbox', { name: /Address/ })).toBeDisabled()
+    await expect(tess.getByTestId('website-lock-settings')).toHaveCount(0)
+
+    // Removing the section is refused as she tries; changing the heading's words is hers.
+    await rowOf('sec').click()
+    await tess.keyboard.press('Delete')
+    await expect(tess.getByText('Only a builder or a designer removes parts of a page.').first()).toBeVisible()
+    await expect(rowOf('sec')).toBeVisible()
+    await rowOf('title-text').click()
+    const words = settingsPanel.getByRole('textbox')
+    await words.fill('Welkom bij Voorbeeld')
+    await words.press('Tab')
+    await tess.getByTestId('website-editor-save').click()
+    await expect(tess.getByText('Page saved as a new draft').first()).toBeVisible()
+    expect((await stored()).nodes[0]!.children[0]!.children[0]!.value).toEqual({ kind: 'literal', value: { nl: 'Welkom bij Voorbeeld' } })
+
+    // The API holds her to the same rules: the locked address can't change.
+    const entry = await (await tess.request.get(`/api/collections/website-pages/${id}`)).json() as { data: Record<string, unknown> & { content: { nodes: { children: { attributes?: unknown }[] }[] } }, meta: { latestVersionId: string } }
+    entry.data.content.nodes[0]!.children[1]!.attributes = { href: { kind: 'literal', value: '/elders' } }
+    const refused = await tess.request.put(`/api/collections/website-pages/${id}`, { data: { data: entry.data, baseVersionId: entry.meta.latestVersionId } })
+    expect(refused.status()).toBe(422)
+    expect(JSON.stringify(await refused.json())).toContain('attributes.href is locked')
+    await context.close()
+  } finally {
+    await settings(page.request, { previewUrl: 'http://localhost:4321' })
+    server.close()
+  }
+})

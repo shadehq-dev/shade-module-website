@@ -10,9 +10,10 @@ import { attributesOf, tagChoices } from './editor'
  * language being edited (`locale`). A change is made when a field is left or a choice is made, as one step of the
  * editor's history (`change` with the node's new fields); the page's rules check it there. What comes from data
  * (editor plan C4) shows its formula here and is changed in the Data tab (`bind`, with the attribute's name, or
- * `value` for a text); an attribute that may come from data has a button that goes there.
+ * `value` for a text); an attribute that may come from data has a button that goes there. A field the editor's role
+ * may not change, or a lock keeps (`locked`, by the field's name: `tag`, `attributes.href`, `value`; C6), is read-only.
  */
-const props = defineProps<{ node: TreeNode, locale: string, editable: boolean }>()
+const props = defineProps<{ node: TreeNode, locale: string, editable: boolean, locked?: (field: string) => boolean }>()
 const emit = defineEmits<{ change: [patch: NodePatch], bind: [name: string] }>()
 const { t, te } = useI18n()
 
@@ -20,6 +21,9 @@ type Literal = { kind: 'literal', value: unknown }
 const literalOf = (value: unknown): unknown => ((value as Literal | undefined)?.kind === 'literal' ? (value as Literal).value : undefined)
 /** The formula of a value that comes from data, or null for a fixed one. */
 const formulaFor = (value: unknown): string | null => ((value as { kind?: string } | undefined)?.kind === 'binding' ? formulaOf((value as { expression: Expression }).expression) : null)
+
+/** Whether `field` can't be changed here: nothing can, or the role or a lock keeps it. */
+const off = (field: string) => !props.editable || !!props.locked?.(field)
 
 const element = computed(() => (props.node.type === 'element' ? props.node : null))
 const attributes = computed(() => (element.value ? attributesOf(element.value.tag) : []))
@@ -85,7 +89,7 @@ const choicesOf = (spec: AttributeSpec) => [{ label: t('website.editor.settings.
         <USelect
           :model-value="element.tag"
           :items="tagItems"
-          :disabled="!editable"
+          :disabled="off('tag')"
           class="w-full"
           @update:model-value="(tag: string) => tag !== element!.tag && emit('change', { tag } as NodePatch)"
         />
@@ -97,7 +101,7 @@ const choicesOf = (spec: AttributeSpec) => [{ label: t('website.editor.settings.
             <UButton :label="t('website.data.change')" icon="i-lucide-variable" color="neutral" variant="outline" size="xs" @click="emit('bind', name)" />
           </div>
         </UFormField>
-        <UFormField v-else-if="spec.kind === 'image' && editable" :label="label(name)">
+        <UFormField v-else-if="spec.kind === 'image' && !off(`attributes.${name}`)" :label="label(name)">
           <FieldImage
             :model-value="imageOf(name)"
             :field="imageField(name)"
@@ -107,7 +111,7 @@ const choicesOf = (spec: AttributeSpec) => [{ label: t('website.editor.settings.
         <UFormField v-else-if="spec.kind === 'boolean'" :label="label(name)">
           <USwitch
             :model-value="literalOf(element.attributes?.[name]) === true"
-            :disabled="!editable"
+            :disabled="off(`attributes.${name}`)"
             @update:model-value="(on: boolean) => emit('change', withAttribute(name, on || undefined))"
           />
         </UFormField>
@@ -115,7 +119,7 @@ const choicesOf = (spec: AttributeSpec) => [{ label: t('website.editor.settings.
           <USelect
             :model-value="String(literalOf(element.attributes?.[name]) ?? '')"
             :items="choicesOf(spec)"
-            :disabled="!editable"
+            :disabled="off(`attributes.${name}`)"
             class="w-full"
             @update:model-value="(value: string) => emit('change', withAttribute(name, value || undefined))"
           />
@@ -129,7 +133,7 @@ const choicesOf = (spec: AttributeSpec) => [{ label: t('website.editor.settings.
             <UInput
               v-model="values[name]"
               :type="spec.kind === 'number' ? 'number' : 'text'"
-              :disabled="!editable"
+              :disabled="off(`attributes.${name}`)"
               class="w-full"
               @change="commitAttribute(name, spec)"
             />
@@ -158,7 +162,7 @@ const choicesOf = (spec: AttributeSpec) => [{ label: t('website.editor.settings.
         v-model="values.value"
         :rows="4"
         autoresize
-        :disabled="!editable"
+        :disabled="off('value')"
         class="w-full"
         @change="commitText"
       />

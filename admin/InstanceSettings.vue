@@ -10,11 +10,15 @@ import SourceSettings from './SourceSettings.vue'
  * component's properties: a text in the language being edited, a number, on or off, a choice, an address, an image, a
  * style class, or which items of its data source it shows (C5b: the source's settings, such as how many).
  * A property left empty shows the component's default; one that comes from data shows its formula, changed in the
- * Data tab (`bind`). The component's own elements are changed where it is made, on the Components screen.
+ * Data tab (`bind`). The component's own elements are changed where it is made, on the Components screen. What the
+ * editor's role may not change, or a lock keeps (`locked`: `variant`, `props.title`; C6), is read-only.
  */
-const props = defineProps<{ node: ComponentNode, component: LibraryEntry | undefined, sources: EditorData['sources'], classes: { label: string, value: string }[], locale: string, editable: boolean }>()
+const props = defineProps<{ node: ComponentNode, component: LibraryEntry | undefined, sources: EditorData['sources'], classes: { label: string, value: string }[], locale: string, editable: boolean, locked?: (field: string) => boolean }>()
 const emit = defineEmits<{ change: [patch: NodePatch], bind: [name: string] }>()
 const { t } = useI18n()
+
+/** Whether `field` can't be changed here: nothing can, or the role or a lock keeps it. */
+const off = (field: string) => !props.editable || !!props.locked?.(field)
 
 type Value = { kind: 'literal', value: unknown } | { kind: 'binding', expression: Expression }
 const valueOf = (name: string): Value | undefined => props.node.props?.[name] as Value | undefined
@@ -72,7 +76,7 @@ const addressOf = (name: string) => {
         {{ t('website.instance.help', { component: component.label }) }}
       </p>
       <UFormField v-if="variantItems.length > 1" :label="t('website.instance.variant')">
-        <USelect :model-value="node.variant ?? ''" :items="variantItems" :disabled="!editable" class="w-full" @update:model-value="(variant: string) => emit('change', { variant: variant || undefined } as NodePatch)" />
+        <USelect :model-value="node.variant ?? ''" :items="variantItems" :disabled="off('variant')" class="w-full" @update:model-value="(variant: string) => emit('change', { variant: variant || undefined } as NodePatch)" />
       </UFormField>
       <template v-for="(property, name) in component.props" :key="name">
         <UFormField v-if="formulaFor(String(name))" :label="property.label">
@@ -82,37 +86,37 @@ const addressOf = (name: string) => {
           </div>
         </UFormField>
         <UFormField v-else-if="property.type === 'text'" :label="property.label" :hint="locale" :required="property.required">
-          <UInput :model-value="textOf(String(name))" :disabled="!editable" class="w-full" :data-testid="`website-instance-prop-${name}`" @change="(event: Event) => setText(String(name), (event.target as HTMLInputElement).value)" />
+          <UInput :model-value="textOf(String(name))" :disabled="off(`props.${name}`)" class="w-full" :data-testid="`website-instance-prop-${name}`" @change="(event: Event) => setText(String(name), (event.target as HTMLInputElement).value)" />
         </UFormField>
         <UFormField v-else-if="property.type === 'number'" :label="property.label" :required="property.required">
-          <UInput :model-value="String(literalOf(String(name)) ?? '')" type="number" :disabled="!editable" class="w-full" @change="(event: Event) => setProp(String(name), (event.target as HTMLInputElement).value === '' ? undefined : Number((event.target as HTMLInputElement).value))" />
+          <UInput :model-value="String(literalOf(String(name)) ?? '')" type="number" :disabled="off(`props.${name}`)" class="w-full" @change="(event: Event) => setProp(String(name), (event.target as HTMLInputElement).value === '' ? undefined : Number((event.target as HTMLInputElement).value))" />
         </UFormField>
         <UFormField v-else-if="property.type === 'toggle'" :label="property.label">
-          <USwitch :model-value="literalOf(String(name)) === true" :disabled="!editable" @update:model-value="(on: boolean) => setProp(String(name), on)" />
+          <USwitch :model-value="literalOf(String(name)) === true" :disabled="off(`props.${name}`)" @update:model-value="(on: boolean) => setProp(String(name), on)" />
         </UFormField>
         <UFormField v-else-if="property.type === 'choice'" :label="property.label" :required="property.required">
           <USelect
             :model-value="String(literalOf(String(name)) ?? '')"
             :items="[{ label: t('website.instance.useDefault'), value: '' }, ...(property.choices ?? []).map((choice: string) => ({ label: choice, value: choice }))]"
-            :disabled="!editable"
+            :disabled="off(`props.${name}`)"
             class="w-full"
             @update:model-value="(value: string) => setProp(String(name), value || undefined)"
           />
         </UFormField>
         <UFormField v-else-if="property.type === 'link'" :label="property.label" :help="t('website.instance.linkHelp')">
-          <UInput :model-value="addressOf(String(name))" :disabled="!editable" class="w-full" @change="(event: Event) => setProp(String(name), (event.target as HTMLInputElement).value.trim() ? { kind: 'url', url: (event.target as HTMLInputElement).value.trim() } : undefined)" />
+          <UInput :model-value="addressOf(String(name))" :disabled="off(`props.${name}`)" class="w-full" @change="(event: Event) => setProp(String(name), (event.target as HTMLInputElement).value.trim() ? { kind: 'url', url: (event.target as HTMLInputElement).value.trim() } : undefined)" />
         </UFormField>
-        <UFormField v-else-if="property.type === 'image' && editable" :label="property.label">
+        <UFormField v-else-if="property.type === 'image' && !off(`props.${name}`)" :label="property.label">
           <FieldImage :model-value="imageOf(String(name))" :field="{ kind: 'image', name: String(name), label: property.label }" @update:model-value="(image: { mediaId: string } | null) => setProp(String(name), image ?? undefined)" />
         </UFormField>
         <UFormField v-else-if="property.type === 'source'" :label="property.label" :data-testid="`website-instance-prop-${name}`">
-          <SourceSettings :value="sourceOf(String(name))" :sources="sources" :fixed="property.source" :editable="editable" @change="(value: SourceLiteral) => setProp(String(name), value)" />
+          <SourceSettings :value="sourceOf(String(name))" :sources="sources" :fixed="property.source" :editable="!off(`props.${name}`)" @change="(value: SourceLiteral) => setProp(String(name), value)" />
         </UFormField>
         <UFormField v-else-if="property.type === 'class'" :label="property.label">
           <USelect
             :model-value="String(literalOf(String(name)) ?? '')"
             :items="[{ label: t('website.instance.useDefault'), value: '' }, ...classes]"
-            :disabled="!editable"
+            :disabled="off(`props.${name}`)"
             class="w-full"
             @update:model-value="(value: string) => setProp(String(name), value || undefined)"
           />
