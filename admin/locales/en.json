@@ -81,7 +81,9 @@
         "containerWidth": "Container width (px)"
       },
       "preview": {
-        "unavailable": "No preview"
+        "unavailable": "No preview",
+        "expired": "The preview link expired: open the screen again to see changes.",
+        "failed": "The site could not show the page."
       },
       "webFonts": {
         "title": "Web fonts",

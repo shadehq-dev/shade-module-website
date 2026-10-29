@@ -2,7 +2,7 @@ import * as z from 'zod'
 import { SourceName } from '@shadestack/tree'
 
 /*
- * The starter components (editor plan C5b) as the Components screen speaks of them: the old blocks rebuilt from
+ * The starter components (editor plan C5b) as the Components screen speaks of them: the former blocks rebuilt from
  * elements, which an admin adds to the library when they choose.
  */
 

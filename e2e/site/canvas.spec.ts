@@ -111,6 +111,15 @@ test('outlines what a version changed, beside the selection, until the editor cl
   await expect(frame.locator('.shade-canvas-overlay--marked:visible')).toHaveCount(0)
 })
 
+test('shows the styles the editor and the theme screen send, in place of what the last publish compiled', async ({ page }) => {
+  const { frame, send, received } = await editor(page)
+  await received('ready')
+  // The theme screen's tokens arrive as custom properties, the site's styles as rules: both take effect.
+  await send({ type: 'styles', css: ':root{--color-primary:#dc2626}body{outline:3px solid rgb(1, 2, 3)}' })
+  await expect.poll(() => frame.locator('html').evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--color-primary').trim())).toBe('#dc2626')
+  expect(await frame.locator('body').evaluate(element => getComputedStyle(element).outlineColor)).toBe('rgb(1, 2, 3)')
+})
+
 test('is framed only by the admin, never cached, and renders only for its own page', async ({ page, request }) => {
   const response = await request.get(canvas)
   expect(response.headers()['cache-control']).toBe('no-store')

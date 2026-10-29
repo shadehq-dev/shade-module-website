@@ -6,7 +6,7 @@ import type { ComponentInput } from '../shared/components'
 import type { StarterInfo } from '../shared/starters'
 
 /*
- * The starter components (editor plan C5b): the old blocks rebuilt from elements, as components an admin adds to the
+ * The starter components (editor plan C5b): the former blocks rebuilt from elements, as components an admin adds to the
  * library when they choose (Dimitri, 28 October 2026). Once added, a starter is an ordinary component: its tree,
  * properties, slots and variants change like any other's. Each brings its elements' own styles, reading the theme's
  * variables (`--color-primary`, `--space-4`), so it looks right on any theme; its variants' classes are named after it

@@ -106,7 +106,7 @@ export async function updateTheme(ctx: ServiceContext, input: ThemeTokens): Prom
 /**
  * The theme's tokens as the default variables of the editor's styles (decisions 0013, 0015): one collection,
  * `theme`, whose variables (`color-primary`, `text-lg`, `space-4`…) the site's own styles may refer to. Their names
- * are the theme's CSS custom properties, so the old blocks and the new styles share one design.
+ * are the theme's CSS custom properties, so the theme and the styles share one design.
  */
 export async function themeDefaultVariables(db: DbOrTx): Promise<VariableCollection> {
   return themeVariables(await readThemeTokens(db))

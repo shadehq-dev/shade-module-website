@@ -2,12 +2,9 @@ import { eq } from 'drizzle-orm'
 import {
   ACCESSIBILITY_BUDGET_MS,
   asNodeTree,
-  blockTreeRules,
   checkAccessibilityOnServer,
   conflict,
   getEntry,
-  getBlock,
-  isAvailable,
   readSiteSettings,
   reportError,
   treeFormLookup,
@@ -33,8 +30,7 @@ import { websiteAccessibility } from './website.sql'
  * 1. `validateTree` against the current library's interfaces: a component that changed since the page was saved (a
  *    property gone, now interactive inside a link) refuses the publish;
  * 2. `checkAccessibility` on the server, in a worker thread with a 30-second budget, with the page, the component
- *    library (library components by their trees; the registered blocks as code components, `code: true` from the
- *    registry, never inferred from a missing tree), the styles it reads (`stylesFor`) and the site's languages. Errors
+ *    library (library components by their trees), the styles it reads (`stylesFor`) and the site's languages. Errors
  *    refuse the publish with their issues; warnings are kept with the page (`website_accessibility`) and shown beside
  *    it. A run past the budget, or one that stopped (`internal`, a worker that failed), doesn't publish and goes to the
  *    error log. It runs before the publish's transaction (the manifest's `publishPrechecks`), so it holds no
@@ -71,22 +67,17 @@ async function inputOf(db: DbOrTx, id: string, data: Record<string, unknown>): P
   const templateFor = typeof data.templateFor === 'string' && data.templateFor ? `collection:${data.templateFor}` : undefined
   const tree = asNodeTree(content)
   const library = await libraryOf(db)
-  const blocks = blockTreeRules()
-  const lookup: ComponentLookup = name => library.get(name)?.interface ?? blocks.components?.(name)
+  const lookup: ComponentLookup = name => library.get(name)?.interface
   // Its bindings read what they read when it was saved (editor plan C4): the page's fields (a template's item), the site, the
   // sources. Its embeds were allowed when it was saved (C5b); the forms it sends to must still be published (C5c); the
   // animations its islands play must still be the page's (C7).
-  const checked = validateTree(tree, { ...blocks, components: lookup, embeds: true, forms: await treeFormLookup(db, tree), interactions: await pageInteractionLookup(db, id), expressions: createExpressionChecker(treeTypes(pages.fields, templateFor)) })
+  const checked = validateTree(tree, { components: lookup, embeds: true, forms: await treeFormLookup(db, tree), interactions: await pageInteractionLookup(db, id), expressions: createExpressionChecker(treeTypes(pages.fields, templateFor)) })
   if (!checked.ok) return { issues: issuesOf(checked.issues.map(issue => ({ message: `The page doesn't fit its components as they are now: ${issue.message}` }))) }
   const { languages } = await readSiteSettings(db)
   const components: Record<string, { tree?: NodeTree, code?: boolean, treeId?: string, defaults?: Record<string, unknown>, variants?: unknown, defaultVariant?: string }> = {}
   // The library components it uses, those they use included, with their own tree ids (`component-<name>`, C5).
   for (const [name, used] of Object.entries(await componentsForTree(db, tree))) {
     components[name] = { tree: used.tree, treeId: `component-${name}`, defaults: used.defaults, variants: used.variants, ...(used.defaultVariant ? { defaultVariant: used.defaultVariant } : {}) }
-  }
-  for (const name of componentNames(tree)) {
-    // A block of a plugin that is off is no component the site renders: it is missing.
-    if (!components[name] && getBlock(name) && isAvailable(name)) components[name] = { code: true }
   }
   return {
     input: {

@@ -88,7 +88,6 @@ describe.skipIf(!TEST_DATABASE_URL)('the website\'s read models', () => {
       path: '/',
       alternates: { nl: '/', en: '/en' },
       seo: { title: 'Welkom · Voorbeeld', description: 'Het voorbeeld', canonical: 'https://example.org', noindex: false },
-      content: [],
       tree: { version: 2, nodes: [hero('h1', 'Welkom bij Voorbeeld', 'Welcome to Example')] }
     })
     expect(dutch.media[imageId]).toMatchObject({ alt: 'De voorbeeld', url: 'https://admin.example.org/uploads/voorbeeld.jpg' })
@@ -178,7 +177,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the website\'s read models', () => {
     const link = await createCanvasLink(admin(), page.id)
     expect(link.url).toMatch(/^https:\/\/preview\.example\.org\/preview\/canvas\?token=/)
     const canvas = await site.read<PublishedPage>('/canvas', { token: link.token })
-    expect(canvas).toMatchObject({ id: page.id, title: 'Concept', seo: { noindex: true }, content: [] })
+    expect(canvas).toMatchObject({ id: page.id, title: 'Concept', seo: { noindex: true } })
     expect(canvas.tree.nodes).toMatchObject([{ id: 'h1', type: 'element', tag: 'section' }])
     await expect(site.read('/canvas', { token: `${link.token}x` })).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
   })
@@ -211,11 +210,13 @@ describe.skipIf(!TEST_DATABASE_URL)('the website\'s read models', () => {
     expect(itemPathsOverlap('news/a', 'news/b')).toBe(false)
   })
 
-  it('previews the theme on the home page, or the latest page', async () => {
+  it('previews the theme on the canvas of the home page, or the latest page', async () => {
     await expect(createThemePreviewLink(admin())).rejects.toMatchObject({ code: 'NOT_FOUND' })
     const about = await createEntry(admin(), PAGES, { data: { title: 'Over ons', slug: 'over-ons', content: { version: 2, nodes: [] } } })
     const preview = async (link: PreviewLink) => (await site.read<PublishedPage>('/preview', { token: link.token })).id
-    expect(await preview(await createThemePreviewLink(admin()))).toBe(about.id)
+    const latest = await createThemePreviewLink(admin())
+    expect(latest).toMatchObject({ pageId: about.id, url: expect.stringContaining('/preview/canvas?token=') })
+    expect(await preview(latest)).toBe(about.id)
     const home = await createEntry(admin(), PAGES, { data: { title: 'Welkom', slug: '', content: { version: 2, nodes: [] } } })
     expect(await preview(await createThemePreviewLink(admin()))).toBe(home.id)
   })

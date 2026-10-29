@@ -66,26 +66,19 @@ export async function createComponentCanvasLink(ctx: ServiceContext, name: strin
   return { token, url: link.url.replace(/\/preview\?token=.*$/, `/preview/canvas?token=${encodeURIComponent(token)}`), expiresAt: expiresAt.toISOString() }
 }
 
-/** A preview link to the home page in `locale`, for the header and footer. NOT_FOUND without a home page yet. */
-export async function createLayoutPreviewLink(ctx: ServiceContext, locale?: string): Promise<PreviewLink> {
-  assertCan(ctx.actor, 'content.read')
-  const [home] = await ctx.db.select({ id: websitePages.id }).from(websitePages).where(eq(websitePages.slug, '')).limit(1)
-  if (!home) throw notFound('There is no home page yet to show the header and footer on')
-  return createPreviewLink(ctx, home.id, undefined, locale)
-}
-
 /**
- * A preview link for the theme screen: the home page (or else the most recently changed page) as it is now, in the
- * default language. Permissions `website.theme.read`, `content.read`, `collections.website-pages.read`. NOT_FOUND when
+ * A canvas link for the theme screen (decision 0021): the home page (or else the most recently changed page) on the
+ * site's edit route, in the default language, with its id, so the screen sends the canvas its tree and the unsaved
+ * theme as styles. Permissions `website.theme.read`, `content.read`, `collections.website-pages.read`. NOT_FOUND when
  * the site has no pages yet.
  */
-export async function createThemePreviewLink(ctx: ServiceContext): Promise<PreviewLink> {
+export async function createThemePreviewLink(ctx: ServiceContext): Promise<PreviewLink & { pageId: string }> {
   assertCan(ctx.actor, 'website.theme.read')
   assertCan(ctx.actor, 'content.read')
   const [home] = await ctx.db.select({ id: websitePages.id }).from(websitePages).where(eq(websitePages.slug, '')).limit(1)
   const [latest] = home ? [home] : await ctx.db.select({ id: websitePages.id }).from(websitePages).orderBy(desc(websitePages.updatedAt)).limit(1)
   if (!latest) throw notFound('Create a page first to preview the theme')
-  return createPreviewLink(ctx, latest.id, undefined)
+  return { ...await createCanvasLink(ctx, latest.id), pageId: latest.id }
 }
 
 /** The Preview address's origin, for the admin's Content-Security-Policy (the manifest's `adminFrames`). */

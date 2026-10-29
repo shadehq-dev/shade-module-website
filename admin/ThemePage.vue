@@ -1,12 +1,14 @@
 <script setup lang="ts">
 // Its actions, for `useCan` (the ActionRegistry augmentation).
 import '../shared/actions'
-import { BRIDGE_PROTOCOL_VERSION, DEFAULT_THEME, PreviewToAdminMessage, ThemeTokens, type AdminToPreviewMessage, type BridgePayload, type PreviewLink } from '@shadestack/plugin-sdk/shared'
+import { CANVAS_PROTOCOL_VERSION, CanvasToEditorMessage, DEFAULT_THEME, ThemeTokens, fontFacesCss, themeToCss, type BridgePayload, type EditorToCanvasMessage, type NodeTree, type PreviewLink } from '@shadestack/plugin-sdk/shared'
+import { compileStyles, emptyStyleSheet, themeVariables, type StyleSheet } from '@shadestack/styles'
+import { THEME_COLLECTION } from './site-styles'
 
 /**
  * The theme as a full-page editor (decisions 0013, 0015): the tokens on the left, the site's home page on the
- * right in its /preview (the plugin's Preview address), following every change before it is saved (the bridge's
- * `theme` message). Saving stores the tokens and rebuilds the site. For those who may change the theme
+ * right on the site's edit route (the canvas, decision 0021), following every change before it is saved: the site's
+ * styles compiled with the unsaved tokens as their theme variables, sent as the canvas's `styles` message. Saving stores the tokens and rebuilds the site. For those who may change the theme
  * (`website.theme.update`, admins); the server refuses others.
  */
 const { t } = useI18n()
@@ -87,30 +89,56 @@ const styleItems = computed(() => (['normal', 'italic'] as const).map(value => (
 // ─── live preview ────────────────────────────────────────────────────────────────────────────────
 
 const frame = useTemplateRef<HTMLIFrameElement>('frame')
-const link = ref<PreviewLink | null>(null)
+const link = ref<(PreviewLink & { pageId: string }) | null>(null)
 const previewError = ref<string | null>(null)
 const siteOrigin = computed(() => (link.value ? new URL(link.value.url).origin : ''))
+/** The previewed page's draft tree, which the canvas renders; and the site's styles, which the theme is part of. */
+const tree = ref<NodeTree | null>(null)
+const sheet = ref<StyleSheet>(emptyStyleSheet())
 
 onMounted(async () => {
   try {
-    link.value = await $fetch<PreviewLink>('/api/plugins/website/theme/preview', { method: 'POST' })
+    link.value = await $fetch<PreviewLink & { pageId: string }>('/api/plugins/website/theme/preview', { method: 'POST' })
+    const [page, styles] = await Promise.all([
+      $fetch<{ data: { content?: NodeTree } }>(`/api/collections/website-pages/${link.value.pageId}`),
+      // Without the styles' permission, the theme alone.
+      $fetch<StyleSheet>('/api/plugins/website/styles').catch(() => emptyStyleSheet())
+    ])
+    tree.value = page.data.content ?? null
+    sheet.value = styles
+    sendAll()
   } catch (error) {
     previewError.value = apiErrorMessage(error)
   }
 })
 
-/** Posts to the preview with its own origin as the target (never '*'), as plain data. */
-function send(message: BridgePayload<AdminToPreviewMessage>) {
+/** Posts to the canvas with its own origin as the target (never '*'), as plain data. */
+function send(message: BridgePayload<EditorToCanvasMessage>) {
   if (!siteOrigin.value) return
-  frame.value?.contentWindow?.postMessage(JSON.parse(JSON.stringify({ ...message, source: 'shade', v: BRIDGE_PROTOCOL_VERSION })), siteOrigin.value)
+  frame.value?.contentWindow?.postMessage(JSON.parse(JSON.stringify({ ...message, source: 'shade', v: CANVAS_PROTOCOL_VERSION })), siteOrigin.value)
 }
 
-/** Sends the tokens as they are in the form; invalid ones (half-typed colours) wait until they are valid. */
+/**
+ * Sends the tokens as they are in the form, as CSS in place of what the last publish compiled: the web fonts, the
+ * theme's custom properties, and the site's styles with the tokens as their theme variables. Invalid tokens
+ * (half-typed colours) wait until they are valid.
+ */
 function sendTheme() {
   const parsed = ThemeTokens.safeParse(copy(state))
   if (!parsed.success) return
   const fontFaces = parsed.data.webFonts.flatMap(font => (fontFiles.value[font.mediaId] ? [{ family: font.family, url: fontFiles.value[font.mediaId]!.url, weight: font.weight, style: font.style }] : []))
-  send({ type: 'theme', theme: parsed.data, fontFaces })
+  const styles = { ...sheet.value, variables: [themeVariables(parsed.data), ...sheet.value.variables.filter(collection => collection.id !== THEME_COLLECTION)] }
+  // Background images in the styles are left out: the theme doesn't change them.
+  const compiled = compileStyles(styles, { resolveMedia: () => null })
+  const css = fontFacesCss(fontFaces) + themeToCss(parsed.data) + (compiled.ok ? compiled.css : '')
+  if (!css.includes('<')) send({ type: 'styles', css })
+}
+
+/** The page and the theme, once the canvas listens and the page is loaded. */
+function sendAll() {
+  if (!tree.value) return
+  send({ type: 'tree', tree: tree.value, revision: 0 })
+  sendTheme()
 }
 
 /** Runs `run` once things settle: `wait` ms after the last change. */
@@ -123,13 +151,13 @@ function debounced(run: () => void, wait: number): () => void {
 }
 watch(() => JSON.stringify(state), debounced(sendTheme, 150))
 
-// The preview says it is ready after each (re)load: send it the unsaved tokens.
+// The canvas says it is ready after each (re)load, and asks again when it lost the page: send the page and the tokens.
 useEventListener(window, 'message', (event: MessageEvent) => {
   if (!siteOrigin.value || event.origin !== siteOrigin.value || event.source !== frame.value?.contentWindow) return
-  const message = PreviewToAdminMessage.safeParse(event.data)
-  if (message.success && message.data.type === 'ready') {
-    sendTheme()
-  }
+  const message = CanvasToEditorMessage.safeParse(event.data)
+  if (!message.success) return
+  if (message.data.type === 'ready' || message.data.type === 'resync') sendAll()
+  else if (message.data.type === 'error') previewError.value = t(message.data.reason === 'expired' ? 'website.theme.preview.expired' : 'website.theme.preview.failed')
 })
 </script>
 

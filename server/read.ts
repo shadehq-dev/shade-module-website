@@ -255,7 +255,6 @@ async function resolvePage(ctx: ServiceContext, settings: SiteSettings, index: P
       noindex: preview || !!seo.noindex,
       canonical: seo.canonical || `${settings.siteUrl}${path === '/' ? '' : path}`
     },
-    content: [],
     tree,
     localStyles: await localStyledNodes(ctx.db, pageId, tree),
     // Its interactions (editor plan C7): as its last publish kept them, a preview's from the draft, the canvas's none

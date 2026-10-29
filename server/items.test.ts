@@ -63,7 +63,6 @@ describe.skipIf(!TEST_DATABASE_URL)('item templates', () => {
     expect(page).toMatchObject({ path: '/nieuws/nieuw-fietsenrek', title: 'Nieuw fietsenrek', alternates: { nl: '/nieuws/nieuw-fietsenrek', en: '/en/news/new-bike-rack' }, item: { id: rack.id, collection: POSTS } })
     expect(page.seo).toMatchObject({ title: 'Nieuw fietsenrek · Voorbeeld', description: 'Over Nieuw fietsenrek', canonical: 'https://example.org/nieuws/nieuw-fietsenrek', noindex: false })
     expect(page.tree).toEqual(templateContent)
-    expect(page.content).toEqual([])
     expect(page.item?.data.title).toBe('Nieuw fietsenrek')
 
     expect((await site.read<PublishedPage>('/pages/by-slug', { slug: 'news/new-bike-rack', locale: 'en' })).title).toBe('New bike rack')

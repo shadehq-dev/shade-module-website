@@ -8,7 +8,7 @@ import { addStarter, createComponent, deleteComponent, getComponent, listCompone
 import { editorData, sampleItems } from './data'
 import { listBuilds, reportBuild, rebuildNow } from './builds'
 import { listPages } from './pages'
-import { createCanvasLink, createComponentCanvasLink, createLayoutPreviewLink, createPreviewLink, createThemePreviewLink } from './preview'
+import { createCanvasLink, createComponentCanvasLink, createPreviewLink, createThemePreviewLink } from './preview'
 import { createRedirect, deleteRedirect, listRedirects } from './redirects'
 import { getTreeInteractions, saveTreeInteractions } from './interactions'
 import { getStyles, saveStyles } from './styles'
@@ -16,7 +16,7 @@ import { getTheme, updateTheme } from './theme'
 
 /** The language of a preview: one of the site's (the service checks which), the default when left out. */
 const PreviewInput = z.object({ versionId: Id.optional(), locale: z.string().max(10).optional() })
-const LayoutPreviewInput = z.object({ locale: z.string().max(10).optional() })
+const CanvasInput = z.object({ locale: z.string().max(10).optional() })
 /** A data source and its parameters as JSON, for its live values. */
 const SampleQuery = z.object({
   source: z.string().max(100),
@@ -49,7 +49,6 @@ export const routes: PluginRoute[] = [
   { method: 'PUT', path: '/interactions/:tree', handler: (ctx, request) => saveTreeInteractions(ctx, request.params.tree ?? '', request.body) },
 
   // ─── previews (decision 0013) ───
-  { method: 'POST', path: '/layout/preview', handler: (ctx, request) => createLayoutPreviewLink(ctx, parseInput(LayoutPreviewInput, request.body ?? {}).locale) },
   {
     method: 'POST',
     path: '/pages/:id/preview',
@@ -59,7 +58,7 @@ export const routes: PluginRoute[] = [
     }
   },
   // `{ token, url, expiresAt }`: the page on the site's edit route, for the website editor's canvas (decision 0021).
-  { method: 'POST', path: '/pages/:id/canvas', handler: (ctx, request) => createCanvasLink(ctx, request.params.id ?? '', parseInput(LayoutPreviewInput, request.body ?? {}).locale) },
+  { method: 'POST', path: '/pages/:id/canvas', handler: (ctx, request) => createCanvasLink(ctx, request.params.id ?? '', parseInput(CanvasInput, request.body ?? {}).locale) },
 
   // ─── pages: the dashboard's overview, a page's accessibility warnings (decision 0016) ───
   {

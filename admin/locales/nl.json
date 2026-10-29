@@ -81,7 +81,9 @@
         "containerWidth": "Containerbreedte (px)"
       },
       "preview": {
-        "unavailable": "Geen voorbeeld"
+        "unavailable": "Geen voorbeeld",
+        "expired": "De preview-link is verlopen: open het scherm opnieuw om wijzigingen te zien.",
+        "failed": "De site kon de pagina niet tonen."
       },
       "webFonts": {
         "title": "Weblettertypen",
