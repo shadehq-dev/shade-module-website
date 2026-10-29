@@ -754,7 +754,8 @@
       "whichKey": "Which key",
       "anyKey": "Any key",
       "space": "Space",
-      "templateNote": "This page is the template for every item of {collection}: entry is the item it is shown for. The values shown are its newest published item's."
+      "templateNote": "This page is the template for every item of {collection}: entry is the item it is shown for. The values shown are its newest published item's.",
+      "whichAnimation": "Which animation"
     },
     "components": {
       "title": "Components",
@@ -928,6 +929,72 @@
       },
       "attribute": "Attribute: {name}",
       "property": "Property: {name}"
+    },
+    "motion": {
+      "tab": "Motion",
+      "help": "Animations this element starts or moves. They play on the published site; Preview plays one here.",
+      "add": "Add an animation…",
+      "none": "No animations yet.",
+      "presets": {
+        "fadeIn": "Fade in",
+        "slideUp": "Slide up",
+        "slideIn": "Slide in from the side",
+        "grow": "Grow",
+        "spin": "Spin",
+        "blurIn": "Blur in"
+      },
+      "triggers": {
+        "inView": "When it comes into view",
+        "load": "When the page opens",
+        "hover": "While the pointer is on it",
+        "click": "When it is clicked",
+        "scrollProgress": "With the scroll",
+        "action": "When an action plays it"
+      },
+      "reduced": {
+        "opacity": "Fade only, no movement",
+        "end": "Show the end at once",
+        "skip": "Don't play"
+      },
+      "directionNormal": "Forwards",
+      "directionAlternate": "Forwards, then back",
+      "notAnimated": "Not animated",
+      "name": "Name of the animation",
+      "preview": "Preview on the page",
+      "remove": "Remove this animation",
+      "trigger": "Starts",
+      "threshold": "How much must be in view (%)",
+      "once": "Only the first time",
+      "toggle": "A second click plays it back",
+      "scrollStart": "From (% of the scroll)",
+      "scrollEnd": "To (% of the scroll)",
+      "actionHelp": "An interactive part plays it with the action Play an animation, named {id}.",
+      "targets": "Animates",
+      "removeTarget": "Stop animating {name}",
+      "pick": "Pick in the structure",
+      "pickDone": "Done picking",
+      "from": "From",
+      "to": "To",
+      "parts": {
+        "opacity": "Opacity (0–1)",
+        "translateX": "Move across (px)",
+        "translateY": "Move down (px)",
+        "scale": "Size (1 is normal)",
+        "rotate": "Turn (degrees)",
+        "blur": "Blur (px)",
+        "color": "Text colour",
+        "backgroundColor": "Background"
+      },
+      "duration": "Duration (ms)",
+      "delay": "Delay (ms)",
+      "easing": "Easing",
+      "repeat": "Times played (1–10)",
+      "direction": "Direction",
+      "steps": "This animation has several steps. Change it through the API or an AI assistant.",
+      "screens": "Plays on",
+      "base": "Base",
+      "reducedMotion": "For visitors who ask for less motion",
+      "cannotPreview": "This animation can't be previewed: check what it says above."
     }
   }
 }

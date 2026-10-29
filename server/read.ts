@@ -32,6 +32,7 @@ import { eq } from 'drizzle-orm'
 import { PAGES, pages } from '../shared/collections'
 import { websitePagesVersions } from './collections.generated.sql'
 import { componentMedia, componentsForTree } from './components'
+import { interactionsOfPage, publishedInteractions } from './interactions'
 import { websiteComponents, websiteComponentStyles } from './website.sql'
 import { getPublishedLayout } from './layout'
 import { itemSlug, itemTemplates, itemTitle, pathIn, pathIndex, type ItemTemplate, type PathIndex } from './paths'
@@ -257,6 +258,9 @@ async function resolvePage(ctx: ServiceContext, settings: SiteSettings, index: P
     content: [],
     tree,
     localStyles: await localStyledNodes(ctx.db, pageId, tree),
+    // Its interactions (editor plan C7): as its last publish kept them, a preview's from the draft, the canvas's none
+    // (the editor plays them there).
+    interactions: canvas ? null : preview ? await interactionsOfPage(ctx.db, pageId, tree) : await publishedInteractions(ctx.db, pageId),
     // What the tree's bindings read as `entry` (editor plan C4): the page's own fields, or on an item page the item it
     // is built for, as an Each reads one (decision 0013).
     entry: item ? sourceItemValue({ id: item.id, data: bindableValues(getCollection(item.collection)?.fields ?? [], item.data), path }) : bindableValues(pages.fields, data),

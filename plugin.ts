@@ -4,6 +4,7 @@ import { WEBSITE_ACTIONS } from './shared/actions'
 import { FOOTER, NAVIGATION, PAGES, POSTS, websiteCollections } from './shared/collections'
 import { accessibilityPrecheck, accessibilityPublishCheck } from './server/accessibility'
 import { componentLookup } from './server/components'
+import { interactionsPublishCheck, interactionsSaveCheck, pageInteractionLookup } from './server/interactions'
 import { collectionTables } from './server/collections.generated.sql'
 import { siteRebuild } from './server/builds'
 import { websiteTools } from './server/mcp'
@@ -80,15 +81,18 @@ export default definePlugin({
   },
 
   collections: websiteCollections,
-  saveChecks: { [PAGES]: allSaveChecks(pageSaveCheck, localStylesSaveCheck) },
+  saveChecks: { [PAGES]: allSaveChecks(pageSaveCheck, localStylesSaveCheck, interactionsSaveCheck) },
   // A page's tree holds instances of the component library's components (editor plan C5), checked against it, and raw
   // HTML embeds only from whoever may manage them (editor plan rule 1).
   treeComponents: { [PAGES]: componentLookup },
   treeEmbeds: { [PAGES]: 'website.embeds.manage' },
   // Who may change what on a page (editor plan C6, decision 0022): designers anything, builders components.
   treeRoles: { [PAGES]: { design: 'website.pages.design', build: 'website.pages.build' } },
-  // The styles compile last: they lock the styles' one row, so only once the page passed its other checks.
-  publishChecks: { [PAGES]: allPublishChecks(templatePublishCheck, accessibilityPublishCheck, compileStylesPublishCheck) },
+  // A page's islands play its own interactions (editor plan C7).
+  treeInteractions: { [PAGES]: pageInteractionLookup },
+  // The styles compile last: they lock the styles' one row, so only once the page passed its other checks. Its
+  // interactions are kept for the site as it is published (C7).
+  publishChecks: { [PAGES]: allPublishChecks(templatePublishCheck, accessibilityPublishCheck, interactionsPublishCheck, compileStylesPublishCheck) },
   // The accessibility check's worker run, before the publish's transaction: it holds no lock or connection while it runs.
   publishPrechecks: { [PAGES]: accessibilityPrecheck },
 

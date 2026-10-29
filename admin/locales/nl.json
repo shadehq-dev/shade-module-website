@@ -754,7 +754,8 @@
       "whichKey": "Welke toets",
       "anyKey": "Elke toets",
       "space": "Spatie",
-      "templateNote": "Deze pagina is de sjabloon voor elk item van {collection}: entry is het item waarvoor ze getoond wordt. De getoonde waarden zijn die van het nieuwste gepubliceerde item."
+      "templateNote": "Deze pagina is de sjabloon voor elk item van {collection}: entry is het item waarvoor ze getoond wordt. De getoonde waarden zijn die van het nieuwste gepubliceerde item.",
+      "whichAnimation": "Welke animatie"
     },
     "components": {
       "title": "Componenten",
@@ -928,6 +929,72 @@
       },
       "attribute": "Attribuut: {name}",
       "property": "Eigenschap: {name}"
+    },
+    "motion": {
+      "tab": "Beweging",
+      "help": "Animaties die dit element start of beweegt. Ze spelen op de gepubliceerde site; Voorbeeld speelt er hier één af.",
+      "add": "Animatie toevoegen…",
+      "none": "Nog geen animaties.",
+      "presets": {
+        "fadeIn": "Invagen",
+        "slideUp": "Omhoog schuiven",
+        "slideIn": "Van opzij inschuiven",
+        "grow": "Groeien",
+        "spin": "Draaien",
+        "blurIn": "Scherp worden"
+      },
+      "triggers": {
+        "inView": "Als het in beeld komt",
+        "load": "Als de pagina opent",
+        "hover": "Zolang de aanwijzer erop staat",
+        "click": "Als erop wordt geklikt",
+        "scrollProgress": "Met het scrollen mee",
+        "action": "Als een actie het afspeelt"
+      },
+      "reduced": {
+        "opacity": "Alleen vervagen, geen beweging",
+        "end": "Meteen het eind tonen",
+        "skip": "Niet afspelen"
+      },
+      "directionNormal": "Vooruit",
+      "directionAlternate": "Vooruit, dan terug",
+      "notAnimated": "Niet geanimeerd",
+      "name": "Naam van de animatie",
+      "preview": "Voorbeeld op de pagina",
+      "remove": "Deze animatie verwijderen",
+      "trigger": "Start",
+      "threshold": "Hoeveel in beeld moet zijn (%)",
+      "once": "Alleen de eerste keer",
+      "toggle": "Een tweede klik speelt hem terug",
+      "scrollStart": "Van (% van het scrollen)",
+      "scrollEnd": "Tot (% van het scrollen)",
+      "actionHelp": "Een interactief deel speelt hem af met de actie Een animatie afspelen, met de naam {id}.",
+      "targets": "Animeert",
+      "removeTarget": "{name} niet meer animeren",
+      "pick": "Kiezen in de structuur",
+      "pickDone": "Klaar met kiezen",
+      "from": "Van",
+      "to": "Naar",
+      "parts": {
+        "opacity": "Dekking (0–1)",
+        "translateX": "Opzij (px)",
+        "translateY": "Omlaag (px)",
+        "scale": "Grootte (1 is normaal)",
+        "rotate": "Draaien (graden)",
+        "blur": "Vervagen (px)",
+        "color": "Tekstkleur",
+        "backgroundColor": "Achtergrond"
+      },
+      "duration": "Duur (ms)",
+      "delay": "Vertraging (ms)",
+      "easing": "Verloop",
+      "repeat": "Aantal keer (1–10)",
+      "direction": "Richting",
+      "steps": "Deze animatie heeft meerdere stappen. Wijzig hem via de API of een AI-assistent.",
+      "screens": "Speelt op",
+      "base": "Basis",
+      "reducedMotion": "Voor bezoekers die minder beweging willen",
+      "cannotPreview": "Deze animatie kan geen voorbeeld tonen: kijk wat er hierboven staat."
     }
   }
 }

@@ -20,6 +20,8 @@ const props = defineProps<{
   values: LiveValues
   locale: string
   editable: boolean
+  /** The tree's animations an action plays (`action` interactions, editor plan C7), by id, with their names. */
+  animations?: readonly { id: string, label: string }[]
 }>()
 const emit = defineEmits<{ change: [patch: NodePatch] }>()
 const { t } = useI18n()
@@ -60,14 +62,15 @@ function moveAction(on: EventName, index: number, by: -1 | 1) {
 
 // ─── new actions ────────────────────────────────────────────────────────────────────────────────
 
-type Kind = 'toggleState' | 'setState' | 'navigate' | 'submitForm' | 'sendForm' | 'searchSite' | 'callRoute'
+type Kind = 'toggleState' | 'setState' | 'navigate' | 'submitForm' | 'sendForm' | 'searchSite' | 'callRoute' | 'playInteraction'
 type Route = EditorData['routes'][number]
 const routeKey = (route: Route) => `${route.plugin} ${route.method} ${route.path}`
 const textStates = computed(() => states.value.filter(state => state.type === 'text'))
 const resultStates = computed(() => states.value.filter(state => state.type === 'list' && state.items === 'searchResult'))
 /**
  * The kinds that can be made here: switching needs an on/off value, setting any value, submitting a form of the
- * island, sending to a published form a text value for its outcome, searching a list of search results, a route.
+ * island, sending to a published form a text value for its outcome, searching a list of search results, a route,
+ * playing one of the tree's animations that an action plays (C7).
  */
 const kindItems = computed(() => [
   ...(states.value.some(state => state.type === 'boolean') ? ['toggleState'] : []),
@@ -76,7 +79,8 @@ const kindItems = computed(() => [
   ...(forms.value.length ? ['submitForm'] : []),
   ...(props.data.forms.length && textStates.value.length ? ['sendForm'] : []),
   ...(resultStates.value.length ? ['searchSite'] : []),
-  ...(props.data.routes.length ? ['callRoute'] : [])
+  ...(props.data.routes.length ? ['callRoute'] : []),
+  ...(props.animations?.length ? ['playInteraction'] : [])
 ].map(kind => ({ label: t(`website.data.actions.${kind}`), value: kind })))
 const path = (root: string, ...keys: string[]) => ({ type: 'path', root, keys }) as Expression
 
@@ -98,8 +102,10 @@ function startOf(kind: Kind): Action {
       const route = props.data.routes[0]!
       return { action: 'callRoute', plugin: route.plugin, method: route.method, route: route.path }
     }
+    case 'playInteraction': return { action: 'playInteraction', interaction: props.animations![0]!.id }
   }
 }
+const animationItems = computed(() => props.animations?.map((animation: { id: string, label: string }) => ({ label: animation.label, value: animation.id })) ?? [])
 function addAction(on: EventName, kind: Kind) {
   setActions(on, [...actionsOf(on), startOf(kind)])
 }
@@ -272,6 +278,17 @@ const modeItems = computed(() => [{ label: t('website.data.fixed'), value: 'fixe
             />
           </UFormField>
         </template>
+
+        <USelect
+          v-else-if="action.action === 'playInteraction'"
+          :model-value="action.interaction"
+          :items="animationItems"
+          :aria-label="t('website.data.whichAnimation')"
+          :disabled="!editable"
+          size="sm"
+          class="w-full"
+          @update:model-value="(interaction: string) => replaceAction(on, Number(index), { ...action, interaction })"
+        />
 
         <template v-else-if="action.action === 'searchSite'">
           <FormulaBar

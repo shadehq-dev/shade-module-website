@@ -29,6 +29,13 @@
       "when": 1793199543480,
       "tag": "0003_components",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1793285765802,
+      "tag": "0004_interactions",
+      "breakpoints": true
     }
   ]
 }

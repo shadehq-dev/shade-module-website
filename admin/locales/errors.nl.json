@@ -14,9 +14,11 @@
   "Invalid JSON": "Ongeldige JSON",
   "Invalid component": "Ongeldig component",
   "Invalid input": "Controleer de invoer",
+  "Invalid interactions": "Ongeldige animaties",
   "Invalid styles": "Controleer de stijlen",
   "Local styles belong to a page or a component of the site": "Eigen stijlen horen bij een pagina of een component van de site",
   "No build hook configured": "Er is geen build-hook ingesteld",
+  "Not a page's tree": "Geen boom van een pagina",
   "One of the site's other languages": "Een van de andere talen van de site",
   "Only a data source property names a source": "Alleen een eigenschap met een gegevensbron noemt een bron",
   "Only someone who may embed HTML adds or changes an embed": "Alleen wie HTML mag insluiten, voegt ingesloten HTML toe of wijzigt die",
@@ -32,6 +34,7 @@
   "There is no home page yet to show the header and footer on": "Er is nog geen homepage om de kop en voettekst op te tonen",
   "There is no published form with this id": "Er is geen gepubliceerd formulier met deze id",
   "There is no such component": "Dat component bestaat niet",
+  "There is no such page": "Die pagina bestaat niet",
   "There is no such starter": "Dat startcomponent bestaat niet",
   "This element's styles are locked: only a designer changes them": "De stijlen van dit element zijn vergrendeld: alleen een ontwerper wijzigt ze"
 }

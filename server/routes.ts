@@ -10,6 +10,7 @@ import { listBuilds, reportBuild, rebuildNow } from './builds'
 import { listPages } from './pages'
 import { createCanvasLink, createComponentCanvasLink, createLayoutPreviewLink, createPreviewLink, createThemePreviewLink } from './preview'
 import { createRedirect, deleteRedirect, listRedirects } from './redirects'
+import { getTreeInteractions, saveTreeInteractions } from './interactions'
 import { getStyles, saveStyles } from './styles'
 import { getTheme, updateTheme } from './theme'
 
@@ -42,6 +43,10 @@ export const routes: PluginRoute[] = [
   { method: 'POST', path: '/theme/preview', handler: ctx => createThemePreviewLink(ctx) },
   { method: 'GET', path: '/styles', handler: ctx => getStyles(ctx) },
   { method: 'PUT', path: '/styles', handler: (ctx, request) => saveStyles(ctx, request.body) },
+  // A tree's interactions (editor plan C7): a page's by its id, a component's as `component-<name>`; PUT takes
+  // `{ interactions, tree? }`, the editor's draft tree to check them against.
+  { method: 'GET', path: '/interactions/:tree', handler: (ctx, request) => getTreeInteractions(ctx, request.params.tree ?? '') },
+  { method: 'PUT', path: '/interactions/:tree', handler: (ctx, request) => saveTreeInteractions(ctx, request.params.tree ?? '', request.body) },
 
   // ─── previews (decision 0013) ───
   { method: 'POST', path: '/layout/preview', handler: (ctx, request) => createLayoutPreviewLink(ctx, parseInput(LayoutPreviewInput, request.body ?? {}).locale) },

@@ -1,0 +1,47 @@
+import { describe, expect, it } from 'vitest'
+import { validateTreeInteractions } from '@shadestack/interactions'
+import { emptyStyleSheet } from '@shadestack/styles'
+import type { NodeTree, TreeNode } from '@shadestack/tree'
+import { changed, clickable, interactionsOf, isFromTo, newInteraction, partNumber, partValue, previewOf, PRESETS, triggerFor, withState } from './motion'
+
+/* The Motion tab's model (editor plan C7): presets, from/to states, what an element starts or moves, and the preview. */
+const heading: TreeNode = { id: 'h', type: 'element', tag: 'h1', children: [{ id: 't', type: 'text', value: { kind: 'literal', value: { en: 'Hi' } } }] }
+const link: TreeNode = { id: 'a', type: 'element', tag: 'a', attributes: { href: { kind: 'literal', value: '/' } }, children: [] }
+const tree: NodeTree = { version: 2, nodes: [heading, link] }
+const styles = emptyStyleSheet()
+
+describe('the Motion tab', () => {
+  it('starts every preset as an animation that saves: the element animating itself when it comes into view', () => {
+    const made = PRESETS.map((preset, index) => newInteraction(preset, 'h', PRESETS.slice(0, index), preset))
+    expect(made.map(item => item.id)).toEqual([...PRESETS])
+    expect(made[0]).toMatchObject({ trigger: { on: 'inView', node: 'h' }, targets: ['h'] })
+    expect(validateTreeInteractions('page-1', made, { trees: () => tree, styles }).ok).toBe(true)
+    // A taken id gets a number.
+    expect(newInteraction('fadeIn', 'h', ['fadeIn', 'fadeIn-2'], 'x').id).toBe('fadeIn-3')
+  })
+
+  it('offers clicks only on what takes them, and lists what an element starts or moves', () => {
+    expect(clickable(link)).toBe(true)
+    expect(clickable(heading)).toBe(false)
+    const started = { ...newInteraction('grow', 'a', [], 'x'), targets: ['h'] }
+    expect(interactionsOf([started], 'a')).toEqual([started])
+    expect(interactionsOf([started], 'h')).toEqual([started])
+    expect(interactionsOf([started], 'x')).toEqual([])
+    expect(triggerFor('scrollProgress', 'h')).toEqual({ on: 'scrollProgress', node: 'h', start: 0, end: 1 })
+  })
+
+  it('changes a part of the from or to state, and takes it out when emptied', () => {
+    const slide = newInteraction('slideUp', 'h', [], 'Slide')
+    const moved = withState(slide, 0, 'translateY', partValue('translateY', 48))
+    expect(isFromTo(moved) && partNumber(moved.animation.keyframes[0]!, 'translateY')).toBe(48)
+    const still = withState(moved, 0, 'translateY', undefined)
+    expect(isFromTo(still) && still.animation.keyframes[0]!.translateY).toBeUndefined()
+    expect(changed([slide], slide.id, item => ({ ...item, label: 'Up' }))[0]!.label).toBe('Up')
+  })
+
+  it('previews one animation as starting at once, at every width', () => {
+    const played = previewOf({ ...newInteraction('spin', 'a', [], 'Spin'), trigger: { on: 'click', node: 'a' }, scope: { base: false, breakpoints: ['mobile'] } }, 'page-1', styles)
+    expect(played).toMatchObject({ version: 1, interactions: [{ tree: 'page-1', id: 'spin', trigger: { on: 'load' }, targets: ['a'] }] })
+    expect(played!.interactions[0]!.bands).toBeUndefined()
+  })
+})

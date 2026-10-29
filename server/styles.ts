@@ -15,12 +15,13 @@ import {
   type SaveCheck,
   type ServiceContext
 } from '@shadestack/plugin-sdk/server'
+import { INTERACTIONS_VERSION, missingStyles, type Interaction, type SiteInteractions } from '@shadestack/interactions'
 import { compileStyles, emptyStyleSheet, styleReferences, themeVariables, validateStyles, type LocalStyle, type StyleSheet } from '@shadestack/styles'
 import { idsIn, walkNodes, type NodeTree } from '@shadestack/tree'
 import { PAGES } from '../shared/collections'
 import { websitePages, websitePagesVersions } from './collections.generated.sql'
 import { readThemeTokens } from './theme'
-import { websiteComponents, websiteComponentStyles, websiteLocalStyles, websiteStyles } from './website.sql'
+import { websiteComponentInteractions, websiteComponents, websiteComponentStyles, websiteLocalStyles, websitePageInteractions, websiteStyles } from './website.sql'
 
 /** The tree id a component's own nodes' local styles are kept under (editor plan C5): `component-<name>`. */
 const COMPONENT_TREE = 'component-'
@@ -103,6 +104,13 @@ export async function saveStyles(ctx: ServiceContext, input: unknown): Promise<S
     if (sheet.base !== before && atBreakpoints) {
       throw validation('Invalid styles', [{ path: 'base', message: 'The starting point (desktop-first or mobile-first) can change only while no style is set at a breakpoint' }])
     }
+    // A breakpoint or colour variable an animation uses stays (editor plan C7).
+    const missing = missingStyles(await allInteractions(tx), result.styles)
+    if (missing.length) {
+      throw validation('Invalid styles', missing.slice(0, 20).map(use => use.breakpoint
+        ? { path: 'breakpoints', message: `The breakpoint ${use.breakpoint} is used by the animation ${use.interaction}` }
+        : { path: 'variables', message: `The colour ${use.variable} is used by the animation ${use.interaction}` }))
+    }
     // A tree is a page (by its id) or a component (`component-<name>`, C5).
     const pageTrees = trees.filter(tree => !tree.startsWith(COMPONENT_TREE))
     const componentTrees = trees.filter(tree => tree.startsWith(COMPONENT_TREE))
@@ -140,7 +148,7 @@ export async function saveStyles(ctx: ServiceContext, input: unknown): Promise<S
  * A node is gone only when none of them has it: removing a node in a draft leaves its styling on the live page, and on
  * a version waiting to go live, until the page is published without it and nothing waits with it.
  */
-async function shownNodeIds(tx: DbOrTx, pageId: string, given: { working?: unknown, published?: unknown } = {}): Promise<Set<string>> {
+export async function shownNodeIds(tx: DbOrTx, pageId: string, given: { working?: unknown, published?: unknown } = {}): Promise<Set<string>> {
   const ids = new Set<string>()
   const add = (content: unknown) => void idsIn(asNodeTree(content).nodes, ids)
   const [row] = await tx.select({ content: websitePages.content, publishedVersionId: websitePages.publishedVersionId }).from(websitePages).where(eq(websitePages.id, pageId))
@@ -182,6 +190,14 @@ async function assertStyleLocksKept(tx: DbOrTx, local: Record<string, Record<str
     .filter(nodeId => (before.get(`${pageId}/${nodeId}`) ?? null) !== (local[pageId]?.[nodeId] === undefined ? null : canonical(local[pageId]![nodeId])))
     .map(nodeId => ({ path: `local.${pageId}.${nodeId}`, message: 'This element\'s styles are locked: only a designer changes them' })))
   if (issues.length) throw validation('Invalid styles', issues)
+}
+
+/** Every stored interaction of the site, by tree id (editor plan C7). */
+async function allInteractions(db: DbOrTx): Promise<SiteInteractions> {
+  const trees: Record<string, Interaction[]> = {}
+  for (const row of await db.select().from(websitePageInteractions)) trees[row.pageId] = row.interactions as Interaction[]
+  for (const row of await db.select().from(websiteComponentInteractions)) trees[`${COMPONENT_TREE}${row.component}`] = row.interactions as Interaction[]
+  return { version: INTERACTIONS_VERSION, trees }
 }
 
 /** The local styles of `pageId` whose nodes are gone (`styleReferences`), of those named. */

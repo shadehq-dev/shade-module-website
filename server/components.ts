@@ -34,13 +34,14 @@ import {
   type TreeNode
 } from '@shadestack/tree'
 import { pages } from '../shared/collections'
+import { INTERACTIONS_VERSION, interactionReferences, type Interaction } from '@shadestack/interactions'
 import { emptyStyleSheet, validateStyles, type StyleSheet } from '@shadestack/styles'
 import { ComponentInput, ComponentKey, type ComponentUse, type LibraryEntry } from '../shared/components'
 import { AddStarterInput, type StarterInfo } from '../shared/starters'
 import { websitePages, websitePagesVersions } from './collections.generated.sql'
 import { buildStarter, formShape, sourceShape, starterList, starterNamed, type BuiltStarter, type FormShape } from './starters'
 import { readStyleSheet } from './styles'
-import { websiteComponents, websiteComponentStyles, websiteStyles, type ComponentLabels } from './website.sql'
+import { websiteComponentInteractions, websiteComponents, websiteComponentStyles, websiteStyles, type ComponentLabels } from './website.sql'
 
 /*
  * The component library (decision 0014: components are data; editor plan C5). A component is a node tree with typed
@@ -374,9 +375,20 @@ export async function updateComponent(ctx: ServiceContext, name: string, raw: un
     const byVariants = gone('variants', variant => Object.hasOwn(input.variants, variant))
     if (byVariants.length) throw stillUsed('A variant that is removed is still chosen', byVariants)
     const [row] = await tx.update(websiteComponents).set({ ...columnsOf(input, tree), updatedBy: userIdOf(ctx), updatedAt: new Date() }).where(eq(websiteComponents.name, name)).returning()
+    await tidyInteractions(tx, name, tree)
     await recordAudit(tx, ctx, { action: 'website.components.update', targetType: 'component', targetId: name, summary: `Changed the component ${input.label}` })
     return entryOf(row!)
   })
+}
+
+/** Removes the component's interactions that name nodes its new tree no longer has (editor plan C7), in `tx`. */
+async function tidyInteractions(tx: DbOrTx, name: string, tree: NodeTree): Promise<void> {
+  const [row] = await tx.select({ interactions: websiteComponentInteractions.interactions }).from(websiteComponentInteractions).where(eq(websiteComponentInteractions.component, name))
+  if (!row) return
+  const treeId = `component-${name}`
+  const list = row.interactions as Interaction[]
+  const broken = new Set(interactionReferences({ version: INTERACTIONS_VERSION, trees: { [treeId]: list } }, treeId, tree).map(reference => reference.interaction))
+  if (broken.size) await tx.update(websiteComponentInteractions).set({ interactions: list.filter(interaction => !broken.has(interaction.id)) }).where(eq(websiteComponentInteractions.component, name))
 }
 
 /** Removes a component and its local styles. Permission `website.components.manage`; NOT_FOUND; CONFLICT while used. */

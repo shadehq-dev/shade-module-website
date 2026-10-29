@@ -43,6 +43,8 @@ const props = defineProps<{
   kind?: 'page' | 'component'
   /** The library's components by name, for a component used here. */
   components?: Record<string, LibraryEntry>
+  /** The tree's animations an island's action may play (C7). */
+  animations?: readonly { id: string, label: string }[]
 }>()
 const emit = defineEmits<{ change: [patch: NodePatch], list: [list: ListName, on: boolean] }>()
 const { t, te } = useI18n()
@@ -323,6 +325,7 @@ function commitItemName() {
       :values="values"
       :locale="locale"
       :editable="editable"
+      :animations="animations"
       @focusin="lastBar = 'actions'"
       @change="(patch: NodePatch) => emit('change', patch)"
     />

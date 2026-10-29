@@ -109,6 +109,22 @@ test('builds parts per visitor and parts that respond in the browser (editor pla
   await expect(page.getByText('Elke maand een nieuw fietsenrek.')).toBeHidden()
 })
 
+test('plays a page\'s animations: one as it opens, one an island\'s button asks for (editor plan C7)', async ({ page }) => {
+  await page.goto('/nieuws')
+  const title = page.getByRole('heading', { level: 1, name: 'Nieuws' })
+  await expect(title).toHaveAttribute('data-shade-interaction', /:news-title$/)
+  // The title fades in once the runtime started; it ends as its styles say.
+  await expect.poll(() => title.evaluate(element => Number(getComputedStyle(element).opacity))).toBe(1)
+  // The button's click plays the wave from its island, while the more text shows.
+  const more = page.getByRole('button', { name: 'Toon meer' })
+  await more.click()
+  await expect(page.getByText('Elke maand een nieuw fietsenrek.')).toBeVisible()
+  await expect.poll(() => more.evaluate(element => element.getAnimations().length)).toBeGreaterThan(0)
+  // A page without animations loads no runtime.
+  await page.goto('/zoeken')
+  await expect(page.locator('script#shade-interactions')).toHaveCount(0)
+})
+
 test('gives the site its redirects, its theme and its styles', async ({ page }) => {
   const rules = await (await page.request.get('/redirects.caddy')).text()
   expect(rules).toContain('/team')

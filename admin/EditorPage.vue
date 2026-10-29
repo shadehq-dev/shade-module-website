@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { childrenIn, createNodeId, duplicateNode, editProblems, findNode, idsIn, insertNode, listNames, mayChangeField, moveNode, propertyTypes, removeNode, updateNode, walkNodes, type ComponentInterface, type EditorRole, type ListName, type NodePatch, type NodeTree, type TreeNode, type TreeRules } from '@shadestack/tree'
 import { CANVAS_PROTOCOL_VERSION, CanvasToEditorMessage, type BridgePayload, type CanvasOperation, type EditorToCanvasMessage, type PreviewLink } from '@shadestack/plugin-sdk/shared'
+import { validateTreeInteractions, type Interaction } from '@shadestack/interactions'
 import { compileStyles, emptyStyleSheet, validateStyles, type StyleSheet } from '@shadestack/styles'
 import { PAGES } from '../shared/collections'
 import { ComponentKey, type LibraryEntry } from '../shared/components'
@@ -12,6 +13,8 @@ import DataPanel from './DataPanel.vue'
 import EmbedSettings from './EmbedSettings.vue'
 import InstanceSettings from './InstanceSettings.vue'
 import LockSettings from './LockSettings.vue'
+import MotionPanel from './MotionPanel.vue'
+import { previewOf } from './motion'
 import ElementPicker from './ElementPicker.vue'
 import ElementSettings from './ElementSettings.vue'
 import StructurePanel, { type DropZone } from './StructurePanel.vue'
@@ -46,6 +49,11 @@ import { viewportsOf } from './styles'
  * (`website.pages.build`) adds, moves and removes components; anyone else who may change the page changes texts, media
  * and properties. A change beyond the role, or past a lock of the saved page, is refused as it is made, with what the
  * save would say (`editProblems`); fields that can't change are read-only.
+ *
+ * An element is animated in the Motion tab (editor plan C7, designers with `website.styles.update`): the tree's
+ * interactions are part of the undo history, checked as typed (`validateTreeInteractions` against the draft and the
+ * styles), previewed on the canvas (`play`), and saved first, against the draft tree, so the page's islands may play
+ * one the same save adds.
  */
 const { t, te } = useI18n()
 const route = useRoute()
@@ -116,6 +124,21 @@ const savedSheet = shallowRef<StyleSheet>(styles.value)
 const sheet = shallowRef<StyleSheet>(savedSheet.value)
 const treeDirty = computed(() => draft.value !== saved.value)
 const stylesDirty = computed(() => sheet.value !== savedSheet.value)
+/** The tree's interactions as last saved (or read), and the editor's draft of them (C7). */
+const { data: storedInteractions } = await useFetch<Interaction[]>(() => `/api/plugins/website/interactions/${treeId.value}`, { default: () => [] })
+const savedInteractions = shallowRef<readonly Interaction[]>(storedInteractions.value)
+const interactions = shallowRef<readonly Interaction[]>(savedInteractions.value)
+const interactionsDirty = computed(() => interactions.value !== savedInteractions.value)
+/** What saving them would say, by the interaction's index: checked against the draft tree and styles as they change. */
+const interactionIssues = computed(() => {
+  const result = validateTreeInteractions(treeId.value, interactions.value, { trees: id => (id === treeId.value ? draft.value : undefined), styles: sheet.value })
+  if (result.ok) return []
+  return result.issues.map(issue => ({ index: Number(/^trees\.[^.]+\.(\d+)/.exec(issue.path)?.[1] ?? -1), message: issue.message }))
+})
+/** The animations an island's "Play an animation" may name: those that start when an action plays them (C7). */
+const playable = computed(() => interactions.value.filter(item => item.trigger.on === 'action').map(item => ({ id: item.id, label: item.label ?? item.id })))
+/** The interaction whose targets a click in the structure panel adds or takes off, or null (C7). */
+const picking = ref<string | null>(null)
 /** The site's classes, for a component's class properties (C5b). */
 const classItems = computed(() => sheet.value.classes.map(item => ({ label: item.name, value: item.id })))
 /** A component's own settings as last saved, and the editor's draft of them (not in the undo history). */
@@ -140,7 +163,7 @@ const placedSlots = computed(() => {
   })
   return names
 })
-const dirty = computed(() => treeDirty.value || stylesDirty.value || metaDirty.value)
+const dirty = computed(() => treeDirty.value || stylesDirty.value || metaDirty.value || interactionsDirty.value)
 useUnsavedGuard(dirty)
 
 // ─── the viewport: the site's breakpoints, and its colour modes ─────────────────────────────────
@@ -356,12 +379,15 @@ const current = computed<TreeNode | null>(() => (selected.value.size === 1 ? fin
 /** A list of an If or an Each, when its row is the one selected: what is added goes there. */
 const currentList = computed(() => (selected.value.size === 1 ? listOfRow([...selected.value][0]!) : null))
 /** The side panel's tab: a node's settings, an element's style, or what it reads (an If and an Each have only that). */
-const panel = ref<'settings' | 'style' | 'data'>('settings')
+const panel = ref<'settings' | 'style' | 'data' | 'motion'>('settings')
 const panelTabs = computed(() => [
   { label: t('website.editor.settings.tab'), value: 'settings' },
   ...(current.value?.type === 'element' ? [{ label: t('website.styles.tab'), value: 'style' }] : []),
-  { label: t('website.data.tab'), value: 'data' }
+  { label: t('website.data.tab'), value: 'data' },
+  ...(current.value?.type === 'element' ? [{ label: t('website.motion.tab'), value: 'motion' }] : [])
 ])
+/** Animations are a designer's, saved with the styles' permission (decision 0022). */
+const motionEditable = computed(() => editable.value && role.value === 'design' && can('website.styles.update') && !stylesError.value)
 const logicNode = computed(() => current.value?.type === 'if' || current.value?.type === 'each' || current.value?.type === 'island')
 /** The attribute (or `value`, a text's) the Data tab starts at, after the settings' bind button. */
 const dataFocus = ref<string | null>(null)
@@ -372,7 +398,7 @@ function bind(name: string) {
 }
 watch(() => current.value?.id, () => {
   dataFocus.value = null
-  if (panel.value === 'style' && current.value?.type !== 'element') panel.value = 'settings'
+  if ((panel.value === 'style' || panel.value === 'motion') && current.value?.type !== 'element') panel.value = 'settings'
 })
 
 /** Selects `ids` here and on the canvas (the last one outlined there). */
@@ -387,6 +413,16 @@ function select(ids: string[]) {
 }
 
 function onSelect(rowId: string, how: 'only' | 'toggle' | 'range') {
+  // Picking an animation's targets (C7): an element's row adds it, or takes it off; the selection stays.
+  if (picking.value) {
+    const node = findNode(draft.value, rowId)?.node
+    if (node?.type !== 'element') return
+    const id = picking.value
+    changeInteractions(interactions.value.map(item => item.id !== id
+      ? item
+      : { ...item, targets: item.targets.includes(rowId) ? item.targets.length > 1 ? item.targets.filter(target => target !== rowId) : item.targets : [...item.targets, rowId] }))
+    return
+  }
   if (how === 'range' && anchor) return select(rangeOf(rows.value, anchor, rowId))
   if (how === 'toggle') {
     const next = new Set(selected.value)
@@ -410,7 +446,7 @@ function fold(rowId: string) {
 // ─── changes, undo and redo ──────────────────────────────────────────────────────────────────────
 
 /** What one step of the history holds: the tree and the styles, so undo takes back either. */
-interface EditorState { tree: NodeTree, sheet: StyleSheet }
+interface EditorState { tree: NodeTree, sheet: StyleSheet, interactions: readonly Interaction[] }
 const history = new History<EditorState>()
 /** Bumped on every change, so the undo and redo buttons follow the history. */
 const steps = ref(0)
@@ -425,6 +461,8 @@ interface Change {
   select?: string[]
   /** The styles after it, when it changes them. */
   sheet?: StyleSheet
+  /** The tree's interactions after it, when it changes them (C7). */
+  interactions?: readonly Interaction[]
 }
 
 /**
@@ -450,14 +488,16 @@ function change(run: (tree: NodeTree) => Change): boolean {
     toast.add({ title: t('website.editor.cannotDoThat'), description: error instanceof Error ? error.message : String(error), color: 'warning' })
     return false
   }
-  if (result.tree === before && styles === sheet.value) return false
-  history.record({ tree: before, sheet: sheet.value })
+  const moved = result.interactions ?? interactions.value
+  if (result.tree === before && styles === sheet.value && moved === interactions.value) return false
+  history.record({ tree: before, sheet: sheet.value, interactions: interactions.value })
   steps.value++
   if (result.tree !== before) {
     draft.value = result.tree
     sendChange(result.operations)
   }
   sheet.value = styles
+  interactions.value = moved
   if (result.select) select(result.select)
   return true
 }
@@ -471,16 +511,33 @@ function restore(state: EditorState) {
     sendChange(null)
   }
   sheet.value = state.sheet
+  interactions.value = state.interactions
 }
 
 function undo() {
-  const previous = history.undo({ tree: draft.value, sheet: sheet.value })
+  const previous = history.undo({ tree: draft.value, sheet: sheet.value, interactions: interactions.value })
   if (previous) restore(previous)
 }
 
 function redo() {
-  const next = history.redo({ tree: draft.value, sheet: sheet.value })
+  const next = history.redo({ tree: draft.value, sheet: sheet.value, interactions: interactions.value })
   if (next) restore(next)
+}
+
+/** A change from the Motion tab to the tree's interactions alone (C7). */
+function changeInteractions(next: readonly Interaction[]) {
+  if (!motionEditable.value) return
+  change(tree => ({ tree, operations: null, interactions: next }))
+}
+
+/** Plays one animation on the canvas, from its start, whatever its trigger (C7). */
+function previewInteraction(interaction: Interaction) {
+  const played = previewOf(interaction, treeId.value, sheet.value)
+  if (!played) {
+    toast.add({ title: t('website.motion.cannotPreview'), color: 'warning' })
+    return
+  }
+  send({ type: 'play', interactions: played })
 }
 
 /**
@@ -807,6 +864,13 @@ async function save() {
   if (!editable.value || !dirty.value || saving.value || (!entry.value && !isComponent.value)) return
   saving.value = true
   try {
+    // The interactions first, against the draft tree: the page's islands may play one this save adds (C7).
+    if (interactionsDirty.value) {
+      const sent = interactions.value
+      const stored = await $fetch<Interaction[]>(`/api/plugins/website/interactions/${treeId.value}`, { method: 'PUT', body: { interactions: sent, tree: draft.value } })
+      savedInteractions.value = stored
+      if (interactions.value === sent) interactions.value = stored
+    }
     if (isComponent.value && (treeDirty.value || metaDirty.value) && meta.value) {
       // The component: its tree and settings in one, its slots as its tree places them.
       const { slotLabels, ...settings } = meta.value
@@ -1100,6 +1164,7 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
                 :locale="locale"
                 :default-locale="defaultLocale"
                 :editable="editable && role === 'design'"
+                :animations="playable"
                 :focus="dataFocus"
                 @change="update"
                 @list="setList"
@@ -1114,6 +1179,20 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
                 :editable="stylesEditable"
                 @styles="changeStyles"
                 @classes="changeClasses"
+              />
+              <MotionPanel
+                v-else-if="current?.type === 'element' && panel === 'motion'"
+                :key="`motion-${current.id}`"
+                :node="current"
+                :interactions="interactions"
+                :sheet="sheet"
+                :labels="labels"
+                :editable="motionEditable"
+                :picking="picking"
+                :issues="interactionIssues"
+                @change="changeInteractions"
+                @preview="previewInteraction"
+                @pick="(id: string | null) => picking = id"
               />
               <EmbedSettings
                 v-else-if="current?.type === 'embed'"

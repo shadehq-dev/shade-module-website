@@ -6,6 +6,7 @@ import { pluginContext, tables } from '@shadestack/plugin-sdk/testing'
 import { FOOTER, NAVIGATION, PAGES, POSTS } from '../shared/collections'
 import { addStarter, createComponent } from '../server/components'
 import { createCanvasLink, createThemePreviewLink } from '../server/preview'
+import { saveTreeInteractions } from '../server/interactions'
 import { createRedirect } from '../server/redirects'
 import { getStyles, saveStyles } from '../server/styles'
 import { getTheme, updateTheme } from '../server/theme'
@@ -18,7 +19,8 @@ import { getTheme, updateTheme } from '../server/theme'
  * banner and a raw HTML embed (C5b), the Form starter built from SHADE's contact form and the language switcher (C5c),
  * a news page bound to data
  * (its title, the site's name and the newest posts, editor plan C4; a greeting per visitor and a "show more" that
- * responds in the browser, C4b; each post linked to its own page), the posts' item template (each post at
+ * responds in the browser, C4b; each post linked to its own page; its title fading in on load and its button waving when
+ * clicked, editor plan C7), the posts' item template (each post at
  * /berichten/<slug>, its title and address from the post, decision 0013), a search page with the Search starter (C5c),
  * the 404 page, navigation and
  * footer in Dutch and English, two posts, two redirects and the theme's web font. SHADE's own seed made the site's settings and
@@ -205,6 +207,17 @@ export async function seedSite(seed: ServiceContext): Promise<void> {
       ]
     }
   ) } })
+  // Its animations (editor plan C7): the title fades in as the page opens, and "Toon meer" plays a wave from its island.
+  const ms = (value: number) => ({ kind: 'time', value, unit: 'ms' })
+  const opacity = (value: number) => ({ opacity: { kind: 'number', value } })
+  await saveTreeInteractions(ctx, news.id, { interactions: [
+    { id: 'title-in', trigger: { on: 'load' }, targets: ['news-title'], animation: { kind: 'keyframes', keyframes: [opacity(0), opacity(1)], timing: { duration: ms(600) } } },
+    { id: 'wave', trigger: { on: 'action' }, targets: ['news-more-button'], animation: { kind: 'keyframes', keyframes: [{ rotate: { kind: 'angle', value: 0, unit: 'deg' } }, { rotate: { kind: 'angle', value: 10, unit: 'deg' } }], timing: { duration: ms(2000), direction: 'alternate', iterations: 2 } } }
+  ] })
+  const newsTree = news.data.content as { nodes: { id: string, children?: { id: string, events?: { on: string, actions: unknown[] }[] }[] }[] }
+  const button = newsTree.nodes.find(node => node.id === 'news-more')!.children!.find(node => node.id === 'news-more-button')!
+  button.events![0]!.actions.push({ action: 'playInteraction', interaction: 'wave' })
+  await saveEntry(ctx, PAGES, news.id, { data: { ...news.data, content: newsTree }, baseVersionId: news.meta.latestVersionId })
   await publishEntry(ctx, PAGES, news.id, {})
   // The posts' item template: each post's own page shows its title and its own address.
   const postTemplate = await createEntry(ctx, PAGES, { data: { title: 'Bericht', slug: 'sjabloon-bericht', templateFor: POSTS, itemPath: 'berichten', content: tree(

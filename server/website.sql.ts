@@ -140,4 +140,46 @@ export const websiteAccessibility = pgTable('website_accessibility', {
   checkedAt: timestamp('checked_at', { withTimezone: true }).notNull().defaultNow()
 })
 
-export const websiteTables = { websiteTheme, websiteStyles, websiteLocalStyles, websiteComponents, websiteComponentStyles, websiteRedirects, websiteBuilds, websiteAccessibility }
+/**
+ * A page's interactions (decision 0015, editor plan C7): its tree's `Interaction`s as `validateTreeInteractions` gave
+ * them back, kept beside the tree as its local styles are. Saving the page removes those that name nodes it no longer
+ * shows; deleting it removes them (on delete cascade).
+ */
+export const websitePageInteractions = pgTable('website_page_interactions', {
+  pageId: uuid('page_id').primaryKey().references(() => websitePages.id, { onDelete: 'cascade' }),
+  interactions: jsonb('interactions').$type<unknown[]>().notNull(),
+  updatedBy: teamMemberReference('updated_by'),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+})
+
+/** A component's own interactions (C7), under the tree id `component-<name>`. They go with the component. */
+export const websiteComponentInteractions = pgTable('website_component_interactions', {
+  component: text('component').primaryKey().references(() => websiteComponents.name, { onDelete: 'cascade', onUpdate: 'cascade' }),
+  interactions: jsonb('interactions').$type<unknown[]>().notNull(),
+  updatedBy: teamMemberReference('updated_by'),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+})
+
+/**
+ * What a page's last publish made of its interactions and its components' (`pageInteractions`, C7): the JSON the
+ * site writes into the page. A page published without any has no row.
+ */
+export const websitePublishedInteractions = pgTable('website_published_interactions', {
+  pageId: uuid('page_id').primaryKey().references(() => websitePages.id, { onDelete: 'cascade' }),
+  page: jsonb('page').$type<unknown>().notNull(),
+  publishedAt: timestamp('published_at', { withTimezone: true }).notNull().defaultNow()
+})
+
+export const websiteTables = {
+  websiteTheme,
+  websiteStyles,
+  websiteLocalStyles,
+  websiteComponents,
+  websiteComponentStyles,
+  websiteRedirects,
+  websiteBuilds,
+  websiteAccessibility,
+  websitePageInteractions,
+  websiteComponentInteractions,
+  websitePublishedInteractions
+}

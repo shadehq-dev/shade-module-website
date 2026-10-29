@@ -758,3 +758,61 @@ test('locks parts of a page as a designer, and holds a content editor to texts a
     server.close()
   }
 })
+
+test('animates an element in the Motion tab: a preset, its timing and targets, previewed on the canvas, saved (C7)', async ({ page }) => {
+  const { site, server } = await standIn()
+  try {
+    const text = (id: string, nl: string) => ({ id, type: 'text', value: { kind: 'literal', value: { nl } } })
+    const content = { version: 2, nodes: [
+      { id: 'sec', type: 'element', tag: 'section', children: [
+        { id: 'title', type: 'element', tag: 'h2', children: [text('title-text', 'Welkom')] },
+        { id: 'intro', type: 'element', tag: 'p', children: [text('intro-text', 'Fijn dat je er bent')] }
+      ] }
+    ] }
+    const { id, row, sent } = await openEditor(page, site, `Motion ${Date.now()}`, content)
+
+    // The heading slides up as it comes into view.
+    await row('title').click()
+    await page.getByRole('tab', { name: 'Motion' }).click()
+    const motion = page.getByTestId('website-motion')
+    await expect(motion).toContainText('No animations yet.')
+    await motion.getByTestId('website-motion-add').click()
+    await page.getByRole('option', { name: 'Slide up' }).click()
+    const card = motion.getByTestId('website-motion-slideUp')
+    await expect(card.getByRole('combobox').first()).toContainText('When it comes into view')
+    const duration = card.getByTestId('website-motion-duration')
+    await duration.fill('800')
+    await duration.press('Tab')
+    const from = card.getByTestId('website-motion-translateY-0')
+    await expect(from).toHaveValue('24')
+    await from.fill('40')
+    await from.press('Tab')
+
+    // The paragraph moves with it: picked in the structure panel.
+    await card.getByTestId('website-motion-pick').click()
+    await row('intro').click()
+    await card.getByTestId('website-motion-pick').click()
+    await expect(card).toContainText('Paragraph')
+
+    // Previewed on the canvas: that one animation, starting at once.
+    await card.getByTestId('website-motion-preview').click()
+    await expect.poll(async () => (await sent()).filter(message => message.type === 'play').length).toBe(1)
+    const played = (await sent()).find(message => message.type === 'play') as unknown as { interactions: { interactions: { trigger: unknown, targets: string[] }[] } }
+    expect(played.interactions.interactions[0]).toMatchObject({ trigger: { on: 'load' }, targets: ['title', 'intro'] })
+
+    await page.getByTestId('website-editor-save').click()
+    await expect(page.getByText('Page saved as a new draft').first()).toBeVisible()
+    const stored = await (await page.request.get(`/api/plugins/website/interactions/${id}`)).json() as { id: string, trigger: unknown, targets: string[], animation: { keyframes: unknown[], timing: unknown } }[]
+    expect(stored).toEqual([expect.objectContaining({
+      id: 'slideUp',
+      trigger: { on: 'inView', node: 'title', threshold: 0.25, once: true },
+      targets: ['title', 'intro'],
+      animation: expect.objectContaining({ keyframes: [expect.objectContaining({ translateY: { kind: 'length', value: 40, unit: 'px' } }), expect.anything()], timing: expect.objectContaining({ duration: { kind: 'time', value: 800, unit: 'ms' } }) })
+    })])
+
+    await expectAccessible(page)
+  } finally {
+    await settings(page.request, { previewUrl: 'http://localhost:4321' })
+    server.close()
+  }
+})

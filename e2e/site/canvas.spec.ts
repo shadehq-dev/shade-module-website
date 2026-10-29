@@ -87,6 +87,21 @@ test('outlines the node the editor selects, shows its colour mode, and selects o
   await expect(frame.getByRole('heading', { level: 1, name: 'Welkom bij Voorbeeld' })).toBeVisible()
 })
 
+test('plays the animation the editor previews on its elements, and stops it when the editor sends none (editor plan C7)', async ({ page }) => {
+  const { frame, send, received } = await editor(page)
+  await received('ready')
+  const title = frame.locator('h1[data-shade-node="hero-title"]')
+  // Edit mode marks every element for animations, by the page's tree id.
+  const key = await title.getAttribute('data-shade-interaction')
+  expect(key).toMatch(/:hero-title$/)
+  const [tree] = key!.split(':')
+  const step = { targets: ['hero-title'], at: 0, duration: 4000, delay: 0, easing: 'linear', iterations: 1, direction: 'normal', keyframes: [{ offset: 0, opacity: 0 }, { offset: 1, opacity: 1 }] }
+  await send({ type: 'play', interactions: { version: 1, interactions: [{ tree, id: 'preview', trigger: { on: 'load' }, targets: ['hero-title'], steps: [step], reducedMotion: 'opacity' }] } })
+  await expect.poll(() => title.evaluate(element => element.getAnimations().length)).toBe(1)
+  await send({ type: 'play', interactions: null })
+  await expect.poll(() => title.evaluate(element => element.getAnimations().length)).toBe(0)
+})
+
 test('is framed only by the admin, never cached, and renders only for its own page', async ({ page, request }) => {
   const response = await request.get(canvas)
   expect(response.headers()['cache-control']).toBe('no-store')
