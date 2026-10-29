@@ -5,6 +5,7 @@ import {
   blockTreeRules,
   checkAccessibilityOnServer,
   conflict,
+  getEntry,
   getBlock,
   isAvailable,
   readSiteSettings,
@@ -12,6 +13,7 @@ import {
   treeFormLookup,
   treeTypes,
   type DbOrTx,
+  type ServiceContext,
   type NodeTree,
   type PublishCheck,
   type PublishPrecheck,
@@ -19,7 +21,7 @@ import {
 } from '@shadestack/plugin-sdk/server'
 import { createExpressionChecker, validateTree, walkNodes, type ComponentLookup } from '@shadestack/tree'
 import type { StyleSheet } from '@shadestack/styles'
-import { pages } from '../shared/collections'
+import { PAGES, pages } from '../shared/collections'
 import { readStyleSheet } from './styles'
 import { componentsForTree, libraryOf } from './components'
 import { pageInteractionLookup } from './interactions'
@@ -165,6 +167,45 @@ export const accessibilityPublishCheck: PublishCheck = async (tx, { id, data, pr
   await tx.insert(websiteAccessibility).values({ pageId: id, warnings, checkedAt: new Date() })
     .onConflictDoUpdate({ target: websiteAccessibility.pageId, set: { warnings, checkedAt: new Date() } })
   return []
+}
+
+/** One problem the editor's Accessibility panel lists: its element (on the page) when it has one. */
+export interface DraftIssue {
+  rule: string
+  message: string
+  nodeId?: string
+}
+
+/** What checking a draft found: `done` with its errors and warnings, or why it couldn't check. */
+export type DraftCheck
+  = | { status: 'done', errors: DraftIssue[], warnings: DraftIssue[] }
+    | { status: 'invalid', errors: DraftIssue[], warnings: [] }
+    | { status: 'timeout' | 'failed', errors: [], warnings: [] }
+
+/** An issue for the panel: its element only when it stands on the page itself, not inside a component instance. */
+const draftIssue = (issue: { rule: string, message: string, nodeId?: string | undefined, treeId?: string | undefined, instances?: readonly unknown[] }, pageId: string): DraftIssue => ({
+  rule: issue.rule,
+  message: issue.message,
+  ...(issue.nodeId && (!issue.treeId || issue.treeId === pageId) && !issue.instances?.length ? { nodeId: issue.nodeId } : {})
+})
+
+/**
+ * The accessibility check on the editor's draft (editor plan C8): the page's saved fields with `tree` as its content,
+ * checked as a publish checks it (against the library, styles and languages as they are now), in a worker thread with
+ * the same budget. Nothing is stored. A tree that doesn't fit its components gives its problems (`invalid`). Permission:
+ * the page's read action. NOT_FOUND for a page that isn't there.
+ */
+export async function checkDraftAccessibility(ctx: ServiceContext, pageId: string, tree: unknown): Promise<DraftCheck> {
+  const entry = await getEntry(ctx, PAGES, pageId)
+  const prepared = await inputOf(ctx.db, entry.id, { ...entry.data, content: tree })
+  if ('issues' in prepared) return { status: 'invalid', errors: prepared.issues.map(issue => ({ rule: 'structure', message: issue.message })), warnings: [] }
+  const result = await checkAccessibilityOnServer(ctx, prepared.input, { timeoutMs: accessibilityBudget.ms })
+  if (result.status !== 'done') return { status: result.status, errors: [], warnings: [] }
+  return {
+    status: 'done',
+    errors: result.report.errors.map(issue => draftIssue(issue, entry.id)),
+    warnings: result.report.warnings.map(issue => draftIssue(issue, entry.id))
+  }
 }
 
 /** The warnings of a page's last publish, for the panel beside it. Permission: the page's read action (the route checks it). */

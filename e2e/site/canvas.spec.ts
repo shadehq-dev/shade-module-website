@@ -102,6 +102,15 @@ test('plays the animation the editor previews on its elements, and stops it when
   await expect.poll(() => title.evaluate(element => element.getAnimations().length)).toBe(0)
 })
 
+test('outlines what a version changed, beside the selection, until the editor clears them (editor plan C8)', async ({ page }) => {
+  const { frame, send, received } = await editor(page)
+  await received('ready')
+  await send({ type: 'marks', ids: ['hero-title', 'contact'] })
+  await expect(frame.locator('.shade-canvas-overlay--marked:visible')).toHaveCount(2)
+  await send({ type: 'marks', ids: [] })
+  await expect(frame.locator('.shade-canvas-overlay--marked:visible')).toHaveCount(0)
+})
+
 test('is framed only by the admin, never cached, and renders only for its own page', async ({ page, request }) => {
   const response = await request.get(canvas)
   expect(response.headers()['cache-control']).toBe('no-store')

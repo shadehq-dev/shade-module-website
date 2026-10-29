@@ -5,6 +5,7 @@ import type { NodeTree, ServiceContext } from '@shadestack/plugin-sdk/server'
 import { findNode, type TreeNode } from '@shadestack/tree'
 import website from '../plugin'
 import { PAGES } from '../shared/collections'
+import { createComponent } from './components'
 import { websiteTools } from './mcp'
 import { createPage, getPage, saveDraft } from './pages'
 import { websiteTest, type WebsiteTest } from './test-support'
@@ -32,11 +33,17 @@ describe('the website\'s MCP tools (static)', () => {
       'website_update_node',
       'website_move_node',
       'website_remove_node_from_draft',
+      'website_list_components',
+      'website_get_styles',
+      'website_set_element_style',
+      'website_get_animations',
+      'website_set_animations',
       'website_translate_texts'
     ])
     for (const tool of websiteTools) {
       expect(tool.exposure).toBe('safe-for-ai')
-      expect(tool.spec.action).toMatch(/^collections\.website-(pages|navigation)\.(read|create|update)$/)
+      // The pages' and navigation's collection actions, and since C8 the library's and the styles' (which hold the animations).
+      expect(tool.spec.action).toMatch(/^(collections\.website-(pages|navigation)\.(read|create|update)|website\.components\.read|website\.styles\.(read|update))$/)
       // Only reading tools are read-only.
       expect(tool.spec.readOnly).toBe(String(tool.spec.action).endsWith('.read'))
     }
@@ -169,5 +176,33 @@ describe.skipIf(!TEST_DATABASE_URL)('the website\'s MCP tools', () => {
     await expect(publishEntry(mcp(), PAGES, page.id, {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
     // A role without the action (none) is refused by the service the tool calls.
     await expect(call('website_list_pages', {}, site.ctx(null, { via: 'mcp' }))).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
+  })
+
+  it('builds with the component library: lists it, adds an instance, fills its slot and sets its properties (C8)', async () => {
+    const card = { version: 2, nodes: [{ id: 'root', type: 'element', tag: 'article', children: [{ id: 'body', type: 'slot', name: 'body' }] }] }
+    await createComponent(admin(), 'card', { label: 'Card', props: { title: { type: 'text', label: 'Title' } }, slots: { body: { label: 'Body' } }, variants: { dark: { label: 'Dark' } }, tree: card })
+    expect(await call('website_list_components', {})).toEqual([{ name: 'card', label: 'Card', props: { title: { type: 'text', label: 'Title' } }, slots: ['body'], variants: ['dark'] }])
+    const page = await pageWithHeadings()
+    await call('website_add_node', { pageId: page.id, node: { id: 'c1', type: 'component', component: 'card', props: { title: { kind: 'literal', value: { nl: 'Kaart' } } } }, position: { parentId: null, index: 2 } })
+    await call('website_add_node', { pageId: page.id, node: heading('inside', 'Binnen'), position: { parentId: 'c1', list: 'slot:body', index: 0 } })
+    await call('website_update_node', { pageId: page.id, nodeId: 'c1', changes: { variant: 'dark' } })
+    const instance = findNode((await getPage(admin(), page.id)).draft!.content, 'c1')!.node as TreeNode & { variant?: string, slots?: Record<string, TreeNode[]> }
+    expect(instance.variant).toBe('dark')
+    expect(instance.slots?.body?.map(node => node.id)).toEqual(['inside'])
+  })
+
+  it('styles an element and animates a page, which go live with the next publish (C8)', async () => {
+    const page = await pageWithHeadings()
+    const style = { rules: [{ declarations: { color: { kind: 'color', hex: '#b91c1c' } } }] }
+    expect(await call('website_set_element_style', { pageId: page.id, nodeId: 'one', style })).toMatchObject({ nodeId: 'one', style })
+    expect(await call('website_get_styles', { pageId: page.id })).toMatchObject({ ownStyles: { one: style }, breakpoints: [{ id: 'tablet' }, { id: 'mobile' }] })
+    expect(await call('website_set_element_style', { pageId: page.id, nodeId: 'one', style: null })).toMatchObject({ style: null })
+
+    const fade = { id: 'in', trigger: { on: 'load' }, targets: ['one'], animation: { kind: 'keyframes', keyframes: [{ opacity: { kind: 'number', value: 0 } }, { opacity: { kind: 'number', value: 1 } }], timing: { duration: { kind: 'time', value: 400, unit: 'ms' } } } }
+    expect(await call('website_set_animations', { pageId: page.id, animations: [fade] })).toMatchObject({ animations: [{ id: 'in' }] })
+    expect(await call('website_get_animations', { pageId: page.id })).toEqual([expect.objectContaining({ id: 'in' })])
+    // One that starts by itself and runs too long is refused with the reason.
+    const long = { ...fade, animation: { ...fade.animation, timing: { duration: { kind: 'time', value: 9000, unit: 'ms' } } } }
+    await expect(call('website_set_animations', { pageId: page.id, animations: [long] })).rejects.toMatchObject({ code: 'VALIDATION' })
   })
 })

@@ -14,6 +14,8 @@ import EmbedSettings from './EmbedSettings.vue'
 import InstanceSettings from './InstanceSettings.vue'
 import LockSettings from './LockSettings.vue'
 import MotionPanel from './MotionPanel.vue'
+import DraftAccessibility from './DraftAccessibility.vue'
+import HistoryPanel from './HistoryPanel.vue'
 import { previewOf } from './motion'
 import ElementPicker from './ElementPicker.vue'
 import ElementSettings from './ElementSettings.vue'
@@ -54,6 +56,12 @@ import { viewportsOf } from './styles'
  * interactions are part of the undo history, checked as typed (`validateTreeInteractions` against the draft and the
  * styles), previewed on the canvas (`play`), and saved first, against the draft tree, so the page's islands may play
  * one the same save adds.
+ *
+ * A page is published from here too (editor plan C8): Publish saves first and publishes the draft, or, for whoever may
+ * not publish, Submit for review sends it to a reviewer. A refused publish opens Accessibility with what it said;
+ * there the check runs on the draft and an issue selects its element. History lists the page's versions with what
+ * changed since each, outlines it on the canvas, shows a version there instead of the draft (read-only meanwhile)
+ * and restores one.
  */
 const { t, te } = useI18n()
 const route = useRoute()
@@ -67,7 +75,9 @@ const componentName = computed(() => (route.params.name ? String(route.params.na
 const isComponent = computed(() => componentName.value !== null)
 /** The tree id its local styles are kept under (decision 0015): the page's id, or `component-<name>`. */
 const treeId = computed(() => (isComponent.value ? `component-${componentName.value}` : id.value))
-const editable = computed(() => (isComponent.value ? can('website.components.manage') : can(`collections.${PAGES}.update`)))
+/** A version History shows on the canvas instead of the draft (C8): nothing changes meanwhile. */
+const showing = shallowRef<{ id: string, tree: NodeTree } | null>(null)
+const editable = computed(() => !showing.value && (isComponent.value ? can('website.components.manage') : can(`collections.${PAGES}.update`)))
 /** The editor's role on this page (C6); a component's own tree is a designer's. */
 const role = computed<EditorRole>(() => (isComponent.value || can('website.pages.design') ? 'design' : can('website.pages.build') ? 'build' : 'content'))
 const { languages, codes, load: loadLanguages, nameOf } = useLanguages()
@@ -219,7 +229,7 @@ function sendChange(operations: CanvasOperation[] | null) {
   const base = revision.value
   revision.value++
   if (operations?.length) send({ type: 'patch', base, revision: revision.value, operations })
-  else send({ type: 'tree', tree: draft.value, revision: revision.value })
+  else send({ type: 'tree', tree: showing.value?.tree ?? draft.value, revision: revision.value })
 }
 
 const { cache: mediaCache, load: loadMedia } = useMedia()
@@ -909,6 +919,65 @@ async function save() {
   }
 }
 
+// ─── publishing, accessibility and history (C8) ──────────────────────────────────────────────────
+
+const mayPublish = computed(() => !isComponent.value && can(`collections.${PAGES}.publish`))
+const mayReview = computed(() => !isComponent.value && !mayPublish.value && can(`collections.${PAGES}.update`))
+const publishing = ref(false)
+/** The side sheet open: none, Accessibility or History. */
+const sheetOpen = ref<'a11y' | 'history' | null>(null)
+const refusal = ref<string[]>([])
+const checks = useTemplateRef<InstanceType<typeof DraftAccessibility>>('checks')
+
+/** Saves what is unsaved, then publishes the draft, or sends it for review. A refused publish opens Accessibility. */
+async function publish() {
+  if (publishing.value || !entry.value) return
+  if (dirty.value) await save()
+  if (dirty.value || conflict.value) return
+  publishing.value = true
+  refusal.value = []
+  try {
+    if (mayPublish.value) {
+      await $fetch(`/api/collections/${PAGES}/${id.value}/publish`, { method: 'POST', body: {} })
+      toast.add({ title: t('website.publish.published'), color: 'success' })
+    } else {
+      await $fetch('/api/reviews', { method: 'POST', body: { collection: PAGES, id: id.value } })
+      toast.add({ title: t('website.publish.submitted'), color: 'success' })
+    }
+    await refreshEntry()
+  } catch (error) {
+    const problem = apiErrorOf(error)
+    if (problem?.code === 'VALIDATION' && problem.issues?.length) {
+      refusal.value = problem.issues.map(issue => issue.message)
+      sheetOpen.value = 'a11y'
+      await nextTick()
+      void checks.value?.check()
+    } else {
+      toast.add({ title: t('website.publish.failed'), description: apiErrorMessage(error), color: 'error' })
+    }
+  } finally {
+    publishing.value = false
+  }
+}
+
+/** Shows a version on the canvas, or the draft again (null). */
+function showVersion(version: { id: string, tree: NodeTree } | null) {
+  showing.value = version
+  sendChange(null)
+}
+watch(sheetOpen, (open) => {
+  if (open !== 'history' && showing.value) showVersion(null)
+})
+
+/** After History restored a version: the page as it is now is the draft. */
+async function restored() {
+  showing.value = null
+  await refreshEntry()
+  saved.value = draft.value = entry.value?.data.content ?? EMPTY
+  selected.value = new Set()
+  sendChange(null)
+}
+
 /** Reads the page again after someone else saved it: this editor's unsaved changes go. */
 async function reload() {
   if (dirty.value && !await confirm({ title: t('website.editor.reload.title'), description: t('website.editor.reload.description'), confirmLabel: t('website.editor.reload.confirm'), danger: true })) return
@@ -930,7 +999,7 @@ useEventListener(window, 'message', (event: MessageEvent) => {
     case 'ready':
     case 'resync':
       renderError.value = null
-      send({ type: 'tree', tree: draft.value, revision: revision.value })
+      send({ type: 'tree', tree: showing.value?.tree ?? draft.value, revision: revision.value })
       if (message.type === 'ready') {
         sendMode()
         void sendStyles()
@@ -1068,13 +1137,43 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
           :to="`/collections/${PAGES}/${id}`"
         />
         <UButton
+          v-if="!isComponent && entry"
+          icon="i-lucide-history"
+          color="neutral"
+          variant="ghost"
+          size="sm"
+          :label="t('website.history.title')"
+          data-testid="website-editor-history"
+          @click="sheetOpen = sheetOpen === 'history' ? null : 'history'"
+        />
+        <UButton
+          v-if="!isComponent && entry"
+          icon="i-lucide-accessibility"
+          color="neutral"
+          variant="ghost"
+          size="sm"
+          :label="t('website.a11y.title')"
+          data-testid="website-editor-a11y"
+          @click="sheetOpen = sheetOpen === 'a11y' ? null : 'a11y'"
+        />
+        <UButton
           v-if="editable"
           :label="t('website.common.save')"
           :disabled="!dirty"
           :loading="saving"
           size="sm"
+          :variant="mayPublish || mayReview ? 'outline' : 'solid'"
           data-testid="website-editor-save"
           @click="save"
+        />
+        <UButton
+          v-if="(mayPublish || mayReview) && !showing"
+          :label="mayPublish ? t('website.publish.publish') : t('website.publish.submit')"
+          :icon="mayPublish ? 'i-lucide-globe' : 'i-lucide-send'"
+          :loading="publishing"
+          size="sm"
+          data-testid="website-editor-publish"
+          @click="publish"
         />
       </div>
     </header>
@@ -1088,6 +1187,17 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
           class="h-full"
         />
         <template v-else>
+          <UAlert
+            v-if="showing"
+            color="info"
+            variant="subtle"
+            icon="i-lucide-history"
+            :title="t('website.history.showingTitle')"
+            :description="t('website.history.showingDescription')"
+            :actions="[{ label: t('website.history.backToDraft'), color: 'info', variant: 'solid', onClick: () => showVersion(null) }]"
+            class="rounded-none"
+            data-testid="website-editor-showing"
+          />
           <UAlert
             v-if="conflict"
             color="warning"
@@ -1138,7 +1248,39 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
                 data-testid="website-canvas"
               />
             </div>
-            <aside :aria-label="t('website.editor.settings.title')" class="w-80 shrink-0 overflow-y-auto border-s border-default">
+            <aside
+              v-if="sheetOpen && entry"
+              :aria-label="sheetOpen === 'history' ? t('website.history.title') : t('website.a11y.title')"
+              class="w-80 shrink-0 overflow-y-auto border-s border-default"
+            >
+              <div class="flex items-center justify-between border-b border-default px-4 py-2">
+                <h2 class="text-sm font-medium">
+                  {{ sheetOpen === 'history' ? t('website.history.title') : t('website.a11y.title') }}
+                </h2>
+                <UButton icon="i-lucide-x" color="neutral" variant="ghost" size="sm" :aria-label="t('website.editor.closePanel')" @click="sheetOpen = null" />
+              </div>
+              <HistoryPanel
+                v-if="sheetOpen === 'history'"
+                :page-id="id"
+                :current="saved"
+                :latest-version-id="entry.meta.latestVersionId"
+                :locale="locale"
+                :can-restore="can(`collections.${PAGES}.update`) && role === 'design'"
+                :showing="showing?.id ?? null"
+                @show="showVersion"
+                @marks="(ids: string[]) => send({ type: 'marks', ids })"
+                @restored="restored"
+              />
+              <DraftAccessibility
+                v-else
+                ref="checks"
+                :page-id="id"
+                :tree="draft"
+                :refusal="refusal"
+                @select="(nodeId: string) => select([nodeId])"
+              />
+            </aside>
+            <aside v-else :aria-label="t('website.editor.settings.title')" class="w-80 shrink-0 overflow-y-auto border-s border-default">
               <h2 class="border-b border-default px-4 py-3 text-sm font-medium">
                 {{ current ? labels[current.id]?.label : t('website.editor.settings.title') }}
               </h2>

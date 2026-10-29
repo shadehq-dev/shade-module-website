@@ -3,7 +3,7 @@ import * as z from 'zod'
 import { PAGES } from '../shared/collections'
 import { ReportBuildInput } from '../shared/builds'
 import { CreateRedirectInput, RedirectListQuery } from '../shared/redirects'
-import { accessibilityWarnings } from './accessibility'
+import { accessibilityWarnings, checkDraftAccessibility } from './accessibility'
 import { addStarter, createComponent, deleteComponent, getComponent, listComponents, listComponentUses, listStarters, updateComponent } from './components'
 import { editorData, sampleItems } from './data'
 import { listBuilds, reportBuild, rebuildNow } from './builds'
@@ -77,6 +77,15 @@ export const routes: PluginRoute[] = [
       assertCan(ctx.actor, 'collections.website-pages.read')
       const page = await getEntry(ctx, PAGES, request.params.id ?? '')
       return accessibilityWarnings(ctx.db, page.id)
+    }
+  },
+  // The check on the editor's draft (editor plan C8): `{ tree }`, nothing stored; its issues name their elements.
+  {
+    method: 'POST',
+    path: '/pages/:id/accessibility/check',
+    handler: (ctx, request) => {
+      assertCan(ctx.actor, 'collections.website-pages.read')
+      return checkDraftAccessibility(ctx, request.params.id ?? '', (request.body as { tree?: unknown } | null)?.tree)
     }
   },
 

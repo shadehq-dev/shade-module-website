@@ -347,7 +347,8 @@
       "makeFailed": "Het component kon niet gemaakt worden",
       "slot": "Slot: {name}",
       "componentSaved": "Component opgeslagen",
-      "componentSettings": "Instellingen van het component"
+      "componentSettings": "Instellingen van het component",
+      "closePanel": "Sluiten"
     },
     "styles": {
       "tab": "Stijl",
@@ -995,6 +996,62 @@
       "base": "Basis",
       "reducedMotion": "Voor bezoekers die minder beweging willen",
       "cannotPreview": "Deze animatie kan geen voorbeeld tonen: kijk wat er hierboven staat."
+    },
+    "history": {
+      "title": "Geschiedenis",
+      "help": "Elke keer dat de pagina is opgeslagen, nieuwste eerst. Kies er een om te zien wat er sindsdien veranderde, omlijnd op de pagina.",
+      "saved": "Opgeslagen",
+      "draft": "concept",
+      "live": "live",
+      "changesSince": "Veranderd sinds deze versie",
+      "same": "Er is sindsdien niets op de pagina veranderd.",
+      "more": "En nog {count} wijzigingen.",
+      "styles": "Stijlen en animaties horen bij de site, niet bij de pagina: ze zitten niet in versies.",
+      "show": "Tonen op de pagina",
+      "backToDraft": "Terug naar het concept",
+      "restore": "Deze versie terugzetten",
+      "restoreTitle": "Deze versie terugzetten?",
+      "restoreDescription": "Hij wordt het concept van de pagina. Het concept dat je nu hebt blijft in de geschiedenis.",
+      "restored": "Versie teruggezet als concept",
+      "cannotRestore": "De versie kon niet worden teruggezet",
+      "cannotRead": "De versie kon niet worden gelezen",
+      "showingTitle": "Je bekijkt een eerdere versie",
+      "showingDescription": "Zolang die getoond wordt, kan er niets veranderen. Zet hem terug via Geschiedenis om eraan te werken.",
+      "kinds": {
+        "added": "Toegevoegd",
+        "removed": "Verwijderd",
+        "moved": "Verplaatst",
+        "changed": "Gewijzigd"
+      },
+      "nodes": {
+        "text": "Tekst",
+        "if": "Toon als",
+        "each": "Herhaal",
+        "island": "Interactief deel",
+        "embed": "Ingesloten HTML",
+        "slot": "Vak",
+        "component": "Component",
+        "element": "Element"
+      }
+    },
+    "a11y": {
+      "title": "Toegankelijkheid",
+      "help": "De controle die bij publiceren draait, op de pagina zoals hij nu is. Fouten houden publiceren tegen, waarschuwingen niet. Klik er een aan om het element te selecteren.",
+      "check": "Pagina controleren",
+      "refused": "De pagina is niet gepubliceerd",
+      "none": "Geen problemen gevonden.",
+      "errors": "{count} fout | {count} fouten",
+      "warnings": "{count} waarschuwing | {count} waarschuwingen",
+      "timeout": "De controle duurde te lang. Maak de pagina kleiner, of probeer het opnieuw.",
+      "failed": "De controle kon niet draaien. Het foutenlogboek zegt waarom.",
+      "cannotCheck": "De pagina kon niet worden gecontroleerd"
+    },
+    "publish": {
+      "publish": "Publiceren",
+      "submit": "Ter beoordeling sturen",
+      "published": "Pagina gepubliceerd",
+      "submitted": "Ter beoordeling gestuurd",
+      "failed": "De pagina kon niet worden gepubliceerd"
     }
   }
 }

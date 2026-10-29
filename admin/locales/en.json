@@ -347,7 +347,8 @@
       "makeFailed": "The component could not be made",
       "slot": "Slot: {name}",
       "componentSaved": "Component saved",
-      "componentSettings": "Component settings"
+      "componentSettings": "Component settings",
+      "closePanel": "Close"
     },
     "styles": {
       "tab": "Style",
@@ -995,6 +996,62 @@
       "base": "Base",
       "reducedMotion": "For visitors who ask for less motion",
       "cannotPreview": "This animation can't be previewed: check what it says above."
+    },
+    "history": {
+      "title": "History",
+      "help": "Every save of the page, newest first. Pick one to see what changed since, outlined on the page.",
+      "saved": "Saved",
+      "draft": "draft",
+      "live": "live",
+      "changesSince": "Changed since this version",
+      "same": "Nothing on the page changed since.",
+      "more": "And {count} more changes.",
+      "styles": "Styles and animations are the site's, not the page's: they aren't in versions.",
+      "show": "Show on the page",
+      "backToDraft": "Back to the draft",
+      "restore": "Restore this version",
+      "restoreTitle": "Restore this version?",
+      "restoreDescription": "It becomes the page's draft. The draft you have now stays in the history.",
+      "restored": "Version restored as the draft",
+      "cannotRestore": "The version couldn't be restored",
+      "cannotRead": "The version couldn't be read",
+      "showingTitle": "You're looking at an earlier version",
+      "showingDescription": "Nothing can be changed while it shows. Restore it from History to work on it.",
+      "kinds": {
+        "added": "Added",
+        "removed": "Removed",
+        "moved": "Moved",
+        "changed": "Changed"
+      },
+      "nodes": {
+        "text": "Text",
+        "if": "Show if",
+        "each": "Repeat",
+        "island": "Interactive part",
+        "embed": "Embedded HTML",
+        "slot": "Slot",
+        "component": "Component",
+        "element": "Element"
+      }
+    },
+    "a11y": {
+      "title": "Accessibility",
+      "help": "The check a publish runs, on the page as it is now. Errors stop a publish; warnings don't. Click one to select its element.",
+      "check": "Check the page",
+      "refused": "The page wasn't published",
+      "none": "No problems found.",
+      "errors": "{count} error | {count} errors",
+      "warnings": "{count} warning | {count} warnings",
+      "timeout": "The check took too long. Make the page smaller, or try again.",
+      "failed": "The check couldn't run. The error log says why.",
+      "cannotCheck": "The page couldn't be checked"
+    },
+    "publish": {
+      "publish": "Publish",
+      "submit": "Submit for review",
+      "published": "Page published",
+      "submitted": "Sent for review",
+      "failed": "The page couldn't be published"
     }
   }
 }

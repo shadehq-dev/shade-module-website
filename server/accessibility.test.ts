@@ -4,7 +4,7 @@ import { createEntry, publishEntry, tables, TEST_DATABASE_URL } from '@shadestac
 import { getEntry, saveEntry, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import { emptyStyleSheet } from '@shadestack/styles'
 import { PAGES } from '../shared/collections'
-import { accessibilityPrecheck, accessibilityPublishCheck, accessibilityWarnings } from './accessibility'
+import { accessibilityPrecheck, accessibilityPublishCheck, accessibilityWarnings, checkDraftAccessibility } from './accessibility'
 import { saveStyles } from './styles'
 import { websiteTest, type WebsiteTest } from './test-support'
 import { websiteAccessibility, websiteLocalStyles } from './website.sql'
@@ -43,6 +43,18 @@ describe.skipIf(!TEST_DATABASE_URL)('the accessibility check on publish', () => 
     const { warnings, checkedAt } = await accessibilityWarnings(site.test.db, created.id)
     expect(warnings.length).toBeGreaterThan(0)
     expect(checkedAt).not.toBeNull()
+  })
+
+  it('checks the editor\'s draft as a publish would, naming each issue\'s element, and stores nothing (C8)', async () => {
+    const created = await page()
+    const check = await checkDraftAccessibility(admin(), created.id, content([imageWithoutAlt]))
+    expect(check.status).toBe('done')
+    expect(check.errors).toEqual([expect.objectContaining({ nodeId: 'pic' })])
+    expect(check.warnings).toEqual(expect.arrayContaining([expect.objectContaining({ nodeId: 'deep' })]))
+    expect(await site.test.db.$count(websiteAccessibility)).toBe(0)
+    // A draft that isn't a page's tree says what is wrong with it.
+    expect(await checkDraftAccessibility(admin(), created.id, { version: 2, nodes: [{ id: 's', type: 'element', tag: 'script' }] })).toMatchObject({ status: 'invalid', errors: [expect.objectContaining({ message: expect.any(String) })] })
+    await expect(checkDraftAccessibility(admin(), '00000000-0000-4000-8000-000000000000', content())).rejects.toMatchObject({ code: 'NOT_FOUND' })
   })
 
   it('refuses a page with an accessibility error, with its issues', async () => {

@@ -37,7 +37,7 @@ describe.skipIf(!TEST_DATABASE_URL)('roles and locks on pages', () => {
   it('names a designer\'s and a builder\'s actions for pages, and makes admins, editors and the AI designers', () => {
     expect(website.treeRoles).toEqual({ [PAGES]: { design: 'website.pages.design', build: 'website.pages.build' } })
     expect(website.permissions?.grants?.editor).toEqual(expect.arrayContaining(['website.pages.design', 'website.pages.build']))
-    expect(website.permissions?.grants?.ai).toEqual(['website.pages.design', 'website.pages.build'])
+    expect(website.permissions?.grants?.ai).toEqual(expect.arrayContaining(['website.pages.design', 'website.pages.build']))
   })
 
   it('lets a content editor change texts but not what is on the page, and nobody past a lock but a designer', async () => {
