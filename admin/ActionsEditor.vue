@@ -156,6 +156,16 @@ function setKept(on: EventName, index: number, action: Extract<Action, { action:
   delete rest[part]
   replaceAction(on, index, name ? { ...rest, [part]: name } : rest)
 }
+/** Whether a call that changes something sends an idempotency key, so trying again never does it twice. */
+function setOnce(on: EventName, index: number, action: Extract<Action, { action: 'callRoute' }>, once: boolean) {
+  const { idempotent: _idempotent, ...rest } = action
+  replaceAction(on, index, once ? { ...rest, idempotent: true } : rest)
+}
+/** Whether a GET call asks again every few seconds while a condition holds (`null` stops it), and how often. */
+function setRepeat(on: EventName, index: number, action: Extract<Action, { action: 'callRoute' }>, repeat: { every: number, while: Expression } | null) {
+  const { repeat: _repeat, ...rest } = action
+  replaceAction(on, index, repeat ? { ...rest, repeat } : rest)
+}
 const newField = ref<Record<string, string>>({})
 
 // ─── the formula bars, for the data picker ──────────────────────────────────────────────────────
@@ -419,6 +429,50 @@ const modeItems = computed(() => [{ label: t('website.data.fixed'), value: 'fixe
               @update:model-value="(name: string) => setKept(on, Number(index), action, 'status', name)"
             />
           </UFormField>
+          <USwitch
+            v-if="action.method !== 'GET'"
+            :model-value="action.idempotent === true"
+            :label="t('website.data.once')"
+            :description="t('website.data.onceHelp')"
+            :disabled="!editable"
+            @update:model-value="(once: boolean) => setOnce(on, Number(index), action, once)"
+          />
+          <template v-else>
+            <USwitch
+              :model-value="!!action.repeat"
+              :label="t('website.data.repeat')"
+              :description="t('website.data.repeatHelp')"
+              :disabled="!editable"
+              @update:model-value="(repeat: boolean) => setRepeat(on, Number(index), action, repeat ? { every: 3, while: { type: 'literal', value: false } as Expression } : null)"
+            />
+            <template v-if="action.repeat">
+              <UFormField :label="t('website.data.repeatEvery')">
+                <UInput
+                  :model-value="String(action.repeat.every)"
+                  type="number"
+                  min="2"
+                  max="60"
+                  :disabled="!editable"
+                  size="sm"
+                  class="w-24"
+                  @change="(event: Event) => setRepeat(on, Number(index), action, { ...action.repeat!, every: Math.min(60, Math.max(2, Math.round(Number((event.target as HTMLInputElement).value) || 3))) })"
+                />
+              </UFormField>
+              <FormulaBar
+                :ref="remember(`${on}-${index}-repeat`)"
+                @focusin="lastBar = `${on}-${index}-repeat`"
+                :expression="action.repeat.while"
+                :place="{ expected: 'boolean', scope }"
+                :checker="checker"
+                :entries="entries"
+                :values="values"
+                :locale="locale"
+                :label="t('website.data.repeatWhile')"
+                :editable="editable"
+                @commit="(expression: Expression) => setRepeat(on, Number(index), action, { ...action.repeat!, while: expression })"
+              />
+            </template>
+          </template>
         </template>
       </div>
       <USelect
