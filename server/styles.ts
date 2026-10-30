@@ -16,15 +16,17 @@ import {
   type ServiceContext
 } from '@shadestack/plugin-sdk/server'
 import { INTERACTIONS_VERSION, missingStyles, type Interaction, type SiteInteractions } from '@shadestack/interactions'
-import { compileStyles, emptyStyleSheet, styleReferences, themeVariables, validateStyles, type LocalStyle, type StyleSheet } from '@shadestack/styles'
+import { compileStyles, consentContrastIssues, emptyStyleSheet, styleReferences, themeVariables, validateStyles, type LocalStyle, type StyleSheet } from '@shadestack/styles'
 import { idsIn, walkNodes, type NodeTree } from '@shadestack/tree'
 import { PAGES } from '../shared/collections'
-import { websitePages, websitePagesVersions } from './collections.generated.sql'
+import { websitePages, websitePagesVersions, websiteParts, websitePartsVersions } from './collections.generated.sql'
 import { readThemeTokens } from './theme'
-import { websiteComponentInteractions, websiteComponents, websiteComponentStyles, websiteLocalStyles, websitePageInteractions, websiteStyles } from './website.sql'
+import { websiteComponentInteractions, websiteComponents, websiteComponentStyles, websiteLocalStyles, websitePageInteractions, websitePartStyles, websiteStyles } from './website.sql'
 
 /** The tree id a component's own nodes' local styles are kept under (editor plan C5): `component-<name>`. */
 const COMPONENT_TREE = 'component-'
+/** A header's or footer's tree id: `part-<id>` (the site's header and footer as trees). */
+export const PART_TREE = 'part-'
 
 /*
  * The site's styles (decisions 0013, 0015), kept beside the trees: breakpoints, container queries, variables and
@@ -44,21 +46,26 @@ const COMPONENT_TREE = 'component-'
  */
 
 const ROW_ID = 1
-const THEME_COLLECTION = 'theme'
+export const THEME_COLLECTION = 'theme'
 
 const userIdOf = (ctx: ServiceContext) => (ctx.actor && ctx.actor.id !== SYSTEM_ACTOR_ID ? ctx.actor.id : null)
 
 /** The whole sheet as validation and the compiler see it: the theme's variables first, then the stored sheet, then every local style. */
 export async function readStyleSheet(db: DbOrTx): Promise<StyleSheet> {
-  const [[row], pageStyles, componentStyles, theme] = await Promise.all([
+  const [[row], pageStyles, componentStyles, partStyles, theme] = await Promise.all([
     db.select().from(websiteStyles).where(eq(websiteStyles.id, ROW_ID)),
     db.select().from(websiteLocalStyles),
     db.select().from(websiteComponentStyles),
+    db.select().from(websitePartStyles),
     readThemeTokens(db)
   ])
   const stored = row?.sheet ?? emptyStyleSheet()
   const byTree: Record<string, Record<string, LocalStyle>> = {}
-  const local = [...pageStyles, ...componentStyles.map(style => ({ treeId: `${COMPONENT_TREE}${style.component}`, nodeId: style.nodeId, style: style.style }))]
+  const local = [
+    ...pageStyles,
+    ...componentStyles.map(style => ({ treeId: `${COMPONENT_TREE}${style.component}`, nodeId: style.nodeId, style: style.style })),
+    ...partStyles.map(style => ({ treeId: `${PART_TREE}${style.part}`, nodeId: style.nodeId, style: style.style }))
+  ]
   for (const style of local) (byTree[style.treeId] ??= {})[style.nodeId] = style.style as LocalStyle
   return {
     ...stored,
@@ -93,6 +100,9 @@ export async function saveStyles(ctx: ServiceContext, input: unknown): Promise<S
   const candidate = { ...sent, variables: [theme, ...(Array.isArray(sent.variables) ? sent.variables.filter(collection => collection?.id !== THEME_COLLECTION) : [])] }
   const result = validateStyles(candidate)
   if (!result.ok) throw validation('Invalid styles', result.issues.map(issue => ({ path: issue.path, message: issue.message })))
+  // The consent banner's own variables keep it readable (decision 0018: restyled, never hidden).
+  const unreadable = consentContrastIssues(result.styles)
+  if (unreadable.length) throw validation('Invalid styles', unreadable)
   const { local, ...sheet } = result.styles
   const trees = Object.keys(local ?? {})
   await ctx.db.transaction(async (tx) => {
@@ -111,18 +121,21 @@ export async function saveStyles(ctx: ServiceContext, input: unknown): Promise<S
         ? { path: 'breakpoints', message: `The breakpoint ${use.breakpoint} is used by the animation ${use.interaction}` }
         : { path: 'variables', message: `The colour ${use.variable} is used by the animation ${use.interaction}` }))
     }
-    // A tree is a page (by its id) or a component (`component-<name>`, C5).
-    const pageTrees = trees.filter(tree => !tree.startsWith(COMPONENT_TREE))
+    // A tree is a page (by its id), a component (`component-<name>`, C5) or a header or footer (`part-<id>`).
+    const pageTrees = trees.filter(tree => !tree.startsWith(COMPONENT_TREE) && !tree.startsWith(PART_TREE))
     const componentTrees = trees.filter(tree => tree.startsWith(COMPONENT_TREE))
+    const partTrees = trees.filter(tree => tree.startsWith(PART_TREE))
+    const partIds = partTrees.map(tree => tree.slice(PART_TREE.length)).filter(id => /^[0-9a-f-]{36}$/i.test(id))
+    const partsKnown = new Set(partIds.length ? (await tx.select({ id: websiteParts.id }).from(websiteParts).where(inArray(websiteParts.id, partIds))).map(row => `${PART_TREE}${row.id}`) : [])
     const pagesKnown = pageTrees.length ? new Set((await tx.select({ id: websitePages.id }).from(websitePages).where(inArray(websitePages.id, pageTrees.filter(tree => /^[0-9a-f-]{36}$/i.test(tree))))).map(row => row.id)) : new Set<string>()
     const components = componentTrees.length
       ? new Map((await tx.select({ name: websiteComponents.name, tree: websiteComponents.tree }).from(websiteComponents).where(inArray(websiteComponents.name, componentTrees.map(tree => tree.slice(COMPONENT_TREE.length))))).map(row => [`${COMPONENT_TREE}${row.name}`, row.tree]))
       : new Map<string, NodeTree>()
-    const unknown = trees.filter(tree => !pagesKnown.has(tree) && !components.has(tree))
-    if (unknown.length) throw validation('Invalid styles', unknown.map(tree => ({ path: `local.${tree}`, message: 'Local styles belong to a page or a component of the site' })))
+    const unknown = trees.filter(tree => !pagesKnown.has(tree) && !components.has(tree) && !partsKnown.has(tree))
+    if (unknown.length) throw validation('Invalid styles', unknown.map(tree => ({ path: `local.${tree}`, message: 'Local styles belong to a page, a component, a header or a footer of the site' })))
     for (const tree of trees) {
       const nodes = local![tree]!
-      const shown = components.has(tree) ? idsIn(components.get(tree)!.nodes) : await shownNodeIds(tx, tree)
+      const shown = components.has(tree) ? idsIn(components.get(tree)!.nodes) : partsKnown.has(tree) ? await partShownIds(tx, tree.slice(PART_TREE.length)) : await shownNodeIds(tx, tree)
       for (const orphan of orphansOf(tree, Object.keys(nodes), shown)) delete nodes[orphan]
     }
     if (!can(ctx.actor, 'website.pages.design')) await assertStyleLocksKept(tx, local ?? {})
@@ -131,11 +144,14 @@ export async function saveStyles(ctx: ServiceContext, input: unknown): Promise<S
       .onConflictDoUpdate({ target: websiteStyles.id, set: { sheet: stored, updatedBy: userIdOf(ctx), updatedAt: new Date() } })
     await tx.delete(websiteLocalStyles)
     await tx.delete(websiteComponentStyles)
+    await tx.delete(websitePartStyles)
     const all = Object.entries(local ?? {}).flatMap(([treeId, nodes]) => Object.entries(nodes).map(([nodeId, style]) => ({ treeId, nodeId, style: style as { rules: unknown[] } })))
-    const rows = all.filter(row => !row.treeId.startsWith(COMPONENT_TREE))
+    const rows = all.filter(row => !row.treeId.startsWith(COMPONENT_TREE) && !row.treeId.startsWith(PART_TREE))
     const componentRows = all.filter(row => row.treeId.startsWith(COMPONENT_TREE)).map(row => ({ component: row.treeId.slice(COMPONENT_TREE.length), nodeId: row.nodeId, style: row.style }))
+    const partRows = all.filter(row => row.treeId.startsWith(PART_TREE)).map(row => ({ part: row.treeId.slice(PART_TREE.length), nodeId: row.nodeId, style: row.style }))
     for (let at = 0; at < rows.length; at += 500) await tx.insert(websiteLocalStyles).values(rows.slice(at, at + 500))
     for (let at = 0; at < componentRows.length; at += 500) await tx.insert(websiteComponentStyles).values(componentRows.slice(at, at + 500))
+    for (let at = 0; at < partRows.length; at += 500) await tx.insert(websitePartStyles).values(partRows.slice(at, at + 500))
     await recordAudit(tx, ctx, { action: 'website.styles.update', targetType: 'styles', summary: 'Changed the site\'s styles', meta: { classes: sheet.classes.length, localStyles: rows.length } })
   })
   return readStyleSheet(ctx.db)
@@ -164,6 +180,29 @@ export async function shownNodeIds(tx: DbOrTx, pageId: string, given: { working?
     for (const version of kept) add(version.content)
   }
   return ids
+}
+
+/**
+ * The ids of the nodes a header or footer still shows: those of its working copy and of its published version. A node
+ * is gone only when neither has it, so removing one in a draft keeps its styling on the live site until it is published.
+ */
+export async function partShownIds(tx: DbOrTx, partId: string): Promise<Set<string>> {
+  const ids = new Set<string>()
+  const [row] = await tx.select({ content: websiteParts.content, publishedVersionId: websiteParts.publishedVersionId }).from(websiteParts).where(eq(websiteParts.id, partId))
+  if (row) idsIn(asNodeTree(row.content).nodes, ids)
+  if (row?.publishedVersionId) {
+    const [published] = await tx.select({ content: websitePartsVersions.content }).from(websitePartsVersions).where(eq(websitePartsVersions.id, row.publishedVersionId))
+    if (published) idsIn(asNodeTree(published.content).nodes, ids)
+  }
+  return ids
+}
+
+/** The ids of a header's or footer's nodes that have local styles, by its tree id `part-<id>`, as a published part carries them. */
+export async function partStyledNodes(db: DbOrTx, partId: string, tree: unknown): Promise<string[]> {
+  const rows = await db.select({ nodeId: websitePartStyles.nodeId }).from(websitePartStyles).where(eq(websitePartStyles.part, partId))
+  if (!rows.length) return []
+  const shown = idsIn(asNodeTree(tree).nodes, new Set<string>())
+  return rows.map(row => row.nodeId).filter(nodeId => shown.has(nodeId)).sort()
 }
 
 /** A JSON value as text with its keys in order, so two copies compare equal whatever order they were stored in. */

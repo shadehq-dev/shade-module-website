@@ -14,7 +14,8 @@ import {
   type PluginMediaUse,
   type ServiceContext
 } from '@shadestack/plugin-sdk/server'
-import { themeVariables, type VariableCollection } from '@shadestack/styles'
+import { consentContrastIssues, themeVariables, type VariableCollection } from '@shadestack/styles'
+import { readStyleSheet, THEME_COLLECTION } from './styles'
 import { websiteTheme } from './website.sql'
 
 /*
@@ -89,6 +90,10 @@ export async function updateTheme(ctx: ServiceContext, input: ThemeTokens): Prom
     if (mime !== 'font/woff2') issues.push({ path: `webFonts.${index}.mediaId`, message: 'Choose a WOFF2 font file from the media library' })
   }
   if (issues.length) throw validation('Invalid input', issues)
+  // The consent banner's colours fall back to the theme's: a theme that makes the site's banner unreadable is refused.
+  const sheet = await readStyleSheet(ctx.db)
+  const unreadable = consentContrastIssues({ variables: [themeVariables(tokens), ...sheet.variables.filter(collection => collection.id !== THEME_COLLECTION)] })
+  if (unreadable.length) throw validation('Invalid input', unreadable.map(issue => ({ path: 'colors', message: issue.message })))
   let changed: string[] = []
   await ctx.db.transaction(async (tx) => {
     const [row] = await tx.select().from(websiteTheme).where(eq(websiteTheme.id, ROW_ID)).for('update')

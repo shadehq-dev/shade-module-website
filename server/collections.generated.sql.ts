@@ -34,6 +34,10 @@ export const websitePages = pgTable('website_pages', {
   seoNoindex: boolean('seo_noindex').notNull().default(false),
   seoCanonical: text('seo_canonical'),
   content: jsonb('content').$type<NodeTree>().notNull().default({ version: 2, nodes: [] }),
+  layoutHeaderId: uuid('layout_header_id').references((): AnyPgColumn => websiteParts.id, { onDelete: 'restrict' }),
+  layoutNoHeader: boolean('layout_no_header').notNull().default(false),
+  layoutFooterId: uuid('layout_footer_id').references((): AnyPgColumn => websiteParts.id, { onDelete: 'restrict' }),
+  layoutNoFooter: boolean('layout_no_footer').notNull().default(false),
   templateFor: text('template_for'),
   itemPath: text('item_path'),
   ...publishingColumns((): AnyPgColumn => websitePagesVersions.id),
@@ -69,6 +73,10 @@ export const websitePagesVersions = pgTable('website_pages_versions', {
   seoNoindex: boolean('seo_noindex').notNull().default(false),
   seoCanonical: text('seo_canonical'),
   content: jsonb('content').$type<NodeTree>().notNull().default({ version: 2, nodes: [] }),
+  layoutHeaderId: uuid('layout_header_id').references((): AnyPgColumn => websiteParts.id, { onDelete: 'set null' }),
+  layoutNoHeader: boolean('layout_no_header').notNull().default(false),
+  layoutFooterId: uuid('layout_footer_id').references((): AnyPgColumn => websiteParts.id, { onDelete: 'set null' }),
+  layoutNoFooter: boolean('layout_no_footer').notNull().default(false),
   templateFor: text('template_for'),
   itemPath: text('item_path')
 }, t => [
@@ -446,6 +454,51 @@ export const websitePostsVersionsLocales = pgTable('website_posts_versions_local
   uniqueIndex('website_posts_versions_locales_parent_locale_unique').on(t.parentId, t.locale)
 ])
 
+// ─── website-parts ────────────────────────────────────────────────────────────────────────────────
+
+export const websiteParts = pgTable('website_parts', {
+  id: entryId(),
+  title: text('title'),
+  kind: text('kind'),
+  default: boolean('default').notNull().default(false),
+  content: jsonb('content').$type<NodeTree>().notNull().default({ version: 2, nodes: [] }),
+  ...publishingColumns((): AnyPgColumn => websitePartsVersions.id),
+  ...auditColumns()
+}, t => [
+  index('website_parts_status_idx').on(t.status),
+  index('website_parts_updated_at_idx').on(t.updatedAt),
+  check('website_parts_kind_check', sql`${t.kind} in ('header', 'footer')`)
+])
+
+export const websitePartsLocales = pgTable('website_parts_locales', {
+  ...localeColumns(),
+  parentId: uuid('parent_id').notNull(),
+  title: text('title')
+}, t => [
+  foreignKey({ name: 'website_parts_locales_parent_fk', columns: [t.parentId], foreignColumns: [websiteParts.id] }).onDelete('cascade'),
+  uniqueIndex('website_parts_locales_parent_locale_unique').on(t.parentId, t.locale)
+])
+
+export const websitePartsVersions = pgTable('website_parts_versions', {
+  ...versionColumns(),
+  parentId: versionUuidParent((): AnyPgColumn => websiteParts.id),
+  title: text('title'),
+  kind: text('kind'),
+  default: boolean('default').notNull().default(false),
+  content: jsonb('content').$type<NodeTree>().notNull().default({ version: 2, nodes: [] })
+}, t => [
+  index('website_parts_versions_parent_idx').on(t.parentId, t.versionCreatedAt)
+])
+
+export const websitePartsVersionsLocales = pgTable('website_parts_versions_locales', {
+  ...localeColumns(),
+  parentId: uuid('parent_id').notNull(),
+  title: text('title')
+}, t => [
+  foreignKey({ name: 'website_parts_versions_locales_parent_fk', columns: [t.parentId], foreignColumns: [websitePartsVersions.id] }).onDelete('cascade'),
+  uniqueIndex('website_parts_versions_locales_parent_locale_unique').on(t.parentId, t.locale)
+])
+
 // ─── lookup for the generic collection service ────────────────────────────────────────────────────
 
 /**
@@ -484,6 +537,14 @@ export const collectionTables = {
     versionChildren: {},
     locales: { '': websitePostsLocales },
     versionLocales: { '': websitePostsVersionsLocales }
+  },
+  'website-parts': {
+    main: websiteParts,
+    versions: websitePartsVersions,
+    children: {},
+    versionChildren: {},
+    locales: { '': websitePartsLocales },
+    versionLocales: { '': websitePartsVersionsLocales }
   }
 } as const
 

@@ -1,6 +1,6 @@
 import { desc, eq } from 'drizzle-orm'
 import { assertCan, conflict, createPreviewToken, getEntry, getEntryVersion, notFound, readPreviewToken, readSiteSettings, validation, type PreviewLink, type ServiceContext } from '@shadestack/plugin-sdk/server'
-import { PAGES } from '../shared/collections'
+import { PAGES, PARTS } from '../shared/collections'
 import { websitePages } from './collections.generated.sql'
 import { websiteComponents } from './website.sql'
 import { siteAddresses } from './builds'
@@ -58,11 +58,34 @@ export async function createComponentCanvasLink(ctx: ServiceContext, name: strin
   assertCan(ctx.actor, 'website.components.read')
   const [component] = await ctx.db.select({ name: websiteComponents.name }).from(websiteComponents).where(eq(websiteComponents.name, name))
   if (!component) throw notFound('There is no such component')
+  const link = await hostedCanvasLink(ctx, `component:${name}`)
+  if (!link) throw notFound('Create a page first: a component is shown on one')
+  return link
+}
+
+/**
+ * A link to a header or footer alone on the site's edit route, for the editor's canvas (the site's header and footer
+ * as trees): as `createComponentCanvasLink`, with the part as the token's subject (`part:<id>`). Permissions
+ * `collections.website-parts.read` and the page's. NOT_FOUND for a part that doesn't exist, or a site without pages.
+ */
+export async function createPartCanvasLink(ctx: ServiceContext, id: string): Promise<PreviewLink> {
+  // Checks the permission, and throws NOT_FOUND for a part that doesn't exist.
+  const part = await getEntry(ctx, PARTS, id)
+  const link = await hostedCanvasLink(ctx, `part:${part.id}`)
+  if (!link) throw notFound('Create a page first: a header or footer is shown on one')
+  return link
+}
+
+/**
+ * The canvas link of the page that hosts `subject` (the home page, else the page changed last), with it as the token's
+ * subject; null on a site without pages.
+ */
+async function hostedCanvasLink(ctx: ServiceContext, subject: string): Promise<PreviewLink | null> {
   const [home] = await ctx.db.select({ id: websitePages.id }).from(websitePages).where(eq(websitePages.slug, '')).limit(1)
   const [host] = home ? [home] : await ctx.db.select({ id: websitePages.id }).from(websitePages).orderBy(desc(websitePages.updatedAt)).limit(1)
-  if (!host) throw notFound('Create a page first: a component is shown on one')
+  if (!host) return null
   const link = await createPreviewLink(ctx, host.id, undefined)
-  const { token, expiresAt } = createPreviewToken(ctx, { subject: `component:${name}`, versionId: readPreviewToken(ctx, link.token)!.versionId })
+  const { token, expiresAt } = createPreviewToken(ctx, { subject, versionId: readPreviewToken(ctx, link.token)!.versionId })
   return { token, url: link.url.replace(/\/preview\?token=.*$/, `/preview/canvas?token=${encodeURIComponent(token)}`), expiresAt: expiresAt.toISOString() }
 }
 

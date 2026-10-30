@@ -1,0 +1,137 @@
+import { and, eq, isNotNull, ne } from 'drizzle-orm'
+import {
+  createEntry,
+  getEntry,
+  getEntryVersion,
+  languagesOf,
+  publishEntry,
+  readSiteSettings,
+  saveEntry,
+  type DbOrTx,
+  type PublishedPart,
+  type SaveCheck,
+  type ServiceContext
+} from '@shadestack/plugin-sdk/server'
+import { validateStyles } from '@shadestack/styles'
+import type { NodeTree } from '@shadestack/tree'
+import { PARTS } from '../shared/collections'
+import { websiteParts, websitePartsVersions } from './collections.generated.sql'
+import { layoutStarter } from './starters'
+import { partStyledNodes, PART_TREE, readStyleSheet } from './styles'
+import { websitePartStyles } from './website.sql'
+
+/*
+ * The site's headers and footers (Dimitri, 30 October 2026): trees in the `website-parts` collection, one default of
+ * each kind, others picked by the pages that want them (a page's `layout`: a header or footer of its own, or none).
+ * A published page carries the ones it shows (`PublishedPage.header`, `.footer`), resolved here; the site renders them
+ * around it. Their local styles are stored apart (`website_part_styles`), under the tree id `part-<id>`.
+ */
+
+export type PartKind = 'header' | 'footer'
+
+/** A page's pick of header and footer, as its `layout` field group holds it. */
+interface Layout {
+  header?: string | null
+  noHeader?: boolean
+  footer?: string | null
+  noFooter?: boolean
+}
+
+/**
+ * The header or footer a page shows: none when it says so, its own pick when that one is published and of this kind,
+ * else the published default of this kind, else none. In `locale` (the default language when undefined).
+ */
+export async function partFor(ctx: ServiceContext, kind: PartKind, layout: Layout | null | undefined, locale?: string): Promise<PublishedPart | null> {
+  const row = await shownPart(ctx.db, kind, layout)
+  if (!row?.publishedVersionId) return null
+  const version = await getEntryVersion(ctx, PARTS, row.id, row.publishedVersionId, locale ? { locale } : {})
+  const tree = version.data.content as NodeTree
+  return { id: `${PART_TREE}${row.id}`, tree, localStyles: await partStyledNodes(ctx.db, row.id, tree), interactions: null }
+}
+
+/** Which part a page shows of `kind` (as `partFor` says), its row, read from `db`; null for none. */
+async function shownPart(db: DbOrTx, kind: PartKind, layout: Layout | null | undefined) {
+  if (kind === 'header' ? layout?.noHeader : layout?.noFooter) return null
+  const picked = kind === 'header' ? layout?.header : layout?.footer
+  const published = and(eq(websiteParts.kind, kind), isNotNull(websiteParts.publishedVersionId))
+  const [own] = picked ? await db.select().from(websiteParts).where(and(published, eq(websiteParts.id, picked))) : []
+  const [row] = own ? [own] : await db.select().from(websiteParts).where(and(published, eq(websiteParts.default, true))).limit(1)
+  return row ?? null
+}
+
+/**
+ * The published tree a page shows of `kind`, with its tree id, as stored (every language in it), for checks that run
+ * in a transaction (`db`, which may hold the only connection): the accessibility check of a page with its layout.
+ */
+export async function shownPartTree(db: DbOrTx, kind: PartKind, layout: Layout | null | undefined): Promise<{ id: string, tree: NodeTree } | null> {
+  const row = await shownPart(db, kind, layout)
+  if (!row?.publishedVersionId) return null
+  const [version] = await db.select({ content: websitePartsVersions.content }).from(websitePartsVersions).where(eq(websitePartsVersions.id, row.publishedVersionId))
+  return version ? { id: `${PART_TREE}${row.id}`, tree: version.content as NodeTree } : null
+}
+
+/**
+ * Creates the starting header and footer (`layoutStarter`, as the old built-in ones looked), published as the defaults,
+ * with their own styles: when the plugin is switched on, and from the Header and footer screen while there are none.
+ * It does nothing when the site has a header or footer already. Permission: creating and publishing the collection's
+ * entries (`createEntry` and `publishEntry` check them).
+ */
+export async function createStartingParts(ctx: ServiceContext): Promise<{ created: boolean }> {
+  const [existing] = await ctx.db.select({ id: websiteParts.id }).from(websiteParts).limit(1)
+  if (existing) return { created: false }
+  const languages = languagesOf(await readSiteSettings(ctx.db))
+  const codes = [languages.default, ...languages.visible]
+  for (const [kind, title] of [['header', 'Header'], ['footer', 'Footer']] as const) {
+    const { tree, local } = layoutStarter(kind, codes)
+    const entry = await createEntry(ctx, PARTS, { data: { title, kind, default: true, content: tree } })
+    const sheet = await readStyleSheet(ctx.db)
+    const result = validateStyles({ ...sheet, local: { ...sheet.local, [`${PART_TREE}${entry.id}`]: local } })
+    // Written here: styles that don't pass are a bug in the starting trees.
+    if (!result.ok) throw new Error(`Starting ${kind} styles: ${result.issues.map(issue => `${issue.path}: ${issue.message}`).join('; ')}`)
+    const rows = Object.entries(result.styles.local?.[`${PART_TREE}${entry.id}`] ?? {}).map(([nodeId, style]) => ({ part: entry.id, nodeId, style: style as { rules: unknown[] } }))
+    if (rows.length) await ctx.db.insert(websitePartStyles).values(rows)
+    await publishEntry(ctx, PARTS, entry.id, {})
+  }
+  return { created: true }
+}
+
+/**
+ * Makes a header or footer the default of its kind, in place of the one there was (the Header and footer screen): the
+ * old one stops being the default first, then this one becomes it. Both are settings of the parts, shown at once on
+ * the pages that pick no other, so the site is rebuilt. Permission: updating the collection's entries (`saveEntry`
+ * checks it). NOT_FOUND for a part that doesn't exist.
+ */
+export async function makeDefaultPart(ctx: ServiceContext, id: string): Promise<void> {
+  const part = await getEntry(ctx, PARTS, id)
+  if (part.data.default === true) return
+  const kind = part.data.kind === 'footer' ? 'footer' : 'header'
+  const others = await ctx.db.select({ id: websiteParts.id }).from(websiteParts).where(and(eq(websiteParts.kind, kind), eq(websiteParts.default, true), ne(websiteParts.id, id)))
+  for (const other of others) {
+    const entry = await getEntry(ctx, PARTS, other.id)
+    await saveEntry(ctx, PARTS, other.id, { data: { ...entry.data, default: false }, baseVersionId: entry.meta.latestVersionId })
+  }
+  await saveEntry(ctx, PARTS, id, { data: { ...part.data, default: true }, baseVersionId: part.meta.latestVersionId })
+  ctx.rebuild.request(`The default ${kind} changed`, ctx.actor?.id)
+}
+
+/** A page's picks: its header is a header and its footer a footer. */
+export const pageLayoutSaveCheck: SaveCheck = async (tx, { data }) => {
+  const layout = (data.layout ?? {}) as Layout
+  const issues: { path: string, message: string }[] = []
+  for (const kind of ['header', 'footer'] as const) {
+    const picked = layout[kind]
+    if (!picked) continue
+    const [row] = await (tx as DbOrTx).select({ kind: websiteParts.kind }).from(websiteParts).where(eq(websiteParts.id, picked))
+    if (row && row.kind !== kind) issues.push({ path: `layout.${kind}`, message: kind === 'header' ? 'Pick a header here, not a footer' : 'Pick a footer here, not a header' })
+  }
+  return issues
+}
+
+/** One default of each kind: saving a second default is refused, naming the one there is. */
+export const partSaveCheck: SaveCheck = async (tx, { id, data }) => {
+  if (data.default !== true) return []
+  const kind = data.kind === 'footer' ? 'footer' : 'header'
+  const [other] = await (tx as DbOrTx).select({ title: websiteParts.title }).from(websiteParts)
+    .where(and(eq(websiteParts.kind, kind), eq(websiteParts.default, true), id ? ne(websiteParts.id, id) : undefined))
+  return other ? [{ path: 'default', message: `"${other.title}" is the default ${kind} already: make it not the default first` }] : []
+}

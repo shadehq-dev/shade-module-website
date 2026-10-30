@@ -3,7 +3,7 @@ import { childrenIn, createNodeId, duplicateNode, editProblems, findNode, idsIn,
 import { CANVAS_PROTOCOL_VERSION, CanvasToEditorMessage, type BridgePayload, type CanvasOperation, type EditorToCanvasMessage, type PreviewLink } from '@shadestack/plugin-sdk/shared'
 import { validateTreeInteractions, type Interaction } from '@shadestack/interactions'
 import { compileStyles, emptyStyleSheet, validateStyles, type StyleSheet } from '@shadestack/styles'
-import { PAGES } from '../shared/collections'
+import { PAGES, PARTS } from '../shared/collections'
 import { ComponentKey, type LibraryEntry } from '../shared/components'
 import type { EditorData } from '../shared/data'
 import type { LiveValues } from './bindings'
@@ -73,11 +73,15 @@ const id = computed(() => String(route.params.id ?? ''))
 /** The component being edited (C5), or null for a page. */
 const componentName = computed(() => (route.params.name ? String(route.params.name) : null))
 const isComponent = computed(() => componentName.value !== null)
-/** The tree id its local styles are kept under (decision 0015): the page's id, or `component-<name>`. */
-const treeId = computed(() => (isComponent.value ? `component-${componentName.value}` : id.value))
+/** A header or footer (the site's header and footer as trees), opened at its own route: an entry like a page. */
+const isPart = computed(() => !isComponent.value && route.path.startsWith('/plugins/website/parts/'))
+/** The collection of the entry being edited: pages, or headers and footers. */
+const collection = computed(() => (isPart.value ? PARTS : PAGES))
+/** The tree id its local styles are kept under (decision 0015): the page's id, `component-<name>` or `part-<id>`. */
+const treeId = computed(() => (isComponent.value ? `component-${componentName.value}` : isPart.value ? `part-${id.value}` : id.value))
 /** A version History shows on the canvas instead of the draft (C8): nothing changes meanwhile. */
 const showing = shallowRef<{ id: string, tree: NodeTree } | null>(null)
-const editable = computed(() => !showing.value && (isComponent.value ? can('website.components.manage') : can(`collections.${PAGES}.update`)))
+const editable = computed(() => !showing.value && (isComponent.value ? can('website.components.manage') : can(`collections.${collection.value}.update`)))
 /** The editor's role on this page (C6); a component's own tree is a designer's. */
 const role = computed<EditorRole>(() => (isComponent.value || can('website.pages.design') ? 'design' : can('website.pages.build') ? 'build' : 'content'))
 const { languages, codes, load: loadLanguages, nameOf } = useLanguages()
@@ -90,7 +94,7 @@ const localeItems = computed(() => codes.value.map(code => ({ label: nameOf(code
 
 interface PageEntry { id: string, data: Record<string, unknown> & { title?: string, content?: NodeTree }, meta: { latestVersionId: string | null } }
 
-const { data: entry, error: pageError, refresh: refreshEntry } = await useFetch<PageEntry>(() => `/api/collections/${PAGES}/${id.value}`, { immediate: !isComponent.value })
+const { data: entry, error: pageError, refresh: refreshEntry } = await useFetch<PageEntry>(() => `/api/collections/${collection.value}/${id.value}`, { immediate: !isComponent.value })
 const { data: component, error: componentError } = await useFetch<LibraryEntry>(() => `/api/plugins/website/components/${componentName.value}`, { immediate: isComponent.value })
 const entryError = computed(() => pageError.value ?? componentError.value)
 /** The component library: what the picker offers, what instances are, their slots and their properties. */
@@ -135,7 +139,8 @@ const sheet = shallowRef<StyleSheet>(savedSheet.value)
 const treeDirty = computed(() => draft.value !== saved.value)
 const stylesDirty = computed(() => sheet.value !== savedSheet.value)
 /** The tree's interactions as last saved (or read), and the editor's draft of them (C7). */
-const { data: storedInteractions } = await useFetch<Interaction[]>(() => `/api/plugins/website/interactions/${treeId.value}`, { default: () => [] })
+// A header or footer has no animations yet (they are a page's or a component's, C7).
+const { data: storedInteractions } = await useFetch<Interaction[]>(() => `/api/plugins/website/interactions/${treeId.value}`, { default: () => [], immediate: !isPart.value })
 const savedInteractions = shallowRef<readonly Interaction[]>(storedInteractions.value)
 const interactions = shallowRef<readonly Interaction[]>(savedInteractions.value)
 const interactionsDirty = computed(() => interactions.value !== savedInteractions.value)
@@ -210,7 +215,7 @@ const revision = ref(0)
 async function fetchLink(): Promise<PreviewLink | null> {
   try {
     linkError.value = null
-    const path = isComponent.value ? `/api/plugins/website/components/${componentName.value}/canvas` : `/api/plugins/website/pages/${id.value}/canvas`
+    const path = isComponent.value ? `/api/plugins/website/components/${componentName.value}/canvas` : isPart.value ? `/api/plugins/website/parts/${id.value}/canvas` : `/api/plugins/website/pages/${id.value}/canvas`
     return await $fetch<PreviewLink>(path, { method: 'POST' })
   } catch (error) {
     linkError.value = apiErrorMessage(error)
@@ -394,7 +399,8 @@ const panelTabs = computed(() => [
   { label: t('website.editor.settings.tab'), value: 'settings' },
   ...(current.value?.type === 'element' ? [{ label: t('website.styles.tab'), value: 'style' }] : []),
   { label: t('website.data.tab'), value: 'data' },
-  ...(current.value?.type === 'element' ? [{ label: t('website.motion.tab'), value: 'motion' }] : [])
+  // Animations are a page's (C7); a header or footer has none yet.
+  ...(current.value?.type === 'element' && !isPart.value ? [{ label: t('website.motion.tab'), value: 'motion' }] : [])
 ])
 /** Animations are a designer's, saved with the styles' permission (decision 0022). */
 const motionEditable = computed(() => editable.value && role.value === 'design' && can('website.styles.update') && !stylesError.value)
@@ -893,7 +899,7 @@ async function save() {
       await refreshLibrary()
     }
     if (!isComponent.value && treeDirty.value && entry.value) {
-      const result = await $fetch<PageEntry>(`/api/collections/${PAGES}/${id.value}`, {
+      const result = await $fetch<PageEntry>(`/api/collections/${collection.value}/${id.value}`, {
         method: 'PUT',
         body: { data: { ...entry.value.data, content: draft.value }, baseVersionId: entry.value.meta.latestVersionId }
       })
@@ -921,8 +927,8 @@ async function save() {
 
 // ─── publishing, accessibility and history (C8) ──────────────────────────────────────────────────
 
-const mayPublish = computed(() => !isComponent.value && can(`collections.${PAGES}.publish`))
-const mayReview = computed(() => !isComponent.value && !mayPublish.value && can(`collections.${PAGES}.update`))
+const mayPublish = computed(() => !isComponent.value && can(`collections.${collection.value}.publish`))
+const mayReview = computed(() => !isComponent.value && !mayPublish.value && can(`collections.${collection.value}.update`))
 const publishing = ref(false)
 /** The side sheet open: none, Accessibility or History. */
 const sheetOpen = ref<'a11y' | 'history' | null>(null)
@@ -938,16 +944,19 @@ async function publish() {
   refusal.value = []
   try {
     if (mayPublish.value) {
-      await $fetch(`/api/collections/${PAGES}/${id.value}/publish`, { method: 'POST', body: {} })
-      toast.add({ title: t('website.publish.published'), color: 'success' })
+      await $fetch(`/api/collections/${collection.value}/${id.value}/publish`, { method: 'POST', body: {} })
+      toast.add({ title: isPart.value ? t('website.parts.published') : t('website.publish.published'), color: 'success' })
     } else {
-      await $fetch('/api/reviews', { method: 'POST', body: { collection: PAGES, id: id.value } })
+      await $fetch('/api/reviews', { method: 'POST', body: { collection: collection.value, id: id.value } })
       toast.add({ title: t('website.publish.submitted'), color: 'success' })
     }
     await refreshEntry()
   } catch (error) {
     const problem = apiErrorOf(error)
-    if (problem?.code === 'VALIDATION' && problem.issues?.length) {
+    if (problem?.code === 'VALIDATION' && problem.issues?.length && isPart.value) {
+      // A header's or footer's checks have no panel of their own: their problems in the message.
+      toast.add({ title: t('website.parts.publishFailed'), description: problem.issues.map(issue => issue.message).join(' '), color: 'error' })
+    } else if (problem?.code === 'VALIDATION' && problem.issues?.length) {
       refusal.value = problem.issues.map(issue => issue.message)
       sheetOpen.value = 'a11y'
       await nextTick()
@@ -1072,8 +1081,8 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
         color="neutral"
         variant="ghost"
         size="sm"
-        :label="isComponent ? t('website.editor.backComponents') : t('website.editor.back')"
-        :to="isComponent ? '/plugins/website/components' : `/collections/${PAGES}`"
+        :label="isComponent ? t('website.editor.backComponents') : isPart ? t('website.editor.backParts') : t('website.editor.back')"
+        :to="isComponent ? '/plugins/website/components' : isPart ? '/plugins/website/parts' : `/collections/${PAGES}`"
         data-testid="website-editor-back"
       />
       <div class="flex min-w-0 items-center gap-2">
@@ -1128,7 +1137,7 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
           class="w-40"
         />
         <UButton
-          v-if="!isComponent"
+          v-if="!isComponent && !isPart"
           color="neutral"
           variant="ghost"
           icon="i-lucide-file-pen"
@@ -1147,7 +1156,7 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
           @click="sheetOpen = sheetOpen === 'history' ? null : 'history'"
         />
         <UButton
-          v-if="!isComponent && entry"
+          v-if="!isComponent && !isPart && entry"
           icon="i-lucide-accessibility"
           color="neutral"
           variant="ghost"
@@ -1262,10 +1271,11 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
               <HistoryPanel
                 v-if="sheetOpen === 'history'"
                 :page-id="id"
+                :collection="collection"
                 :current="saved"
                 :latest-version-id="entry.meta.latestVersionId"
                 :locale="locale"
-                :can-restore="can(`collections.${PAGES}.update`) && role === 'design'"
+                :can-restore="can(`collections.${collection}.update`) && role === 'design'"
                 :showing="showing?.id ?? null"
                 @show="showVersion"
                 @marks="(ids: string[]) => send({ type: 'marks', ids })"

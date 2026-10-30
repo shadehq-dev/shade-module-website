@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { getPublicSite, tables, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
 import { DEFAULT_THEME } from '@shadestack/plugin-sdk/server'
+import { emptyStyleSheet } from '@shadestack/styles'
+import { saveStyles } from './styles'
 import { getTheme, themeDefaultVariables, themeMediaUses, updateTheme } from './theme'
 import { websiteTest, type WebsiteTest } from './test-support'
 import { websiteTheme } from './website.sql'
@@ -26,6 +28,17 @@ describe.skipIf(!TEST_DATABASE_URL)('the theme', () => {
     await updateTheme(site.ctx('admin'), { ...DEFAULT_THEME, radius: 12 })
     expect(site.rebuilds).toEqual(['website: update theme'])
     expect((await getPublicSite(site.token())).theme.radius).toBe(12)
+  })
+
+  it('keeps the consent banner readable: its own colours and the theme\'s it falls back to (decision 0018)', async () => {
+    const admin = site.ctx('admin')
+    const banner = (hex: string) => ({ ...emptyStyleSheet(), variables: [{ id: 'consent', modes: ['light'], variables: [{ name: 'consent-background', type: 'color', values: { light: { kind: 'color', hex } } }] }] })
+    // A dark banner behind the theme's dark text is refused; a light one is fine.
+    await expect(saveStyles(admin, banner('#1f2937'))).rejects.toMatchObject({ code: 'VALIDATION', issues: expect.arrayContaining([expect.objectContaining({ message: expect.stringContaining('consent banner') })]) })
+    await saveStyles(admin, banner('#f8fafc'))
+    // The banner's text is the theme's: a theme whose text is as light as the banner is refused.
+    await expect(updateTheme(admin, { ...DEFAULT_THEME, colors: { ...DEFAULT_THEME.colors, text: '#f1f5f9' } })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await updateTheme(admin, { ...DEFAULT_THEME, colors: { ...DEFAULT_THEME.colors, text: '#020617' } })
   })
 
   it('takes web fonts from the media library\'s WOFF2 files only, and tells media where they are used', async () => {

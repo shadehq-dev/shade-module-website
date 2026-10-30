@@ -16,11 +16,12 @@ import {
   type PublishPrecheck,
   type ServerAccessibilityResult
 } from '@shadestack/plugin-sdk/server'
-import { createExpressionChecker, validateTree, walkNodes, type ComponentLookup } from '@shadestack/tree'
+import { createExpressionChecker, emptyTree, validateTree, walkNodes } from '@shadestack/tree'
 import type { StyleSheet } from '@shadestack/styles'
-import { PAGES, pages } from '../shared/collections'
-import { readStyleSheet } from './styles'
-import { componentsForTree, libraryOf } from './components'
+import { PAGES, pages, parts } from '../shared/collections'
+import { PART_TREE, readStyleSheet } from './styles'
+import { componentLookup, componentsForTree } from './components'
+import { shownPartTree } from './parts'
 import { pageInteractionLookup } from './interactions'
 import { websiteAccessibility } from './website.sql'
 
@@ -56,39 +57,70 @@ function componentNames(tree: NodeTree): Set<string> {
 const issuesOf = (issues: readonly { message: string }[], max = 20) => issues.slice(0, max).map(issue => ({ path: 'data.content', message: issue.message }))
 
 type CheckInput = Parameters<typeof checkAccessibilityOnServer>[1]
+type TreePart = { id: string, tree: NodeTree }
 
 /**
- * What the check needs of a page, read from `db`: 1. the page against the library as it is now (`validateTree`, its
- * bindings reading its fields, or an item template's item), whose issues refuse it; then the check's input, with the
- * component library, the styles and the site's languages.
+ * What the check needs, read from `db`: 1. the tree against the library as it is now (`validateTree`, its bindings
+ * reading its fields, or an item template's item), whose issues refuse it; then the check's input, with the layout
+ * around it, the component library, the styles and the site's languages.
+ * - A page (`collection` PAGES) is checked with the header and footer it shows (the site's header and footer as trees,
+ *   as published now), before and after it, the layout's `<main>` around it.
+ * - A header or footer (PARTS) is checked alone, before or after an empty page, under its tree id `part-<id>`.
  */
-async function inputOf(db: DbOrTx, id: string, data: Record<string, unknown>): Promise<{ issues: { path: string, message: string }[] } | { input: CheckInput }> {
-  const content = data.content
-  const templateFor = typeof data.templateFor === 'string' && data.templateFor ? `collection:${data.templateFor}` : undefined
-  const tree = asNodeTree(content)
-  const library = await libraryOf(db)
-  const lookup: ComponentLookup = name => library.get(name)?.interface
+async function inputOf(db: DbOrTx, collection: string, id: string, data: Record<string, unknown>): Promise<{ issues: { path: string, message: string }[] } | { input: CheckInput }> {
+  const isPart = collection === PARTS_COLLECTION
+  const templateFor = !isPart && typeof data.templateFor === 'string' && data.templateFor ? `collection:${data.templateFor}` : undefined
+  const tree = asNodeTree(data.content)
+  const lookup = await componentLookup(db)
   // Its bindings read what they read when it was saved (editor plan C4): the page's fields (a template's item), the site, the
   // sources. Its embeds were allowed when it was saved (C5b); the forms it sends to must still be published (C5c); the
-  // animations its islands play must still be the page's (C7).
-  const checked = validateTree(tree, { components: lookup, embeds: true, forms: await treeFormLookup(db, tree), interactions: await pageInteractionLookup(db, id), expressions: createExpressionChecker(treeTypes(pages.fields, templateFor)) })
-  if (!checked.ok) return { issues: issuesOf(checked.issues.map(issue => ({ message: `The page doesn't fit its components as they are now: ${issue.message}` }))) }
+  // animations its islands play must still be the page's (C7; a header or footer has none).
+  const checked = validateTree(tree, {
+    components: lookup,
+    embeds: true,
+    forms: await treeFormLookup(db, tree),
+    ...(isPart ? {} : { interactions: await pageInteractionLookup(db, id) }),
+    expressions: createExpressionChecker(isPart ? treeTypes(parts.fields) : treeTypes(pages.fields, templateFor))
+  })
+  const what = isPart ? (data.kind === 'footer' ? 'The footer' : 'The header') : 'The page'
+  if (!checked.ok) return { issues: issuesOf(checked.issues.map(issue => ({ message: `${what} doesn't fit its components as they are now: ${issue.message}` }))) }
+  const own: TreePart = { id: isPart ? `${PART_TREE}${id}` : id, tree }
+  let page: TreePart = own
+  let before: TreePart[] = []
+  let after: TreePart[] = []
+  if (isPart) {
+    page = { id: 'page', tree: emptyTree() }
+    if (data.kind === 'footer') after = [own]
+    else before = [own]
+  } else {
+    const layout = data.layout as Parameters<typeof shownPartTree>[2]
+    // Read through `db`: in the publish's check, its transaction, which may hold the only connection.
+    const header = await shownPartTree(db, 'header', layout)
+    const footer = await shownPartTree(db, 'footer', layout)
+    before = header ? [header] : []
+    after = footer ? [footer] : []
+  }
+  const trees = [...before, page, ...after]
   const { languages } = await readSiteSettings(db)
   const components: Record<string, { tree?: NodeTree, code?: boolean, treeId?: string, defaults?: Record<string, unknown>, variants?: unknown, defaultVariant?: string }> = {}
-  // The library components it uses, those they use included, with their own tree ids (`component-<name>`, C5).
-  for (const [name, used] of Object.entries(await componentsForTree(db, tree))) {
-    components[name] = { tree: used.tree, treeId: `component-${name}`, defaults: used.defaults, variants: used.variants, ...(used.defaultVariant ? { defaultVariant: used.defaultVariant } : {}) }
+  // The library components they use, those they use included, with their own tree ids (`component-<name>`, C5).
+  for (const part of trees) {
+    for (const [name, used] of Object.entries(await componentsForTree(db, part.tree))) {
+      components[name] = { tree: used.tree, treeId: `component-${name}`, defaults: used.defaults, variants: used.variants, ...(used.defaultVariant ? { defaultVariant: used.defaultVariant } : {}) }
+    }
   }
   return {
     input: {
-      page: { id, tree },
-      layout: { main: true },
+      page,
+      layout: { before, after, main: true },
       components: components as never,
-      styles: stylesFor(await readStyleSheet(db), [id, ...Object.keys(components).map(name => `component-${name}`)]),
+      styles: stylesFor(await readStyleSheet(db), [...trees.map(part => part.id), ...Object.keys(components).map(name => `component-${name}`)]),
       languages: { default: languages.default, others: languages.others.map(other => other.code) }
     }
   }
 }
+
+const PARTS_COLLECTION = parts.slug
 
 /**
  * The part of the sheet the check reads for a page: its global parts, and the local styles only of the trees it renders
@@ -119,8 +151,8 @@ const isPrechecked = (value: unknown): value is Prechecked => !!value && typeof 
  * check that runs or waits for a worker for up to 30 seconds holds no connection and no row lock. A page that doesn't
  * fit its components isn't checked: the check in the transaction refuses it.
  */
-export const accessibilityPrecheck: PublishPrecheck = async ({ id, data }, ctx): Promise<Prechecked | null> => {
-  const prepared = await inputOf(ctx.db, id, data)
+const precheckFor = (collection: string): PublishPrecheck => async ({ id, data }, ctx): Promise<Prechecked | null> => {
+  const prepared = await inputOf(ctx.db, collection, id, data)
   if ('issues' in prepared) return null
   return { input: canonical(prepared.input), result: await checkAccessibilityOnServer(ctx, prepared.input, { timeoutMs: accessibilityBudget.ms }) }
 }
@@ -130,8 +162,8 @@ export const accessibilityPrecheck: PublishPrecheck = async ({ id, data }, ctx):
  * while what it checked is what is published (CONFLICT when the components, the styles it reads (`stylesFor`) or the
  * languages changed meanwhile: publish again). Without a precheck (a check called on its own) it runs the check itself.
  */
-export const accessibilityPublishCheck: PublishCheck = async (tx, { id, data, prechecked }, ctx) => {
-  const prepared = await inputOf(tx, id, data)
+const checkFor = (collection: string): PublishCheck => async (tx, { id, data, prechecked }, ctx) => {
+  const prepared = await inputOf(tx, collection, id, data)
   if ('issues' in prepared) return prepared.issues
   let result: ServerAccessibilityResult
   // Null: the precheck found the page didn't fit its components, which it does now; they changed meanwhile.
@@ -155,10 +187,20 @@ export const accessibilityPublishCheck: PublishCheck = async (tx, { id, data, pr
   const internal = errors.filter(issue => issue.rule === 'internal')
   if (internal.length) await reportError(ctx, new Error(`The accessibility check of page ${id} stopped: ${internal[0]!.message}`), 'accessibility check')
   if (errors.length) return issuesOf(errors.map(issue => ({ message: `Accessibility: ${issue.message}` })))
-  await tx.insert(websiteAccessibility).values({ pageId: id, warnings, checkedAt: new Date() })
-    .onConflictDoUpdate({ target: websiteAccessibility.pageId, set: { warnings, checkedAt: new Date() } })
+  // A page keeps its warnings for the panel beside it; a header's or footer's show on the pages around them.
+  if (collection === PAGES) {
+    await tx.insert(websiteAccessibility).values({ pageId: id, warnings, checkedAt: new Date() })
+      .onConflictDoUpdate({ target: websiteAccessibility.pageId, set: { warnings, checkedAt: new Date() } })
+  }
   return []
 }
+
+/** A page's checks: with the header and footer it shows. */
+export const accessibilityPrecheck = precheckFor(PAGES)
+export const accessibilityPublishCheck = checkFor(PAGES)
+/** A header's or footer's checks: alone, around an empty page (the site's header and footer as trees). */
+export const partAccessibilityPrecheck = precheckFor(PARTS_COLLECTION)
+export const partAccessibilityPublishCheck = checkFor(PARTS_COLLECTION)
 
 /** One problem the editor's Accessibility panel lists: its element (on the page) when it has one. */
 export interface DraftIssue {
@@ -188,7 +230,7 @@ const draftIssue = (issue: { rule: string, message: string, nodeId?: string | un
  */
 export async function checkDraftAccessibility(ctx: ServiceContext, pageId: string, tree: unknown): Promise<DraftCheck> {
   const entry = await getEntry(ctx, PAGES, pageId)
-  const prepared = await inputOf(ctx.db, entry.id, { ...entry.data, content: tree })
+  const prepared = await inputOf(ctx.db, PAGES, entry.id, { ...entry.data, content: tree })
   if ('issues' in prepared) return { status: 'invalid', errors: prepared.issues.map(issue => ({ rule: 'structure', message: issue.message })), warnings: [] }
   const result = await checkAccessibilityOnServer(ctx, prepared.input, { timeoutMs: accessibilityBudget.ms })
   if (result.status !== 'done') return { status: result.status, errors: [], warnings: [] }

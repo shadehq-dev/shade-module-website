@@ -12,7 +12,8 @@
       "theme": "Thema",
       "builds": "Builds",
       "styles": "Sitestijlen",
-      "components": "Componenten"
+      "components": "Componenten",
+      "parts": "Koptekst en voettekst"
     },
     "widgets": {
       "pages": "Pagina's",
@@ -350,7 +351,8 @@
       "slot": "Slot: {name}",
       "componentSaved": "Component opgeslagen",
       "componentSettings": "Instellingen van het component",
-      "closePanel": "Sluiten"
+      "closePanel": "Sluiten",
+      "backParts": "Koptekst en voettekst"
     },
     "styles": {
       "tab": "Stijl",
@@ -1084,6 +1086,46 @@
       "published": "Pagina gepubliceerd",
       "submitted": "Ter beoordeling gestuurd",
       "failed": "De pagina kon niet worden gepubliceerd"
+    },
+    "parts": {
+      "title": "Koptekst en voettekst",
+      "intro": "De koptekst en voettekst rond de pagina's van de site, gebouwd in de visuele editor zoals een pagina. Eén koptekst en één voettekst zijn de standaard: elke pagina toont ze, tenzij die in haar instellingen onder Koptekst en voettekst een andere kiest, of geen. Het menu, de kolommen van de voettekst, de sociale links en de copyright blijven op de schermen Navigatie en Voettekst.",
+      "empty": "Nog geen koptekst of voettekst",
+      "emptyHelp": "Begin met de koptekst en voettekst van SHADE en pas ze daarna aan.",
+      "start": "Begin met de koptekst en voettekst van SHADE",
+      "started": "De koptekst en voettekst zijn gemaakt en gepubliceerd",
+      "startFailed": "De koptekst en voettekst konden niet worden gemaakt",
+      "headers": "Kopteksten",
+      "footers": "Voetteksten",
+      "header": "Koptekst",
+      "footer": "Voettekst",
+      "newHeader": "Nieuwe koptekst",
+      "newFooter": "Nieuwe voettekst",
+      "newHelp": "Geef een naam; daarna bouw je hem in de visuele editor.",
+      "name": "Naam",
+      "kind": "Soort",
+      "create": "Maken",
+      "createFailed": "Dat kon niet worden gemaakt",
+      "noHeader": "Nog geen koptekst: pagina's tonen er geen.",
+      "noFooter": "Nog geen voettekst: pagina's tonen er geen.",
+      "default": "Standaard",
+      "notPublished": "Niet gepubliceerd",
+      "changed": "Niet-gepubliceerde wijzigingen",
+      "edit": "Bewerken",
+      "view": "Bekijken",
+      "makeDefault": "Standaard maken",
+      "madeDefault": "{part} is nu de standaard",
+      "defaultFailed": "Dat kon niet de standaard worden",
+      "removed": "{part} verwijderd",
+      "removeFailed": "Dat kon niet worden verwijderd",
+      "remove": {
+        "button": "Verwijderen",
+        "title": "{part} verwijderen?",
+        "description": "Hij wordt verwijderd met zijn eigen stijlen. Een die pagina's kiezen wordt niet verwijderd: kies eerst een andere voor die pagina's.",
+        "confirm": "Verwijderen"
+      },
+      "published": "Gepubliceerd",
+      "publishFailed": "Dat kon niet worden gepubliceerd"
     }
   }
 }

@@ -5,6 +5,7 @@ import { createEntry, listMedia, listPublishedForms, publishEntry, readSiteSetti
 import { pluginContext, tables } from '@shadestack/plugin-sdk/testing'
 import { FOOTER, NAVIGATION, PAGES, POSTS } from '../shared/collections'
 import { addStarter, createComponent, getComponent, listStarters } from '../server/components'
+import { createStartingParts } from '../server/parts'
 import { createCanvasLink } from '../server/preview'
 import { saveTreeInteractions } from '../server/interactions'
 import { createRedirect } from '../server/redirects'
@@ -59,6 +60,9 @@ export async function seedSite(seed: ServiceContext): Promise<void> {
   // A self-hosted web font (a stand-in file with the WOFF2 signature): the build copies it into the site.
   const webFont = await uploadMedia(ctx, { filename: 'test-font.woff2', data: font })
   await updateTheme(ctx, { ...(await getTheme(ctx)), webFonts: [{ family: 'Voorbeeld Sans', mediaId: webFont.id, weight: 'variable', style: 'normal' }] })
+
+  // The header and footer SHADE starts a site with, as switching the plugin on makes them (this install skipped that).
+  await createStartingParts(ctx)
 
   // A component of the library: a title from its property, its text from the page (a slot), a raised variant.
   await createComponent(ctx, 'feature', {

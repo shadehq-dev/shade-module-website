@@ -1,0 +1,125 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { createEntry, publishEntry, resolveDataSource, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
+import { deleteEntry, getEntry, saveEntry, type PublishedPage, type ServiceContext } from '@shadestack/plugin-sdk/server'
+import { PAGES, PARTS } from '../shared/collections'
+import { createStartingParts, makeDefaultPart } from './parts'
+import { createPartCanvasLink } from './preview'
+import { websiteTest, type WebsiteTest } from './test-support'
+
+/*
+ * The site's headers and footers as trees (Dimitri, 30 October 2026): one default of each kind, others a page picks,
+ * or none; what they show of the Navigation and Footer screens through the layout's data sources; the starting ones as
+ * the old built-in header and footer looked.
+ */
+describe.skipIf(!TEST_DATABASE_URL)('headers and footers', () => {
+  let site: WebsiteTest
+  beforeEach(async () => {
+    site = await websiteTest()
+  })
+  afterEach(async () => {
+    await site.drop()
+  })
+
+  const admin = (): ServiceContext => site.ctx('admin')
+  const tree = (...nodes: unknown[]) => ({ version: 2, nodes })
+  const text = (id: string, value: string) => ({ id, type: 'text', value: { kind: 'literal', value: { nl: value } } })
+  const el = (id: string, tag: string, children: unknown[] = []) => ({ id, type: 'element', tag, children })
+
+  async function page(slug: string, layout: Record<string, unknown> = {}) {
+    const created = await createEntry(admin(), PAGES, { data: { title: slug || 'Home', slug, content: tree(el('main-title', 'h1', [text('main-text', slug || 'Home')])), layout } })
+    await publishEntry(admin(), PAGES, created.id, {})
+    return created
+  }
+  async function part(title: string, kind: 'header' | 'footer', words: string, extra: Record<string, unknown> = {}) {
+    const created = await createEntry(admin(), PARTS, { data: { title, kind, content: tree(el(`${kind}-root`, kind, [text(`${kind}-text`, words)])), ...extra } })
+    await publishEntry(admin(), PARTS, created.id, {})
+    return created
+  }
+
+  it('start as the old built-in header and footer, published as the defaults, once', async () => {
+    expect(await createStartingParts(admin())).toEqual({ created: true })
+    expect(await createStartingParts(admin())).toEqual({ created: false })
+    await saveEntry(admin(), 'website-navigation', '1', { data: { items: [{ label: 'Over ons', link: { kind: 'url', url: '/over-ons', newTab: false }, children: [] }], cta: { label: 'Bel ons', link: { kind: 'url', url: 'tel:0101234567', newTab: false } } }, baseVersionId: null })
+    await publishEntry(admin(), 'website-navigation', '1', {})
+    await saveEntry(admin(), 'website-footer', '1', { data: { columns: [{ title: 'Voorbeeld', links: [{ label: 'Contact', link: { kind: 'url', url: '/contact', newTab: false } }] }], social: [{ platform: 'github', url: 'https://github.com/shadehq-dev' }], copyright: '© {year} Voorbeeld' }, baseVersionId: null })
+    await publishEntry(admin(), 'website-footer', '1', {})
+    await page('')
+    const home = await site.read<PublishedPage>('/pages/by-slug', { slug: '' })
+    expect(home.header?.id).toMatch(/^part-/)
+    expect(home.header?.localStyles.length).toBeGreaterThan(0)
+    // Its loops show the Navigation and Footer screens' content through the layout's data sources (the site test
+    // renders them).
+    expect(JSON.stringify(home.header!.tree)).toContain('website.navigation')
+    expect(JSON.stringify(home.footer!.tree)).toContain('shade:icon')
+    const items = async (source: string) => (await resolveDataSource(site.token(), source, {}, {})).map(item => item.data)
+    expect(await items('website.navigation')).toEqual([{ label: 'Over ons', url: '/over-ons', newTab: false, children: [] }])
+    expect(await items('website.cta')).toEqual([{ label: 'Bel ons', url: 'tel:0101234567', newTab: false }])
+    expect(await items('website.footer')).toEqual([{ title: 'Voorbeeld', links: [{ label: 'Contact', url: '/contact', newTab: false }] }])
+    expect(await items('website.social')).toEqual([{ platform: 'github', label: 'GitHub', url: 'https://github.com/shadehq-dev', icon: 'github' }])
+    expect(await items('website.footer-info')).toEqual([{ copyright: `© ${new Date().getUTCFullYear()} Voorbeeld`, hasYear: true, before: '© ', after: ' Voorbeeld' }])
+    expect(JSON.stringify(home.footer!.tree)).toContain('shade:year')
+  })
+
+  it('show the default on every page, another a page picks, or none', async () => {
+    const top = await part('Top', 'header', 'Bovenkant', { default: true })
+    const quiet = await part('Quiet', 'header', 'Stil')
+    await part('Bottom', 'footer', 'Onderkant', { default: true })
+    await page('')
+    await page('stil', { header: quiet.id })
+    await page('kaal', { noHeader: true, noFooter: true })
+    const read = (slug: string) => site.read<PublishedPage>('/pages/by-slug', { slug })
+    expect((await read('')).header?.id).toBe(`part-${top.id}`)
+    expect((await read('stil')).header?.id).toBe(`part-${quiet.id}`)
+    expect((await read('stil')).footer?.tree.nodes).toHaveLength(1)
+    expect(await read('kaal')).toMatchObject({ header: null, footer: null })
+    // A frontend's own pages get the defaults.
+    expect(await site.read<{ header: { id: string } }>('/layout')).toMatchObject({ header: { id: `part-${top.id}` } })
+  })
+
+  it('are checked for accessibility when published, alone and on the pages that show them', async () => {
+    // A link without a name, in the header: refused when the header is published.
+    const bare = await createEntry(admin(), PARTS, { data: { title: 'Bare', kind: 'header', content: tree(el('bare-root', 'header', [{ id: 'bare-link', type: 'element', tag: 'a', attributes: { href: { kind: 'literal', value: '/' } }, children: [] }])) } })
+    await expect(publishEntry(admin(), PARTS, bare.id, {})).rejects.toMatchObject({ code: 'VALIDATION', issues: [expect.objectContaining({ message: expect.stringContaining('Accessibility') })] })
+    // A header whose element has the id `top` is fine alone, but not on a page with a `top` of its own.
+    const withId = (id: string, tag: string, children: unknown[]) => ({ id, type: 'element', tag, attributes: { id: { kind: 'literal', value: 'top' } }, children })
+    const top = await createEntry(admin(), PARTS, { data: { title: 'Top', kind: 'header', default: true, content: tree(withId('top-root', 'header', [text('top-text', 'Bovenkant')])) } })
+    await publishEntry(admin(), PARTS, top.id, {})
+    const data = { title: 'Home', slug: '', content: tree(withId('page-title', 'h1', [text('page-text', 'Home')])) }
+    const created = await createEntry(admin(), PAGES, { data })
+    await expect(publishEntry(admin(), PAGES, created.id, {})).rejects.toMatchObject({ code: 'VALIDATION', issues: [expect.objectContaining({ message: expect.stringContaining('Accessibility') })] })
+    // A header is no page's footer.
+    const latest = async () => (await getEntry(admin(), PAGES, created.id)).meta.latestVersionId
+    await expect(saveEntry(admin(), PAGES, created.id, { data: { ...data, layout: { footer: top.id } }, baseVersionId: await latest() })).rejects.toMatchObject({ code: 'VALIDATION' })
+    // Without the header, it is.
+    await saveEntry(admin(), PAGES, created.id, { data: { ...data, layout: { noHeader: true } }, baseVersionId: (await getEntry(admin(), PAGES, created.id)).meta.latestVersionId })
+    await publishEntry(admin(), PAGES, created.id, {})
+  })
+
+  it('show alone on the canvas, on a page that hosts them', async () => {
+    const top = await part('Top', 'header', 'Bovenkant', { default: true })
+    await page('')
+    const link = await createPartCanvasLink(admin(), top.id)
+    expect(link.url).toMatch(/\/preview\/canvas\?token=/)
+    const canvas = await site.read<PublishedPage>('/canvas', { token: link.token })
+    expect(canvas.part).toBe(`part-${top.id}`)
+    expect(canvas.tree.nodes[0]).toMatchObject({ id: 'header-root', tag: 'header' })
+    expect(canvas).not.toHaveProperty('header')
+    await expect(createPartCanvasLink(admin(), '00000000-0000-4000-8000-000000000000')).rejects.toMatchObject({ code: 'NOT_FOUND' })
+  })
+
+  it('have one default of each kind', async () => {
+    await part('Top', 'header', 'Bovenkant', { default: true })
+    await expect(createEntry(admin(), PARTS, { data: { title: 'Other', kind: 'header', default: true, content: tree() } })).rejects.toMatchObject({ code: 'VALIDATION' })
+    // A footer may be the default beside it.
+    await part('Bottom', 'footer', 'Onderkant', { default: true })
+    // Another header becomes the default in its place, at once on the pages that pick no other.
+    const quiet = await part('Quiet', 'header', 'Stil')
+    await page('')
+    await makeDefaultPart(admin(), quiet.id)
+    expect((await site.read<PublishedPage>('/pages/by-slug', { slug: '' })).header?.id).toBe(`part-${quiet.id}`)
+    // One that pages pick is not removed.
+    const picked = await part('Picked', 'footer', 'Gekozen')
+    await page('gekozen', { footer: picked.id })
+    await expect(deleteEntry(admin(), PARTS, picked.id)).rejects.toMatchObject({ code: 'CONFLICT' })
+  })
+})

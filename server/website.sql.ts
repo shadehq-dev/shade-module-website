@@ -3,7 +3,7 @@ import { check, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uui
 import { createdAt, id, teamMemberReference, type ThemeTokens } from '@shadestack/plugin-sdk/server'
 import type { StyleSheet } from '@shadestack/styles'
 import type { ComponentInterface, NodeTree } from '@shadestack/tree'
-import { websitePages } from './collections.generated.sql'
+import { websitePages, websiteParts } from './collections.generated.sql'
 
 /*
  * The website plugin's own tables (decision 0013), beside its collections' generated ones: the theme, the site's
@@ -94,6 +94,19 @@ export const websiteComponentStyles = pgTable('website_component_styles', {
   primaryKey({ columns: [t.component, t.nodeId] })
 ])
 
+/**
+ * The local styles of the site's headers and footers (the site's header and footer as trees, 30 October 2026), by the
+ * part's id, under the tree id `part-<id>`. They go with the part.
+ */
+export const websitePartStyles = pgTable('website_part_styles', {
+  part: uuid('part').notNull().references(() => websiteParts.id, { onDelete: 'cascade' }),
+  nodeId: text('node_id').notNull(),
+  /** `{ rules }`: a `LocalStyle` as `validateStyles` gave it back. */
+  style: jsonb('style').$type<{ rules: unknown[] }>().notNull()
+}, t => [
+  primaryKey({ columns: [t.part, t.nodeId] })
+])
+
 /** Redirects of the site (decision 0013). One per old path. */
 export const websiteRedirects = pgTable('website_redirects', {
   id: id(),
@@ -176,6 +189,7 @@ export const websiteTables = {
   websiteLocalStyles,
   websiteComponents,
   websiteComponentStyles,
+  websitePartStyles,
   websiteRedirects,
   websiteBuilds,
   websiteAccessibility,

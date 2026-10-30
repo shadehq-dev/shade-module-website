@@ -30,14 +30,15 @@ import {
 import { emptyTree, type NodeTree } from '@shadestack/tree'
 import { eq } from 'drizzle-orm'
 import { PAGES, pages } from '../shared/collections'
-import { websitePagesVersions } from './collections.generated.sql'
+import { websitePagesVersions, websiteParts } from './collections.generated.sql'
 import { componentMedia, componentsForTree } from './components'
 import { interactionsOfPage, publishedInteractions } from './interactions'
 import { websiteComponents, websiteComponentStyles } from './website.sql'
 import { getPublishedLayout } from './layout'
+import { partFor } from './parts'
 import { itemSlug, itemTemplates, itemTitle, pathIn, pathIndex, type ItemTemplate, type PathIndex } from './paths'
 import { listPublicRedirects } from './redirects'
-import { compiledStylesCss, localStyledNodes } from './styles'
+import { compiledStylesCss, localStyledNodes, partStyledNodes, PART_TREE } from './styles'
 import { readThemeTokens } from './theme'
 
 /*
@@ -87,7 +88,7 @@ async function entryPaths(ctx: ServiceContext, index: PathIndex, links: readonly
 }
 
 /** The public path of every entry linked from `values` (navigation, footer, a page's tree), by the entry's id. */
-async function linksIn(ctx: ServiceContext, index: PathIndex, values: unknown[], locale: string): Promise<Record<string, string>> {
+export async function linksIn(ctx: ServiceContext, index: PathIndex, values: unknown[], locale: string): Promise<Record<string, string>> {
   return Object.fromEntries(await entryPaths(ctx, index, values.flatMap(value => findEntryLinks(value)), locale))
 }
 
@@ -113,6 +114,23 @@ export async function siteParts(ctx: ServiceContext, locale: string): Promise<Re
     return file && file.mime === 'font/woff2' ? [{ family: font.family, url: file.url, weight: font.weight, style: font.style }] : []
   })
   return { theme, fontFaces, navigation, footer, links: await linksIn(ctx, index, [navigation, footer], locale) }
+}
+
+/**
+ * The default header and footer in a language, for a frontend's own pages that are no page of the site (an account
+ * page, the not-found page's shell): as a published page carries them (`PublishedPart`), with their components, media
+ * and links.
+ */
+export async function getPublicLayout(ctx: ServiceContext, locale?: string) {
+  const languages = languagesOf(await readSiteSettings(ctx.db))
+  const code = publicLocale(languages, locale)
+  const other = code === languages.default ? undefined : code
+  const header = await partFor(ctx, 'header', null, other)
+  const footer = await partFor(ctx, 'footer', null, other)
+  const trees = [...(header ? [header.tree] : []), ...(footer ? [footer.tree] : [])]
+  const components = Object.assign({}, ...await Promise.all(trees.map(one => componentsForTree(ctx.db, one, false)))) as Awaited<ReturnType<typeof componentsForTree>>
+  const media = await getPublicMediaById(ctx, [...trees.flatMap(one => findMediaReferences(one).map(ref => ref.mediaId)), ...componentMedia(components)], other)
+  return { locale: code, header, footer, components, media, links: await linksIn(ctx, await pathIndex(ctx.db, languages), trees, code) }
 }
 
 /** The theme as CSS variables, with the web fonts, as the Astro site uses it (decision 0017). */
@@ -227,11 +245,17 @@ async function resolvePage(ctx: ServiceContext, settings: SiteSettings, index: P
   const slug = item ? `${(index.templates.get(entry!.collection)?.bases[locale]) ?? ''}/${String(entry!.data[getCollection(entry!.collection)?.slugField ?? ''] ?? '')}` : (data.slug as string | null) ?? ''
   const path = item ? pathOf(index.languages, locale, slug) : pathIn(index, pageId, locale) ?? pathOf(index.languages, locale, slug)
   const imageId = seo.image?.mediaId ?? settings.defaultSeo.image?.mediaId ?? null
-  // The library components the tree uses (editor plan C5); on the canvas, the whole library, as any may be added.
-  const components = await componentsForTree(ctx.db, tree, canvas)
+  // Its header and footer (the site's header and footer as trees): its own pick, else the defaults; none on the canvas,
+  // where the editor shows the page alone. Their components, media and links are the page's.
+  const other = locale === index.languages.default ? undefined : locale
+  const header = canvas ? null : await partFor(ctx, 'header', data.layout as never, other)
+  const footer = canvas ? null : await partFor(ctx, 'footer', data.layout as never, other)
+  const trees = [tree, ...(header ? [header.tree] : []), ...(footer ? [footer.tree] : [])]
+  // The library components the trees use (editor plan C5); on the canvas, the whole library, as any may be added.
+  const components = Object.assign({}, ...await Promise.all(trees.map(one => componentsForTree(ctx.db, one, canvas)))) as Awaited<ReturnType<typeof componentsForTree>>
   const media = {
     ...item?.media,
-    ...await getPublicMediaById(ctx, [...findMediaReferences(tree).map(ref => ref.mediaId), ...componentMedia(components), ...(imageId ? [imageId] : [])], locale === index.languages.default ? undefined : locale)
+    ...await getPublicMediaById(ctx, [...trees.flatMap(one => findMediaReferences(one).map(ref => ref.mediaId)), ...componentMedia(components), ...(imageId ? [imageId] : [])], other)
   }
   const alternates: Record<string, string> = {}
   for (const code of [index.languages.default, ...index.languages.visible]) {
@@ -264,8 +288,9 @@ async function resolvePage(ctx: ServiceContext, settings: SiteSettings, index: P
     // is built for, as an Each reads one (decision 0013).
     entry: item ? sourceItemValue({ id: item.id, data: bindableValues(getCollection(item.collection)?.fields ?? [], item.data), path }) : bindableValues(pages.fields, data),
     components,
+    ...(canvas ? {} : { header, footer }),
     media,
-    links: { ...item?.links, ...await linksIn(ctx, index, [tree], locale) },
+    links: { ...item?.links, ...await linksIn(ctx, index, trees, locale) },
     ...(item ? { item } : {}),
     // A draft in preview has no publication yet: its version's time stands in. Item pages: the item's.
     publishedAt: entry && !preview ? entry.publishedAt : published ? toIso(published.publishedAt) : version.createdAt,
@@ -294,6 +319,8 @@ export async function getPreviewPage(ctx: ServiceContext, token: string, canvas 
   const index = await pathIndex(ctx.db, withPreviewed)
   // A component alone on the canvas (editor plan C5), on the page that hosts it.
   if (payload.subject.startsWith('component:')) return componentCanvas(ctx, settings, index, payload.subject.slice('component:'.length), payload.versionId, locale)
+  // A header or footer alone on the canvas, on the page that hosts it.
+  if (payload.subject.startsWith('part:')) return partCanvas(ctx, settings, index, payload.subject.slice('part:'.length), payload.versionId, locale)
   // An item template shows its newest published item (or none: bindings stay empty).
   const version = await getEntryVersion(ctx, PAGES, payload.subject, payload.versionId)
   const collection = typeof version.data.templateFor === 'string' ? version.data.templateFor : null
@@ -347,6 +374,29 @@ async function componentCanvas(ctx: ServiceContext, settings: SiteSettings, inde
     component: { name, props: sampleProps(row, locale, index.languages.default) },
     localStyles: styled.map(style => style.nodeId).sort(),
     media: { ...host.media, ...media }
+  }
+}
+
+/**
+ * The canvas of a header or footer alone (the site's header and footer as trees): the page that hosts it with the
+ * part's working copy as the tree, the whole library, and its nodes with local styles under its tree id (`part`).
+ * NOT_FOUND for a part that is gone.
+ */
+async function partCanvas(ctx: ServiceContext, settings: SiteSettings, index: PathIndex, id: string, versionId: string, locale: string): Promise<PublishedPage> {
+  const [row] = await ctx.db.select({ id: websiteParts.id, content: websiteParts.content }).from(websiteParts).where(eq(websiteParts.id, id))
+  if (!row) throw notFound('There is no such header or footer')
+  const [version] = await ctx.db.select({ pageId: websitePagesVersions.parentId }).from(websitePagesVersions).where(eq(websitePagesVersions.id, versionId))
+  if (!version) throw notFound('Page not found')
+  const host = await resolvePage(ctx, settings, index, version.pageId, versionId, locale, true, undefined, true)
+  const tree = (row.content ?? emptyTree()) as NodeTree
+  const media = await getPublicMediaById(ctx, findMediaReferences(tree).map(ref => ref.mediaId), locale === index.languages.default ? undefined : locale)
+  return {
+    ...host,
+    tree,
+    part: `${PART_TREE}${row.id}`,
+    localStyles: await partStyledNodes(ctx.db, row.id, tree),
+    media: { ...host.media, ...media },
+    links: { ...host.links, ...await linksIn(ctx, index, [tree], locale) }
   }
 }
 

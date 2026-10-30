@@ -12,7 +12,8 @@
       "theme": "Theme",
       "builds": "Builds",
       "styles": "Site styles",
-      "components": "Components"
+      "components": "Components",
+      "parts": "Header and footer"
     },
     "widgets": {
       "pages": "Pages",
@@ -350,7 +351,8 @@
       "slot": "Slot: {name}",
       "componentSaved": "Component saved",
       "componentSettings": "Component settings",
-      "closePanel": "Close"
+      "closePanel": "Close",
+      "backParts": "Header and footer"
     },
     "styles": {
       "tab": "Style",
@@ -1084,6 +1086,46 @@
       "published": "Page published",
       "submitted": "Sent for review",
       "failed": "The page couldn't be published"
+    },
+    "parts": {
+      "title": "Header and footer",
+      "intro": "The header and footer around the site's pages, built in the visual editor like a page. One header and one footer are the defaults: every page shows them unless it picks another, or none, in its settings under Header and footer. The menu, the footer's columns, the social links and the copyright stay on the Navigation and Footer screens.",
+      "empty": "No header or footer yet",
+      "emptyHelp": "Start from SHADE's header and footer, then change them as you like.",
+      "start": "Start from SHADE's header and footer",
+      "started": "The header and footer are made and published",
+      "startFailed": "The header and footer could not be made",
+      "headers": "Headers",
+      "footers": "Footers",
+      "header": "Header",
+      "footer": "Footer",
+      "newHeader": "New header",
+      "newFooter": "New footer",
+      "newHelp": "Give it a name; you then build it in the visual editor.",
+      "name": "Name",
+      "kind": "Kind",
+      "create": "Make it",
+      "createFailed": "It could not be made",
+      "noHeader": "No header yet: pages show none.",
+      "noFooter": "No footer yet: pages show none.",
+      "default": "Default",
+      "notPublished": "Not published",
+      "changed": "Unpublished changes",
+      "edit": "Edit",
+      "view": "View",
+      "makeDefault": "Make default",
+      "madeDefault": "{part} is the default now",
+      "defaultFailed": "It could not be made the default",
+      "removed": "Removed {part}",
+      "removeFailed": "It could not be removed",
+      "remove": {
+        "button": "Remove",
+        "title": "Remove {part}?",
+        "description": "It is removed with its own styles. One that pages pick is not removed: pick another for them first.",
+        "confirm": "Remove"
+      },
+      "published": "Published",
+      "publishFailed": "It couldn't be published"
     }
   }
 }

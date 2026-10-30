@@ -8,7 +8,8 @@ import { addStarter, createComponent, deleteComponent, getComponent, listCompone
 import { editorData, sampleItems } from './data'
 import { listBuilds, reportBuild, rebuildNow } from './builds'
 import { listPages } from './pages'
-import { createCanvasLink, createComponentCanvasLink, createPreviewLink, createThemePreviewLink } from './preview'
+import { createStartingParts, makeDefaultPart } from './parts'
+import { createCanvasLink, createComponentCanvasLink, createPartCanvasLink, createPreviewLink, createThemePreviewLink } from './preview'
 import { createRedirect, deleteRedirect, listRedirects } from './redirects'
 import { getTreeInteractions, saveTreeInteractions } from './interactions'
 import { getStyles, saveStyles } from './styles'
@@ -111,6 +112,14 @@ export const routes: PluginRoute[] = [
   { method: 'DELETE', path: '/components/:name', handler: async (ctx, request) => (await deleteComponent(ctx, request.params.name ?? ''), null) },
   // `{ token, url, expiresAt }`: the component alone on the site's edit route, for the editor's canvas.
   { method: 'POST', path: '/components/:name/canvas', handler: (ctx, request) => createComponentCanvasLink(ctx, request.params.name ?? '') },
+
+  // ─── headers and footers (the site's header and footer as trees) ───
+  // `{ token, url, expiresAt }`: the header or footer alone on the site's edit route, for the editor's canvas.
+  { method: 'POST', path: '/parts/:id/canvas', handler: (ctx, request) => createPartCanvasLink(ctx, request.params.id ?? '') },
+  // `{ created }`: the starting header and footer, published as the defaults, while the site has none.
+  { method: 'POST', path: '/parts/start', handler: ctx => createStartingParts(ctx) },
+  // Makes it the default header or footer, in place of the one there was.
+  { method: 'POST', path: '/parts/:id/default', handler: async (ctx, request) => (await makeDefaultPart(ctx, request.params.id ?? ''), null) },
 
   // ─── redirects (decision 0013) ───
   { method: 'GET', path: '/redirects', handler: (ctx, request) => listRedirects(ctx, parseInput(RedirectListQuery, request.query)) },

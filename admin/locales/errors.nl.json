@@ -16,7 +16,7 @@
   "Invalid input": "Controleer de invoer",
   "Invalid interactions": "Ongeldige animaties",
   "Invalid styles": "Controleer de stijlen",
-  "Local styles belong to a page or a component of the site": "Eigen stijlen horen bij een pagina of een component van de site",
+  "Local styles belong to a page, a component, a header or a footer of the site": "Eigen stijlen horen bij een pagina, een component, een koptekst of een voettekst van de site",
   "No build hook configured": "Er is geen build-hook ingesteld",
   "Not a page's tree": "Geen boom van een pagina",
   "One of the site's other languages": "Een van de andere talen van de site",
@@ -29,13 +29,15 @@
   "The accessibility check could not run, so the page isn't published: the error log says why": "De toegankelijkheidscontrole kon niet draaien, dus de pagina is niet gepubliceerd: het foutenlogboek zegt waarom",
   "The page changed since you read it: call website_get_page again and redo the edit on the current draft": "De pagina is gewijzigd sinds je hem las: roep website_get_page opnieuw aan en doe de bewerking opnieuw op het huidige concept",
   "The page's components, styles or languages changed while it was being checked: publish it again": "De componenten, stijlen of talen van de pagina zijn gewijzigd terwijl de pagina werd gecontroleerd: publiceer hem opnieuw",
+  "The starter can't be added": "Het startcomponent kan niet worden toegevoegd",
+  "The starter's styles are invalid": "De stijlen van het startcomponent kloppen niet",
   "The starting point (desktop-first or mobile-first) can change only while no style is set at a breakpoint": "Het uitgangspunt (desktop eerst of mobiel eerst) kan alleen veranderen zolang er geen stijl bij een breekpunt is ingesteld",
   "There is no Preview address: set it in the website plugin's settings to see a live preview": "Er is geen voorbeeldadres: stel het in bij de instellingen van de websiteplugin om een live voorbeeld te zien",
   "There is no published form with this id": "Er is geen gepubliceerd formulier met deze id",
   "There is no such component": "Dat component bestaat niet",
   "There is no such page": "Die pagina bestaat niet",
   "There is no such starter": "Dat startcomponent bestaat niet",
-  "The starter can't be added": "Het startcomponent kan niet worden toegevoegd",
-  "The starter's styles are invalid": "De stijlen van het startcomponent kloppen niet",
-  "This element's styles are locked: only a designer changes them": "De stijlen van dit element zijn vergrendeld: alleen een ontwerper wijzigt ze"
+  "This element's styles are locked: only a designer changes them": "De stijlen van dit element zijn vergrendeld: alleen een ontwerper wijzigt ze",
+  "There is no such header or footer": "Die koptekst of voettekst bestaat niet",
+  "Create a page first: a header or footer is shown on one": "Maak eerst een pagina: een koptekst of voettekst wordt op een pagina getoond"
 }

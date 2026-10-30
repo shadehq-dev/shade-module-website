@@ -32,7 +32,9 @@ import {
   type ComponentProperty,
   type JsonValue,
   type NodeTree,
-  type TreeNode
+  type TreeNode,
+  WIDGETS,
+  type WidgetName
 } from '@shadestack/tree'
 import { pages } from '../shared/collections'
 import { INTERACTIONS_VERSION, interactionReferences, type Interaction } from '@shadestack/interactions'
@@ -107,10 +109,13 @@ export async function libraryOf(db: DbOrTx): Promise<Map<string, { row: Row, int
   return new Map(rows.map(row => [row.name, { row, interface: lookup(row.name)! }]))
 }
 
-/** What the tree field's check and the tree operations know of components: the library as it is now. */
+/**
+ * What the tree field's check and the tree operations know of components: the library as it is now, and SHADE's
+ * accessible widgets by their reserved `shade:` names (decision 0017).
+ */
 export async function componentLookup(db: DbOrTx): Promise<ComponentLookup> {
   const library = await libraryOf(db)
-  return name => library.get(name)?.interface
+  return name => name.startsWith('shade:') ? WIDGETS[name as WidgetName] : library.get(name)?.interface
 }
 
 /** The names of the components `nodes` hold instances of, however deep (not through the components themselves). */

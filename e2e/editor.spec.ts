@@ -892,3 +892,45 @@ test('compares, shows and restores versions in History, and publishes from the e
     server.close()
   }
 })
+
+test('keeps the site\'s headers and footers on their own screen: SHADE\'s to start from, a new one built in the editor, the default switched', async ({ page }) => {
+  test.setTimeout(90_000)
+  const { site, server } = await standIn()
+  const stamp = Date.now()
+  try {
+    // A page first: a header is shown on one on the canvas.
+    await openEditor(page, site, `Parts ${stamp}`, { version: 2, nodes: [{ id: 'sec', type: 'element', tag: 'section', children: [] }] })
+    await page.goto('/plugins/website/parts')
+    await expect(page.getByRole('heading', { name: 'Header and footer' }).first()).toBeVisible()
+    // Switching the plugin on made SHADE's own; a site without any starts from them here.
+    if (await page.getByTestId('website-parts-empty').isVisible()) await page.getByRole('button', { name: 'Start from SHADE\'s header and footer' }).click()
+    const headers = page.getByTestId('website-parts-header')
+    await expect(headers.getByText('Default', { exact: true })).toHaveCount(1)
+    await expectAccessible(page)
+
+    // A new header, opened in the visual editor on its own canvas, without animations.
+    await page.getByTestId('website-parts-new-header').click()
+    await page.getByTestId('website-part-title').fill(`Quiet ${stamp}`)
+    await page.getByRole('button', { name: 'Make it' }).click()
+    await expect(page).toHaveURL(/\/plugins\/website\/parts\/[0-9a-f-]{36}\/edit$/)
+    await expect(page.getByTestId('website-canvas')).toHaveAttribute('src', new RegExp(`^${site}/preview/canvas\\?token=`))
+    await expect(page.getByTestId('website-structure').locator('[role="treeitem"][data-id="header-root"]')).toHaveAttribute('aria-selected', 'true')
+    await expect(page.getByRole('tab', { name: 'Style' })).toBeVisible()
+    await expect(page.getByRole('tab', { name: 'Motion' })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Publish' }).click()
+    await expect(page.getByText('Published', { exact: true }).first()).toBeVisible()
+
+    // Back on the screen, it becomes the default header in place of the other.
+    await page.getByTestId('website-editor-back').click()
+    await expect(page).toHaveURL(/\/plugins\/website\/parts$/)
+    const quiet = headers.locator('li', { hasText: `Quiet ${stamp}` })
+    await quiet.getByRole('button', { name: 'Make default' }).click()
+    await expect(quiet.getByText('Default', { exact: true })).toBeVisible()
+    await expect(headers.getByText('Default', { exact: true })).toHaveCount(1)
+    // The default isn't removed; the other is.
+    await expect(quiet.getByRole('button', { name: 'Remove' })).toHaveCount(0)
+  } finally {
+    await settings(page.request, { previewUrl: 'http://localhost:4321' })
+    server.close()
+  }
+})

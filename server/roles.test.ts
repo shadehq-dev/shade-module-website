@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createEntry, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
 import { saveEntry, SYSTEM_ACTOR_ID, type ServiceContext, type ShadeError } from '@shadestack/plugin-sdk/server'
 import website from '../plugin'
-import { PAGES } from '../shared/collections'
+import { PAGES, PARTS } from '../shared/collections'
 import { websiteTest, type WebsiteTest } from './test-support'
 
 /*
@@ -35,7 +35,9 @@ describe.skipIf(!TEST_DATABASE_URL)('roles and locks on pages', () => {
   }
 
   it('names a designer\'s and a builder\'s actions for pages, and makes admins, editors and the AI designers', () => {
-    expect(website.treeRoles).toEqual({ [PAGES]: { design: 'website.pages.design', build: 'website.pages.build' } })
+    // Headers and footers are designed and built as pages are.
+    const roles = { design: 'website.pages.design', build: 'website.pages.build' }
+    expect(website.treeRoles).toEqual({ [PAGES]: roles, [PARTS]: roles })
     expect(website.permissions?.grants?.editor).toEqual(expect.arrayContaining(['website.pages.design', 'website.pages.build']))
     expect(website.permissions?.grants?.ai).toEqual(expect.arrayContaining(['website.pages.design', 'website.pages.build']))
   })

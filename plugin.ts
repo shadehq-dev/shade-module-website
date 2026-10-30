@@ -1,9 +1,10 @@
 import { definePlugin, type PublishCheck, type SaveCheck } from '@shadestack/plugin-sdk/server'
 import * as z from 'zod'
 import { WEBSITE_ACTIONS } from './shared/actions'
-import { FOOTER, NAVIGATION, PAGES, POSTS, websiteCollections } from './shared/collections'
+import { FOOTER, NAVIGATION, PAGES, PARTS, POSTS, websiteCollections } from './shared/collections'
+import { createStartingParts, pageLayoutSaveCheck, partSaveCheck } from './server/parts'
 import { ContributedStarters } from './shared/starters'
-import { accessibilityPrecheck, accessibilityPublishCheck } from './server/accessibility'
+import { accessibilityPrecheck, accessibilityPublishCheck, partAccessibilityPrecheck, partAccessibilityPublishCheck } from './server/accessibility'
 import { componentLookup } from './server/components'
 import { interactionsPublishCheck, interactionsSaveCheck, pageInteractionLookup } from './server/interactions'
 import { collectionTables } from './server/collections.generated.sql'
@@ -12,9 +13,10 @@ import { websiteTools } from './server/mcp'
 import { pageSaveCheck, templatePublishCheck } from './server/pages'
 import { itemAddresses, itemPaths, pageAddresses } from './server/paths'
 import { previewOrigins } from './server/preview'
-import { getCanvasPage, getPreviewPage, getPublicPage, listPublicPages, listPublicRedirects, siteParts, stylesCss, themeCss } from './server/read'
+import { getCanvasPage, getPreviewPage, getPublicLayout, getPublicPage, listPublicPages, listPublicRedirects, siteParts, stylesCss, themeCss } from './server/read'
 import { followMoves, followPluginSwitch } from './server/redirects'
 import { routes } from './server/routes'
+import { LAYOUT_SOURCES } from './server/layout-sources'
 import { compileStylesPublishCheck, localStylesSaveCheck } from './server/styles'
 import { themeMediaUses } from './server/theme'
 import { websiteTables } from './server/website.sql'
@@ -36,6 +38,7 @@ const allPublishChecks = (...checks: PublishCheck[]): PublishCheck => async (tx,
 
 const BySlug = z.object({ slug: z.string().max(500).default(''), locale: z.string().max(10).optional() })
 const PreviewQuery = z.object({ token: z.string().min(1).max(2000) })
+const LayoutQuery = z.object({ locale: z.string().max(10).optional() })
 
 /**
  * Website editing as an official plugin (decision 0013): pages, navigation, footer and posts as its collections, the
@@ -73,7 +76,8 @@ export default definePlugin({
     'collections.website-pages.read',
     'collections.website-navigation.read',
     'collections.website-footer.read',
-    'collections.website-posts.read'
+    'collections.website-posts.read',
+    'collections.website-parts.read'
   ],
 
   settings: {
@@ -86,20 +90,28 @@ export default definePlugin({
   },
 
   collections: websiteCollections,
-  saveChecks: { [PAGES]: allSaveChecks(pageSaveCheck, localStylesSaveCheck, interactionsSaveCheck) },
+  // A site starts with a header and a footer, as the old built-in ones looked (the site's header and footer as trees).
+  onEnable: async (ctx) => {
+    await createStartingParts(ctx)
+  },
+  saveChecks: { [PAGES]: allSaveChecks(pageSaveCheck, pageLayoutSaveCheck, localStylesSaveCheck, interactionsSaveCheck), [PARTS]: partSaveCheck },
   // A page's tree holds instances of the component library's components (editor plan C5), checked against it, and raw
   // HTML embeds only from whoever may manage them (editor plan rule 1).
-  treeComponents: { [PAGES]: componentLookup },
-  treeEmbeds: { [PAGES]: 'website.embeds.manage' },
+  // Headers and footers are trees like pages (the site's header and footer as trees): the same components and rules.
+  treeComponents: { [PAGES]: componentLookup, [PARTS]: componentLookup },
+  treeEmbeds: { [PAGES]: 'website.embeds.manage', [PARTS]: 'website.embeds.manage' },
   // Who may change what on a page (editor plan C6, decision 0022): designers anything, builders components.
-  treeRoles: { [PAGES]: { design: 'website.pages.design', build: 'website.pages.build' } },
+  treeRoles: { [PAGES]: { design: 'website.pages.design', build: 'website.pages.build' }, [PARTS]: { design: 'website.pages.design', build: 'website.pages.build' } },
   // A page's islands play its own interactions (editor plan C7).
   treeInteractions: { [PAGES]: pageInteractionLookup },
   // The styles compile last: they lock the styles' one row, so only once the page passed its other checks. Its
   // interactions are kept for the site as it is published (C7).
-  publishChecks: { [PAGES]: allPublishChecks(templatePublishCheck, accessibilityPublishCheck, interactionsPublishCheck, compileStylesPublishCheck) },
+  publishChecks: {
+    [PAGES]: allPublishChecks(templatePublishCheck, accessibilityPublishCheck, interactionsPublishCheck, compileStylesPublishCheck),
+    [PARTS]: allPublishChecks(partAccessibilityPublishCheck, compileStylesPublishCheck)
+  },
   // The accessibility check's worker run, before the publish's transaction: it holds no lock or connection while it runs.
-  publishPrechecks: { [PAGES]: accessibilityPrecheck },
+  publishPrechecks: { [PAGES]: accessibilityPrecheck, [PARTS]: partAccessibilityPrecheck },
 
   db: {
     tables: websiteTables,
@@ -109,6 +121,9 @@ export default definePlugin({
 
   // Where its entries live on the site: pages at their slug, items under their collection's template (decision 0013).
   paths: { addresses: [pageAddresses, itemAddresses], itemPaths },
+
+  // What the site's headers and footers show of the Navigation and Footer screens (server/layout-sources.ts).
+  dataSources: [...LAYOUT_SOURCES],
 
   read: {
     routes: [
@@ -124,6 +139,12 @@ export default definePlugin({
       },
       { path: '/preview', summary: 'A draft page for the preview, with a signed preview token', query: PreviewQuery, handler: (ctx, request) => getPreviewPage(ctx, PreviewQuery.parse(request.query).token) },
       { path: '/canvas', summary: 'A draft page with its node tree, for the website editor\'s canvas, with a signed preview token', query: PreviewQuery, handler: (ctx, request) => getCanvasPage(ctx, PreviewQuery.parse(request.query).token) },
+      {
+        path: '/layout',
+        summary: 'The default header and footer in a language, for a frontend\'s own pages',
+        query: LayoutQuery,
+        handler: (ctx, request) => getPublicLayout(ctx, LayoutQuery.parse(request.query).locale)
+      },
       { path: '/redirects', summary: 'Every redirect', handler: ctx => listPublicRedirects(ctx) },
       { path: '/theme.css', summary: 'The theme as CSS variables, with the web fonts (text/css)', handler: ctx => themeCss(ctx) },
       { path: '/styles.css', summary: 'The site\'s styles as the last publish compiled them (text/css)', handler: ctx => stylesCss(ctx) }
@@ -153,9 +174,12 @@ export default definePlugin({
       { path: '/plugins/website/redirects', name: 'website-redirects', file: 'admin/RedirectsPage.vue' },
       { path: '/plugins/website/builds', name: 'website-builds', file: 'admin/BuildsPage.vue' },
       { path: '/plugins/website/components', name: 'website-components', file: 'admin/ComponentsPage.vue' },
-      // The visual editor takes the whole window, with its own header and a way back: for a page, or a component.
+      { path: '/plugins/website/parts', name: 'website-parts', file: 'admin/PartsPage.vue' },
+      // The visual editor takes the whole window, with its own header and a way back: for a page, a component, or a
+      // header or footer.
       { path: '/plugins/website/pages/:id/edit', name: 'website-editor', file: 'admin/EditorPage.vue', fullScreen: true },
-      { path: '/plugins/website/components/:name/edit', name: 'website-component-editor', file: 'admin/EditorPage.vue', fullScreen: true }
+      { path: '/plugins/website/components/:name/edit', name: 'website-component-editor', file: 'admin/EditorPage.vue', fullScreen: true },
+      { path: '/plugins/website/parts/:id/edit', name: 'website-part-editor', file: 'admin/EditorPage.vue', fullScreen: true }
     ],
     // Its collections (pages, navigation, footer, posts) are in the content navigation, in their group "Site".
     sidebar: {
@@ -165,6 +189,7 @@ export default definePlugin({
         { label: 'website.sidebar.theme', icon: 'i-lucide-palette', to: '/plugins/website/theme', requires: 'website.theme.update' },
         { label: 'website.sidebar.styles', icon: 'i-lucide-swatch-book', to: '/plugins/website/styles', requires: 'website.styles.read' },
         { label: 'website.sidebar.components', icon: 'i-lucide-component', to: '/plugins/website/components', requires: 'website.components.read' },
+        { label: 'website.sidebar.parts', icon: 'i-lucide-panel-top', to: '/plugins/website/parts', requires: `collections.${PARTS}.read` },
         { label: 'website.sidebar.builds', icon: 'i-lucide-rocket', to: '/plugins/website/builds', requires: 'website.builds.read' }
       ]
     },

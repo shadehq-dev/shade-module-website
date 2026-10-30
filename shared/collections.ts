@@ -28,6 +28,19 @@ export const pages = defineCollection({
       ]
     },
     { kind: 'tree', name: 'content', label: 'Content' },
+    // Its header and footer (the site's header and footer as trees, Dimitri, 30 October 2026): the default one of each
+    // unless it picks another, or none.
+    {
+      kind: 'group',
+      name: 'layout',
+      label: 'Header and footer',
+      fields: [
+        { kind: 'relation', name: 'header', label: 'Header', to: 'website-parts', help: 'Empty for the default header.' },
+        { kind: 'toggle', name: 'noHeader', label: 'No header' },
+        { kind: 'relation', name: 'footer', label: 'Footer', to: 'website-parts', help: 'Empty for the default footer.' },
+        { kind: 'toggle', name: 'noFooter', label: 'No footer' }
+      ]
+    },
     // Item templates (decision 0013): checked by the plugin's save checks (server/pages.ts).
     { kind: 'text', name: 'templateFor', label: 'Template for', maxLength: 64, translatable: false, help: 'A collection with item pages; empty for a normal page.' },
     { kind: 'slug', name: 'itemPath', label: 'Address of the items', help: 'Items live at /<address>/<slug>.' }
@@ -49,6 +62,32 @@ export const pages = defineCollection({
   access: {
     editor: ['read', 'create', 'update', 'publish', 'delete'],
     ai: ['read', 'create', 'update']
+  }
+})
+
+/**
+ * The site's headers and footers (Dimitri, 30 October 2026): trees built in the website editor, like pages, around every
+ * page. One default of each kind shows on every page that picks no other (a page's `layout`); others are picked by the
+ * pages that want them. What they show of the menu and the footer's links comes from the Navigation and Footer
+ * collections, through the data sources `website.navigation`, `website.footer`, `website.social` and
+ * `website.footer-info`, so editors keep those screens.
+ */
+export const parts = defineCollection({
+  slug: 'website-parts',
+  labels: { singular: 'Header or footer', plural: 'Headers and footers' },
+  titleField: 'title',
+  fields: [
+    { kind: 'text', name: 'title', label: 'Name', required: true, maxLength: 120 },
+    { kind: 'select', name: 'kind', label: 'Kind', required: true, options: [{ label: 'Header', value: 'header' }, { label: 'Footer', value: 'footer' }] },
+    { kind: 'toggle', name: 'default', label: 'Default', help: 'Shown on every page that picks no other.' },
+    { kind: 'tree', name: 'content', label: 'Content' }
+  ],
+  // Their own screen (Header and footer), not the generic collection list.
+  admin: { group: 'Website', icon: 'i-lucide-panels-top-left', hidden: true },
+  ai: false,
+  access: {
+    editor: ['read', 'create', 'update', 'publish', 'delete'],
+    ai: ['read']
   }
 })
 
@@ -179,13 +218,14 @@ export const posts = defineCollection({
 
 /** The slugs, as code names them. */
 export const PAGES = pages.slug
+export const PARTS = parts.slug
 export const NAVIGATION = navigation.slug
 export const FOOTER = footer.slug
 export const POSTS = posts.slug
 
-export const websiteCollections = [pages, navigation, footer, posts]
+export const websiteCollections = [pages, navigation, footer, posts, parts]
 
 declare module '@shadestack/plugin-sdk/shared' {
   // eslint-disable-next-line @typescript-eslint/no-empty-object-type
-  interface ActionRegistry extends Record<CollectionAction<'website-pages' | 'website-navigation' | 'website-footer' | 'website-posts'>, true> {}
+  interface ActionRegistry extends Record<CollectionAction<'website-pages' | 'website-navigation' | 'website-footer' | 'website-posts' | 'website-parts'>, true> {}
 }

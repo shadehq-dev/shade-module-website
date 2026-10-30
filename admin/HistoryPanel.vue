@@ -11,6 +11,8 @@ import { PAGES } from '../shared/collections'
  */
 interface Props {
   pageId: string
+  /** The page's collection, or the headers' and footers' (the site's header and footer as trees). */
+  collection?: string
   /** The draft as saved, which a version is compared with. */
   current: NodeTree
   latestVersionId: string | null
@@ -19,7 +21,7 @@ interface Props {
   /** The version shown on the canvas, or null for the draft. */
   showing: string | null
 }
-const props: Props = defineProps<Props>()
+const props = withDefaults(defineProps<Props>(), { collection: PAGES })
 const emit = defineEmits<{ show: [version: { id: string, tree: NodeTree } | null], marks: [ids: string[]], restored: [] }>()
 const { t } = useI18n()
 const toast = useToast()
@@ -28,7 +30,7 @@ const confirm = useConfirm()
 interface VersionSummary { id: string, note: string | null, authorName: string | null, createdAt: string, isPublished: boolean }
 interface Version extends VersionSummary { data: { content?: NodeTree } }
 
-const { data: versions, refresh } = useFetch<{ items: VersionSummary[] }>(() => `/api/collections/${PAGES}/${props.pageId}/versions`, { query: { perPage: 30 }, default: () => ({ items: [] }) })
+const { data: versions, refresh } = useFetch<{ items: VersionSummary[] }>(() => `/api/collections/${props.collection}/${props.pageId}/versions`, { query: { perPage: 30 }, default: () => ({ items: [] }) })
 watch(() => props.latestVersionId, () => void refresh())
 
 const picked = ref<Version | null>(null)
@@ -47,7 +49,7 @@ async function pick(version: VersionSummary) {
   if (picked.value?.id === version.id) return
   if (props.showing) emit('show', null)
   try {
-    picked.value = await $fetch<Version>(`/api/collections/${PAGES}/${props.pageId}/versions/${version.id}`)
+    picked.value = await $fetch<Version>(`/api/collections/${props.collection}/${props.pageId}/versions/${version.id}`)
   } catch (error) {
     toast.add({ title: t('website.history.cannotRead'), description: apiErrorMessage(error), color: 'error' })
   }
@@ -62,7 +64,7 @@ async function restore() {
   const version = picked.value
   if (!version || !await confirm({ title: t('website.history.restoreTitle'), description: t('website.history.restoreDescription'), confirmLabel: t('website.history.restore') })) return
   try {
-    await $fetch(`/api/collections/${PAGES}/${props.pageId}/versions/${version.id}/restore`, { method: 'POST', body: { baseVersionId: props.latestVersionId } })
+    await $fetch(`/api/collections/${props.collection}/${props.pageId}/versions/${version.id}/restore`, { method: 'POST', body: { baseVersionId: props.latestVersionId } })
     toast.add({ title: t('website.history.restored'), color: 'success' })
     picked.value = null
     emit('marks', [])

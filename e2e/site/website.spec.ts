@@ -10,11 +10,27 @@ import { PREVIEW_FILE } from '@shadestack/e2e/site-paths'
 test('builds the pages, navigation and footer it keeps', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByRole('heading', { level: 1, name: 'Welkom bij Voorbeeld' })).toBeVisible()
-  await expect(page.locator('header.site-header')).toContainText('Over ons')
-  await expect(page.locator('footer.site-footer')).toContainText('Voorbeeld')
+  // The header and footer SHADE starts a site with (trees, around every page), showing the Navigation and Footer screens' content.
+  await expect(page.getByRole('banner').getByRole('navigation', { name: 'Hoofdmenu' })).toContainText('Over ons')
+  await expect(page.getByRole('contentinfo')).toContainText('Voorbeeld')
   await page.goto('/en')
   await expect(page.getByRole('heading', { level: 1, name: 'Welcome to Example' })).toBeVisible()
   await expect(page.getByRole('img', { name: 'A blue sky' })).toBeVisible()
+})
+
+test('opens the header\'s menu on a phone with its button, and closes it with Escape', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 740 })
+  await page.goto('/')
+  const menu = page.getByRole('banner').getByRole('navigation', { name: 'Hoofdmenu' })
+  const toggle = page.getByRole('banner').getByRole('button', { name: 'Menu' })
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await expect(menu.getByRole('link', { name: 'Over ons' })).toBeHidden()
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  await expect(menu.getByRole('link', { name: 'Over ons' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await expect(toggle).toBeFocused()
 })
 
 test('builds a page using a library component: its property, its slot, its variant (editor plan C5)', async ({ page }) => {
