@@ -699,7 +699,7 @@
       "serverIslandHelp": "This part is made for each visitor when the page is opened, so it can greet someone who is signed in (visitor.signedIn, visitor.name, visitor.email). Everything else on the page stays the same for everyone.",
       "clientIslandHelp": "This part responds in the visitor's browser: it keeps values (below), and the buttons, fields and forms inside it change them, go to an address, send a form or call a plugin.",
       "state": "Values it keeps",
-      "stateHelp": "Each value starts as set here when the page opens, and lives in the visitor's browser until they leave. Read one with state.<name>.",
+      "stateHelp": "Each value starts as set here when the page opens, and lives in the visitor's browser until they leave. Read one by its name, such as state.count.",
       "stateType": "Type of {name}",
       "stateTypes": {
         "boolean": "On or off",
@@ -862,7 +862,7 @@
     "componentPanel": {
       "label": "Name of the component",
       "props": "Properties",
-      "propsHelp": "What each use of the component fills in. Its elements show one with a formula: props.<name>, in the Data tab.",
+      "propsHelp": "What each use of the component fills in. Its elements show one with a formula in the Data tab, such as props.title.",
       "types": {
         "text": "Text",
         "richtext": "Rich text",

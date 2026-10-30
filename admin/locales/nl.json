@@ -699,7 +699,7 @@
       "serverIslandHelp": "Dit deel wordt voor elke bezoeker gemaakt als de pagina opent, zodat het iemand die is ingelogd kan begroeten (visitor.signedIn, visitor.name, visitor.email). De rest van de pagina blijft voor iedereen gelijk.",
       "clientIslandHelp": "Dit deel reageert in de browser van de bezoeker: het houdt waarden bij (hieronder), en de knoppen, velden en formulieren erin wijzigen ze, gaan naar een adres, versturen een formulier of roepen een plugin aan.",
       "state": "Waarden die het bijhoudt",
-      "stateHelp": "Elke waarde begint zoals hier ingesteld als de pagina opent, en blijft in de browser van de bezoeker tot die weggaat. Lees er een met state.<naam>.",
+      "stateHelp": "Elke waarde begint zoals hier ingesteld als de pagina opent, en blijft in de browser van de bezoeker tot die weggaat. Lees er een met zijn naam, zoals state.aantal.",
       "stateType": "Soort van {name}",
       "stateTypes": {
         "boolean": "Aan of uit",
@@ -862,7 +862,7 @@
     "componentPanel": {
       "label": "Naam van het component",
       "props": "Eigenschappen",
-      "propsHelp": "Wat elk gebruik van het component invult. De elementen tonen er een met een formule: props.<naam>, op het tabblad Gegevens.",
+      "propsHelp": "Wat elk gebruik van het component invult. De elementen tonen er een met een formule op het tabblad Gegevens, zoals props.titel.",
       "types": {
         "text": "Tekst",
         "richtext": "Opgemaakte tekst",
