@@ -54,7 +54,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the starter components', () => {
 
   it('are listed for editors, and added by admins only', async () => {
     const listed = await listStarters(site.ctx('editor'), 'nl')
-    expect(listed.map(starter => starter.name)).toEqual(['section', 'spacer', 'columns', 'grid', 'text', 'hero', 'call-to-action', 'feature-item', 'features', 'faq-item', 'faq', 'download', 'list', 'cards', 'account', 'search', 'form', 'language-switcher'])
+    expect(listed.map(starter => starter.name)).toEqual(['section', 'spacer', 'columns', 'grid', 'text', 'hero', 'call-to-action', 'feature-item', 'features', 'faq-item', 'faq', 'download', 'list', 'cards', 'account', 'sign-in', 'sign-up', 'reset-password', 'my-account', 'search', 'form', 'language-switcher'])
     expect(listed.find(starter => starter.name === 'hero')).toEqual({ name: 'hero', label: 'Opening', added: false })
     expect(listed.find(starter => starter.name === 'form')).toEqual({ name: 'form', label: 'Formulier', form: true })
     expect(listed.find(starter => starter.name === 'list')).toEqual({ name: 'list', label: 'Lijst', source: true })
@@ -119,7 +119,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the starter components', () => {
   })
 
   it('all go on one page, with an embed, that saves, publishes and passes the accessibility check', async () => {
-    const names = ['section', 'spacer', 'columns', 'grid', 'text', 'hero', 'call-to-action', 'features', 'faq', 'download', 'account', 'search', 'language-switcher']
+    const names = ['section', 'spacer', 'columns', 'grid', 'text', 'hero', 'call-to-action', 'features', 'faq', 'download', 'account', 'sign-in', 'sign-up', 'reset-password', 'my-account', 'search', 'language-switcher']
     for (const name of names) await addStarter(admin(), name, { locale: 'nl' })
     const form = await addStarter(admin(), 'form', { locale: 'nl', form: await contactForm() })
     const list = await addStarter(admin(), 'list', { locale: 'nl', source: POSTS_SOURCE })
@@ -142,6 +142,11 @@ describe.skipIf(!TEST_DATABASE_URL)('the starter components', () => {
       instance('list', library[list.name]!, { items: { source: POSTS_SOURCE, parameters: { limit: 3 } } }),
       instance('cards', library[cards.name]!),
       instance('account', library.account!),
+      // The account's parts (layout plan step 2): forms with password fields, which only the account action sends.
+      instance('sign-in', library['sign-in']!),
+      instance('sign-up', library['sign-up']!),
+      instance('reset-password', library['reset-password']!),
+      instance('my-account', library['my-account']!),
       instance('search', library.search!),
       instance('form', library[form.name]!, { headline: { nl: 'Vraag het ons' } }),
       instance('languages', library['language-switcher']!),

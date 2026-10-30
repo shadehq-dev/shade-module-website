@@ -707,7 +707,8 @@
         "number": "Number",
         "list": "List",
         "searchResults": "Search results",
-        "answer": "A route's answer"
+        "answer": "A route's answer",
+        "account": "Who is signed in"
       },
       "startsOn": "Starts on",
       "kept": "Keep in the browser",
@@ -737,7 +738,8 @@
         "sendForm": "Send to a form from Forms",
         "searchSite": "Search the site",
         "callRoute": "Call a plugin",
-        "playInteraction": "Play an animation"
+        "playInteraction": "Play an animation",
+        "account": "Use the account"
       },
       "addAction": "Add an action…",
       "addActionTo": "Add an action: {event}",
@@ -789,7 +791,28 @@
       "anyKey": "Any key",
       "space": "Space",
       "templateNote": "This page is the template for every item of {collection}: entry is the item it is shown for. The values shown are its newest published item's.",
-      "whichAnimation": "Which animation"
+      "whichAnimation": "Which animation",
+      "accountStateHelp": "Starts as nothing. The account action fills it with the visitor's name and email once they sign in; read them with state.user.name or state.user.email (with a fallback, as they may be nothing).",
+      "accountHelp": "A step of the visitor's account on this site. Only SHADE's own account routes are reached, and the page never sees a password or an email link's code.",
+      "accountStep": "Which step",
+      "accountSteps": {
+        "session": "Read who is signed in (also on load)",
+        "signIn": "Sign in",
+        "signUp": "Sign up",
+        "signOut": "Sign out",
+        "forgotPassword": "Send a link to choose a new password",
+        "resetPassword": "Save the new password",
+        "confirm": "Confirm the email address",
+        "deleteAccount": "Delete the account",
+        "downloadData": "Download my data"
+      },
+      "accountFields": "It sends the form's fields named {fields}.",
+      "accountForm": "Form",
+      "accountStatus": "How it went",
+      "accountStatusHelp": "A text value that says how the step went: signedIn, signedOut, checkEmail, linkSent, confirmed, passwordChanged, deleted, downloaded, or wrong, notConfirmed, exists, tooShort, tooMany, linkExpired, unavailable, failed. Opened from an email link, reading who is signed in says confirmLink or resetLink.",
+      "accountUser": "Who is signed in",
+      "accountUserHelp": "A value that keeps the signed-in visitor's name and email.",
+      "accountNoUser": "Don't keep it"
     },
     "components": {
       "title": "Components",

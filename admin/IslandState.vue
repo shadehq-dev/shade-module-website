@@ -7,7 +7,8 @@ import type { EditorData } from '../shared/data'
  * (text, number, on/off, list, or search results that a search fills, C5c) and its first value. Its elements' actions change them; what it holds reads them
  * (`state.open`). Text, numbers and on/off may be kept in the browser, shared by every island of the site with a kept
  * value of that name (a cart's id); a route's answer keeps what a plugin's route answered, typed by what that route says
- * it answers (`routes`). Each change is the whole state, made when a field is left or a choice made (`change`).
+ * it answers (`routes`); an account keeps who is signed in, as the account action reads it. Each change is the whole
+ * state, made when a field is left or a choice made (`change`).
  */
 const props = defineProps<{ island: IslandNode, routes: EditorData['routes'], editable: boolean }>()
 const emit = defineEmits<{ change: [state: Record<string, StateDeclaration> | undefined] }>()
@@ -20,12 +21,12 @@ type Route = EditorData['routes'][number]
 const answering = computed<Route[]>(() => props.routes.filter((route: Route) => route.answer))
 const routeKey = (route: { plugin: string, method: string, path?: string, route?: string }) => `${route.plugin} ${route.method} ${route.path ?? route.route}`
 const routeItems = computed(() => answering.value.map((route: Route) => ({ label: `${route.plugin}: ${route.method} ${route.path}`, value: routeKey(route) })))
-const typeItems = computed(() => (['boolean', 'text', 'number', 'list', 'searchResults', ...(answering.value.length ? ['answer'] as const : [])] as const).map(type => ({ label: t(`website.data.stateTypes.${type}`), value: type })))
+const typeItems = computed(() => (['boolean', 'text', 'number', 'list', 'searchResults', 'account', ...(answering.value.length ? ['answer'] as const : [])] as const).map(type => ({ label: t(`website.data.stateTypes.${type}`), value: type })))
 const typeOf = (declared: StateDeclaration): StateType => (declared.type === 'list' && declared.items === 'searchResult' ? 'searchResults' : declared.type)
 const entries = computed(() => Object.entries(props.island.state ?? {}) as [string, StateDeclaration][])
 
 /** The first value a new state of `type` starts with. */
-const startOf = (type: StateType): StateDeclaration['initial'] => ({ kind: 'literal', value: type === 'boolean' ? false : type === 'number' ? 0 : type === 'list' || type === 'searchResults' ? [] : type === 'answer' ? null : '' })
+const startOf = (type: StateType): StateDeclaration['initial'] => ({ kind: 'literal', value: type === 'boolean' ? false : type === 'number' ? 0 : type === 'list' || type === 'searchResults' ? [] : type === 'answer' || type === 'account' ? null : '' })
 /** The declaration of a new state of `type`: a route's answer keeps the first route that says what it answers. */
 function declare(type: StateType): StateDeclaration {
   if (type === 'searchResults') return { type: 'list', items: 'searchResult', initial: startOf(type) }
@@ -103,6 +104,9 @@ function add() {
           {{ t('website.data.answerHelp') }}
         </p>
       </template>
+      <p v-else-if="declared.type === 'account'" class="text-xs text-muted">
+        {{ t('website.data.accountStateHelp') }}
+      </p>
       <USwitch v-else-if="declared.type === 'boolean'" :model-value="firstOf(declared) === true" :label="t('website.data.startsOn')" :disabled="!editable" @update:model-value="(on: boolean) => setFirst(name, declared, on)" />
       <UInput
         v-else-if="declared.type !== 'list'"

@@ -82,7 +82,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the site\'s styles', () => {
 
     // A save that fails keeps them: the removal is the save's own transaction.
     const current = await getEntry(admin(), PAGES, page.id)
-    await expect(saveEntry(admin(), PAGES, page.id, { data: { ...current.data, slug: 'account', content: { version: 2, nodes: [] } }, baseVersionId: current.meta.latestVersionId })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(saveEntry(admin(), PAGES, page.id, { data: { ...current.data, slug: 'preview', content: { version: 2, nodes: [] } }, baseVersionId: current.meta.latestVersionId })).rejects.toMatchObject({ code: 'VALIDATION' })
     expect(await localNodes()).toEqual(['a'])
   })
 

@@ -156,6 +156,21 @@ export async function seedSite(seed: ServiceContext): Promise<void> {
     }
   ) } })
   await publishEntry(ctx, PAGES, searchPage.id, {})
+  // The account's pages (layout plan step 2), hidden from search engines: signing in, with My account beside it for
+  // whoever is signed in; creating an account, where the confirmation email links back; a new password, where the
+  // reset email does. Their starters link to each other at /account, /sign-up and /reset-password.
+  for (const name of ['sign-in', 'sign-up', 'reset-password', 'my-account']) await addStarter(ctx, name, { locale: 'nl' })
+  const accountPage = async (slug: string, [nl, en]: [string, string], components: string[]) => {
+    const created = await createEntry(ctx, PAGES, { data: { title: nl, slug, seo: { noindex: true }, content: tree(
+      element(`${slug}-title`, 'h1', [text(`${slug}-title-text`, nl, en)]),
+      ...components.map(name => ({ id: `${slug}-${name}`, type: 'component', component: name }) as never)
+    ) } })
+    const translated = await saveEntry(ctx, PAGES, created.id, { data: { title: en }, baseVersionId: created.meta.latestVersionId, locale: 'en' })
+    await publishEntry(ctx, PAGES, created.id, { versionId: translated.meta.latestVersionId! } as never)
+  }
+  await accountPage('account', ['Mijn account', 'My account'], ['sign-in', 'my-account'])
+  await accountPage('sign-up', ['Account maken', 'Create account'], ['sign-up'])
+  await accountPage('reset-password', ['Nieuw wachtwoord', 'New password'], ['reset-password'])
   for (const [title, date] of [['De werkplaats is open', '2026-10-01'], ['Nieuwe fietsenrekken', '2026-10-15']] as const) {
     const post = await createEntry(ctx, POSTS, { data: { title, slug: title.toLowerCase().replace(/\W+/g, '-'), date } })
     await publishEntry(ctx, POSTS, post.id, {})

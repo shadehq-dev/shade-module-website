@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { EVENT_KEYS, EVENT_TAGS, LINK_SCHEMES, stateType, type Action, type ElementNode, type EventHandler, type EventKey, type EventName, type Expression, type IslandNode, type NodePatch, type Scope } from '@shadestack/tree'
+import { ACCOUNT_FIELDS, ACCOUNT_STEPS, EVENT_KEYS, EVENT_TAGS, LINK_SCHEMES, stateType, type AccountStep, type Action, type ElementNode, type EventHandler, type EventKey, type EventName, type Expression, type IslandNode, type NodePatch, type Scope } from '@shadestack/tree'
 import type { EditorData } from '../shared/data'
 import { actionScope, checkerFor, dataTree, formsOf, statesOf, type LiveValues } from './bindings'
 import FormulaBar from './FormulaBar.vue'
@@ -8,7 +8,8 @@ import FormulaBar from './FormulaBar.vue'
  * What an element inside a client island does (editor plan C4b, decision 0014): for each event its tag answers (a
  * button's click, a field's input, a form's submit, the island starting), the actions it runs, in order:
  * set or switch one of the island's values, go to an address, submit one of the island's forms, send a form to a
- * published form of the form builder or search the site (C5c), or call a plugin's route. Formulas here also read the element (`event.value`, `event.checked`). Each change is the element's whole
+ * published form of the form builder or search the site (C5c), call a plugin's route, or use the visitor's account
+ * (a step of SHADE's own account routes, layout plan step 2). Formulas here also read the element (`event.value`, `event.checked`). Each change is the element's whole
  * list of events (`change`); the save checks them again. The data picker puts a name into the formula used last here
  * (`insert`).
  */
@@ -62,13 +63,15 @@ function moveAction(on: EventName, index: number, by: -1 | 1) {
 
 // ─── new actions ────────────────────────────────────────────────────────────────────────────────
 
-type Kind = 'toggleState' | 'setState' | 'navigate' | 'submitForm' | 'sendForm' | 'searchSite' | 'callRoute' | 'playInteraction'
+type Kind = 'toggleState' | 'setState' | 'navigate' | 'submitForm' | 'sendForm' | 'searchSite' | 'callRoute' | 'playInteraction' | 'account'
 type Route = EditorData['routes'][number]
 const routeKey = (route: Route) => `${route.plugin} ${route.method} ${route.path}`
 const textStates = computed(() => states.value.filter(state => state.type === 'text'))
 /** The states that keep a route's answer: a call to that route may fill them. */
 const answerStates = (action: Extract<Action, { action: 'callRoute' }>) => states.value.filter(state => state.type === 'answer' && state.route?.plugin === action.plugin && state.route.method === action.method && state.route.route === action.route)
 const resultStates = computed(() => states.value.filter(state => state.type === 'list' && state.items === 'searchResult'))
+/** The states that keep who is signed in: the account action fills one. */
+const accountStates = computed(() => states.value.filter(state => state.type === 'account'))
 /**
  * The kinds that can be made here: switching needs an on/off value, setting any value, submitting a form of the
  * island, sending to a published form a text value for its outcome, searching a list of search results, a route,
@@ -76,13 +79,14 @@ const resultStates = computed(() => states.value.filter(state => state.type === 
  */
 const kindItems = computed(() => [
   ...(states.value.some(state => state.type === 'boolean') ? ['toggleState'] : []),
-  ...(states.value.some(state => state.type !== 'answer') ? ['setState'] : []),
+  ...(states.value.some(state => state.type !== 'answer' && state.type !== 'account') ? ['setState'] : []),
   'navigate',
   ...(forms.value.length ? ['submitForm'] : []),
   ...(props.data.forms.length && textStates.value.length ? ['sendForm'] : []),
   ...(resultStates.value.length ? ['searchSite'] : []),
   ...(props.data.routes.length ? ['callRoute'] : []),
-  ...(props.animations?.length ? ['playInteraction'] : [])
+  ...(props.animations?.length ? ['playInteraction'] : []),
+  ...(textStates.value.length ? ['account'] : [])
 ].map(kind => ({ label: t(`website.data.actions.${kind}`), value: kind })))
 const path = (root: string, ...keys: string[]) => ({ type: 'path', root, keys }) as Expression
 
@@ -90,7 +94,7 @@ function startOf(kind: Kind): Action {
   switch (kind) {
     case 'toggleState': return { action: 'toggleState', state: states.value.find(state => state.type === 'boolean')!.name }
     case 'setState': {
-      const state = states.value.find(declared => declared.type !== 'answer')!
+      const state = states.value.find(declared => declared.type !== 'answer' && declared.type !== 'account')!
       return { action: 'setState', state: state.name, value: path('state', state.name) }
     }
     case 'navigate': return { action: 'navigate', to: { kind: 'literal', value: '/' } }
@@ -105,6 +109,10 @@ function startOf(kind: Kind): Action {
       return { action: 'callRoute', plugin: route.plugin, method: route.method, route: route.path }
     }
     case 'playInteraction': return { action: 'playInteraction', interaction: props.animations![0]!.id }
+    case 'account': {
+      const user = accountStates.value[0]
+      return { action: 'account', step: 'session', status: textStates.value[0]!.name, ...(user ? { user: user.name } : {}) }
+    }
   }
 }
 const animationItems = computed(() => props.animations?.map((animation: { id: string, label: string }) => ({ label: animation.label, value: animation.id })) ?? [])
@@ -114,7 +122,7 @@ function addAction(on: EventName, kind: Kind) {
 
 // ─── the fields of each kind ────────────────────────────────────────────────────────────────────
 
-const stateItems = (onlyOnOff: boolean) => states.value.filter(state => state.type !== 'answer' && (!onlyOnOff || state.type === 'boolean')).map(state => ({ label: `state.${state.name}`, value: state.name }))
+const stateItems = (onlyOnOff: boolean) => states.value.filter(state => state.type !== 'answer' && state.type !== 'account' && (!onlyOnOff || state.type === 'boolean')).map(state => ({ label: `state.${state.name}`, value: state.name }))
 const placeOfState = (name: string) => {
   const state = states.value.find(declared => declared.name === name)
   return { expected: state?.type ?? 'text', scope: scope.value, ...(state ? { type: stateType(state) } : {}) } as const
@@ -148,6 +156,22 @@ const sendsItems = computed(() => [
 function setSends(on: EventName, index: number, action: Extract<Action, { action: 'callRoute' }>, sends: string) {
   const { form: _form, ...rest } = action
   replaceAction(on, index, sends ? { ...rest, form: sends === 'here' ? true : sends } : rest)
+}
+
+// ─── the account action ──────────────────────────────────────────────────────────────────────────
+
+const stepItems = computed(() => ACCOUNT_STEPS.map(step => ({ label: t(`website.data.accountSteps.${step}`), value: step })))
+/** A step that sends no form drops the form it named. */
+function setStep(on: EventName, index: number, action: Extract<Action, { action: 'account' }>, step: AccountStep) {
+  const { form: _form, ...rest } = action
+  replaceAction(on, index, ACCOUNT_FIELDS[step] && action.form !== undefined ? { ...rest, step, form: action.form } : { ...rest, step })
+}
+/** The form a step sends: the one its element is on or in (`''`), or one of the island's by its id. */
+const accountFormItems = computed(() => [{ label: t('website.data.sendsThisForm'), value: '' }, ...forms.value.map((form: string) => ({ label: t('website.data.sendsFormNamed', { form }), value: form }))])
+function setAccountPart(on: EventName, index: number, action: Extract<Action, { action: 'account' }>, part: 'user' | 'form', value: string) {
+  const rest = { ...action }
+  delete rest[part]
+  replaceAction(on, index, value ? { ...rest, [part]: value } : rest)
 }
 
 /** A route call's answer state or status state (`part`), set or (empty) left out. */
@@ -310,6 +334,54 @@ const modeItems = computed(() => [{ label: t('website.data.fixed'), value: 'fixe
               size="sm"
               class="w-full"
               @update:model-value="(status: string) => replaceAction(on, Number(index), { ...action, status })"
+            />
+          </UFormField>
+        </template>
+
+        <template v-else-if="action.action === 'account'">
+          <p class="text-xs text-muted">
+            {{ t('website.data.accountHelp') }}
+          </p>
+          <USelect
+            :model-value="action.step"
+            :items="stepItems"
+            :aria-label="t('website.data.accountStep')"
+            :disabled="!editable"
+            size="sm"
+            class="w-full"
+            @update:model-value="(step: AccountStep) => setStep(on, Number(index), action, step)"
+          />
+          <p v-if="ACCOUNT_FIELDS[action.step]" class="text-xs text-muted">
+            {{ t('website.data.accountFields', { fields: ACCOUNT_FIELDS[action.step]!.join(', ') }) }}
+          </p>
+          <UFormField v-if="ACCOUNT_FIELDS[action.step] && forms.length" :label="t('website.data.accountForm')">
+            <USelect
+              :model-value="action.form ?? ''"
+              :items="accountFormItems"
+              :disabled="!editable"
+              size="sm"
+              class="w-full"
+              @update:model-value="(form: string) => setAccountPart(on, Number(index), action, 'form', form)"
+            />
+          </UFormField>
+          <UFormField :label="t('website.data.accountStatus')" :help="t('website.data.accountStatusHelp')">
+            <USelect
+              :model-value="action.status"
+              :items="namesOf(textStates)"
+              :disabled="!editable"
+              size="sm"
+              class="w-full"
+              @update:model-value="(status: string) => replaceAction(on, Number(index), { ...action, status })"
+            />
+          </UFormField>
+          <UFormField :label="t('website.data.accountUser')" :help="t('website.data.accountUserHelp')">
+            <USelect
+              :model-value="action.user ?? ''"
+              :items="[{ label: t('website.data.accountNoUser'), value: '' }, ...namesOf(accountStates)]"
+              :disabled="!editable"
+              size="sm"
+              class="w-full"
+              @update:model-value="(user: string) => setAccountPart(on, Number(index), action, 'user', user)"
             />
           </UFormField>
         </template>

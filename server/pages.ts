@@ -193,8 +193,8 @@ export async function translatePageTexts(
 
 // ─── the page rules (the manifest's save and publish checks, so every route keeps them) ──────────────────────────
 
-/** Paths the site uses itself: a page there would never be shown. */
-export const RESERVED_SLUGS = new Set(['account', 'preview', 'pagefind', '_astro', '_server-islands'])
+/** Paths the site uses itself: a page there would never be shown. The account is pages of the site (layout plan step 2). */
+export const RESERVED_SLUGS = new Set(['preview', 'pagefind', '_astro', '_server-islands'])
 
 /** The path's segments, for comparing addresses: `news/archive` → ['news', 'archive']. */
 const segmentsOf = (path: string) => path.split('/').filter(Boolean)

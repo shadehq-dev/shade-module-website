@@ -24,7 +24,7 @@ test('edits pages as entries of its collection, with the site\'s own paths kept 
   expect(created.status()).toBe(201)
   const { id } = await created.json() as { id: string }
   // A path the site uses itself is refused, whichever route saves it.
-  const reserved = await page.request.post('/api/collections/website-pages', { data: { data: { title: 'Account', slug: 'account', content: { version: 2, nodes: [] } } } })
+  const reserved = await page.request.post('/api/collections/website-pages', { data: { data: { title: 'Preview', slug: 'preview', content: { version: 2, nodes: [] } } } })
   expect(reserved.status()).toBe(422)
   expect(JSON.stringify(await reserved.json())).toContain('is used by the site itself')
 

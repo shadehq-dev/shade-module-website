@@ -707,7 +707,8 @@
         "number": "Getal",
         "list": "Lijst",
         "searchResults": "Zoekresultaten",
-        "answer": "Antwoord van een route"
+        "answer": "Antwoord van een route",
+        "account": "Wie is ingelogd"
       },
       "startsOn": "Begint aan",
       "kept": "Bewaren in de browser",
@@ -737,7 +738,8 @@
         "sendForm": "Versturen naar een formulier uit Formulieren",
         "searchSite": "De site doorzoeken",
         "callRoute": "Een plugin aanroepen",
-        "playInteraction": "Een animatie afspelen"
+        "playInteraction": "Een animatie afspelen",
+        "account": "Het account gebruiken"
       },
       "addAction": "Een actie toevoegen…",
       "addActionTo": "Een actie toevoegen: {event}",
@@ -789,7 +791,28 @@
       "anyKey": "Elke toets",
       "space": "Spatie",
       "templateNote": "Deze pagina is de sjabloon voor elk item van {collection}: entry is het item waarvoor ze getoond wordt. De getoonde waarden zijn die van het nieuwste gepubliceerde item.",
-      "whichAnimation": "Welke animatie"
+      "whichAnimation": "Welke animatie",
+      "accountStateHelp": "Begint als niets. De accountactie vult de naam en het e-mailadres van de bezoeker zodra die inlogt; lees ze met state.user.name of state.user.email (met een terugvalwaarde, want ze kunnen niets zijn).",
+      "accountHelp": "Een stap van het account van de bezoeker op deze site. Alleen de eigen accountroutes van SHADE worden bereikt, en de pagina ziet nooit een wachtwoord of de code uit een e-maillink.",
+      "accountStep": "Welke stap",
+      "accountSteps": {
+        "session": "Lezen wie is ingelogd (ook bij laden)",
+        "signIn": "Inloggen",
+        "signUp": "Account maken",
+        "signOut": "Uitloggen",
+        "forgotPassword": "Een link sturen om een nieuw wachtwoord te kiezen",
+        "resetPassword": "Het nieuwe wachtwoord opslaan",
+        "confirm": "Het e-mailadres bevestigen",
+        "deleteAccount": "Het account verwijderen",
+        "downloadData": "Mijn gegevens downloaden"
+      },
+      "accountFields": "Stuurt de velden van het formulier met de namen {fields}.",
+      "accountForm": "Formulier",
+      "accountStatus": "Hoe het ging",
+      "accountStatusHelp": "Een tekstwaarde die zegt hoe de stap ging: signedIn, signedOut, checkEmail, linkSent, confirmed, passwordChanged, deleted, downloaded, of wrong, notConfirmed, exists, tooShort, tooMany, linkExpired, unavailable, failed. Geopend via een e-maillink zegt het lezen van wie is ingelogd confirmLink of resetLink.",
+      "accountUser": "Wie is ingelogd",
+      "accountUserHelp": "Een waarde die de naam en het e-mailadres van de ingelogde bezoeker bewaart.",
+      "accountNoUser": "Niet bewaren"
     },
     "components": {
       "title": "Componenten",

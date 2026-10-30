@@ -193,7 +193,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the website\'s read models', () => {
     const slug = async (value: string) => (await expectIssues(createEntry(admin(), PAGES, { data: { title: 'X', slug: value, content: { version: 2, nodes: [] } } })))
     expect(await slug('en/about')).toEqual([{ path: 'data.slug', message: '"en" is the address of a language of the site' }])
     expect(await slug('de')).toEqual([{ path: 'data.slug', message: '"de" is the address of a language of the site' }])
-    expect(await slug('account')).toEqual([{ path: 'data.slug', message: '"account" is used by the site itself' }])
+    expect(await slug('preview')).toEqual([{ path: 'data.slug', message: '"preview" is used by the site itself' }])
     await createEntry(admin(), PAGES, { data: { title: 'English', slug: 'english', content: { version: 2, nodes: [] } } })
 
     const template = (itemPath: string) => createEntry(admin(), PAGES, { data: { title: 'Bericht', slug: `t-${itemPath.replace('/', '-')}`, templateFor: 'website-posts', itemPath, content: { version: 2, nodes: [] } } })
