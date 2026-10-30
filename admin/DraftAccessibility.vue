@@ -5,10 +5,12 @@ import type { NodeTree } from '@shadestack/tree'
  * Accessibility in the visual editor (editor plan C8, decision 0016): "Check the page" runs the check a publish runs
  * on the draft as it is now, saved or not, and lists its errors (which stop a publish) and warnings. One that is about
  * an element of the page selects it (`select`). A refused publish opens it with what the publish said (`refusal`)
- * and checks again.
+ * and checks again. A header's or footer's (`part`) is checked alone, around an empty page, in its own words.
  */
 interface Props {
   pageId: string
+  /** A header's or footer's draft, `pageId` its id: checked alone, as its publish checks it. */
+  part?: boolean
   tree: NodeTree
   /** What a refused publish said, shown above the check's own list. */
   refusal: readonly string[]
@@ -17,6 +19,8 @@ const props: Props = defineProps<Props>()
 const emit = defineEmits<{ select: [nodeId: string] }>()
 const { t } = useI18n()
 const toast = useToast()
+/** A text of the panel, a header's or footer's own wording where it has one. */
+const say = (key: string) => t(props.part && ['help', 'check', 'refused', 'timeout', 'cannotCheck'].includes(key) ? `website.a11y.part.${key}` : `website.a11y.${key}`)
 
 interface Issue { rule: string, message: string, nodeId?: string }
 interface Check { status: 'done' | 'invalid' | 'timeout' | 'failed', errors: Issue[], warnings: Issue[] }
@@ -27,9 +31,9 @@ const result = ref<Check | null>(null)
 async function check() {
   checking.value = true
   try {
-    result.value = await $fetch<Check>(`/api/plugins/website/pages/${props.pageId}/accessibility/check`, { method: 'POST', body: { tree: props.tree } })
+    result.value = await $fetch<Check>(`/api/plugins/website/${props.part ? 'parts' : 'pages'}/${props.pageId}/accessibility/check`, { method: 'POST', body: { tree: props.tree } })
   } catch (error) {
-    toast.add({ title: t('website.a11y.cannotCheck'), description: apiErrorMessage(error), color: 'error' })
+    toast.add({ title: say('cannotCheck'), description: apiErrorMessage(error), color: 'error' })
   } finally {
     checking.value = false
   }
@@ -42,9 +46,9 @@ defineExpose({ check })
 <template>
   <div class="flex flex-col gap-4 p-4" data-testid="website-draft-accessibility">
     <p class="text-xs text-muted">
-      {{ t('website.a11y.help') }}
+      {{ say('help') }}
     </p>
-    <UAlert v-if="refusal.length" color="error" variant="subtle" icon="i-lucide-circle-x" :title="t('website.a11y.refused')">
+    <UAlert v-if="refusal.length" color="error" variant="subtle" icon="i-lucide-circle-x" :title="say('refused')">
       <template #description>
         <ul class="list-disc ps-4">
           <li v-for="message in refusal" :key="message">
@@ -53,10 +57,10 @@ defineExpose({ check })
         </ul>
       </template>
     </UAlert>
-    <UButton :label="t('website.a11y.check')" icon="i-lucide-scan-eye" :loading="checking" class="self-start" data-testid="website-a11y-check" @click="check" />
+    <UButton :label="say('check')" icon="i-lucide-scan-eye" :loading="checking" class="self-start" data-testid="website-a11y-check" @click="check" />
     <template v-if="result">
       <p v-if="result.status === 'timeout' || result.status === 'failed'" class="text-sm text-error">
-        {{ t(`website.a11y.${result.status}`) }}
+        {{ say(result.status) }}
       </p>
       <p v-else-if="!result.errors.length && !result.warnings.length" class="text-sm text-success">
         {{ t('website.a11y.none') }}

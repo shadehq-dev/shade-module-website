@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm'
 import { PREVIEW_FILE } from '@shadestack/e2e/site-paths'
 import { createEntry, listMedia, listPublishedForms, publishEntry, readSiteSettings, saveEntry, uploadMedia, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import { pluginContext, tables } from '@shadestack/plugin-sdk/testing'
-import { FOOTER, NAVIGATION, PAGES, POSTS } from '../shared/collections'
+import { FOOTER, NAVIGATION, PAGES, PARTS, POSTS } from '../shared/collections'
 import { addStarter, createComponent, getComponent, listStarters } from '../server/components'
 import { createStartingParts } from '../server/parts'
 import { createCanvasLink } from '../server/preview'
@@ -21,7 +21,7 @@ import { getTheme, updateTheme } from '../server/theme'
  * a news page bound to data
  * (its title, the site's name and the newest posts, editor plan C4; a greeting per visitor and a "show more" that
  * responds in the browser, C4b; each post linked to its own page; its title fading in on load and its button waving when
- * clicked, editor plan C7), the posts' item template (each post at
+ * clicked, editor plan C7; a quiet footer of its own whose line fades in), the posts' item template (each post at
  * /berichten/<slug>, its title and address from the post, decision 0013), a search page with the Search starter (C5c),
  * the 404 page, navigation and
  * footer in Dutch and English, two posts, two redirects and the theme's web font. SHADE's own seed made the site's settings and
@@ -175,8 +175,17 @@ export async function seedSite(seed: ServiceContext): Promise<void> {
     const post = await createEntry(ctx, POSTS, { data: { title, slug: title.toLowerCase().replace(/\W+/g, '-'), date } })
     await publishEntry(ctx, POSTS, post.id, {})
   }
+  // A quiet footer of its own for the news page, whose line fades in as the page opens (its Motion tab): played with
+  // the page's own animations, from one script.
+  const quietFooter = await createEntry(ctx, PARTS, { data: { title: 'Rustig', kind: 'footer', content: tree(
+    element('quiet-root', 'footer', [element('quiet-line', 'p', [text('quiet-line-text', 'Voorbeeld, rustig aan de rand van de stad')])])
+  ) } })
+  await saveTreeInteractions(ctx, `part-${quietFooter.id}`, { interactions: [
+    { id: 'line-in', trigger: { on: 'load' }, targets: ['quiet-line'], animation: { kind: 'keyframes', keyframes: [{ opacity: { kind: 'number', value: 0 } }, { opacity: { kind: 'number', value: 1 } }], timing: { duration: { kind: 'time', value: 600, unit: 'ms' } } } }
+  ] })
+  await publishEntry(ctx, PARTS, quietFooter.id, {})
   // Its title, the site's name (when it has one) and the newest posts, from data (editor plan C4).
-  const news = await createEntry(ctx, PAGES, { data: { title: 'Nieuws', slug: 'nieuws', content: tree(
+  const news = await createEntry(ctx, PAGES, { data: { title: 'Nieuws', slug: 'nieuws', layout: { footer: quietFooter.id }, content: tree(
     element('news-title', 'h1', [bound('news-title-text', 'entry', 'title')]),
     {
       id: 'news-named',

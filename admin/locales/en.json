@@ -1101,7 +1101,14 @@
       "warnings": "{count} warning | {count} warnings",
       "timeout": "The check took too long. Make the page smaller, or try again.",
       "failed": "The check couldn't run. The error log says why.",
-      "cannotCheck": "The page couldn't be checked"
+      "cannotCheck": "The page couldn't be checked",
+      "part": {
+        "help": "The check a publish runs, on this header or footer as it is now, around an empty page. Errors stop a publish; warnings don't. Click one to select its element.",
+        "check": "Check it",
+        "refused": "It wasn't published",
+        "timeout": "The check took too long. Make it smaller, or try again.",
+        "cannotCheck": "It couldn't be checked"
+      }
     },
     "publish": {
       "publish": "Publish",
@@ -1147,8 +1154,7 @@
         "description": "It is removed with its own styles. One that pages pick is not removed: pick another for them first.",
         "confirm": "Remove"
       },
-      "published": "Published",
-      "publishFailed": "It couldn't be published"
+      "published": "Published"
     }
   }
 }

@@ -57,9 +57,10 @@ import { viewportsOf } from './styles'
  * styles), previewed on the canvas (`play`), and saved first, against the draft tree, so the page's islands may play
  * one the same save adds.
  *
- * A page is published from here too (editor plan C8): Publish saves first and publishes the draft, or, for whoever may
- * not publish, Submit for review sends it to a reviewer. A refused publish opens Accessibility with what it said;
- * there the check runs on the draft and an issue selects its element. History lists the page's versions with what
+ * A page, header or footer is published from here too (editor plan C8): Publish saves first and publishes the draft,
+ * or, for whoever may not publish, Submit for review sends it to a reviewer. A refused publish opens Accessibility with
+ * what it said; there the check runs on the draft (a header or footer alone, as its publish checks it) and an issue
+ * selects its element. History lists the page's versions with what
  * changed since each, outlines it on the canvas, shows a version there instead of the draft (read-only meanwhile)
  * and restores one.
  */
@@ -139,8 +140,7 @@ const sheet = shallowRef<StyleSheet>(savedSheet.value)
 const treeDirty = computed(() => draft.value !== saved.value)
 const stylesDirty = computed(() => sheet.value !== savedSheet.value)
 /** The tree's interactions as last saved (or read), and the editor's draft of them (C7). */
-// A header or footer has no animations yet (they are a page's or a component's, C7).
-const { data: storedInteractions } = await useFetch<Interaction[]>(() => `/api/plugins/website/interactions/${treeId.value}`, { default: () => [], immediate: !isPart.value })
+const { data: storedInteractions } = await useFetch<Interaction[]>(() => `/api/plugins/website/interactions/${treeId.value}`, { default: () => [] })
 const savedInteractions = shallowRef<readonly Interaction[]>(storedInteractions.value)
 const interactions = shallowRef<readonly Interaction[]>(savedInteractions.value)
 const interactionsDirty = computed(() => interactions.value !== savedInteractions.value)
@@ -400,7 +400,7 @@ const panelTabs = computed(() => [
   ...(current.value?.type === 'element' ? [{ label: t('website.styles.tab'), value: 'style' }] : []),
   { label: t('website.data.tab'), value: 'data' },
   // Animations are a page's (C7); a header or footer has none yet.
-  ...(current.value?.type === 'element' && !isPart.value ? [{ label: t('website.motion.tab'), value: 'motion' }] : [])
+  ...(current.value?.type === 'element' ? [{ label: t('website.motion.tab'), value: 'motion' }] : [])
 ])
 /** Animations are a designer's, saved with the styles' permission (decision 0022). */
 const motionEditable = computed(() => editable.value && role.value === 'design' && can('website.styles.update') && !stylesError.value)
@@ -953,10 +953,7 @@ async function publish() {
     await refreshEntry()
   } catch (error) {
     const problem = apiErrorOf(error)
-    if (problem?.code === 'VALIDATION' && problem.issues?.length && isPart.value) {
-      // A header's or footer's checks have no panel of their own: their problems in the message.
-      toast.add({ title: t('website.parts.publishFailed'), description: problem.issues.map(issue => issue.message).join(' '), color: 'error' })
-    } else if (problem?.code === 'VALIDATION' && problem.issues?.length) {
+    if (problem?.code === 'VALIDATION' && problem.issues?.length) {
       refusal.value = problem.issues.map(issue => issue.message)
       sheetOpen.value = 'a11y'
       await nextTick()
@@ -1156,7 +1153,7 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
           @click="sheetOpen = sheetOpen === 'history' ? null : 'history'"
         />
         <UButton
-          v-if="!isComponent && !isPart && entry"
+          v-if="!isComponent && entry"
           icon="i-lucide-accessibility"
           color="neutral"
           variant="ghost"
@@ -1285,6 +1282,7 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
                 v-else
                 ref="checks"
                 :page-id="id"
+                :part="isPart"
                 :tree="draft"
                 :refusal="refusal"
                 @select="(nodeId: string) => select([nodeId])"

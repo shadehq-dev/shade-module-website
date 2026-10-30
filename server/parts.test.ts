@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createEntry, publishEntry, resolveDataSource, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
 import { deleteEntry, getEntry, saveEntry, type PublishedPage, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import { PAGES, PARTS } from '../shared/collections'
+import { checkDraftAccessibility } from './accessibility'
+import { getTreeInteractions, saveTreeInteractions } from './interactions'
 import { createStartingParts, makeDefaultPart } from './parts'
 import { createPartCanvasLink } from './preview'
 import { websiteTest, type WebsiteTest } from './test-support'
@@ -93,6 +95,47 @@ describe.skipIf(!TEST_DATABASE_URL)('headers and footers', () => {
     // Without the header, it is.
     await saveEntry(admin(), PAGES, created.id, { data: { ...data, layout: { noHeader: true } }, baseVersionId: (await getEntry(admin(), PAGES, created.id)).meta.latestVersionId })
     await publishEntry(admin(), PAGES, created.id, {})
+  })
+
+  it('have motion of their own, which every page showing them carries from their last publish', async () => {
+    const top = await part('Top', 'header', 'Bovenkant', { default: true })
+    await page('')
+    const fade = (id: string, node: string) => ({
+      id,
+      trigger: { on: 'inView', node, threshold: 0.25 },
+      targets: [node],
+      animation: { kind: 'keyframes', keyframes: [{ opacity: { kind: 'number', value: 0 } }, { opacity: { kind: 'number', value: 1 } }], timing: { duration: { kind: 'time', value: 400, unit: 'ms' } } }
+    })
+    const treeId = `part-${top.id}`
+    // A designer's, checked against the header's tree.
+    await expect(saveTreeInteractions(site.ctx('editor'), treeId, { interactions: [fade('in', 'header-root')] })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(saveTreeInteractions(admin(), treeId, { interactions: [fade('in', 'nowhere')] })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(saveTreeInteractions(admin(), 'part-00000000-0000-4000-8000-000000000000', { interactions: [] })).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    await saveTreeInteractions(admin(), treeId, { interactions: [fade('in', 'header-root')] })
+    expect(await getTreeInteractions(admin(), treeId)).toEqual([expect.objectContaining({ id: 'in' })])
+    // Not on the site until the header is published again.
+    const header = async () => (await site.read<PublishedPage>('/pages/by-slug', { slug: '' })).header
+    expect((await header())?.interactions).toBeNull()
+    await publishEntry(admin(), PARTS, top.id, {})
+    expect(JSON.stringify((await header())?.interactions)).toContain('header-root')
+    // Saving the header without the node removes it; publishing that takes it off the site.
+    const entry = await getEntry(admin(), PARTS, top.id)
+    await saveEntry(admin(), PARTS, top.id, { data: { ...entry.data, content: tree(el('other-root', 'header', [text('other-text', 'Anders')])) }, baseVersionId: entry.meta.latestVersionId })
+    // The published version still shows it until then.
+    expect(await getTreeInteractions(admin(), treeId)).toHaveLength(1)
+    await publishEntry(admin(), PARTS, top.id, {})
+    expect((await header())?.interactions).toBeNull()
+  })
+
+  it('are checked in the editor as their publish checks them, their own elements named', async () => {
+    const bare = await createEntry(admin(), PARTS, { data: { title: 'Bare', kind: 'header', content: tree() } })
+    const draft = tree(el('bare-root', 'header', [{ id: 'bare-link', type: 'element', tag: 'a', attributes: { href: { kind: 'literal', value: '/' } }, children: [] }]))
+    const result = await checkDraftAccessibility(admin(), bare.id, draft, PARTS)
+    expect(result.status).toBe('done')
+    expect(result.errors).toContainEqual(expect.objectContaining({ nodeId: 'bare-link' }))
+    // Nothing stored: the saved header is still empty.
+    expect((await getEntry(admin(), PARTS, bare.id)).data.content).toEqual(tree())
+    await expect(checkDraftAccessibility(admin(), '00000000-0000-4000-8000-000000000000', draft, PARTS)).rejects.toMatchObject({ code: 'NOT_FOUND' })
   })
 
   it('show alone on the canvas, on a page that hosts them', async () => {

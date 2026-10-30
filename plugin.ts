@@ -6,7 +6,7 @@ import { createStartingParts, pageLayoutSaveCheck, partSaveCheck } from './serve
 import { ContributedStarters } from './shared/starters'
 import { accessibilityPrecheck, accessibilityPublishCheck, partAccessibilityPrecheck, partAccessibilityPublishCheck } from './server/accessibility'
 import { componentLookup } from './server/components'
-import { interactionsPublishCheck, interactionsSaveCheck, pageInteractionLookup } from './server/interactions'
+import { interactionsPublishCheck, interactionsSaveCheck, pageInteractionLookup, partInteractionLookup, partInteractionsPublishCheck, partInteractionsSaveCheck } from './server/interactions'
 import { collectionTables } from './server/collections.generated.sql'
 import { siteRebuild } from './server/builds'
 import { websiteTools } from './server/mcp'
@@ -94,7 +94,7 @@ export default definePlugin({
   onEnable: async (ctx) => {
     await createStartingParts(ctx)
   },
-  saveChecks: { [PAGES]: allSaveChecks(pageSaveCheck, pageLayoutSaveCheck, localStylesSaveCheck, interactionsSaveCheck), [PARTS]: partSaveCheck },
+  saveChecks: { [PAGES]: allSaveChecks(pageSaveCheck, pageLayoutSaveCheck, localStylesSaveCheck, interactionsSaveCheck), [PARTS]: allSaveChecks(partSaveCheck, partInteractionsSaveCheck) },
   // A page's tree holds instances of the component library's components (editor plan C5), checked against it, and raw
   // HTML embeds only from whoever may manage them (editor plan rule 1).
   // Headers and footers are trees like pages (the site's header and footer as trees): the same components and rules.
@@ -103,12 +103,12 @@ export default definePlugin({
   // Who may change what on a page (editor plan C6, decision 0022): designers anything, builders components.
   treeRoles: { [PAGES]: { design: 'website.pages.design', build: 'website.pages.build' }, [PARTS]: { design: 'website.pages.design', build: 'website.pages.build' } },
   // A page's islands play its own interactions (editor plan C7).
-  treeInteractions: { [PAGES]: pageInteractionLookup },
+  treeInteractions: { [PAGES]: pageInteractionLookup, [PARTS]: partInteractionLookup },
   // The styles compile last: they lock the styles' one row, so only once the page passed its other checks. Its
   // interactions are kept for the site as it is published (C7).
   publishChecks: {
     [PAGES]: allPublishChecks(templatePublishCheck, accessibilityPublishCheck, interactionsPublishCheck, compileStylesPublishCheck),
-    [PARTS]: allPublishChecks(partAccessibilityPublishCheck, compileStylesPublishCheck)
+    [PARTS]: allPublishChecks(partAccessibilityPublishCheck, partInteractionsPublishCheck, compileStylesPublishCheck)
   },
   // The accessibility check's worker run, before the publish's transaction: it holds no lock or connection while it runs.
   publishPrechecks: { [PAGES]: accessibilityPrecheck, [PARTS]: partAccessibilityPrecheck },

@@ -1,6 +1,6 @@
 import { assertCan, getEntry, Id, ListQuery, parseInput, ThemeTokens, type PluginRoute } from '@shadestack/plugin-sdk/server'
 import * as z from 'zod'
-import { PAGES } from '../shared/collections'
+import { PAGES, PARTS } from '../shared/collections'
 import { ReportBuildInput } from '../shared/builds'
 import { CreateRedirectInput, RedirectListQuery } from '../shared/redirects'
 import { accessibilityWarnings, checkDraftAccessibility } from './accessibility'
@@ -86,6 +86,15 @@ export const routes: PluginRoute[] = [
     handler: (ctx, request) => {
       assertCan(ctx.actor, 'collections.website-pages.read')
       return checkDraftAccessibility(ctx, request.params.id ?? '', (request.body as { tree?: unknown } | null)?.tree)
+    }
+  },
+  // The same for a header's or footer's draft, checked alone as its publish checks it.
+  {
+    method: 'POST',
+    path: '/parts/:id/accessibility/check',
+    handler: (ctx, request) => {
+      assertCan(ctx.actor, `collections.${PARTS}.read`)
+      return checkDraftAccessibility(ctx, request.params.id ?? '', (request.body as { tree?: unknown } | null)?.tree, PARTS)
     }
   },
 

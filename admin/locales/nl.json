@@ -1101,7 +1101,14 @@
       "warnings": "{count} waarschuwing | {count} waarschuwingen",
       "timeout": "De controle duurde te lang. Maak de pagina kleiner, of probeer het opnieuw.",
       "failed": "De controle kon niet draaien. Het foutenlogboek zegt waarom.",
-      "cannotCheck": "De pagina kon niet worden gecontroleerd"
+      "cannotCheck": "De pagina kon niet worden gecontroleerd",
+      "part": {
+        "help": "De controle die bij publiceren draait, op deze koptekst of voettekst zoals hij nu is, rond een lege pagina. Fouten houden publiceren tegen, waarschuwingen niet. Klik er een aan om het element te selecteren.",
+        "check": "Controleren",
+        "refused": "Hij is niet gepubliceerd",
+        "timeout": "De controle duurde te lang. Maak hem kleiner, of probeer het opnieuw.",
+        "cannotCheck": "Hij kon niet worden gecontroleerd"
+      }
     },
     "publish": {
       "publish": "Publiceren",
@@ -1147,8 +1154,7 @@
         "description": "Hij wordt verwijderd met zijn eigen stijlen. Een die pagina's kiezen wordt niet verwijderd: kies eerst een andere voor die pagina's.",
         "confirm": "Verwijderen"
       },
-      "published": "Gepubliceerd",
-      "publishFailed": "Dat kon niet worden gepubliceerd"
+      "published": "Gepubliceerd"
     }
   }
 }

@@ -183,6 +183,27 @@ export const websitePublishedInteractions = pgTable('website_published_interacti
   publishedAt: timestamp('published_at', { withTimezone: true }).notNull().defaultNow()
 })
 
+/**
+ * A header's or footer's interactions (its Motion tab), under the tree id `part-<id>`, kept as a page's are. They go
+ * with the part.
+ */
+export const websitePartInteractions = pgTable('website_part_interactions', {
+  part: uuid('part').primaryKey().references(() => websiteParts.id, { onDelete: 'cascade' }),
+  interactions: jsonb('interactions').$type<unknown[]>().notNull(),
+  updatedBy: teamMemberReference('updated_by'),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+})
+
+/**
+ * What a header's or footer's last publish made of its interactions and its components' (`pageInteractions`): the
+ * JSON a page carries with the part. A part published without any has no row.
+ */
+export const websitePublishedPartInteractions = pgTable('website_published_part_interactions', {
+  part: uuid('part').primaryKey().references(() => websiteParts.id, { onDelete: 'cascade' }),
+  page: jsonb('page').$type<unknown>().notNull(),
+  publishedAt: timestamp('published_at', { withTimezone: true }).notNull().defaultNow()
+})
+
 export const websiteTables = {
   websiteTheme,
   websiteStyles,
@@ -195,5 +216,7 @@ export const websiteTables = {
   websiteAccessibility,
   websitePageInteractions,
   websiteComponentInteractions,
-  websitePublishedInteractions
+  websitePublishedInteractions,
+  websitePartInteractions,
+  websitePublishedPartInteractions
 }

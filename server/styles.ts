@@ -183,13 +183,15 @@ export async function shownNodeIds(tx: DbOrTx, pageId: string, given: { working?
 }
 
 /**
- * The ids of the nodes a header or footer still shows: those of its working copy and of its published version. A node
- * is gone only when neither has it, so removing one in a draft keeps its styling on the live site until it is published.
+ * The ids of the nodes a header or footer still shows: those of its working copy (`given.working` for one being saved)
+ * and of its published version. A node is gone only when neither has it, so removing one in a draft keeps its styling
+ * on the live site until it is published.
  */
-export async function partShownIds(tx: DbOrTx, partId: string): Promise<Set<string>> {
+export async function partShownIds(tx: DbOrTx, partId: string, given: { working?: unknown } = {}): Promise<Set<string>> {
   const ids = new Set<string>()
   const [row] = await tx.select({ content: websiteParts.content, publishedVersionId: websiteParts.publishedVersionId }).from(websiteParts).where(eq(websiteParts.id, partId))
-  if (row) idsIn(asNodeTree(row.content).nodes, ids)
+  if ('working' in given) idsIn(asNodeTree(given.working).nodes, ids)
+  else if (row) idsIn(asNodeTree(row.content).nodes, ids)
   if (row?.publishedVersionId) {
     const [published] = await tx.select({ content: websitePartsVersions.content }).from(websitePartsVersions).where(eq(websitePartsVersions.id, row.publishedVersionId))
     if (published) idsIn(asNodeTree(published.content).nodes, ids)

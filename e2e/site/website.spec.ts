@@ -125,12 +125,20 @@ test('builds parts per visitor and parts that respond in the browser (editor pla
   await expect(page.getByText('Elke maand een nieuw fietsenrek.')).toBeHidden()
 })
 
-test('plays a page\'s animations: one as it opens, one an island\'s button asks for (editor plan C7)', async ({ page }) => {
+test('plays a page\'s animations: one as it opens, one an island\'s button asks for, and its footer\'s (editor plan C7)', async ({ page }) => {
   await page.goto('/nieuws')
   const title = page.getByRole('heading', { level: 1, name: 'Nieuws' })
   await expect(title).toHaveAttribute('data-shade-interaction', /:news-title$/)
   // The title fades in once the runtime started; it ends as its styles say.
   await expect.poll(() => title.evaluate(element => Number(getComputedStyle(element).opacity))).toBe(1)
+  // Its footer's line too: the page's and the footer's in one script.
+  const line = page.getByText('Voorbeeld, rustig aan de rand van de stad')
+  await expect(line).toHaveAttribute('data-shade-interaction', /^part-.+:quiet-line$/)
+  const script = page.locator('script#shade-interactions')
+  await expect(script).toHaveCount(1)
+  expect(await script.textContent()).toContain('quiet-line')
+  expect(await script.textContent()).toContain('news-title')
+  await expect.poll(() => line.evaluate(element => Number(getComputedStyle(element).opacity))).toBe(1)
   // The button's click plays the wave from its island, while the more text shows.
   const more = page.getByRole('button', { name: 'Toon meer' })
   await more.click()

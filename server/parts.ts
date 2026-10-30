@@ -16,6 +16,7 @@ import { validateStyles } from '@shadestack/styles'
 import type { NodeTree } from '@shadestack/tree'
 import { PARTS } from '../shared/collections'
 import { websiteParts, websitePartsVersions } from './collections.generated.sql'
+import { publishedPartInteractions } from './interactions'
 import { layoutStarter } from './starters'
 import { partStyledNodes, PART_TREE, readStyleSheet } from './styles'
 import { websitePartStyles } from './website.sql'
@@ -24,7 +25,8 @@ import { websitePartStyles } from './website.sql'
  * The site's headers and footers (Dimitri, 30 October 2026): trees in the `website-parts` collection, one default of
  * each kind, others picked by the pages that want them (a page's `layout`: a header or footer of its own, or none).
  * A published page carries the ones it shows (`PublishedPage.header`, `.footer`), resolved here; the site renders them
- * around it. Their local styles are stored apart (`website_part_styles`), under the tree id `part-<id>`.
+ * around it. Their local styles and interactions are stored apart (`website_part_styles`, `website_part_interactions`),
+ * under the tree id `part-<id>`; a published part carries the interactions its last publish kept.
  */
 
 export type PartKind = 'header' | 'footer'
@@ -46,7 +48,7 @@ export async function partFor(ctx: ServiceContext, kind: PartKind, layout: Layou
   if (!row?.publishedVersionId) return null
   const version = await getEntryVersion(ctx, PARTS, row.id, row.publishedVersionId, locale ? { locale } : {})
   const tree = version.data.content as NodeTree
-  return { id: `${PART_TREE}${row.id}`, tree, localStyles: await partStyledNodes(ctx.db, row.id, tree), interactions: null }
+  return { id: `${PART_TREE}${row.id}`, tree, localStyles: await partStyledNodes(ctx.db, row.id, tree), interactions: await publishedPartInteractions(ctx.db, row.id) }
 }
 
 /** Which part a page shows of `kind` (as `partFor` says), its row, read from `db`; null for none. */

@@ -908,7 +908,7 @@ test('keeps the site\'s headers and footers on their own screen: SHADE\'s to sta
     await expect(headers.getByText('Default', { exact: true })).toHaveCount(1)
     await expectAccessible(page)
 
-    // A new header, opened in the visual editor on its own canvas, without animations.
+    // A new header, opened in the visual editor on its own canvas.
     await page.getByTestId('website-parts-new-header').click()
     await page.getByTestId('website-part-title').fill(`Quiet ${stamp}`)
     await page.getByRole('button', { name: 'Make it' }).click()
@@ -916,9 +916,23 @@ test('keeps the site\'s headers and footers on their own screen: SHADE\'s to sta
     await expect(page.getByTestId('website-canvas')).toHaveAttribute('src', new RegExp(`^${site}/preview/canvas\\?token=`))
     await expect(page.getByTestId('website-structure').locator('[role="treeitem"][data-id="header-root"]')).toHaveAttribute('aria-selected', 'true')
     await expect(page.getByRole('tab', { name: 'Style' })).toBeVisible()
-    await expect(page.getByRole('tab', { name: 'Motion' })).toHaveCount(0)
+    // It fades in as it comes into view: its Motion tab, saved with it.
+    await page.getByRole('tab', { name: 'Motion' }).click()
+    const motion = page.getByTestId('website-motion')
+    await motion.getByTestId('website-motion-add').click()
+    await page.getByRole('option', { name: 'Fade in' }).click()
+    await expect(motion.getByTestId('website-motion-fadeIn')).toBeVisible()
+    await page.getByTestId('website-editor-save').click()
+    await expect(page.getByTestId('website-editor-save')).toBeDisabled()
+    // Its accessibility checked alone, as its publish checks it.
+    await page.getByTestId('website-editor-a11y').click()
+    await expect(page.getByTestId('website-draft-accessibility')).toContainText('on this header or footer as it is now')
+    await page.getByTestId('website-a11y-check').click()
+    await expect(page.getByTestId('website-draft-accessibility').getByText(/No problems found|warning/).first()).toBeVisible()
     await page.getByRole('button', { name: 'Publish' }).click()
     await expect(page.getByText('Published', { exact: true }).first()).toBeVisible()
+    const partId = /parts\/([0-9a-f-]{36})\/edit/.exec(page.url())![1]
+    expect(JSON.stringify(await (await page.request.get(`/api/plugins/website/interactions/part-${partId}`)).json())).toContain('header-root')
 
     // Back on the screen, it becomes the default header in place of the other.
     await page.getByTestId('website-editor-back').click()

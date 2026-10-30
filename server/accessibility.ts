@@ -22,7 +22,7 @@ import { PAGES, pages, parts } from '../shared/collections'
 import { PART_TREE, readStyleSheet } from './styles'
 import { componentLookup, componentsForTree } from './components'
 import { shownPartTree } from './parts'
-import { pageInteractionLookup } from './interactions'
+import { pageInteractionLookup, partInteractionLookup } from './interactions'
 import { websiteAccessibility } from './website.sql'
 
 /*
@@ -74,12 +74,12 @@ async function inputOf(db: DbOrTx, collection: string, id: string, data: Record<
   const lookup = await componentLookup(db)
   // Its bindings read what they read when it was saved (editor plan C4): the page's fields (a template's item), the site, the
   // sources. Its embeds were allowed when it was saved (C5b); the forms it sends to must still be published (C5c); the
-  // animations its islands play must still be the page's (C7; a header or footer has none).
+  // animations its islands play must still be the page's, or the header's or footer's (C7).
   const checked = validateTree(tree, {
     components: lookup,
     embeds: true,
     forms: await treeFormLookup(db, tree),
-    ...(isPart ? {} : { interactions: await pageInteractionLookup(db, id) }),
+    interactions: await (isPart ? partInteractionLookup : pageInteractionLookup)(db, id),
     expressions: createExpressionChecker(isPart ? treeTypes(parts.fields) : treeTypes(pages.fields, templateFor))
   })
   const what = isPart ? (data.kind === 'footer' ? 'The footer' : 'The header') : 'The page'
@@ -215,29 +215,33 @@ export type DraftCheck
     | { status: 'invalid', errors: DraftIssue[], warnings: [] }
     | { status: 'timeout' | 'failed', errors: [], warnings: [] }
 
-/** An issue for the panel: its element only when it stands on the page itself, not inside a component instance. */
-const draftIssue = (issue: { rule: string, message: string, nodeId?: string | undefined, treeId?: string | undefined, instances?: readonly unknown[] }, pageId: string): DraftIssue => ({
+/**
+ * An issue for the panel: its element only when it stands in the tree being edited itself (`treeId`), not inside a
+ * component instance or the header and footer around a page.
+ */
+const draftIssue = (issue: { rule: string, message: string, nodeId?: string | undefined, treeId?: string | undefined, instances?: readonly unknown[] }, treeId: string): DraftIssue => ({
   rule: issue.rule,
   message: issue.message,
-  ...(issue.nodeId && (!issue.treeId || issue.treeId === pageId) && !issue.instances?.length ? { nodeId: issue.nodeId } : {})
+  ...(issue.nodeId && (!issue.treeId || issue.treeId === treeId) && !issue.instances?.length ? { nodeId: issue.nodeId } : {})
 })
 
 /**
- * The accessibility check on the editor's draft (editor plan C8): the page's saved fields with `tree` as its content,
- * checked as a publish checks it (against the library, styles and languages as they are now), in a worker thread with
- * the same budget. Nothing is stored. A tree that doesn't fit its components gives its problems (`invalid`). Permission:
- * the page's read action. NOT_FOUND for a page that isn't there.
+ * The accessibility check on the editor's draft (editor plan C8): the page's (or header's or footer's, `collection`
+ * PARTS) saved fields with `tree` as its content, checked as a publish checks it (against the library, styles and
+ * languages as they are now), in a worker thread with the same budget. Nothing is stored. A tree that doesn't fit its
+ * components gives its problems (`invalid`). Permission: the entry's read action. NOT_FOUND for one that isn't there.
  */
-export async function checkDraftAccessibility(ctx: ServiceContext, pageId: string, tree: unknown): Promise<DraftCheck> {
-  const entry = await getEntry(ctx, PAGES, pageId)
-  const prepared = await inputOf(ctx.db, PAGES, entry.id, { ...entry.data, content: tree })
+export async function checkDraftAccessibility(ctx: ServiceContext, id: string, tree: unknown, collection: string = PAGES): Promise<DraftCheck> {
+  const entry = await getEntry(ctx, collection, id)
+  const prepared = await inputOf(ctx.db, collection, entry.id, { ...entry.data, content: tree })
   if ('issues' in prepared) return { status: 'invalid', errors: prepared.issues.map(issue => ({ rule: 'structure', message: issue.message })), warnings: [] }
   const result = await checkAccessibilityOnServer(ctx, prepared.input, { timeoutMs: accessibilityBudget.ms })
   if (result.status !== 'done') return { status: result.status, errors: [], warnings: [] }
+  const treeId = collection === PARTS_COLLECTION ? `${PART_TREE}${entry.id}` : entry.id
   return {
     status: 'done',
-    errors: result.report.errors.map(issue => draftIssue(issue, entry.id)),
-    warnings: result.report.warnings.map(issue => draftIssue(issue, entry.id))
+    errors: result.report.errors.map(issue => draftIssue(issue, treeId)),
+    warnings: result.report.warnings.map(issue => draftIssue(issue, treeId))
   }
 }
 
