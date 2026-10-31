@@ -786,6 +786,8 @@
       "repeatHelp": "After it went well, the call is made again every few seconds while the condition holds, for two minutes at most: a payment being processed.",
       "repeatEvery": "Every how many seconds (2 to 60)",
       "repeatWhile": "While",
+      "repeatLive": "And as soon as it changes",
+      "repeatLiveHelp": "For a route that says when its answer changes (live updates): asks again at once, so the seconds above are only a safety net, such as 30.",
       "nowhere": "Nowhere",
       "whichKey": "Which key",
       "anyKey": "Any key",

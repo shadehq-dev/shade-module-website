@@ -186,7 +186,7 @@ function setOnce(on: EventName, index: number, action: Extract<Action, { action:
   replaceAction(on, index, once ? { ...rest, idempotent: true } : rest)
 }
 /** Whether a GET call asks again every few seconds while a condition holds (`null` stops it), and how often. */
-function setRepeat(on: EventName, index: number, action: Extract<Action, { action: 'callRoute' }>, repeat: { every: number, while: Expression } | null) {
+function setRepeat(on: EventName, index: number, action: Extract<Action, { action: 'callRoute' }>, repeat: { every: number, while: Expression, live?: true } | null) {
   const { repeat: _repeat, ...rest } = action
   replaceAction(on, index, repeat ? { ...rest, repeat } : rest)
 }
@@ -542,6 +542,13 @@ const modeItems = computed(() => [{ label: t('website.data.fixed'), value: 'fixe
                 :label="t('website.data.repeatWhile')"
                 :editable="editable"
                 @commit="(expression: Expression) => setRepeat(on, Number(index), action, { ...action.repeat!, while: expression })"
+              />
+              <USwitch
+                :model-value="action.repeat.live === true"
+                :label="t('website.data.repeatLive')"
+                :description="t('website.data.repeatLiveHelp')"
+                :disabled="!editable"
+                @update:model-value="(live: boolean) => { const { live: _live, ...rest } = action.repeat!; setRepeat(on, Number(index), action, live ? { ...rest, live: true } : rest) }"
               />
             </template>
           </template>
