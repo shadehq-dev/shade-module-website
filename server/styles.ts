@@ -10,6 +10,7 @@ import {
   SYSTEM_ACTOR_ID,
   validation,
   versionsAwaitingPublish,
+  withDb,
   type DbOrTx,
   type PublishCheck,
   type SaveCheck,
@@ -284,7 +285,7 @@ export const compileStylesPublishCheck: PublishCheck = async (tx, { id, data }, 
     if (key === 'mediaId' && typeof value === 'string') imageIds.add(value)
     return value
   })
-  const media = imageIds.size ? await getPublicMediaById(actAsPlugin(Object.create(ctx, { db: { value: tx } }) as ServiceContext), [...imageIds]) : {}
+  const media = imageIds.size ? await getPublicMediaById(actAsPlugin(withDb(ctx, tx)), [...imageIds]) : {}
   const result = compileStyles(sheet, { resolveMedia: id => (media as Record<string, { url: string }>)[id]?.url ?? null })
   if (!result.ok) return result.issues.slice(0, 20).map(issue => ({ path: `styles.${issue.path}`, message: `The site's styles don't compile: ${issue.message}` }))
   await tx.insert(websiteStyles).values({ id: ROW_ID, sheet: emptyStyleSheet(), compiledCss: result.css, compiledAt: new Date() })
