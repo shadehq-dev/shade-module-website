@@ -1256,7 +1256,7 @@ export interface GivenStarter {
  */
 export function givenStarters(): GivenStarter[] {
   const own = new Set(STARTERS.map(starter => starter.name))
-  return pluginContributions('website', 'starters').flatMap(({ plugin, value }) => (value as ContributedStarter[])
+  return pluginContributions<ContributedStarter[]>('website', 'starters').flatMap(({ plugin, value }) => value
     .filter(starter => starter.name.startsWith(`${plugin}-`) && !own.has(starter.name))
     .map(starter => ({ plugin, starter })))
 }

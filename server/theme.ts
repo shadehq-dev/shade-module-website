@@ -1,14 +1,14 @@
 import { eq, sql } from 'drizzle-orm'
 import {
-  assertCan,
   DEFAULT_THEME,
+  ThemeTokens,
+  assertCan,
   getMedia,
   isShadeError,
   parseInput,
   recordAudit,
   requestRebuild,
-  SYSTEM_ACTOR_ID,
-  ThemeTokens,
+  teamMemberIdOf,
   validation,
   type DbOrTx,
   type PluginMediaUse,
@@ -25,8 +25,6 @@ import { websiteTheme } from './website.sql'
  */
 
 const ROW_ID = 1
-
-const userIdOf = (ctx: ServiceContext) => (ctx.actor && ctx.actor.id !== SYSTEM_ACTOR_ID ? ctx.actor.id : null)
 
 /** Paths (`colors.primary`) whose values differ between two plain objects. */
 function changedPaths(before: unknown, after: unknown, base = ''): string[] {
@@ -100,8 +98,8 @@ export async function updateTheme(ctx: ServiceContext, input: ThemeTokens): Prom
     changed = changedPaths(row ? readTheme(row.tokens) : DEFAULT_THEME, tokens)
     if (!changed.length) return
     await tx.insert(websiteTheme)
-      .values({ id: ROW_ID, tokens, updatedBy: userIdOf(ctx) })
-      .onConflictDoUpdate({ target: websiteTheme.id, set: { tokens, updatedBy: userIdOf(ctx), updatedAt: new Date() } })
+      .values({ id: ROW_ID, tokens, updatedBy: teamMemberIdOf(ctx) })
+      .onConflictDoUpdate({ target: websiteTheme.id, set: { tokens, updatedBy: teamMemberIdOf(ctx), updatedAt: new Date() } })
     await recordAudit(tx, ctx, { action: 'website.theme.update', targetType: 'theme', summary: 'Updated the theme', meta: { changed } })
   })
   if (changed.length) requestRebuild(ctx, 'update theme')

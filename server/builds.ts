@@ -40,8 +40,8 @@ const clean = (value: unknown) => (typeof value === 'string' && value.trim() ? v
 
 /** The plugin's site addresses (its settings), on a context SHADE made for the plugin. */
 export async function siteAddresses(ctx: ServiceContext): Promise<SiteAddresses> {
-  const settings = await getPluginSettings(ctx, 'website')
-  return { previewUrl: clean(settings.previewUrl), buildHookUrl: typeof settings.buildHookUrl === 'string' && settings.buildHookUrl.trim() ? settings.buildHookUrl.trim() : null }
+  const settings = await getPluginSettings<{ previewUrl: string | null, buildHookUrl: string | null }>(ctx, 'website')
+  return { previewUrl: clean(settings.previewUrl), buildHookUrl: settings.buildHookUrl?.trim() || null }
 }
 
 /**

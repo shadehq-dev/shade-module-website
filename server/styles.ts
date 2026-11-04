@@ -7,7 +7,7 @@ import {
   getPublicMediaById,
   normalizeUuid,
   recordAudit,
-  SYSTEM_ACTOR_ID,
+  teamMemberIdOf,
   validation,
   versionsAwaitingPublish,
   withDb,
@@ -48,8 +48,6 @@ export const PART_TREE = 'part-'
 
 const ROW_ID = 1
 export const THEME_COLLECTION = 'theme'
-
-const userIdOf = (ctx: ServiceContext) => (ctx.actor && ctx.actor.id !== SYSTEM_ACTOR_ID ? ctx.actor.id : null)
 
 /** The whole sheet as validation and the compiler see it: the theme's variables first, then the stored sheet, then every local style. */
 export async function readStyleSheet(db: DbOrTx): Promise<StyleSheet> {
@@ -141,8 +139,8 @@ export async function saveStyles(ctx: ServiceContext, input: unknown): Promise<S
     }
     if (!can(ctx.actor, 'website.pages.design')) await assertStyleLocksKept(tx, local ?? {})
     const stored = { ...sheet, variables: sheet.variables.filter(collection => collection.id !== THEME_COLLECTION) }
-    await tx.insert(websiteStyles).values({ id: ROW_ID, sheet: stored, updatedBy: userIdOf(ctx) })
-      .onConflictDoUpdate({ target: websiteStyles.id, set: { sheet: stored, updatedBy: userIdOf(ctx), updatedAt: new Date() } })
+    await tx.insert(websiteStyles).values({ id: ROW_ID, sheet: stored, updatedBy: teamMemberIdOf(ctx) })
+      .onConflictDoUpdate({ target: websiteStyles.id, set: { sheet: stored, updatedBy: teamMemberIdOf(ctx), updatedAt: new Date() } })
     await tx.delete(websiteLocalStyles)
     await tx.delete(websiteComponentStyles)
     await tx.delete(websitePartStyles)

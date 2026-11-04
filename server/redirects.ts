@@ -13,7 +13,7 @@ import {
   readSiteSettings,
   recordAudit,
   requestRebuild,
-  SYSTEM_ACTOR_ID,
+  teamMemberIdOf,
   toIso,
   validation,
   type AddressMove,
@@ -49,7 +49,6 @@ const toRedirect = (row: Row, live?: Set<string>): Redirect => ({
   createdAt: toIso(row.createdAt)
 })
 
-const userIdOf = (ctx: ServiceContext) => (ctx.actor && ctx.actor.id !== SYSTEM_ACTOR_ID ? ctx.actor.id : null)
 
 /** The paths of every published page and item page, in every language. */
 async function livePaths(ctx: ServiceContext): Promise<Set<string>> {
@@ -96,8 +95,8 @@ export async function putRedirect(
   if (onward?.toPath === input.from) throw conflict(`${input.to} already redirects to ${input.from}`)
   const to = onward ? onward.toPath : input.to
   const [row] = await tx.insert(websiteRedirects)
-    .values({ fromPath: input.from, toPath: to, status: input.status, source: input.source, note: input.note ?? null, createdBy: userIdOf(ctx) })
-    .onConflictDoUpdate({ target: websiteRedirects.fromPath, set: { toPath: to, status: input.status, source: input.source, note: input.note ?? null, createdBy: userIdOf(ctx), createdAt: new Date() } })
+    .values({ fromPath: input.from, toPath: to, status: input.status, source: input.source, note: input.note ?? null, createdBy: teamMemberIdOf(ctx) })
+    .onConflictDoUpdate({ target: websiteRedirects.fromPath, set: { toPath: to, status: input.status, source: input.source, note: input.note ?? null, createdBy: teamMemberIdOf(ctx), createdAt: new Date() } })
     .returning()
   // No chains: what pointed at `from` now points where `from` goes. For a plugin being switched off, the old target
   // (its item page) is remembered, so switching it on again can put it back.

@@ -11,7 +11,7 @@ import {
   readPublishedForm,
   readSiteSettings,
   recordAudit,
-  SYSTEM_ACTOR_ID,
+  teamMemberIdOf,
   treeFormLookup,
   treeTypes,
   validation,
@@ -237,8 +237,6 @@ export async function componentUses(db: DbOrTx, name: string): Promise<Component
 
 // ─── changing ────────────────────────────────────────────────────────────────────────────────────
 
-const userIdOf = (ctx: ServiceContext) => (ctx.actor && ctx.actor.id !== SYSTEM_ACTOR_ID ? ctx.actor.id : null)
-
 /** The slots a component's tree places, by name. */
 function placedSlots(tree: NodeTree): Set<string> {
   const names = new Set<string>()
@@ -356,7 +354,7 @@ export async function createComponent(ctx: ServiceContext, name: string, raw: un
     const [taken] = await tx.select({ name: websiteComponents.name }).from(websiteComponents).where(eq(websiteComponents.name, key))
     if (taken) throw conflict(`There is already a component named ${key}`)
     const tree = await checkedTree(tx, key, input, embedRule(ctx, null))
-    const [row] = await tx.insert(websiteComponents).values({ name: key, ...columnsOf(input, tree), updatedBy: userIdOf(ctx) }).returning()
+    const [row] = await tx.insert(websiteComponents).values({ name: key, ...columnsOf(input, tree), updatedBy: teamMemberIdOf(ctx) }).returning()
     await recordAudit(tx, ctx, { action: 'website.components.create', targetType: 'component', targetId: key, summary: `Made the component ${input.label}` })
     return entryOf(row!)
   })
@@ -382,7 +380,7 @@ export async function updateComponent(ctx: ServiceContext, name: string, raw: un
     if (bySlots.length) throw stillUsed('A slot that is removed is still filled', bySlots)
     const byVariants = gone('variants', variant => Object.hasOwn(input.variants, variant))
     if (byVariants.length) throw stillUsed('A variant that is removed is still chosen', byVariants)
-    const [row] = await tx.update(websiteComponents).set({ ...columnsOf(input, tree), updatedBy: userIdOf(ctx), updatedAt: new Date() }).where(eq(websiteComponents.name, name)).returning()
+    const [row] = await tx.update(websiteComponents).set({ ...columnsOf(input, tree), updatedBy: teamMemberIdOf(ctx), updatedAt: new Date() }).where(eq(websiteComponents.name, name)).returning()
     await tidyInteractions(tx, name, tree)
     await recordAudit(tx, ctx, { action: 'website.components.update', targetType: 'component', targetId: name, summary: `Changed the component ${input.label}` })
     return entryOf(row!)
@@ -449,7 +447,7 @@ async function addGivenStarter(ctx: ServiceContext, given: GivenStarter, locale:
       if (!parsed.success) throw validation('The starter can\'t be added', parsed.error.issues.map(issue => ({ path: issue.path.join('.'), message: issue.message })))
       // Never raw HTML from another plugin: an embed is the admin's own, behind its own permission.
       const tree = await checkedTree(tx, component.name, parsed.data, new Map())
-      ;[row] = await tx.insert(websiteComponents).values({ name: component.name, ...columnsOf(parsed.data, tree), updatedBy: userIdOf(ctx) }).returning()
+      ;[row] = await tx.insert(websiteComponents).values({ name: component.name, ...columnsOf(parsed.data, tree), updatedBy: teamMemberIdOf(ctx) }).returning()
     }
     await addStarterStyles(tx, sheet, added, true)
     await recordAudit(tx, ctx, { action: 'website.components.create', targetType: 'component', targetId: given.starter.name, summary: `Added the starter component ${added.at(-1)!.input.label}`, meta: { starter: given.starter.name, plugin: given.plugin, with: added.slice(0, -1).map(component => component.name) } })
@@ -506,7 +504,7 @@ export async function addStarter(ctx: ServiceContext, name: string, raw: unknown
     let row: Row | undefined
     for (const component of added) {
       const tree = await checkedTree(tx, component.name, component.input, 'any')
-      ;[row] = await tx.insert(websiteComponents).values({ name: component.name, ...columnsOf(component.input, tree), updatedBy: userIdOf(ctx) }).returning()
+      ;[row] = await tx.insert(websiteComponents).values({ name: component.name, ...columnsOf(component.input, tree), updatedBy: teamMemberIdOf(ctx) }).returning()
     }
     await addStarterStyles(tx, sheet, added)
     await recordAudit(tx, ctx, { action: 'website.components.create', targetType: 'component', targetId: built.name, summary: `Added the starter component ${built.input.label}`, meta: { starter: name, with: added.slice(0, -1).map(component => component.name) } })

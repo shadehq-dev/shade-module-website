@@ -3,7 +3,7 @@ import {
   assertCan,
   notFound,
   recordAudit,
-  SYSTEM_ACTOR_ID,
+  teamMemberIdOf,
   validation,
   type DbOrTx,
   type PublishCheck,
@@ -49,8 +49,6 @@ import {
  */
 
 const COMPONENT_TREE = 'component-'
-
-const userIdOf = (ctx: ServiceContext) => (ctx.actor && ctx.actor.id !== SYSTEM_ACTOR_ID ? ctx.actor.id : null)
 
 /** A tree id as a page's id, a component's name or a header's or footer's id. */
 function treeOf(treeId: string): { page: string } | { component: string } | { part: string } {
@@ -127,14 +125,14 @@ export async function saveTreeInteractions(ctx: ServiceContext, treeId: string, 
     if (!result.ok) throw validation('Invalid interactions', result.issues.map(issue => ({ path: issue.path, message: issue.message })))
     const now = new Date()
     if ('part' in tree) {
-      await tx.insert(websitePartInteractions).values({ part: tree.part, interactions: result.interactions, updatedBy: userIdOf(ctx), updatedAt: now })
-        .onConflictDoUpdate({ target: websitePartInteractions.part, set: { interactions: result.interactions, updatedBy: userIdOf(ctx), updatedAt: now } })
+      await tx.insert(websitePartInteractions).values({ part: tree.part, interactions: result.interactions, updatedBy: teamMemberIdOf(ctx), updatedAt: now })
+        .onConflictDoUpdate({ target: websitePartInteractions.part, set: { interactions: result.interactions, updatedBy: teamMemberIdOf(ctx), updatedAt: now } })
     } else if ('page' in tree) {
-      await tx.insert(websitePageInteractions).values({ pageId: tree.page, interactions: result.interactions, updatedBy: userIdOf(ctx), updatedAt: now })
-        .onConflictDoUpdate({ target: websitePageInteractions.pageId, set: { interactions: result.interactions, updatedBy: userIdOf(ctx), updatedAt: now } })
+      await tx.insert(websitePageInteractions).values({ pageId: tree.page, interactions: result.interactions, updatedBy: teamMemberIdOf(ctx), updatedAt: now })
+        .onConflictDoUpdate({ target: websitePageInteractions.pageId, set: { interactions: result.interactions, updatedBy: teamMemberIdOf(ctx), updatedAt: now } })
     } else {
-      await tx.insert(websiteComponentInteractions).values({ component: tree.component, interactions: result.interactions, updatedBy: userIdOf(ctx), updatedAt: now })
-        .onConflictDoUpdate({ target: websiteComponentInteractions.component, set: { interactions: result.interactions, updatedBy: userIdOf(ctx), updatedAt: now } })
+      await tx.insert(websiteComponentInteractions).values({ component: tree.component, interactions: result.interactions, updatedBy: teamMemberIdOf(ctx), updatedAt: now })
+        .onConflictDoUpdate({ target: websiteComponentInteractions.component, set: { interactions: result.interactions, updatedBy: teamMemberIdOf(ctx), updatedAt: now } })
     }
     await recordAudit(tx, ctx, {
       action: 'website.styles.update',
