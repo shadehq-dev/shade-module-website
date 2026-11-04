@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import type { Paginated } from '@shadestack/plugin-sdk/shared'
 // Its actions, for `useCan` (the ActionRegistry augmentation).
 import '../shared/actions'
 import type { Build } from '../shared/builds'
@@ -19,11 +18,7 @@ useSeoMeta({ title: () => t('website.builds.title') })
 
 const UBadge = resolveComponent('UBadge')
 
-const page = ref(1)
-const { data, refresh } = await useFetch<Paginated<Build>>('/api/plugins/website/builds', {
-  query: { page, perPage: 25 },
-  default: () => ({ items: [], total: 0, page: 1, perPage: 25 })
-})
+const { list: data, page, refresh } = useApiList<Build>('/api/plugins/website/builds', { perPage: 25 })
 let timer: ReturnType<typeof setTimeout> | undefined
 function schedule() {
   if (timer) clearTimeout(timer)
@@ -32,20 +27,12 @@ function schedule() {
 onMounted(schedule)
 onBeforeUnmount(() => timer && clearTimeout(timer))
 
-const busy = ref(false)
-async function rebuildNow() {
-  busy.value = true
-  try {
-    await $fetch('/api/plugins/website/builds', { method: 'POST' })
-    toast.add({ title: t('website.buildState.requested'), color: 'success' })
-    await refresh()
-    schedule()
-  } catch (error) {
-    toast.add({ title: t('website.buildState.requestFailed'), description: apiErrorMessage(error), color: 'error' })
-  } finally {
-    busy.value = false
-  }
-}
+const { busy: busy, run: rebuildNow } = useApiAction(async () => {
+  await $fetch('/api/plugins/website/builds', { method: 'POST' })
+  toast.add({ title: t('website.buildState.requested'), color: 'success' })
+  await refresh()
+  schedule()
+}, { failed: 'website.buildState.requestFailed' })
 
 const columns = computed(() => [
   {

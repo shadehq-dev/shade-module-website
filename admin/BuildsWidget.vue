@@ -15,7 +15,6 @@ const toast = useToast()
 
 const builds = ref<Build[]>([])
 const latest = computed(() => builds.value[0] ?? null)
-const busy = ref(false)
 let timer: ReturnType<typeof setTimeout> | undefined
 
 async function load() {
@@ -37,18 +36,11 @@ const status = computed(() => {
   return { label: t(`website.buildState.${state}`), ...STATE_STYLE[state] }
 })
 
-async function rebuildNow() {
-  busy.value = true
-  try {
-    await $fetch('/api/plugins/website/builds', { method: 'POST' })
-    toast.add({ title: t('website.buildState.requested'), color: 'success' })
-    await load()
-  } catch (error) {
-    toast.add({ title: t('website.buildState.requestFailed'), description: apiErrorMessage(error), color: 'error' })
-  } finally {
-    busy.value = false
-  }
-}
+const { busy: busy, run: rebuildNow } = useApiAction(async () => {
+  await $fetch('/api/plugins/website/builds', { method: 'POST' })
+  toast.add({ title: t('website.buildState.requested'), color: 'success' })
+  await load()
+}, { failed: 'website.buildState.requestFailed' })
 </script>
 
 <template>

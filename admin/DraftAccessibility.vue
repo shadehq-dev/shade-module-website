@@ -18,26 +18,17 @@ interface Props {
 const props: Props = defineProps<Props>()
 const emit = defineEmits<{ select: [nodeId: string] }>()
 const { t } = useI18n()
-const toast = useToast()
 /** A text of the panel, a header's or footer's own wording where it has one. */
 const say = (key: string) => t(props.part && ['help', 'check', 'refused', 'timeout', 'cannotCheck'].includes(key) ? `website.a11y.part.${key}` : `website.a11y.${key}`)
 
 interface Issue { rule: string, message: string, nodeId?: string }
 interface Check { status: 'done' | 'invalid' | 'timeout' | 'failed', errors: Issue[], warnings: Issue[] }
 
-const checking = ref(false)
 const result = ref<Check | null>(null)
 
-async function check() {
-  checking.value = true
-  try {
-    result.value = await $fetch<Check>(`/api/plugins/website/${props.part ? 'parts' : 'pages'}/${props.pageId}/accessibility/check`, { method: 'POST', body: { tree: props.tree } })
-  } catch (error) {
-    toast.add({ title: say('cannotCheck'), description: apiErrorMessage(error), color: 'error' })
-  } finally {
-    checking.value = false
-  }
-}
+const { busy: checking, run: check } = useApiAction(async () => {
+  result.value = await $fetch<Check>(`/api/plugins/website/${props.part ? 'parts' : 'pages'}/${props.pageId}/accessibility/check`, { method: 'POST', body: { tree: props.tree } })
+}, { failed: () => say('cannotCheck') })
 /** A refusal's words in the admin's language, for the template (host names resolve in the script). */
 const said = (message: string) => serverMessage(message)
 defineExpose({ check })

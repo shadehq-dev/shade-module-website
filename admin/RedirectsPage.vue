@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import type { Paginated } from '@shadestack/plugin-sdk/shared'
 // Its actions, for `useCan` (the ActionRegistry augmentation).
 import '../shared/actions'
 import { CreateRedirectInput, type Redirect } from '../shared/redirects'
@@ -23,14 +22,7 @@ const UBadge = resolveComponent('UBadge')
 const UTooltip = resolveComponent('UTooltip')
 
 const search = ref('')
-const page = ref(1)
-watch(search, () => {
-  page.value = 1
-})
-const { data, error, refresh } = await useFetch<Paginated<Redirect>>('/api/plugins/website/redirects', {
-  query: { search, page, perPage: 50 },
-  default: () => ({ items: [], total: 0, page: 1, perPage: 50 })
-})
+const { list: data, page, error, refresh } = useApiList<Redirect>('/api/plugins/website/redirects', { query: () => ({ search: search.value }), perPage: 50 })
 
 const createOpen = ref(false)
 /** The redirect being edited (its From path stays), or null for a new one. */

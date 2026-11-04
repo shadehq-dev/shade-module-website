@@ -24,20 +24,12 @@ const kinds = computed(() => (['header', 'footer'] as const).map(kind => ({ kind
 
 // ─── starting ones ───────────────────────────────────────────────────────────────────────────────
 
-const starting = ref(false)
 /** Creates SHADE's own header and footer, published as the defaults, on a site that has none. */
-async function start() {
-  starting.value = true
-  try {
-    await $fetch('/api/plugins/website/parts/start', { method: 'POST' })
-    toast.add({ title: t('website.parts.started'), color: 'success' })
-    await refresh()
-  } catch (caught) {
-    toast.add({ title: t('website.parts.startFailed'), description: apiErrorMessage(caught), color: 'error' })
-  } finally {
-    starting.value = false
-  }
-}
+const { busy: starting, run: start } = useApiAction(async () => {
+  await $fetch('/api/plugins/website/parts/start', { method: 'POST' })
+  toast.add({ title: t('website.parts.started'), color: 'success' })
+  await refresh()
+}, { failed: 'website.parts.startFailed' })
 
 // ─── a new one ───────────────────────────────────────────────────────────────────────────────────
 

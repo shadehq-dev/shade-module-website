@@ -21,34 +21,22 @@ const readonly = computed(() => !can('website.theme.update'))
 const toast = useToast()
 const confirm = useConfirm()
 const form = useTemplateRef('form')
-const saving = ref(false)
 
 const { data: saved, refresh } = await useFetch<ThemeTokens>('/api/plugins/website/theme', { default: () => structuredClone(DEFAULT_THEME) })
 /** A plain copy of the tokens (the compiled package has no Vue `toRaw`). */
 const copy = (value: ThemeTokens): ThemeTokens => JSON.parse(JSON.stringify(value)) as ThemeTokens
-const state = reactive<ThemeTokens>(copy(saved.value))
-watch(saved, value => Object.assign(state, copy(value)))
-const dirty = computed(() => JSON.stringify(state) !== JSON.stringify(saved.value))
-useUnsavedGuard(dirty)
+// The draft, and the question before leaving with changes that are not saved.
+const { state, dirty } = useSettingsForm(saved)
 
 const colorFields = computed<{ key: keyof ThemeTokens['colors'], label: string }[]>(() => (
   ['primary', 'primaryContrast', 'secondary', 'accent', 'background', 'surface', 'text', 'muted', 'border'] as const
 ).map(key => ({ key, label: t(`website.theme.colors.${key}`) })))
 
-async function onSubmit(event: { data: ThemeTokens }) {
-  saving.value = true
-  try {
-    await $fetch('/api/plugins/website/theme', { method: 'PUT', body: event.data })
-    await refresh()
-    toast.add({ title: t('website.theme.saved'), description: t('website.siteWillRebuild'), color: 'success' })
-  } catch (error) {
-    const fieldErrors = apiFormErrors(error)
-    if (fieldErrors.length) form.value?.setErrors(fieldErrors)
-    else toast.add({ title: t('website.theme.saveFailed'), description: apiErrorMessage(error), color: 'error' })
-  } finally {
-    saving.value = false
-  }
-}
+const { busy: saving, run: onSubmit } = useApiAction(async (event: { data: ThemeTokens }) => {
+  await $fetch('/api/plugins/website/theme', { method: 'PUT', body: event.data })
+  await refresh()
+  toast.add({ title: t('website.theme.saved'), description: t('website.siteWillRebuild'), color: 'success' })
+}, { failed: 'website.theme.saveFailed', form })
 
 /** Restores the default tokens in the form; nothing is saved until "Save". */
 async function reset() {
@@ -58,14 +46,14 @@ async function reset() {
     confirmLabel: t('website.theme.reset.confirm'),
     danger: true
   })
-  if (ok) Object.assign(state, structuredClone(DEFAULT_THEME))
+  if (ok) state.value = copy(DEFAULT_THEME)
 }
 
 // ─── web fonts ───────────────────────────────────────────────────────────────────────────────────
 
 /** The fonts' files, by media id: their names and addresses (for the list and the preview). */
 const fontFiles = ref<Record<string, { filename: string, url: string }>>({})
-watch(() => state.webFonts.map(font => font.mediaId), async (ids) => {
+watch(() => state.value.webFonts.map(font => font.mediaId), async (ids) => {
   for (const id of ids.filter(id => !fontFiles.value[id])) {
     const media = await $fetch<{ filename: string, url: string }>(`/api/media/${id}`).catch(() => null)
     if (media) fontFiles.value = { ...fontFiles.value, [id]: media }
@@ -80,7 +68,7 @@ watch(newFont, async (value) => {
   if (media) fontFiles.value = { ...fontFiles.value, [value.mediaId]: media }
   // A family name from the file name to start with: "Inter-Variable.woff2" → "Inter Variable".
   const family = (media?.filename ?? '').replace(/\.woff2$/i, '').replace(/[^\w -]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Web font'
-  state.webFonts.push({ family, mediaId: value.mediaId, weight: 'variable', style: 'normal' })
+  state.value.webFonts.push({ family, mediaId: value.mediaId, weight: 'variable', style: 'normal' })
   newFont.value = null
 })
 const weightItems = computed(() => (['variable', 'normal', 'bold'] as const).map(value => ({ label: t(`website.theme.webFonts.weights.${value}`), value })))
@@ -124,7 +112,7 @@ function send(message: BridgePayload<EditorToCanvasMessage>) {
  * (half-typed colours) wait until they are valid.
  */
 function sendTheme() {
-  const parsed = ThemeTokens.safeParse(copy(state))
+  const parsed = ThemeTokens.safeParse(copy(state.value))
   if (!parsed.success) return
   const fontFaces = parsed.data.webFonts.flatMap(font => (fontFiles.value[font.mediaId] ? [{ family: font.family, url: fontFiles.value[font.mediaId]!.url, weight: font.weight, style: font.style }] : []))
   const styles = { ...sheet.value, variables: [themeVariables(parsed.data), ...sheet.value.variables.filter(collection => collection.id !== THEME_COLLECTION)] }
@@ -149,7 +137,7 @@ function debounced(run: () => void, wait: number): () => void {
     timer = setTimeout(run, wait)
   }
 }
-watch(() => JSON.stringify(state), debounced(sendTheme, 150))
+watch(() => JSON.stringify(state.value), debounced(sendTheme, 150))
 
 // The canvas says it is ready after each (re)load, and asks again when it lost the page: send the page and the tokens.
 useEventListener(window, 'message', (event: MessageEvent) => {
