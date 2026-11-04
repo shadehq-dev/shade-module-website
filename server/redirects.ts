@@ -1,5 +1,6 @@
 import { and, count, desc, eq, ilike, inArray, ne, or, sql } from 'drizzle-orm'
 import {
+  actAsPlugin,
   assertCan,
   conflict,
   languagesOf,
@@ -50,12 +51,9 @@ const toRedirect = (row: Row, live?: Set<string>): Redirect => ({
 
 const userIdOf = (ctx: ServiceContext) => (ctx.actor && ctx.actor.id !== SYSTEM_ACTOR_ID ? ctx.actor.id : null)
 
-/** The context with the system as actor: every public address is public, whoever asks. */
-const asSystem = (ctx: ServiceContext) => Object.create(ctx, { actor: { value: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'System' } } }) as ServiceContext
-
 /** The paths of every published page and item page, in every language. */
 async function livePaths(ctx: ServiceContext): Promise<Set<string>> {
-  return new Set((await publicAddresses(asSystem(ctx), languagesOf(await readSiteSettings(ctx.db)))).map(address => address.path))
+  return new Set((await publicAddresses(actAsPlugin(ctx), languagesOf(await readSiteSettings(ctx.db)))).map(address => address.path))
 }
 
 /**
@@ -150,10 +148,11 @@ export const pagePath = (slug: string) => RedirectPath.parse(slug ? `/${slug}` :
  * Moved addresses (decision 0013; core's `onAddressesMoved`, after a publish): a page or item page that moved gets a
  * redirect from its old path (301), unless something else is public there now; a path that is an address again keeps
  * no redirect. Covers translated slugs, renamed items and a template whose item address changed alike. Runs as the
- * system: the redirects follow the site, whoever published.
+ * plugin itself (`actAsPlugin`, its manifest's `uses`, audited as `plugin:website`): the redirects follow the site,
+ * whoever published.
  */
 export async function followMoves(ctx: ServiceContext, moves: readonly AddressMove[], live: readonly string[]): Promise<number> {
-  const system = asSystem(ctx)
+  const system = actAsPlugin(ctx)
   const livePathSet = new Set(live)
   let added = 0
   await ctx.db.transaction(async (tx) => {

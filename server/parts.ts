@@ -6,6 +6,7 @@ import {
   languagesOf,
   publishEntry,
   readSiteSettings,
+  requestRebuild,
   saveEntry,
   type DbOrTx,
   type PublishedPart,
@@ -113,7 +114,7 @@ export async function makeDefaultPart(ctx: ServiceContext, id: string): Promise<
     await saveEntry(ctx, PARTS, other.id, { data: { ...entry.data, default: false }, baseVersionId: entry.meta.latestVersionId })
   }
   await saveEntry(ctx, PARTS, id, { data: { ...part.data, default: true }, baseVersionId: part.meta.latestVersionId })
-  ctx.rebuild.request(`The default ${kind} changed`, ctx.actor?.id)
+  requestRebuild(ctx, `The default ${kind} changed`)
 }
 
 /** A page's picks: its header is a header and its footer a footer. */
