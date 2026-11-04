@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { Name, SourceName, type NodeTree, type PROPERTY_TYPES } from '@shadestack/tree'
+import { ClassId, Name, SourceName, type NodeTree, type PROPERTY_TYPES } from '@shadestack/tree'
 
 /*
  * A component of the website's library as the editor and the server speak of it (editor plan C5): its tree, its typed
@@ -13,7 +13,6 @@ import { Name, SourceName, type NodeTree, type PROPERTY_TYPES } from '@shadestac
 export const ComponentKey = z.string().min(1).max(54).regex(/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/, 'A name such as card or price-card')
 /** A variant's name: as a component's own (`raised`). */
 const VariantKey = ComponentKey
-const ClassId = z.string().min(1).max(64).regex(/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/)
 const Label = z.string().trim().min(1).max(80)
 
 /** The property types an editor may give a component: all but `data`, which only code's node types take. */

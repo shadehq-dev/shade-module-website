@@ -21,12 +21,11 @@ import {
 } from '@shadestack/plugin-sdk/server'
 import {
   childLists,
-  createExpressionChecker,
   describeComponent,
-  propertyProblem,
-  propertyTypes,
-  validateTree,
+  instancesIn,
+  validateComponent,
   walkNodes,
+  type ComponentDefinition,
   type ComponentInterface,
   type ComponentLookup,
   type ComponentProperty,
@@ -118,17 +117,6 @@ export async function componentLookup(db: DbOrTx): Promise<ComponentLookup> {
   return name => name.startsWith('shade:') ? WIDGETS[name as WidgetName] : library.get(name)?.interface
 }
 
-/** The names of the components `nodes` hold instances of, however deep (not through the components themselves). */
-export function instancesIn(nodes: readonly TreeNode[]): Set<string> {
-  const names = new Set<string>()
-  const stack = [...nodes]
-  while (stack.length) {
-    const node = stack.pop()!
-    if (node.type === 'component') names.add(node.component)
-    for (const [, children] of childLists(node)) stack.push(...children)
-  }
-  return names
-}
 
 /**
  * The library components `tree` uses, those they use included, as a published page gives them to the renderer, with
@@ -237,17 +225,6 @@ export async function componentUses(db: DbOrTx, name: string): Promise<Component
 
 // ─── changing ────────────────────────────────────────────────────────────────────────────────────
 
-/** The slots a component's tree places, by name. */
-function placedSlots(tree: NodeTree): Set<string> {
-  const names = new Set<string>()
-  const stack = [...tree.nodes]
-  while (stack.length) {
-    const node = stack.pop()!
-    if (node.type === 'slot') names.add(node.name)
-    for (const [, children] of childLists(node)) stack.push(...children)
-  }
-  return names
-}
 
 /**
  * Which raw HTML embeds a component's tree may hold (editor plan rule 1): any for whoever may manage embeds
@@ -263,62 +240,44 @@ function embedRule(ctx: ServiceContext, stored: NodeTree | null): 'any' | Readon
 }
 
 /**
- * Checks `input` as component `name`: its tree as a component's (`validateTree` with `kind: component`, its own
- * properties in scope as `props`, a source property's items as its source's, the library's other components, the
- * embeds `embeds` lets it hold), every declared slot placed once and none undeclared, defaults that fit their
- * properties, variants and their classes. Returns the tree as checked.
+ * Checks `input` as component `name` with the tree's `validateComponent` (its properties, defaults, variants, tree and
+ * slots), given what the site holds (its languages, the library's other components, its forms, the plugins' visitor
+ * routes and the data sources' types), and the embeds `embeds` lets it hold. Returns the tree as checked.
  */
 async function checkedTree(db: DbOrTx, name: string, input: ComponentInput, embeds: 'any' | ReadonlyMap<string, string>): Promise<NodeTree> {
-  const issues: { path: string, message: string }[] = []
-  const props = Object.fromEntries(Object.entries(input.props).map(([prop, { label: _label, ...property }]) => [prop, property])) as Record<string, ComponentProperty>
-  const types = treeTypes(pages.fields)
-  const items: Record<string, NonNullable<ReturnType<NonNullable<typeof types.sources>>>> = {}
-  for (const [prop, property] of Object.entries(props)) {
-    if (property.type === 'choice' && !property.choices?.length) issues.push({ path: `props.${prop}.choices`, message: 'A choice needs its choices' })
-    if (property.source !== undefined && property.type !== 'source') issues.push({ path: `props.${prop}.source`, message: 'Only a data source property names a source' })
-    if (property.type === 'source' && property.source) {
-      const item = types.sources?.({ source: property.source })
-      if (item) items[prop] = item
-      else issues.push({ path: `props.${prop}.source`, message: `The data source "${property.source}" does not exist` })
-    }
-  }
-  for (const [prop, value] of Object.entries(input.defaults)) {
-    const property = props[prop]
-    if (!property) issues.push({ path: `defaults.${prop}`, message: `The component has no property ${prop}` })
-    else {
-      const problem = propertyProblem(property, value as JsonValue)
-      if (problem) issues.push({ path: `defaults.${prop}`, message: `${prop}: ${problem}` })
-    }
-  }
-  if (input.defaultVariant && !Object.hasOwn(input.variants, input.defaultVariant)) issues.push({ path: 'defaultVariant', message: `The component has no variant ${input.defaultVariant}` })
   const library = await componentLookup(db)
   const { languages } = await readSiteSettings(db)
-  const checked = validateTree(input.tree, {
-    kind: 'component',
+  const checked = validateComponent(definitionOf(input), {
+    name,
     languages: { default: languages.default, others: languages.others.map(other => other.code) },
-    // An instance of itself, here or through another component, is a loop: refused.
-    components: other => (other === name ? undefined : library(other)),
+    components: library,
     embeds: true,
     // Its client islands call plugins' visitor routes that are on, and keep what those say they answer.
     visitorRoutes: findVisitorRoute,
     // A form it sends goes to a published form, its controls named for that form's fields (C5c).
     forms: await treeFormLookup(db, input.tree),
-    expressions: createExpressionChecker({ ...types, props: propertyTypes(props, items) })
+    types: treeTypes(pages.fields)
   })
-  if (!checked.ok) issues.push(...checked.issues.map(issue => ({ path: issue.path ? `tree.${issue.path}` : 'tree', message: issue.message })))
-  else {
-    const placed = placedSlots(checked.tree)
-    for (const slot of Object.keys(input.slots)) if (!placed.has(slot)) issues.push({ path: `slots.${slot}`, message: `The slot ${slot} is not placed in the component` })
-    for (const slot of placed) if (!Object.hasOwn(input.slots, slot)) issues.push({ path: 'tree', message: `The tree places a slot ${slot} the component doesn't declare` })
-    for (const used of instancesIn(checked.tree.nodes)) if (used === name) issues.push({ path: 'tree', message: 'A component can\'t hold itself' })
-    if (embeds !== 'any') {
-      walkNodes(checked.tree, (node) => {
-        if (node.type === 'embed' && embeds.get(node.id) !== node.html) issues.push({ path: 'tree', message: 'Only someone who may embed HTML adds or changes an embed' })
-      })
-    }
+  const issues = checked.ok ? [] : [...checked.issues]
+  if (checked.ok && embeds !== 'any') {
+    walkNodes(checked.tree, (node) => {
+      if (node.type === 'embed' && embeds.get(node.id) !== node.html) issues.push({ path: 'tree', message: 'Only someone who may embed HTML adds or changes an embed' })
+    })
   }
-  if (issues.length) throw validation('Invalid component', issues)
-  return (checked as { tree: NodeTree }).tree
+  if (!checked.ok || issues.length) throw validation('Invalid component', issues)
+  return checked.tree
+}
+
+/** A component as the website keeps it, without its labels: the tree's `ComponentDefinition`. */
+export function definitionOf(input: ComponentInput): ComponentDefinition {
+  return {
+    tree: input.tree,
+    props: Object.fromEntries(Object.entries(input.props).map(([prop, { label: _label, ...property }]) => [prop, property])) as Record<string, ComponentProperty>,
+    slots: Object.fromEntries(Object.entries(input.slots).map(([slot, { label: _label, ...rest }]) => [slot, rest])),
+    variants: Object.fromEntries(Object.entries(input.variants).map(([variant, { label: _label, ...rest }]) => [variant, rest])),
+    ...(input.defaultVariant ? { defaultVariant: input.defaultVariant } : {}),
+    defaults: input.defaults as Record<string, JsonValue>
+  }
 }
 
 /** The row's columns for `input`. */

@@ -1,4 +1,5 @@
 import { pluginContributions, type DataSourceInfo, type PublishedForm } from '@shadestack/plugin-sdk/server'
+import { bound, ch, columns, el, fit, formula, kw, literal, num, pct, px, radius, rem, row, show, sides, slot, stack, style, tree, use, v, when, words } from '@shadestack/plugin-sdk/build'
 import { parseFormula, type Expression } from '@shadestack/expressions'
 import type { Declarations, LocalStyle, StyleClass, StyleRule, StyleSheet, StyleValue } from '@shadestack/styles'
 import type { JsonValue, NodeTree, Translated, TreeNode } from '@shadestack/tree'
@@ -75,49 +76,16 @@ interface Starter {
 
 // ─── building blocks ─────────────────────────────────────────────────────────────────────────────────────────────
 
-/** A formula as the tree stores it. Starters' formulas are fixed, so one that doesn't parse is a bug here. */
-function fx(formula: string): Expression {
-  const parsed = parseFormula(formula)
-  if (!parsed.ok) throw new Error(`Starter formula "${formula}": ${parsed.problem.message}`)
-  return parsed.expression
-}
-const bound = (formula: string) => ({ kind: 'binding' as const, expression: fx(formula) })
-const literal = <T>(value: T) => ({ kind: 'literal' as const, value })
 
-const el = (id: string, tag: string, children: TreeNode[] = [], attributes?: Record<string, unknown>): TreeNode =>
-  ({ id, type: 'element', tag, ...(attributes ? { attributes } : {}), children }) as TreeNode
-const show = (id: string, formula: string): TreeNode => ({ id, type: 'text', value: bound(formula) }) as TreeNode
-const words = (id: string, value: Translated): TreeNode => ({ id, type: 'text', value: literal(value) }) as TreeNode
 /** `then` only when `formula` holds. */
-const when = (id: string, formula: string, then: TreeNode[]): TreeNode => ({ id, type: 'if', condition: bound(formula), then }) as TreeNode
-const slot = (id: string, name: string, fallback: TreeNode[]): TreeNode => ({ id, type: 'slot', name, fallback }) as TreeNode
-const use = (id: string, component: string, props: Record<string, unknown>): TreeNode =>
-  ({ id, type: 'component', component, props: Object.fromEntries(Object.entries(props).map(([name, value]) => [name, literal(value)])) }) as TreeNode
-const tree = (...nodes: TreeNode[]): NodeTree => ({ version: 2, nodes } as NodeTree)
 const doc = (text: string) => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] })
 
 // Style values.
-const v = (name: string): StyleValue => ({ kind: 'var', name })
-const kw = (value: string): StyleValue => ({ kind: 'keyword', value })
-const rem = (value: number): StyleValue => ({ kind: 'length', value, unit: 'rem' })
-const px = (value: number): StyleValue => ({ kind: 'length', value, unit: 'px' })
-const ch = (value: number): StyleValue => ({ kind: 'length', value, unit: 'ch' })
-const pct = (value: number): StyleValue => ({ kind: 'length', value, unit: '%' })
-const num = (value: number): StyleValue => ({ kind: 'number', value })
-const fr = { kind: 'length', value: 1, unit: 'fr' } as const
 /** `repeat(auto-fit, minmax(<min>rem, 1fr))`: as many columns as fit, none narrower than `min`. */
-const fit = (min: number): StyleValue => ({ kind: 'tracks', repeat: 'auto-fit', tracks: [{ kind: 'minmax', min: { kind: 'length', value: min, unit: 'rem' }, max: fr }] })
-const columns = (count: number): StyleValue => ({ kind: 'tracks', repeat: count, tracks: [fr] })
 
-const style = (declarations: Declarations, ...more: StyleRule[]): LocalStyle => ({ rules: [{ declarations }, ...more] })
-const sides = (prefix: 'padding' | 'margin', block: StyleValue, inline: StyleValue = block): Declarations =>
-  ({ [`${prefix}-top`]: block, [`${prefix}-bottom`]: block, [`${prefix}-left`]: inline, [`${prefix}-right`]: inline })
-const radius = (value: StyleValue): Declarations =>
-  ({ 'border-top-left-radius': value, 'border-top-right-radius': value, 'border-bottom-right-radius': value, 'border-bottom-left-radius': value })
 const border = (bottomOnly = false): Declarations => Object.fromEntries((bottomOnly ? ['bottom'] : ['top', 'right', 'bottom', 'left']).flatMap(side => [
   [`border-${side}-width`, px(1)], [`border-${side}-style`, kw('solid')], [`border-${side}-color`, v('color-border')]
 ]))
-const stack = (gap: string): Declarations => ({ 'display': kw('grid'), 'row-gap': v(gap), 'column-gap': v(gap) })
 const heading = (size: string): Declarations => ({ 'font-family': v('font-heading'), 'font-size': v(size), 'line-height': num(1.15), 'text-wrap': kw('balance') })
 const klass = (id: string, name: string, declarations: Declarations, ...more: StyleRule[]): StyleClass => ({ id, name, rules: [{ declarations }, ...more] })
 
@@ -273,7 +241,7 @@ const W = ACCOUNT_WORDS
 /** A literal text node (`words`, under a name the helpers' `words` parameters don't hide). */
 const wordsOf = words
 /** Reads the account, and keeps what it said about the page opening (an email's link) apart from the steps after it. */
-const READ_OPENED = [{ action: 'account', step: 'session', status: 'status' }, { action: 'setState', state: 'opened', value: fx('state.status') }]
+const READ_OPENED = [{ action: 'account', step: 'session', status: 'status' }, { action: 'setState', state: 'opened', value: formula('state.status') }]
 
 const STARTERS: readonly Starter[] = [
   {
@@ -643,7 +611,7 @@ const STARTERS: readonly Starter[] = [
             type: 'each',
             source: bound('props.items'),
             item: 'item',
-            key: fx('item.id'),
+            key: formula('item.id'),
             children: [el('list-item', 'li', [item])],
             empty: [el('list-empty', 'li', [show('list-empty-text', 'props.empty')])]
           } as TreeNode])),
@@ -674,7 +642,7 @@ const STARTERS: readonly Starter[] = [
             type: 'each',
             source: bound('props.items'),
             item: 'item',
-            key: fx('item.id'),
+            key: formula('item.id'),
             children: [el('cards-card', 'article', [
               ...(shape.image ? [when('cards-image-if', `!isEmpty(item.${shape.image})`, [el('cards-image', 'img', [], { src: bound(`item.${shape.image}`), alt: literal(say({ en: '', nl: '' })) })])] : []),
               el('cards-title', 'h3', [itemLink('cards', shape)]),
@@ -951,11 +919,11 @@ const STARTERS: readonly Starter[] = [
               ...el('search-form', 'form', [
                 el('search-label', 'label', [
                   el('search-label-words', 'span', [show('search-label-text', 'props.label')]),
-                  { ...el('search-input', 'input', [], { type: literal('search'), name: literal('q'), autocomplete: literal('off') }), events: [{ on: 'input', actions: [{ action: 'setState', state: 'query', value: fx('event.value') }] }] } as TreeNode
+                  { ...el('search-input', 'input', [], { type: literal('search'), name: literal('q'), autocomplete: literal('off') }), events: [{ on: 'input', actions: [{ action: 'setState', state: 'query', value: formula('event.value') }] }] } as TreeNode
                 ]),
                 el('search-button', 'button', [show('search-button-text', 'props.buttonLabel')], { type: literal('submit') })
               ]),
-              events: [{ on: 'submit', actions: [{ action: 'searchSite', query: fx('state.query'), results: 'results' }, { action: 'setState', state: 'searched', value: fx('true') }] }]
+              events: [{ on: 'submit', actions: [{ action: 'searchSite', query: formula('state.query'), results: 'results' }, { action: 'setState', state: 'searched', value: formula('true') }] }]
             } as TreeNode,
             el('search-status', 'output', [when('search-status-if', 'state.searched', [show('search-status-text', 'isEmpty(state.results) ? props.noResults : formatNumber(length(state.results)) + \' \' + props.found')])]),
             el('search-results', 'ol', [{
@@ -963,7 +931,7 @@ const STARTERS: readonly Starter[] = [
               type: 'each',
               source: bound('state.results'),
               item: 'result',
-              key: fx('result.url'),
+              key: formula('result.url'),
               children: [el('search-result', 'li', [
                 el('search-result-link', 'a', [show('search-result-title', 'result.title')], { href: bound('result.url') }),
                 el('search-result-excerpt', 'p', [show('search-result-excerpt-text', 'result.excerpt')])
@@ -1093,7 +1061,7 @@ const STARTERS: readonly Starter[] = [
           type: 'each',
           source: bound('page.languages'),
           item: 'language',
-          key: fx('language.code'),
+          key: formula('language.code'),
           children: [el('languages-item', 'li', [{
             id: 'languages-current-if',
             type: 'if',
@@ -1311,7 +1279,7 @@ export function buildGivenStarter({ starter }: GivenStarter, options: { locale: 
 
 /** A loop over one of the layout's data sources (server/layout-sources.ts), its items named `name`. */
 const fromSource = (id: string, source: string, name: string, children: TreeNode[]): TreeNode =>
-  ({ id, type: 'each', source: literal({ source }), item: name, key: fx(`${name}.id`), children }) as TreeNode
+  ({ id, type: 'each', source: literal({ source }), item: name, key: formula(`${name}.id`), children }) as TreeNode
 /** A widget (`shade:…`) with its properties and its slots' content. */
 const widget = (id: string, component: string, props: Record<string, unknown>, slots: Record<string, TreeNode[]> = {}): TreeNode =>
   ({ id, type: 'component', component, props, slots }) as TreeNode
@@ -1342,7 +1310,7 @@ export function layoutStarter(kind: 'header' | 'footer', languages: readonly str
               else: [widget('header-dropdown', 'shade:disclosure', { summary: bound('item.label') }, {
                 content: [el('header-dropdown-list', 'ul', [
                   el('header-dropdown-self', 'li', [link('header-dropdown-self-link', 'item')]),
-                  { id: 'header-children', type: 'each', source: bound('item.children'), item: 'child', key: fx("child.url ?? ''"), children: [el('header-child', 'li', [link('header-child-link', 'child')])] } as TreeNode
+                  { id: 'header-children', type: 'each', source: bound('item.children'), item: 'child', key: formula("child.url ?? ''"), children: [el('header-child', 'li', [link('header-child-link', 'child')])] } as TreeNode
                 ])]
               })]
             } as TreeNode])])]),
@@ -1352,7 +1320,7 @@ export function layoutStarter(kind: 'header' | 'footer', languages: readonly str
               type: 'each',
               source: bound('page.languages'),
               item: 'language',
-              key: fx('language.code'),
+              key: formula('language.code'),
               children: [el('header-language', 'li', [el('header-language-link', 'a', [show('header-language-text', 'upper(language.code)')], {
                 href: bound('language.url'),
                 hreflang: bound('language.code'),
@@ -1380,7 +1348,7 @@ export function layoutStarter(kind: 'header' | 'footer', languages: readonly str
     tree: tree(el('footer-root', 'footer', [el('footer-inner', 'div', [
       el('footer-columns', 'div', [fromSource('footer-each', 'website.footer', 'column', [el('footer-column', 'div', [
         when('footer-title-if', '!isEmpty(column.title)', [el('footer-title', 'h2', [show('footer-title-text', 'column.title')])]),
-        el('footer-links', 'ul', [{ id: 'footer-links-each', type: 'each', source: bound('column.links'), item: 'link', key: fx("link.url ?? ''"), children: [
+        el('footer-links', 'ul', [{ id: 'footer-links-each', type: 'each', source: bound('column.links'), item: 'link', key: formula("link.url ?? ''"), children: [
           el('footer-link-item', 'li', [el('footer-link', 'a', [show('footer-link-text', 'link.label')], { href: bound('link.url') })])
         ] } as TreeNode])
       ])])]),

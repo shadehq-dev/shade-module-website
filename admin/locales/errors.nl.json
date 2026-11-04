@@ -1,6 +1,4 @@
 {
-  "A choice needs its choices": "Een keuze heeft keuzes nodig",
-  "A component can't hold itself": "Een component kan zichzelf niet bevatten",
   "A path cannot redirect to itself": "Een adres kan niet naar zichzelf doorverwijzen",
   "A published page lives at this path: change or unpublish the page first": "Op dit pad staat een gepubliceerde pagina: wijzig of depubliceer die pagina eerst",
   "Add the site's build hook in the plugin's settings first": "Voeg eerst de build-hook van de site toe in de instellingen van de plugin",
@@ -20,7 +18,6 @@
   "No build hook configured": "Er is geen build-hook ingesteld",
   "Not a page's tree": "Geen boom van een pagina",
   "One of the site's other languages": "Een van de andere talen van de site",
-  "Only a data source property names a source": "Alleen een eigenschap met een gegevensbron noemt een bron",
   "Only someone who may embed HTML adds or changes an embed": "Alleen wie HTML mag insluiten, voegt ingesloten HTML toe of wijzigt die",
   "Page not found": "Pagina niet gevonden",
   "Preview link expired": "De voorbeeldlink is verlopen",
