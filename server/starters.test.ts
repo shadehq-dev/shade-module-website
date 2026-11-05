@@ -25,14 +25,15 @@ describe.skipIf(!TEST_DATABASE_URL)('the starter components', () => {
   const admin = (): ServiceContext => site.ctx('admin')
   const POSTS_SOURCE = `collection:${POSTS}`
 
-  /** A published form of the form builder: a required name, an optional question, a choice and consent. */
+  /** A published form of the form builder: a required name, an optional question, a choice, radio buttons and consent. */
   async function contactForm(publish = true) {
     const form = await createEntry(admin(), 'forms', { data: {
       title: 'Contact & vragen',
       fields: [
         { label: 'Naam', type: 'text', required: true },
         { label: 'Vraag', type: 'textarea', required: false, help: 'Zo kort als je wilt' },
-        { label: 'Dag', type: 'select', required: false, options: 'Zaterdag\nZondag' }
+        { label: 'Dag', type: 'select', required: false, options: 'Zaterdag\nZondag' },
+        { label: 'Onderwerp', type: 'radio', required: true, options: 'Een vraag\nEen demo' }
       ],
       submitLabel: 'Verstuur',
       successMessage: 'Dank je, we antwoorden snel.',
@@ -111,10 +112,14 @@ describe.skipIf(!TEST_DATABASE_URL)('the starter components', () => {
     const tree = JSON.stringify(form.tree)
     expect(tree).toContain('"action":"sendForm"')
     expect(tree).toContain(`"to":"${id}"`)
-    for (const name of ['f0', 'f1', 'f2', 'website', 'consent']) expect(tree).toContain(JSON.stringify({ kind: 'literal', value: name }))
+    for (const name of ['f0', 'f1', 'f2', 'f3', 'website', 'consent']) expect(tree).toContain(JSON.stringify({ kind: 'literal', value: name }))
     // A language without a translation shows the form's own texts.
     expect(tree).toContain(JSON.stringify({ de: 'Naam', en: 'Naam', nl: 'Naam' }))
     expect(tree).toContain(JSON.stringify({ kind: 'literal', value: 'Zondag' }))
+    // Radio buttons: a fieldset named by its legend, a label around each button, each sending its choice.
+    const fieldset = tree.slice(tree.indexOf('"tag":"fieldset"'))
+    expect(fieldset).toContain('"tag":"legend"')
+    for (const value of ['radio', 'f3', 'Een vraag', 'Een demo']) expect(fieldset).toContain(JSON.stringify({ kind: 'literal', value }))
     await expect(addStarter(admin(), 'form', { form: id })).rejects.toMatchObject({ code: 'CONFLICT' })
   })
 

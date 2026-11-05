@@ -53,13 +53,35 @@ describe.skipIf(!TEST_DATABASE_URL)('headers and footers', () => {
     // renders them).
     expect(JSON.stringify(home.header!.tree)).toContain('website.navigation')
     expect(JSON.stringify(home.footer!.tree)).toContain('shade:icon')
-    const items = async (source: string) => (await resolveDataSource(site.token(), source, {}, {})).map(item => item.data)
-    expect(await items('website.navigation')).toEqual([{ label: 'Over ons', url: '/over-ons', newTab: false, children: [] }])
+    const items = async (source: string, page?: string) => (await resolveDataSource(site.token(), source, {}, page ? { page } : {})).map(item => item.data)
+    expect(await items('website.navigation')).toEqual([{ label: 'Over ons', url: '/over-ons', newTab: false, current: false, children: [] }])
+    // On its own page the item is the current one (the menu binds aria-current to it); on another page, or at a section
+    // of it, it isn't.
+    expect(await items('website.navigation', '/over-ons')).toEqual([{ label: 'Over ons', url: '/over-ons', newTab: false, current: true, children: [] }])
+    expect((await items('website.navigation', '/'))[0]).toMatchObject({ current: false })
+    expect(JSON.stringify(home.header!.tree)).toContain('aria-current')
     expect(await items('website.cta')).toEqual([{ label: 'Bel ons', url: 'tel:0101234567', newTab: false }])
     expect(await items('website.footer')).toEqual([{ title: 'Voorbeeld', links: [{ label: 'Contact', url: '/contact', newTab: false }] }])
     expect(await items('website.social')).toEqual([{ platform: 'github', label: 'GitHub', url: 'https://github.com/shadehq-dev', icon: 'github' }])
     expect(await items('website.footer-info')).toEqual([{ copyright: `© ${new Date().getUTCFullYear()} Voorbeeld`, hasYear: true, before: '© ', after: ' Voorbeeld' }])
     expect(JSON.stringify(home.footer!.tree)).toContain('shade:year')
+  })
+
+  it('mark the page shown in the menu, in each language, its dropdown items too', async () => {
+    const about = await createEntry(admin(), PAGES, { data: { title: 'Over ons', slug: 'over-ons', content: tree() } })
+    await saveEntry(admin(), PAGES, about.id, { data: { title: 'About us', slug: 'about-us' }, baseVersionId: about.meta.latestVersionId, locale: 'en' })
+    await publishEntry(admin(), PAGES, about.id, {})
+    const team = await page('team')
+    const link = (id: string) => ({ kind: 'entry', collection: PAGES, id, newTab: false })
+    await saveEntry(admin(), 'website-navigation', '1', { data: { items: [{ label: 'Over ons', link: link(about.id), children: [{ label: 'Team', link: link(team.id) }] }] }, baseVersionId: null })
+    await publishEntry(admin(), 'website-navigation', '1', {})
+    const menu = async (locale: string, page: string) => (await resolveDataSource(site.token(), 'website.navigation', {}, { locale, page }))[0]!.data as { url: string, current: boolean, children: { url: string, current: boolean }[] }
+
+    expect(await menu('nl', '/over-ons')).toMatchObject({ url: '/over-ons', current: true, children: [{ url: '/team', current: false }] })
+    expect(await menu('en', '/en/about-us')).toMatchObject({ url: '/en/about-us', current: true, children: [{ url: '/en/team', current: false }] })
+    // The Dutch address on the English page is no match: each language's build asks with its own.
+    expect(await menu('en', '/over-ons')).toMatchObject({ current: false })
+    expect(await menu('nl', '/team')).toMatchObject({ current: false, children: [{ current: true }] })
   })
 
   it('show the default on every page, another a page picks, or none', async () => {

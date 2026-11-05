@@ -194,7 +194,10 @@ describe('the element picker and the settings', () => {
     expect(tagChoices('h2')).toContain('h1')
     expect(tagChoices('section')).toContain('div')
     expect(tagChoices('img')).toEqual(['img'])
-    expect(attributesOf('a').map(([name]) => name)).toEqual(expect.arrayContaining(['href', 'target', 'id', 'aria-label']))
+    expect(attributesOf('a').map(([name]) => name)).toEqual(expect.arrayContaining(['href', 'target', 'id', 'aria-label', 'aria-current']))
+    // A live region's role on the elements that take one, never on a link.
+    expect(attributesOf('div').map(([name]) => name)).toContain('role')
+    expect(attributesOf('a').map(([name]) => name)).not.toContain('role')
     expect(attributesOf('img').map(([name]) => name)).toEqual(expect.arrayContaining(['src', 'alt']))
   })
 })

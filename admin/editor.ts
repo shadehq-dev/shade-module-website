@@ -492,9 +492,9 @@ export const TAG_FAMILIES: readonly (readonly string[])[] = [
 /** The tags `tag` may be switched to (itself among them), or only itself. */
 export const tagChoices = (tag: string): readonly string[] => TAG_FAMILIES.find(family => family.includes(tag)) ?? [tag]
 
-/** The attributes the settings panel offers for `tag`: its own, then an id, a title and an accessible name. */
+/** The attributes the settings panel offers for `tag`: its own, then an id, a title, an accessible name and whether it is the current one. */
 export function attributesOf(tag: string): [string, AttributeSpec][] {
   const own = Object.entries(tagSpec(tag)?.attributes ?? {})
-  const global = (['id', 'title', 'aria-label'] as const).map(name => [name, GLOBAL_ATTRIBUTES[name]!] as [string, AttributeSpec])
+  const global = (['id', 'title', 'aria-label', 'aria-current'] as const).map(name => [name, GLOBAL_ATTRIBUTES[name]!] as [string, AttributeSpec])
   return [...own, ...global]
 }

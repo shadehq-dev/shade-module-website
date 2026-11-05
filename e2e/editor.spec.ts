@@ -184,7 +184,7 @@ test('arranges a page\'s elements: add, move by keyboard and by dragging, copy a
   }
 })
 
-test('changes the selected element\'s settings: its tag, a link\'s address, a text in each language', async ({ page }) => {
+test('changes the selected element\'s settings: its tag, a link\'s address or page, a text in each language', async ({ page }) => {
   const { site, server } = await standIn()
   // English beside Dutch, for the language the text is written in.
   const { languages } = await (await page.request.get('/api/settings')).json() as { languages: unknown }
@@ -197,23 +197,36 @@ test('changes the selected element\'s settings: its tag, a link\'s address, a te
         { id: 'more', type: 'element', tag: 'a', attributes: { href: { kind: 'literal', value: '/' } }, children: [text('more-text', { nl: 'Lees meer' })] }
       ] }
     ] }
-    const { id, row, sent } = await openEditor(page, site, `Settings ${Date.now()}`, content)
+    const title = `Settings ${Date.now()}`
+    const { id, row, sent } = await openEditor(page, site, title, content)
     const settingsPanel = page.getByTestId('website-element-settings')
     const updates = async () => (await sent()).filter(message => message.type === 'patch').flatMap(message => message.operations ?? [])
 
     // The heading becomes the page's h1: the canvas gets the update.
     await row('title').click()
-    await settingsPanel.getByRole('combobox').click()
+    await settingsPanel.getByRole('combobox', { name: 'Element' }).click()
     await page.getByRole('option', { name: '<h1>' }).click()
     await expect(row('title')).toContainText('Heading 1')
     await expect.poll(updates).toContainEqual({ op: 'update', id: 'title', patch: expect.objectContaining({ tag: 'h1' }) })
 
-    // The link's address, made when the field is left.
+    // The link's address, from the link picker.
     await row('more').click()
-    const address = settingsPanel.getByRole('textbox', { name: /Address/ })
-    await address.fill('/contact')
-    await address.press('Tab')
+    const link = page.getByTestId('website-link-href')
+    await link.getByRole('button', { name: '/', exact: true }).click()
+    await page.getByPlaceholder('https://… or /path').fill('/contact')
+    await page.getByRole('button', { name: 'Apply' }).click()
     await expect.poll(updates).toContainEqual({ op: 'update', id: 'more', patch: expect.objectContaining({ attributes: { href: { kind: 'literal', value: '/contact' } } }) })
+    // Then a page, by id, opening in a new tab: the renderer gives its address in each language.
+    await link.getByRole('button', { name: '/contact', exact: true }).click()
+    const picker = page.getByRole('dialog', { name: '/contact' })
+    await picker.getByRole('tab', { name: 'On the site' }).click()
+    await picker.getByRole('button', { name: 'Search…' }).click()
+    await page.getByRole('option', { name: new RegExp(title) }).click()
+    await picker.getByRole('switch').click()
+    await picker.getByRole('button', { name: 'Apply' }).click()
+    const toPage = { href: { kind: 'literal', value: { kind: 'entry', collection: 'website-pages', id } }, target: { kind: 'literal', value: '_blank' } }
+    await expect.poll(updates).toContainEqual({ op: 'update', id: 'more', patch: expect.objectContaining({ attributes: toPage }) })
+    await expect(link.getByRole('button', { name: title, exact: true })).toBeVisible()
 
     // The text in Dutch, then in English: each language keeps its own.
     await row('title-text').click()
@@ -231,7 +244,7 @@ test('changes the selected element\'s settings: its tag, a link\'s address, a te
     await expect(page.getByText('Page saved as a new draft').first()).toBeVisible()
     const stored = await (await page.request.get(`/api/collections/website-pages/${id}`)).json() as { data: { content: { nodes: { children: { tag: string, attributes?: Record<string, unknown> }[] }[] } } }
     expect(stored.data.content.nodes[0]!.children.map(node => node.tag)).toEqual(['h1', 'a'])
-    expect(stored.data.content.nodes[0]!.children[1]!.attributes).toEqual({ href: { kind: 'literal', value: '/contact' } })
+    expect(stored.data.content.nodes[0]!.children[1]!.attributes).toEqual({ href: { kind: 'literal', value: { kind: 'entry', collection: 'website-pages', id } }, target: { kind: 'literal', value: '_blank' } })
 
     await expectAccessible(page)
   } finally {
@@ -751,7 +764,7 @@ test('locks parts of a page as a designer, and holds a content editor to texts a
     await locks.getByRole('switch', { name: 'Keep in place' }).click()
     await row('more').click()
     await locks.getByTestId('website-lock-properties').click()
-    await page.getByRole('option', { name: 'Attribute: Address' }).click()
+    await page.getByRole('option', { name: /^Attribute: Link/ }).click()
     await page.keyboard.press('Escape')
     await expect(row('sec').getByLabel('Locked')).toBeVisible()
     await page.getByTestId('website-editor-save').click()
@@ -780,7 +793,7 @@ test('locks parts of a page as a designer, and holds a content editor to texts a
     const rowOf = (rowId: string) => tess.getByTestId('website-structure').locator(`[role="treeitem"][data-id="${rowId}"]`)
     const settingsPanel = tess.getByTestId('website-element-settings')
     await rowOf('more').click()
-    await expect(settingsPanel.getByRole('textbox', { name: /Address/ })).toBeDisabled()
+    await expect(settingsPanel.getByRole('textbox', { name: /Link/ })).toBeDisabled()
     await expect(tess.getByTestId('website-lock-settings')).toHaveCount(0)
 
     // Removing the section is refused as she tries; changing the heading's words is hers.

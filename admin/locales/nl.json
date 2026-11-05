@@ -301,7 +301,7 @@
         "figcaption": "Bijschrift"
       },
       "attributes": {
-        "href": "Adres (een pad op de site, of https, mailto of tel)",
+        "href": "Link (een pagina, of een adres: een pad op de site, https, mailto of tel)",
         "target": "Opent in",
         "rel": "Relatie",
         "src": "Afbeelding",
@@ -318,7 +318,9 @@
         "reversed": "Telt af",
         "disabled": "Uitgeschakeld",
         "name": "Naam",
-        "value": "Waarde"
+        "value": "Waarde",
+        "role": "Voorgelezen als het verandert (status: rustig, alert: meteen)",
+        "aria-current": "De huidige (page: de getoonde pagina)"
       },
       "settings": {
         "title": "Instellingen",

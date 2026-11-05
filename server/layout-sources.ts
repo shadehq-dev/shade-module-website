@@ -7,11 +7,13 @@ import { linksIn } from './read'
  * What the site's headers and footers show of the Navigation and Footer collections (Dimitri, 30 October 2026: the
  * menu stays content), as data sources their trees loop over: editors keep their screens, designers build around them.
  * Each link is resolved to its address in the page's language; a link to a page that isn't public there is left out,
- * and a column left without links too, as the old header and footer did.
+ * and a column left without links too, as the old header and footer did. The menu's items say which one is the page
+ * shown (`current`: its address is the page's, as the frontend gives it per page), so a menu binds `aria-current`
+ * and a class to it: screen readers hear the current page, not only see it.
  *
- * | Source                 | Each item                                                       |
- * | ---------------------- | --------------------------------------------------------------- |
- * | `website.navigation`   | a menu item: `label`, `url`, `newTab`, its `children` (one level) |
+ * | Source                 | Each item                                                                  |
+ * | ---------------------- | -------------------------------------------------------------------------- |
+ * | `website.navigation`   | a menu item: `label`, `url`, `newTab`, `current`, its `children` (one level) |
  * | `website.cta`          | the call to action, when there is one: `label`, `url`, `newTab`  |
  * | `website.footer`       | a column: `title`, its `links`                                   |
  * | `website.social`       | a social link: `platform`, its name `label`, `url`, Lucide `icon` |
@@ -57,22 +59,26 @@ const linkFields = [
   { kind: 'toggle', name: 'newTab', label: 'Opens in a new tab' }
 ] as const
 
+const menuFields = [...linkFields, { kind: 'toggle', name: 'current', label: 'The page shown' }] as const
+
 export const navigationSource: DataSource = {
   name: 'website.navigation',
   label: 'Menu',
-  description: 'The menu items of the Navigation screen, each with its dropdown items.',
+  description: 'The menu items of the Navigation screen, each with its dropdown items; current: the item of the page shown.',
   parameters: [],
-  item: [...linkFields, { kind: 'repeater', name: 'children', label: 'Dropdown items', fields: [...linkFields] }],
-  resolve: async (ctx, _parameters, { locale }) => {
+  item: [...menuFields, { kind: 'repeater', name: 'children', label: 'Dropdown items', fields: [...menuFields] }],
+  resolve: async (ctx, _parameters, { locale, page }) => {
     const { content, resolve } = await layoutIn(ctx, 'navigation', locale)
+    // The page shown: its address exactly, so a link to a section of it (`/#pricing`) is not the page itself.
+    const current = (link: Resolved) => ({ ...link, current: page !== undefined && link.url === page })
     return content.items.flatMap((entry, at) => {
       const link = resolve(entry.link as Link)
       if (!link) return []
       const children = entry.children.flatMap((child) => {
         const resolved = resolve(child.link as Link)
-        return resolved ? [{ label: child.label, ...resolved }] : []
+        return resolved ? [{ label: child.label, ...current(resolved) }] : []
       })
-      return [item(`item-${at}`, { label: entry.label, ...link, children })]
+      return [item(`item-${at}`, { label: entry.label, ...current(link), children })]
     })
   }
 }

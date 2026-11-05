@@ -301,7 +301,7 @@
         "figcaption": "Caption"
       },
       "attributes": {
-        "href": "Address (a path on the site, or https, mailto or tel)",
+        "href": "Link (a page, or an address: a path on the site, https, mailto or tel)",
         "target": "Opens in",
         "rel": "Relation",
         "src": "Image",
@@ -318,7 +318,9 @@
         "reversed": "Counts down",
         "disabled": "Disabled",
         "name": "Name",
-        "value": "Value"
+        "value": "Value",
+        "role": "Read out when it changes (status: politely, alert: at once)",
+        "aria-current": "The current one (page: the page shown)"
       },
       "settings": {
         "title": "Settings",

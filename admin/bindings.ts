@@ -91,8 +91,12 @@ export function checkerFor(data: EditorData): ExpressionChecker {
 
 const ATTRIBUTE_TYPES: Partial<Record<AttributeSpec['kind'], ValueType>> = { text: 'text', string: 'text', url: 'url', image: 'image', number: 'number', boolean: 'boolean' }
 
-/** The value type an attribute's binding must give (as the save checks it), or null when it can't be bound. */
+/**
+ * The value type an attribute's binding must give (as the save checks it), or null when it can't be bound here: an
+ * enum marked bindable (`aria-current`) takes text, one of its values.
+ */
 export function attributeType(spec: AttributeSpec): ValueType | null {
+  if (spec.kind === 'enum') return spec.bindable ? 'text' : null
   return BINDABLE_ATTRIBUTES.has(spec.kind) ? ATTRIBUTE_TYPES[spec.kind] ?? null : null
 }
 

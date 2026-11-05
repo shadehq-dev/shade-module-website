@@ -993,6 +993,23 @@ const STARTERS: readonly Starter[] = [
       const fields = shape.fields.map((field, at): TreeNode => {
         const id = `form-field-${at}`
         const help = field.help ? [el(`${id}-help`, 'small', [words(`${id}-help-text`, field.help)])] : []
+        // Radio buttons: a fieldset named by its legend, one label around each button. Arrow keys move between them, the
+        // browser's own; the first one carries `required`, which holds for the whole group.
+        if (field.type === 'radio') {
+          local[id] = style({ ...stack('space-2'), ...sides('padding', px(0)), ...sides('margin', px(0)), 'border-top-width': px(0), 'border-right-width': px(0), 'border-bottom-width': px(0), 'border-left-width': px(0) })
+          local[`${id}-legend`] = style({ ...sides('padding', px(0)), 'margin-bottom': v('space-1') })
+          return el(id, 'fieldset', [
+            el(`${id}-legend`, 'legend', [words(`${id}-text`, field.label)]),
+            ...field.options.map((option, at) => {
+              local[`${id}-${at}`] = style({ 'display': kw('flex'), 'align-items': kw('center'), 'column-gap': v('space-2') })
+              return el(`${id}-${at}`, 'label', [
+                el(`${id}-${at}-control`, 'input', [], { type: literal('radio'), name: literal(field.name), value: literal(option.value), ...(field.required && at === 0 ? { required: literal(true) } : {}) }),
+                el(`${id}-${at}-words`, 'span', [words(`${id}-${at}-text`, option.label)])
+              ])
+            }),
+            ...help
+          ])
+        }
         if (field.type === 'checkbox') {
           local[id] = style({ 'display': kw('flex'), 'align-items': kw('start'), 'column-gap': v('space-2') })
           return el(id, 'label', [el(`${id}-control`, 'input', [], { type: literal('checkbox'), name: literal(field.name), ...(field.required ? { required: literal(true) } : {}) }), el(`${id}-words`, 'span', [words(`${id}-text`, field.label), ...help])])
@@ -1296,6 +1313,8 @@ export function layoutStarter(kind: 'header' | 'footer', languages: readonly str
   const say = (words: Words): Translated => Object.fromEntries(languages.map(language => [language, language.startsWith('nl') ? words.nl : words.en]))
   if (kind === 'header') {
     const link = (id: string, of: string) => el(id, 'a', [show(`${id}-text`, `${of}.label`)], { href: bound(`${of}.url`) })
+    // A menu item's link tells screen readers it is the page shown.
+    const menuLink = (id: string, of: string) => el(id, 'a', [show(`${id}-text`, `${of}.label`)], { 'href': bound(`${of}.url`), 'aria-current': bound(`${of}.current ? 'page' : null`) })
     return {
       tree: tree(el('header-root', 'header', [el('header-bar', 'div', [
         el('header-brand', 'a', [show('header-brand-text', 'site.name')], { href: bound('site.url') }),
@@ -1305,12 +1324,12 @@ export function layoutStarter(kind: 'header' | 'footer', languages: readonly str
               id: 'header-item-if',
               type: 'if',
               condition: bound('isEmpty(item.children)'),
-              then: [link('header-link', 'item')],
+              then: [menuLink('header-link', 'item')],
               // An item with dropdown items opens them: the item itself first, then its children.
               else: [widget('header-dropdown', 'shade:disclosure', { summary: bound('item.label') }, {
                 content: [el('header-dropdown-list', 'ul', [
-                  el('header-dropdown-self', 'li', [link('header-dropdown-self-link', 'item')]),
-                  { id: 'header-children', type: 'each', source: bound('item.children'), item: 'child', key: formula("child.url ?? ''"), children: [el('header-child', 'li', [link('header-child-link', 'child')])] } as TreeNode
+                  el('header-dropdown-self', 'li', [menuLink('header-dropdown-self-link', 'item')]),
+                  { id: 'header-children', type: 'each', source: bound('item.children'), item: 'child', key: formula("child.url ?? ''"), children: [el('header-child', 'li', [menuLink('header-child-link', 'child')])] } as TreeNode
                 ])]
               })]
             } as TreeNode])])]),

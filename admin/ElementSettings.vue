@@ -6,7 +6,7 @@ import { attributesOf, tagChoices } from './editor'
 
 /**
  * The selected node's settings (editor plan C3): an element's tag (among its family: a heading's levels), its
- * attributes as its tag allows them (a link's address, an image's file and description) and a text's words, in the
+ * attributes as its tag allows them (a link's page or address, an image's file and description) and a text's words, in the
  * language being edited (`locale`). A change is made when a field is left or a choice is made, as one step of the
  * editor's history (`change` with the node's new fields); the page's rules check it there. What comes from data
  * (editor plan C4) shows its formula here and is changed in the Data tab (`bind`, with the attribute's name, or
@@ -78,6 +78,30 @@ const imageOf = (name: string) => {
   return value && typeof value === 'object' && 'mediaId' in value ? value as { mediaId: string } : null
 }
 const imageField = (name: string) => ({ kind: 'image' as const, name, label: label(name) })
+
+/**
+ * A link's `href` as the link picker shows it: a page (by id, its address in each language the renderer's) or an
+ * address, opening in a new tab when the element's `target` is `_blank`.
+ */
+type Link = { kind: 'entry', collection: string, id: string, anchor?: string, newTab: boolean } | { kind: 'url', url: string, newTab: boolean }
+const linkOf = (name: string): Link | null => {
+  const value = literalOf(element.value?.attributes?.[name])
+  const newTab = literalOf(element.value?.attributes?.target) === '_blank'
+  if (typeof value === 'string') return { kind: 'url', url: value, newTab }
+  if (!value || typeof value !== 'object' || (value as { kind?: unknown }).kind !== 'entry') return null
+  const { collection, id, anchor } = value as { collection: string, id: string, anchor?: string }
+  return { kind: 'entry', collection, id, ...(anchor ? { anchor } : {}), newTab }
+}
+const linkField = (name: string) => ({ kind: 'link' as const, name, label: label(name) })
+/** The element with `name` set to what the picker chose, and `target` following its new tab (none: both gone). */
+function withLink(name: string, link: Link | null): NodePatch {
+  const current = { ...(element.value?.attributes ?? {}) }
+  if (!link) delete current[name]
+  else current[name] = { kind: 'literal', value: link.kind === 'url' ? link.url : { kind: 'entry', collection: link.collection, id: link.id, ...(link.anchor ? { anchor: link.anchor } : {}) } } as never
+  if (link?.newTab) current.target = { kind: 'literal', value: '_blank' } as never
+  else if (literalOf(current.target) === '_blank') delete current.target
+  return { attributes: current } as NodePatch
+}
 /** An attribute with listed values: none, then each of them. */
 const choicesOf = (spec: AttributeSpec) => [{ label: t('website.editor.settings.none'), value: '' }, ...(spec.kind === 'enum' ? spec.values.map(value => ({ label: value, value })) : [])]
 </script>
@@ -115,14 +139,46 @@ const choicesOf = (spec: AttributeSpec) => [{ label: t('website.editor.settings.
             @update:model-value="(on: boolean) => emit('change', withAttribute(name, on || undefined))"
           />
         </UFormField>
+        <UFormField v-else-if="spec.kind === 'url' && spec.entries && !off(`attributes.${name}`)" :label="label(name)">
+          <div class="flex items-center gap-1" :data-testid="`website-link-${name}`">
+            <FieldLink
+              class="min-w-0 flex-1"
+              :model-value="linkOf(name)"
+              :field="linkField(name)"
+              @update:model-value="(link: Link | null | undefined) => emit('change', withLink(name, link ?? null))"
+            />
+            <UButton
+              v-if="attributeType(spec)"
+              icon="i-lucide-variable"
+              color="neutral"
+              variant="ghost"
+              size="sm"
+              :aria-label="t('website.data.bind', { name: label(name) })"
+              :data-testid="`website-bind-${name}`"
+              @click="emit('bind', name)"
+            />
+          </div>
+        </UFormField>
         <UFormField v-else-if="spec.kind === 'enum'" :label="label(name)">
-          <USelect
-            :model-value="String(literalOf(element.attributes?.[name]) ?? '')"
-            :items="choicesOf(spec)"
-            :disabled="off(`attributes.${name}`)"
-            class="w-full"
-            @update:model-value="(value: string) => emit('change', withAttribute(name, value || undefined))"
-          />
+          <div class="flex items-center gap-1">
+            <USelect
+              :model-value="String(literalOf(element.attributes?.[name]) ?? '')"
+              :items="choicesOf(spec)"
+              :disabled="off(`attributes.${name}`)"
+              class="w-full"
+              @update:model-value="(value: string) => emit('change', withAttribute(name, value || undefined))"
+            />
+            <UButton
+              v-if="editable && attributeType(spec)"
+              icon="i-lucide-variable"
+              color="neutral"
+              variant="ghost"
+              size="sm"
+              :aria-label="t('website.data.bind', { name: label(name) })"
+              :data-testid="`website-bind-${name}`"
+              @click="emit('bind', name)"
+            />
+          </div>
         </UFormField>
         <UFormField
           v-else

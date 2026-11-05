@@ -135,5 +135,7 @@ describe('the formula bar', () => {
     expect(attributeType({ kind: 'url', schemes: ['https'] } as never)).toBe('url')
     expect(attributeType({ kind: 'text' } as never)).toBe('text')
     expect(attributeType({ kind: 'enum', values: ['a'] } as never)).toBeNull()
+    // An enum marked bindable takes text (`aria-current`, from a menu item's `current`).
+    expect(attributeType({ kind: 'enum', values: ['page'], bindable: true } as never)).toBe('text')
   })
 })

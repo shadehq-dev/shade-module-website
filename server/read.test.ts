@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createEntry, getPublicSite, listPublicEntries, publishEntry, tables, TEST_DATABASE_URL, updateSettings } from '@shadestack/plugin-sdk/testing'
-import { saveEntry, type PreviewLink, type PublishedPage, type PublishedPageSummary, type ServiceContext } from '@shadestack/plugin-sdk/server'
+import { deleteEntry, saveEntry, type PreviewLink, type PublishedPage, type PublishedPageSummary, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import { PAGES } from '../shared/collections'
 import { itemPathsOverlap } from './pages'
 import { createCanvasLink, createPreviewLink, createThemePreviewLink } from './preview'
@@ -104,6 +104,20 @@ describe.skipIf(!TEST_DATABASE_URL)('the website\'s read models', () => {
     expect((await site.read<PublishedPage>('/pages/by-slug', { slug: 'about-us', locale: 'en' })).id).toBe(about.id)
     await expect(site.read('/pages/by-slug', { slug: '', locale: 'de' })).rejects.toMatchObject({ code: 'NOT_FOUND' })
     await expect(site.read('/pages/by-slug', { slug: 'concept' })).rejects.toMatchObject({ code: 'NOT_FOUND' })
+  })
+
+  it('gives a link to a page by id its address in each language, and refuses publishing one to a page that is gone', async () => {
+    const about = await publishedPage('Over ons', 'over-ons', [], { title: 'About us', slug: 'about-us' })
+    const link = (id: string) => ({ id: 'more', type: 'element', tag: 'a', attributes: { href: { kind: 'literal', value: { kind: 'entry', collection: PAGES, id } } }, children: [{ id: 'more-text', type: 'text', value: { kind: 'literal', value: { nl: 'Over ons', en: 'About us' } } }] })
+    await publishedPage('Welkom', '', [link(about.id)])
+    expect((await site.read<PublishedPage>('/pages/by-slug', { slug: '' })).links).toEqual({ [about.id]: '/over-ons' })
+    expect((await site.read<PublishedPage>('/pages/by-slug', { slug: '', locale: 'en' })).links).toEqual({ [about.id]: '/en/about-us' })
+    // A linked page stays while it is linked to, as a navigation link's does; a link to one that is gone is refused.
+    await expect(deleteEntry(admin(), PAGES, about.id)).rejects.toMatchObject({ code: 'CONFLICT' })
+    const gone = await createEntry(admin(), PAGES, { data: { title: 'Weg', slug: 'weg', content: { version: 2, nodes: [] } } })
+    await deleteEntry(admin(), PAGES, gone.id)
+    const issues = await expectIssues(createEntry(admin(), PAGES, { data: { title: 'Nieuw', slug: 'nieuw', content: { version: 2, nodes: [link(gone.id)] } } }))
+    expect(issues).toEqual([expect.objectContaining({ path: 'data.content.nodes.0.attributes.href.value', message: 'The linked page no longer exists' })])
   })
 
   it('gives the site data its navigation, footer, links and theme per language', async () => {
