@@ -156,14 +156,14 @@ export function viewportsOf(sheet: Pick<StyleSheet, 'base' | 'breakpoints' | 'fl
 // ─── properties and their values ────────────────────────────────────────────────────────────────
 
 /** The panel's sections, in their order, each with its properties in the allow-list's order. */
-export const GROUPS: readonly PropertyGroup[] = ['layout', 'flex', 'grid', 'size', 'spacing', 'position', 'typography', 'background', 'border', 'effects']
+export const GROUPS: readonly PropertyGroup[] = ['layout', 'flex', 'grid', 'size', 'spacing', 'position', 'typography', 'background', 'border', 'effects', 'forms']
 
 export function propertiesIn(group: PropertyGroup): string[] {
   return Object.entries(PROPERTIES).filter(([, spec]) => spec.group === group).map(([name]) => name)
 }
 
 /** The kinds of single value a property (or a list's item) may take, most usual first. */
-export type ValueChoice = 'keyword' | 'length' | 'number' | 'color' | 'var' | 'fluid' | 'font' | 'angle' | 'time' | 'shadow' | 'image' | 'gradient' | 'tracks' | 'placement' | 'ratio' | 'string'
+export type ValueChoice = 'keyword' | 'length' | 'calc' | 'number' | 'color' | 'var' | 'fluid' | 'font' | 'angle' | 'time' | 'shadow' | 'image' | 'gradient' | 'radial-gradient' | 'tracks' | 'placement' | 'ratio' | 'string'
 
 export function valueChoices(spec: ValueSpec): ValueChoice[] {
   const choices: ValueChoice[] = []
@@ -173,7 +173,7 @@ export function valueChoices(spec: ValueSpec): ValueChoice[] {
   if (spec.font) choices.push('font')
   if (spec.shadow) choices.push('shadow')
   if (spec.image) choices.push('image')
-  if (spec.gradient) choices.push('gradient')
+  if (spec.gradient) choices.push('gradient', 'radial-gradient')
   if (spec.tracks) choices.push('tracks')
   if (spec.placement) choices.push('placement')
   if (spec.ratio) choices.push('ratio')
@@ -181,6 +181,7 @@ export function valueChoices(spec: ValueSpec): ValueChoice[] {
   if (spec.time) choices.push('time')
   if (spec.string) choices.push('string')
   if (spec.fluid) choices.push('fluid')
+  if (spec.calc) choices.push('calc')
   if (spec.vars?.length) choices.push('var')
   // Every property takes `inherit`, `initial` and `unset`.
   choices.push('keyword')
@@ -224,6 +225,12 @@ export function startingValue(choice: ValueChoice, spec: ValueSpec, variables: r
     case 'shadow': return { kind: 'shadow', layers: [{ x: px(0), y: px(2), blur: px(8), color: { kind: 'color', hex: '#00000033' } }] }
     case 'image': return { kind: 'image', path: '/' }
     case 'gradient': return { kind: 'gradient', angle: 180, stops: [{ color: { kind: 'color', hex: '#ffffff' } }, { color: { kind: 'color', hex: '#000000' } }] }
+    case 'radial-gradient': return { kind: 'radial-gradient', shape: 'circle', stops: [{ color: { kind: 'color', hex: '#ffffff' } }, { color: { kind: 'color', hex: '#000000' } }] }
+    case 'calc': {
+      // The full size less a margin when the property takes percentages (`calc(100% - 0px)`), else two of its first unit.
+      const units = spec.length?.units ?? []
+      return { kind: 'calc', left: { kind: 'length', value: 100, unit: units.includes('%') ? '%' : firstUnit(spec) }, operator: '-', right: px(0) }
+    }
     case 'tracks': return { kind: 'tracks', tracks: [{ kind: 'length', value: 1, unit: 'fr' }, { kind: 'length', value: 1, unit: 'fr' }] }
     case 'placement': return { kind: 'placement', start: 1, span: 1 }
     case 'ratio': return { kind: 'ratio', width: 16, height: 9 }
@@ -254,7 +261,9 @@ export function describeValue(value: StyleValue): string {
     case 'font': return value.families.join(', ')
     case 'shadow': return value.layers.map(layer => `${describeValue(layer.x)} ${describeValue(layer.y)}`).join(', ')
     case 'image': return 'mediaId' in value ? 'image' : value.path
-    case 'gradient': return `${value.angle}deg`
+    case 'gradient': return `${value.repeating ? '↻ ' : ''}${value.angle}deg`
+    case 'radial-gradient': return `${value.repeating ? '↻ ' : ''}${value.shape ?? 'ellipse'}`
+    case 'calc': return `${describeValue(value.left)} ${value.operator === '-' ? '−' : '+'} ${describeValue(value.right)}`
     case 'tracks': return value.tracks.map(track => (track.kind === 'minmax' ? `minmax(${describeValue(track.min)}, ${describeValue(track.max)})` : describeValue(track))).join(' ')
     case 'placement': return [value.start, value.end ?? (value.span ? `span ${value.span}` : undefined)].filter(part => part !== undefined).join(' / ')
     case 'ratio': return `${value.width} / ${value.height}`

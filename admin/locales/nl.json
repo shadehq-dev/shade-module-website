@@ -380,6 +380,7 @@
         "focus": "Met focus",
         "focus-visible": "Focus met toetsenbord",
         "active": "Ingedrukt",
+        "checked": "Aangevinkt, of met iets aangevinkts erin",
         "disabled": "Uitgeschakeld"
       },
       "pseudo": {
@@ -404,7 +405,8 @@
         "typography": "Tekst",
         "background": "Achtergrond",
         "border": "Rand",
-        "effects": "Effecten"
+        "effects": "Effecten",
+        "forms": "Formulieren"
       },
       "origin": {
         "theClass": "klasse {name}",
@@ -419,6 +421,7 @@
         "list": "Meerdere waarden",
         "keyword": "Keuze",
         "length": "Maat",
+        "calc": "Maat plus of min een maat",
         "number": "Getal",
         "color": "Kleur",
         "var": "Variabele",
@@ -428,7 +431,8 @@
         "time": "Tijd",
         "shadow": "Schaduw",
         "image": "Afbeelding",
-        "gradient": "Verloop",
+        "gradient": "Lineair verloop",
+        "radial-gradient": "Rond verloop",
         "tracks": "Sporen",
         "placement": "Lijnen",
         "ratio": "Verhouding",
@@ -450,8 +454,31 @@
       "gradient": {
         "angle": "Hoek in graden",
         "stop": "Kleur {number}",
-        "at": "Kleur {number} op (%)",
-        "add": "Voeg een kleur toe"
+        "at": "Kleur {number} op",
+        "unit": "Kleur {number}: eenheid",
+        "add": "Voeg een kleur toe",
+        "repeating": "Herhaal de kleuren",
+        "shape": "Vorm",
+        "shapes": {
+          "circle": "Cirkel",
+          "ellipse": "Ellips"
+        },
+        "size": "Reikt tot",
+        "sizes": {
+          "closest-side": "De dichtstbijzijnde kant",
+          "closest-corner": "De dichtstbijzijnde hoek",
+          "farthest-side": "De verste kant",
+          "farthest-corner": "De verste hoek"
+        },
+        "x": "Midden horizontaal (%)",
+        "y": "Midden verticaal (%)"
+      },
+      "calc": {
+        "first": "eerste maat",
+        "operator": "plus of min",
+        "plus": "plus",
+        "minus": "min",
+        "second": "tweede maat"
       },
       "shadow": {
         "x": "Horizontaal",
@@ -589,7 +616,9 @@
         "transition-delay": "Vertraging van de overgang",
         "cursor": "Muisaanwijzer",
         "pointer-events": "Reageert op de muis",
-        "user-select": "Tekst selecteren"
+        "user-select": "Tekst selecteren",
+        "accent-color": "Accentkleur",
+        "resize": "Grootte aan te passen door de bezoeker"
       },
       "notSet": "Niet ingesteld",
       "classSearch": "Zoek een klasse, of typ een nieuwe naam",

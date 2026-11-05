@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { emptyStyleSheet, PROPERTIES, propertySpec, validateStyles, type StyleSheet, type StyleSource } from '@shadestack/styles'
+import { emptyStyleSheet, PROPERTIES, propertySpec, STATES, validateStyles, type StyleSheet, type StyleSource } from '@shadestack/styles'
 import en from './locales/en.json'
 import nl from './locales/nl.json'
 import { classIdFor, describeValue, GROUPS, propertiesIn, ruleFor, startingValue, valueChoices, variablesFor, viewportsOf, withClassName, withContainer, withDeclaration, withNewClass, type RuleContext } from './styles'
@@ -78,6 +78,9 @@ describe('properties and values', () => {
     for (const texts of [en, nl]) {
       expect(Object.keys(texts.website.styles.properties).sort()).toEqual(Object.keys(PROPERTIES).sort())
       expect(Object.keys(texts.website.styles.groups).sort()).toEqual([...GROUPS].sort())
+      expect(Object.keys(texts.website.styles.states).sort()).toEqual(['none', ...STATES].sort())
+      const kinds = new Set(Object.values(PROPERTIES).flatMap(spec => valueChoices(spec)))
+      for (const kind of kinds) expect(texts.website.styles.kinds, kind).toHaveProperty([kind])
     }
   })
 
@@ -108,5 +111,16 @@ describe('properties and values', () => {
     expect(describeValue({ kind: 'var', name: 'color-primary' })).toBe('--color-primary')
     expect(describeValue({ kind: 'tracks', tracks: [{ kind: 'length', value: 1, unit: 'fr' }, { kind: 'minmax', min: { kind: 'length', value: 10, unit: 'rem' }, max: { kind: 'keyword', value: 'auto' } }] })).toBe('1fr minmax(10rem, auto)')
     expect(describeValue({ kind: 'list', items: [{ kind: 'keyword', value: 'center' }, { kind: 'length', value: 10, unit: '%' }] })).toBe('center 10%')
+    expect(describeValue({ kind: 'calc', left: { kind: 'length', value: 100, unit: '%' }, operator: '-', right: { kind: 'length', value: 96, unit: 'px' } })).toBe('100% − 96px')
+    expect(describeValue({ kind: 'radial-gradient', shape: 'circle', repeating: true, stops: [] })).toBe('↻ circle')
+  })
+
+  it('offers sums of sizes where a property takes them, and radial gradients beside linear ones', () => {
+    expect(valueChoices(propertySpec('width')!)).toContain('calc')
+    expect(valueChoices(propertySpec('font-size')!)).not.toContain('calc')
+    expect(valueChoices(propertySpec('background-image')!)).toEqual(expect.arrayContaining(['gradient', 'radial-gradient']))
+    expect(startingValue('calc', propertySpec('width')!)).toEqual({ kind: 'calc', left: { kind: 'length', value: 100, unit: '%' }, operator: '-', right: { kind: 'length', value: 0, unit: 'px' } })
+    expect(GROUPS).toContain('forms')
+    expect(propertiesIn('forms')).toEqual(['accent-color', 'resize'])
   })
 })

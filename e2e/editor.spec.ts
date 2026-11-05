@@ -314,6 +314,51 @@ test('styles the selected element: its own styles and a class, at a breakpoint, 
   }
 })
 
+test('styles a checked state with a radial gradient and a width that subtracts a size (roadmap item 9)', async ({ page }) => {
+  const { site, server } = await standIn()
+  const before = await (await page.request.get('/api/plugins/website/styles')).json() as Record<string, unknown>
+  try {
+    const content = { version: 2, nodes: [{ id: 'sec', type: 'element', tag: 'section', children: [] }] }
+    const { id, row, sent } = await openEditor(page, site, `Checked ${Date.now()}`, content)
+    const css = async () => (await sent() as { type: string, css?: string }[]).filter(message => message.type === 'styles').at(-1)?.css ?? ''
+    const panel = page.getByTestId('website-style-panel')
+    await row('sec').click()
+    await page.getByRole('tab', { name: 'Style' }).click()
+
+    // The width: the full width less a margin, in mixed units. Searching opens the closed sections.
+    const find = panel.getByRole('textbox', { name: 'Find a property' })
+    await find.fill('Width')
+    const widthRow = panel.getByTestId('website-style-width')
+    await widthRow.getByRole('combobox', { name: 'Width: Kind of value' }).click()
+    await page.getByRole('option', { name: 'Size plus or minus a size' }).click()
+    const second = widthRow.getByRole('spinbutton', { name: 'Width: second size' })
+    await second.fill('96')
+    await second.press('Tab')
+    await expect.poll(css).toContain(`[data-shade-style="${id}:sec"]{width:calc(100% - 96px)}`)
+
+    // When checked (or holding a checked one): a radial gradient, a dot one pixel wide.
+    await page.getByTestId('website-style-state').click()
+    await page.getByRole('option', { name: 'Checked, or holding a checked one' }).click()
+    await find.fill('gradient')
+    const imageRow = panel.getByTestId('website-style-background-image')
+    await imageRow.getByRole('combobox', { name: 'Image or gradient: Kind of value' }).click()
+    await page.getByRole('option', { name: 'Radial gradient' }).click()
+    await expect.poll(css).toContain(`[data-shade-style="${id}:sec"]:where(:checked,:has(:checked)){background-image:radial-gradient(circle,#ffffff,#000000)}`)
+    const at = imageRow.getByRole('spinbutton', { name: 'Colour 1 at' })
+    await at.fill('1')
+    await at.press('Tab')
+    await imageRow.getByRole('combobox', { name: 'Colour 1: unit' }).click()
+    await page.getByRole('option', { name: 'px', exact: true }).click()
+    await imageRow.getByRole('checkbox', { name: 'Repeat the colours' }).click()
+    await expect.poll(css).toContain('repeating-radial-gradient(circle,#ffffff 1px,#000000)')
+    await expectAccessible(page)
+  } finally {
+    await page.request.put('/api/plugins/website/styles', { data: before })
+    await settings(page.request, { previewUrl: 'http://localhost:4321' })
+    server.close()
+  }
+})
+
 test('binds a page to data: a text to its title, a list of posts, a condition, checked as typed (C4)', async ({ page }) => {
   const { site, server } = await standIn()
   try {

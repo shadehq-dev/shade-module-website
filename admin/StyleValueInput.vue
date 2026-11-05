@@ -7,8 +7,12 @@ import {
   GENERIC_FONTS,
   GLOBAL_KEYWORDS,
   LIMITS,
+  RADIAL_SHAPES,
+  RADIAL_SIZES,
+  STOP_UNITS,
   TIME_UNITS,
   type ColorLike,
+  type GradientStop,
   type LengthUnit,
   type LengthValue,
   type ShadowLayer,
@@ -65,7 +69,10 @@ const choice = computed(() => (current.value?.kind === 'list' ? 'list' : current
 const fluid = computed<Of<'fluid'> | null>(() => (current.value?.kind === 'fluid' ? current.value : null))
 const measure = computed<Of<'angle' | 'time'> | null>(() => (current.value?.kind === 'angle' || current.value?.kind === 'time' ? current.value : null))
 const image = computed<Of<'image'> | null>(() => (current.value?.kind === 'image' ? current.value : null))
-const gradient = computed<Of<'gradient'> | null>(() => (current.value?.kind === 'gradient' ? current.value : null))
+const gradient = computed<Of<'gradient' | 'radial-gradient'> | null>(() => (current.value?.kind === 'gradient' || current.value?.kind === 'radial-gradient' ? current.value : null))
+const linear = computed<Of<'gradient'> | null>(() => (current.value?.kind === 'gradient' ? current.value : null))
+const radial = computed<Of<'radial-gradient'> | null>(() => (current.value?.kind === 'radial-gradient' ? current.value : null))
+const calc = computed<Of<'calc'> | null>(() => (current.value?.kind === 'calc' ? current.value : null))
 const shadow = computed<Of<'shadow'> | null>(() => (current.value?.kind === 'shadow' ? current.value : null))
 const tracks = computed<Of<'tracks'> | null>(() => (current.value?.kind === 'tracks' ? current.value : null))
 const placement = computed<Of<'placement'> | null>(() => (current.value?.kind === 'placement' ? current.value : null))
@@ -101,7 +108,7 @@ function withLayer(value: Of<'shadow'>, index: number, patch: Partial<ShadowLaye
 const SHADOW_PARTS = ['x', 'y', 'blur', 'spread'] as const
 const newLayer = (): ShadowLayer => ({ x: px(0), y: px(4), blur: px(12), color: { kind: 'color', hex: '#00000026' } })
 
-function withStop(value: Of<'gradient'>, index: number, patch: { color?: ColorLike, at?: number | null } | null) {
+function withStop(value: Of<'gradient' | 'radial-gradient'>, index: number, patch: { color?: ColorLike, at?: GradientStop['at'] | null } | null) {
   const stops = [...value.stops]
   if (patch === null) {
     stops.splice(index, 1)
@@ -114,6 +121,34 @@ function withStop(value: Of<'gradient'>, index: number, patch: { color?: ColorLi
   }
   set({ ...value, stops })
 }
+
+/** Where a stop sits: a percentage of the gradient line, or a length (a dot one pixel wide). */
+const STOP_PLACE_UNITS = ['%', ...STOP_UNITS] as const
+type StopPlaceUnit = typeof STOP_PLACE_UNITS[number]
+const placeUnit = (at: GradientStop['at']): StopPlaceUnit => (at === undefined || typeof at === 'number' ? '%' : at.unit as StopPlaceUnit)
+const placeNumber = (at: GradientStop['at']): number | null => (at === undefined ? null : typeof at === 'number' ? at : at.value)
+/** A stop's place changed: its number (null: none, so CSS spreads it) in `unit`. */
+function withPlace(value: Of<'gradient' | 'radial-gradient'>, index: number, number: number | null, unit: StopPlaceUnit) {
+  withStop(value, index, { at: number === null ? null : unit === '%' ? number : { kind: 'length', value: number, unit } })
+}
+/** A stop's unit changed: its number stays (a percentage at most 100); a stop without one starts at 0. */
+function withPlaceUnit(value: Of<'gradient' | 'radial-gradient'>, index: number, unit: StopPlaceUnit) {
+  const number = placeNumber(value.stops[index]?.at) ?? 0
+  withPlace(value, index, unit === '%' ? Math.min(number, 100) : number, unit)
+}
+function withRepeating(value: Of<'gradient' | 'radial-gradient'>, repeating: boolean) {
+  const { repeating: _repeating, ...rest } = value
+  set(repeating ? { ...rest, repeating } : rest)
+}
+const shapeItems = computed(() => RADIAL_SHAPES.map(shape => ({ label: t(`website.styles.gradient.shapes.${shape}`), value: shape })))
+const sizeItems = computed(() => RADIAL_SIZES.map(size => ({ label: t(`website.styles.gradient.sizes.${size}`), value: size })))
+/** The centre's place across or down, in percent (empty: the middle); in the middle on both axes, none is stored. */
+function withCentre(value: Of<'radial-gradient'>, axis: 'x' | 'y', number: number | null) {
+  const { position, ...rest } = value
+  const next = { x: position?.x ?? 50, y: position?.y ?? 50, [axis]: number ?? 50 }
+  set(next.x === 50 && next.y === 50 ? rest : { ...rest, position: next })
+}
+const operatorItems = computed(() => [{ label: t('website.styles.calc.plus'), value: '+' }, { label: t('website.styles.calc.minus'), value: '-' }])
 
 /** What a grid track's length may use (`@shadestack/styles`' track check): a length, a percentage or a fraction. */
 const TRACK_UNITS: readonly LengthUnit[] = [...ABSOLUTE_UNITS, '%', 'fr']
@@ -269,6 +304,19 @@ function commitFonts() {
         <span class="text-xs text-muted">{{ t('website.styles.fluid.largest') }}</span>
         <StyleLength :model-value="fluid.max" :units="FLUID_UNITS" :label="`${label}: ${t('website.styles.fluid.largest')}`" :disabled="disabled" @update:model-value="(max: LengthValue) => set({ ...fluid!, max })" />
       </div>
+      <div v-else-if="calc" class="flex flex-col gap-1">
+        <StyleLength :model-value="calc.left" :units="unitsOf(spec)" :label="`${label}: ${t('website.styles.calc.first')}`" :disabled="disabled" @update:model-value="(left: LengthValue) => set({ ...calc!, left })" />
+        <USelect
+          :model-value="calc.operator"
+          :items="operatorItems"
+          size="xs"
+          variant="soft"
+          :aria-label="`${label}: ${t('website.styles.calc.operator')}`"
+          :disabled="disabled"
+          @update:model-value="(operator: '+' | '-') => set({ ...calc!, operator })"
+        />
+        <StyleLength :model-value="calc.right" :units="unitsOf(spec)" :label="`${label}: ${t('website.styles.calc.second')}`" :disabled="disabled" @update:model-value="(right: LengthValue) => set({ ...calc!, right })" />
+      </div>
       <UInput
         v-else-if="current.kind === 'font'"
         v-model="fontsTyped"
@@ -323,14 +371,38 @@ function commitFonts() {
         />
       </div>
       <div v-else-if="gradient" class="flex flex-col gap-1.5">
-        <UFormField :label="t('website.styles.gradient.angle')" size="xs">
-          <StyleNumber :model-value="gradient.angle" :label="t('website.styles.gradient.angle')" :min="-360" :max="360" :disabled="disabled" @update:model-value="(angle: number | null) => angle !== null && set({ ...gradient!, angle })" />
+        <UFormField v-if="linear" :label="t('website.styles.gradient.angle')" size="xs">
+          <StyleNumber :model-value="linear.angle" :label="t('website.styles.gradient.angle')" :min="-360" :max="360" :disabled="disabled" @update:model-value="(angle: number | null) => angle !== null && set({ ...linear!, angle })" />
         </UFormField>
+        <div v-if="radial" class="grid grid-cols-2 gap-1">
+          <UFormField :label="t('website.styles.gradient.shape')" size="xs">
+            <USelect :model-value="radial.shape ?? 'ellipse'" :items="shapeItems" size="sm" :aria-label="t('website.styles.gradient.shape')" :disabled="disabled" @update:model-value="(shape: typeof RADIAL_SHAPES[number]) => set({ ...radial!, shape })" />
+          </UFormField>
+          <UFormField :label="t('website.styles.gradient.size')" size="xs">
+            <USelect :model-value="radial.size ?? 'farthest-corner'" :items="sizeItems" size="sm" :aria-label="t('website.styles.gradient.size')" :disabled="disabled" @update:model-value="(size: typeof RADIAL_SIZES[number]) => set({ ...radial!, size })" />
+          </UFormField>
+          <UFormField :label="t('website.styles.gradient.x')" size="xs">
+            <StyleNumber :model-value="radial.position?.x ?? 50" optional :min="0" :max="100" :label="t('website.styles.gradient.x')" :disabled="disabled" @update:model-value="(x: number | null) => withCentre(radial!, 'x', x)" />
+          </UFormField>
+          <UFormField :label="t('website.styles.gradient.y')" size="xs">
+            <StyleNumber :model-value="radial.position?.y ?? 50" optional :min="0" :max="100" :label="t('website.styles.gradient.y')" :disabled="disabled" @update:model-value="(y: number | null) => withCentre(radial!, 'y', y)" />
+          </UFormField>
+        </div>
+        <UCheckbox :model-value="!!gradient.repeating" :label="t('website.styles.gradient.repeating')" :disabled="disabled" @update:model-value="(repeating: boolean | 'indeterminate') => withRepeating(gradient!, repeating === true)" />
         <div v-for="(stop, index) in gradient.stops" :key="index" class="flex items-start gap-1">
           <StyleColor :model-value="stop.color" :variables="colourVariables" :label="t('website.styles.gradient.stop', { number: Number(index) + 1 })" :disabled="disabled" @update:model-value="(color: ColorLike) => withStop(gradient!, index, { color })" />
-          <div class="w-20 shrink-0">
-            <StyleNumber :model-value="stop.at" optional :min="0" :max="100" :label="t('website.styles.gradient.at', { number: Number(index) + 1 })" :disabled="disabled" @update:model-value="(at: number | null) => withStop(gradient!, index, { at })" />
-          </div>
+          <UFieldGroup class="w-36 shrink-0">
+            <StyleNumber :model-value="placeNumber(stop.at)" optional :min="0" :max="placeUnit(stop.at) === '%' ? 100 : 10000" :label="t('website.styles.gradient.at', { number: Number(index) + 1 })" :disabled="disabled" @update:model-value="(at: number | null) => withPlace(gradient!, index, at, placeUnit(stop.at))" />
+            <USelect
+              :model-value="placeUnit(stop.at)"
+              :items="[...STOP_PLACE_UNITS]"
+              size="sm"
+              class="w-16"
+              :aria-label="t('website.styles.gradient.unit', { number: Number(index) + 1 })"
+              :disabled="disabled"
+              @update:model-value="(unit: StopPlaceUnit) => withPlaceUnit(gradient!, index, unit)"
+            />
+          </UFieldGroup>
           <UButton v-if="gradient.stops.length > 2" icon="i-lucide-x" color="neutral" variant="ghost" size="xs" :aria-label="t('website.styles.remove')" :disabled="disabled" @click="withStop(gradient!, index, null)" />
         </div>
         <UButton v-if="gradient.stops.length < LIMITS.gradientStops" icon="i-lucide-plus" :label="t('website.styles.gradient.add')" color="neutral" variant="ghost" size="xs" :disabled="disabled" @click="set({ ...gradient!, stops: [...gradient!.stops, { color: { kind: 'color', hex: '#ffffff' } }] })" />

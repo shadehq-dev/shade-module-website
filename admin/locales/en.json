@@ -380,6 +380,7 @@
         "focus": "Focused",
         "focus-visible": "Focused by keyboard",
         "active": "Pressed",
+        "checked": "Checked, or holding a checked one",
         "disabled": "Disabled"
       },
       "pseudo": {
@@ -404,7 +405,8 @@
         "typography": "Text",
         "background": "Background",
         "border": "Border",
-        "effects": "Effects"
+        "effects": "Effects",
+        "forms": "Forms"
       },
       "origin": {
         "theClass": "class {name}",
@@ -419,6 +421,7 @@
         "list": "Several values",
         "keyword": "Choice",
         "length": "Size",
+        "calc": "Size plus or minus a size",
         "number": "Number",
         "color": "Colour",
         "var": "Variable",
@@ -428,7 +431,8 @@
         "time": "Time",
         "shadow": "Shadow",
         "image": "Image",
-        "gradient": "Gradient",
+        "gradient": "Linear gradient",
+        "radial-gradient": "Radial gradient",
         "tracks": "Tracks",
         "placement": "Lines",
         "ratio": "Ratio",
@@ -450,8 +454,31 @@
       "gradient": {
         "angle": "Angle in degrees",
         "stop": "Colour {number}",
-        "at": "Colour {number} at (%)",
-        "add": "Add a colour"
+        "at": "Colour {number} at",
+        "unit": "Colour {number}: unit",
+        "add": "Add a colour",
+        "repeating": "Repeat the colours",
+        "shape": "Shape",
+        "shapes": {
+          "circle": "Circle",
+          "ellipse": "Ellipse"
+        },
+        "size": "Reaches",
+        "sizes": {
+          "closest-side": "The closest side",
+          "closest-corner": "The closest corner",
+          "farthest-side": "The farthest side",
+          "farthest-corner": "The farthest corner"
+        },
+        "x": "Centre across (%)",
+        "y": "Centre down (%)"
+      },
+      "calc": {
+        "first": "first size",
+        "operator": "plus or minus",
+        "plus": "plus",
+        "minus": "minus",
+        "second": "second size"
       },
       "shadow": {
         "x": "Across",
@@ -589,7 +616,9 @@
         "transition-delay": "Transition delay",
         "cursor": "Pointer",
         "pointer-events": "Pointer events",
-        "user-select": "Text selection"
+        "user-select": "Text selection",
+        "accent-color": "Accent colour",
+        "resize": "Resizable by the visitor"
       },
       "notSet": "Not set",
       "classSearch": "Find a class, or type a new name",
