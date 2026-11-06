@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ACCOUNT_FIELDS, ACCOUNT_STEPS, EVENT_KEYS, EVENT_TAGS, LINK_SCHEMES, stateType, type AccountStep, type Action, type ElementNode, type EventHandler, type EventKey, type EventName, type Expression, type IslandNode, type NodePatch, type Scope } from '@shadestack/tree'
+import { ACCOUNT_FIELDS, ACCOUNT_STEPS, EVENT_KEYS, EVENT_TAGS, LINK_SCHEMES, isBinding, stateType, type AccountStep, type Action, type ElementNode, type EventHandler, type EventKey, type EventName, type Expression, type IslandNode, type NodePatch, type Scope } from '@shadestack/tree'
 import type { EditorData } from '../shared/data'
 import { actionScope, checkerFor, dataTree, formsOf, statesOf, type LiveValues } from './bindings'
 import FormulaBar from './FormulaBar.vue'
@@ -212,7 +212,7 @@ function insert(path: string): boolean {
 }
 defineExpose({ insert, entries })
 const keyItems = computed(() => withNone(t('website.data.anyKey'), EVENT_KEYS.map(key => ({ label: key === ' ' ? t('website.data.space') : key, value: key }))))
-const navigateMode = (action: Extract<Action, { action: 'navigate' }>) => (action.to.kind === 'binding' ? 'data' : 'fixed')
+const navigateMode = (action: Extract<Action, { action: 'navigate' }>) => (isBinding(action.to) ? 'data' : 'fixed')
 const modeItems = computed(() => [{ label: t('website.data.fixed'), value: 'fixed' }, { label: t('website.data.fromData'), value: 'data' }])
 </script>
 

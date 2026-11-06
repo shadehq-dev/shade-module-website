@@ -2,6 +2,7 @@ import { definePlugin, type PublishCheck, type SaveCheck } from '@shadestack/plu
 import * as z from 'zod'
 import { WEBSITE_ACTIONS } from './shared/actions'
 import { FOOTER, NAVIGATION, PAGES, PARTS, POSTS, websiteCollections } from './shared/collections'
+import { SETTINGS_FIELDS } from './shared/settings'
 import { createStartingParts, pageLayoutSaveCheck, partSaveCheck } from './server/parts'
 import { ContributedStarters } from './shared/starters'
 import { accessibilityPrecheck, accessibilityPublishCheck, partAccessibilityPrecheck, partAccessibilityPublishCheck } from './server/accessibility'
@@ -81,10 +82,7 @@ export default definePlugin({
   ],
 
   settings: {
-    fields: [
-      { kind: 'url', name: 'previewUrl', label: 'website.settings.previewUrl', help: 'website.settings.previewUrlHelp' },
-      { kind: 'text', name: 'buildHookUrl', label: 'website.settings.buildHookUrl', help: 'website.settings.buildHookUrlHelp', maxLength: 2000 }
-    ],
+    fields: SETTINGS_FIELDS,
     // Its path usually holds a token: stored encrypted, never sent back to the browser.
     secrets: ['buildHookUrl']
   },

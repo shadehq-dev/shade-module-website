@@ -3,7 +3,7 @@ import { assertCan, conflict, createPreviewToken, getEntry, getEntryVersion, not
 import { PAGES, PARTS } from '../shared/collections'
 import { websitePages } from './collections.generated.sql'
 import { websiteComponents } from './website.sql'
-import { siteAddresses } from './builds'
+import { siteAddresses } from './settings'
 
 /*
  * Preview links (decision 0013): a page version on the site's preview server, `<Preview address>/preview?token=…`,

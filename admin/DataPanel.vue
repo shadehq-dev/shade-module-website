@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Expression, ExpressionPlace, ListName, NodePatch, NodeTree, SourceLiteral, TreeNode } from '@shadestack/tree'
+import { isBinding, type Expression, type ExpressionPlace, type ListName, type NodePatch, type NodeTree, type SourceLiteral, type TreeNode, type Value, type Binding } from '@shadestack/tree'
 import type { AttributeSpec } from '@shadestack/tree/html'
 import type { LibraryEntry } from '../shared/components'
 import type { EditorData } from '../shared/data'
@@ -62,7 +62,7 @@ const pickerEntries = computed(() => (lastBar.value === 'actions' && actions.val
 
 const binding = (expression: Expression) => ({ kind: 'binding' as const, expression })
 const boundExpression = (value: unknown): Expression | null =>
-  value && typeof value === 'object' && (value as { kind?: string }).kind === 'binding' ? (value as { expression: Expression }).expression : null
+  value && typeof value === 'object' && isBinding(value as Value<unknown>) ? (value as Binding).expression : null
 
 // ─── the formula bars, and the picker that fills the last one used ──────────────────────────────
 

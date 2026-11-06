@@ -18,6 +18,7 @@ import {
   type ShadowLayer,
   type StyleValue,
   type TrackSize,
+  type ValueKind,
   type ValueSpec
 } from '@shadestack/styles'
 import StyleColor from './StyleColor.vue'
@@ -47,7 +48,7 @@ const props = defineProps<{
 const emit = defineEmits<{ 'update:modelValue': [value: StyleValue] }>()
 const { t } = useI18n()
 
-type Of<K extends StyleValue['kind']> = Extract<StyleValue, { kind: K }>
+type Of<K extends ValueKind> = Extract<StyleValue, { kind: K }>
 
 const choices = computed<(ValueChoice | 'list')[]>(() => (props.spec.list ? ['list', 'keyword'] : valueChoices(props.spec)))
 const offeredVariables = computed<VariableChoice[]>(() => props.variables.filter((variable: VariableChoice) => props.spec.vars?.includes(variable.type)))

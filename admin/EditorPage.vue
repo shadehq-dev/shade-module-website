@@ -1,15 +1,20 @@
 <script setup lang="ts">
-import { childrenIn, createNodeId, duplicateNode, editProblems, findNode, idsIn, insertNode, listNames, mayChangeField, moveNode, propertyTypes, removeNode, updateNode, walkNodes, type ComponentInterface, type EditorRole, type ListName, type NodePatch, type NodeTree, type TreeNode, type TreeRules } from '@shadestack/tree'
-import { CANVAS_PROTOCOL_VERSION, CanvasToEditorMessage, type BridgePayload, type CanvasOperation, type EditorToCanvasMessage, type PreviewLink } from '@shadestack/plugin-sdk/shared'
+import { childrenIn, createNodeId, findNode, idsIn, insertNode, mayChangeField, removeNode, updateNode, walkNodes, type ComponentInterface, type EditorRole, type ListName, type NodePatch, type NodeTree, type TreeNode, type TreeRules } from '@shadestack/tree'
 import { validateTreeInteractions, type Interaction } from '@shadestack/interactions'
-import { compileStyles, emptyStyleSheet, validateStyles, type StyleSheet } from '@shadestack/styles'
+import { emptyStyleSheet, type StyleSheet } from '@shadestack/styles'
 import { PAGES, PARTS } from '../shared/collections'
 import { ComponentKey, type LibraryEntry } from '../shared/components'
 import type { EditorData } from '../shared/data'
-import type { LiveValues } from './bindings'
-import { clipboardText, componentKind, componentSelection, embedKind, freeSlotName, History, insertOperation, listOfRow, listsOf, moveOperation, moveTarget, nodesFromClipboard, outline, rangeOf, slotKind, textOf, topSelected, updateOperation, withNewIds, type ElementKind, type KindContext, type MoveDirection, type NodePosition } from './editor'
+import { componentKind, componentSelection, embedKind, freeSlotName, insertOperation, listOfRow, outline, rangeOf, slotKind, textOf, topSelected, updateOperation, type ElementKind, type KindContext, type MoveDirection } from './editor'
 import ComponentPanel, { type ComponentMeta } from './ComponentPanel.vue'
 import DataPanel from './DataPanel.vue'
+import { canvasListener, useCanvas, type ColourMode } from './editor/useCanvas'
+import { useArranging } from './editor/useArranging'
+import { useClipboard } from './editor/useClipboard'
+import { useDragAndDrop } from './editor/useDragAndDrop'
+import { useHistory } from './editor/useHistory'
+import { useLiveValues } from './editor/useLiveValues'
+import { EMPTY, useSaving, type PageEntry } from './editor/useSaving'
 import EmbedSettings from './EmbedSettings.vue'
 import InstanceSettings from './InstanceSettings.vue'
 import LockSettings from './LockSettings.vue'
@@ -19,7 +24,7 @@ import HistoryPanel from './HistoryPanel.vue'
 import { previewOf } from './motion'
 import ElementPicker from './ElementPicker.vue'
 import ElementSettings from './ElementSettings.vue'
-import StructurePanel, { type DropZone } from './StructurePanel.vue'
+import StructurePanel from './StructurePanel.vue'
 import StylePanel from './StylePanel.vue'
 import { viewportsOf } from './styles'
 
@@ -93,7 +98,6 @@ const defaultLocale = computed(() => languages.value?.default ?? 'nl')
 const locale = ref(defaultLocale.value)
 const localeItems = computed(() => codes.value.map(code => ({ label: nameOf(code), value: code })))
 
-interface PageEntry { id: string, data: Record<string, unknown> & { title?: string, content?: NodeTree }, meta: { latestVersionId: string | null } }
 
 const { data: entry, error: pageError, refresh: refreshEntry } = await useFetch<PageEntry>(() => `/api/collections/${collection.value}/${id.value}`, { immediate: !isComponent.value })
 const { data: component, error: componentError } = await useFetch<LibraryEntry>(() => `/api/plugins/website/components/${componentName.value}`, { immediate: isComponent.value })
@@ -130,7 +134,6 @@ useSeoMeta({ title: () => t('website.editor.title', { page: subjectTitle.value }
 /** What bindings may read (the types the save checks them with), the data sources and the site's values (editor plan C4). */
 const { data: editorData } = await useFetch<EditorData>('/api/plugins/website/data')
 
-const EMPTY: NodeTree = { version: 2, nodes: [] }
 /** The tree as last saved (or read), and the editor's draft of it. */
 const saved = shallowRef<NodeTree>((isComponent.value ? component.value?.tree : entry.value?.data.content) ?? EMPTY)
 const draft = shallowRef<NodeTree>(saved.value)
@@ -200,145 +203,17 @@ const modeItems = computed(() => [
   { label: t('website.editor.modes.light'), value: 'light' },
   { label: t('website.editor.modes.dark'), value: 'dark' }
 ])
-const mode = ref<'visitor' | 'light' | 'dark'>('visitor')
+const mode = ref<ColourMode>('visitor')
 
 // ─── the canvas ──────────────────────────────────────────────────────────────────────────────────
 
-const frame = useTemplateRef<HTMLIFrameElement>('frame')
-const link = ref<PreviewLink | null>(null)
-const linkError = ref<string | null>(null)
-const renderError = ref<string | null>(null)
-const siteOrigin = computed(() => (link.value ? new URL(link.value.url).origin : ''))
-/** The draft's revision: each change makes a new one, and the canvas says which one it shows. */
-const revision = ref(0)
-
-async function fetchLink(): Promise<PreviewLink | null> {
-  try {
-    linkError.value = null
-    const path = isComponent.value ? `/api/plugins/website/components/${componentName.value}/canvas` : isPart.value ? `/api/plugins/website/parts/${id.value}/canvas` : `/api/plugins/website/pages/${id.value}/canvas`
-    return await $fetch<PreviewLink>(path, { method: 'POST' })
-  } catch (error) {
-    linkError.value = apiErrorMessage(error)
-    return null
-  }
-}
-
-/** Posts to the canvas with its own origin as the target (never '*'), as plain data. */
-function send(message: BridgePayload<EditorToCanvasMessage>) {
-  if (!siteOrigin.value) return
-  frame.value?.contentWindow?.postMessage(JSON.parse(JSON.stringify({ ...message, source: 'shade', v: CANVAS_PROTOCOL_VERSION })), siteOrigin.value)
-}
-
-/** Tells the canvas about a change: its operations as a patch, or (`null`: an undo, a redo, a save) the whole tree. */
-function sendChange(operations: CanvasOperation[] | null) {
-  const base = revision.value
-  revision.value++
-  if (operations?.length) send({ type: 'patch', base, revision: revision.value, operations })
-  else send({ type: 'tree', tree: showing.value?.tree ?? draft.value, revision: revision.value })
-}
-
-const { cache: mediaCache, load: loadMedia } = useMedia()
-/** The media library images the styles use (background images), by id. */
-function imagesIn(styles: StyleSheet): string[] {
-  const ids = new Set<string>()
-  JSON.stringify(styles, (key, value: unknown) => {
-    if (key === 'mediaId' && typeof value === 'string') ids.add(value)
-    return value
-  })
-  return [...ids]
-}
-
-/**
- * Sends the canvas the styles as they compile now (unsaved changes too), in place of the CSS the last publish
- * compiled. Background images are looked up in the media library first; one that is gone is left out.
- */
-async function sendStyles() {
-  const styles = sheet.value
-  await Promise.all(imagesIn(styles).filter(mediaId => !mediaCache.value[mediaId]).map(loadMedia))
-  if (styles !== sheet.value) return
-  const result = compileStyles(styles, { resolveMedia: mediaId => mediaCache.value[mediaId]?.url ?? null })
-  if (result.ok) send({ type: 'styles', css: result.css })
-}
-watch(sheet, () => void sendStyles())
-
-// The token lasts 10 minutes: a new one before it ends, sent to the canvas for its next renders.
-let renew: ReturnType<typeof setInterval> | undefined
-onMounted(async () => {
-  link.value = await fetchLink()
-  renew = setInterval(async () => {
-    const next = await fetchLink()
-    if (next) send({ type: 'token', token: next.token })
-  }, 8 * 60_000)
-})
-onBeforeUnmount(() => clearInterval(renew))
+const media = useMedia()
+const canvas = useCanvas({ id, componentName, isComponent, isPart, draft, sheet, showing, mode, media: { cache: media.cache, load: media.load }, errorMessage: apiErrorMessage })
+const { frame, link, linkError, renderError, send, sendChange } = canvas
 
 // ─── live values, for the Data tab ───────────────────────────────────────────────────────────────
 
-/** The first published items of each source an Each loops over, by the source and its settings as JSON. */
-const samples = new Map<string, Promise<Record<string, unknown>[]>>()
-/** The first item of each Each's source, by the Each's id. */
-const firstItems = shallowRef<Record<string, Record<string, unknown> | undefined>>({})
-
-function sampleOf(source: { source: string, parameters?: Record<string, unknown> | undefined }): Promise<Record<string, unknown>[]> {
-  const key = JSON.stringify([source.source, source.parameters ?? {}])
-  if (!samples.has(key)) {
-    samples.set(key, $fetch<Record<string, unknown>[]>('/api/plugins/website/data/items', { query: { source: source.source, parameters: JSON.stringify(source.parameters ?? {}) } }).catch(() => []))
-  }
-  return samples.get(key)!
-}
-
-watch(draft, async (tree) => {
-  const loops: { id: string, source: { source: string, parameters?: Record<string, unknown> | undefined } }[] = []
-  walkNodes(tree, (node) => {
-    if (node.type === 'each' && node.source.kind === 'literal') loops.push({ id: node.id, source: node.source.value })
-  })
-  const found = await Promise.all(loops.map(async loop => [loop.id, (await sampleOf(loop.source))[0]] as const))
-  if (tree === draft.value) firstItems.value = Object.fromEntries(found)
-}, { immediate: true })
-
-/** The collection this page is the item template of (decision 0013), as its source: its `entry` is each item. */
-const templateSource = computed(() => {
-  const collection = entry.value?.data.templateFor
-  return typeof collection === 'string' && collection ? `collection:${collection}` : null
-})
-/** The template's newest published item, which the Data tab shows its formulas with. */
-const templateItem = shallowRef<Record<string, unknown> | undefined>()
-watch(templateSource, async (source) => {
-  templateItem.value = source ? (await sampleOf({ source }))[0] : undefined
-}, { immediate: true })
-/** What bindings read here: on a template, `entry` is the item's type (as the save checks it). */
-const bindingData = computed<EditorData | null>(() => {
-  const data = editorData.value
-  const source = templateSource.value
-  if (!data) return null
-  // A component's own tree reads its properties (C5), as they stand in the editor.
-  if (isComponent.value && meta.value) {
-    const own = Object.fromEntries(Object.entries(meta.value.props).map(([prop, { label: _label, ...property }]) => [prop, property]))
-    // A source property's items are its source's (C5b).
-    const items = Object.fromEntries(Object.entries(own).flatMap(([prop, property]) => (property.source && data.types.sources[property.source] ? [[prop, data.types.sources[property.source]!]] : [])))
-    return { ...data, types: { ...data.types, props: propertyTypes(own, items) } }
-  }
-  if (!source) return data
-  return { ...data, types: { ...data.types, entry: data.types.sources[source] ?? { kind: 'object', fields: {} } } }
-})
-/** A component's properties as its formulas show them now: their defaults (a text in the language edited), else their names. */
-const sampleProps = computed<Record<string, unknown>>(() => Object.fromEntries(Object.entries(meta.value?.props ?? {}).map(([prop, property]) => {
-  const value = meta.value!.defaults[prop]
-  if (value === undefined) return [prop, property.type === 'text' ? property.label : null]
-  return [prop, value && typeof value === 'object' && !Array.isArray(value) && property.type === 'text' ? (value as Record<string, unknown>)[locale.value] ?? '' : value]
-})))
-/** The label of the collection this page is the template of, for the Data tab. */
-const templateLabel = computed(() => {
-  const source = templateSource.value
-  const found = source ? editorData.value?.sources.find(candidate => candidate.name === source) : undefined
-  return found ? label(found.label) : null
-})
-
-/** What `entry`, `site` and each loop's item hold now: the page as last saved (a template's newest item), the site, each source's first item. */
-const liveValues = computed<LiveValues>(() => {
-  const { content: _content, ...fields } = entry.value?.data ?? {}
-  return { entry: templateSource.value ? templateItem.value ?? {} : fields, site: editorData.value?.site ?? {}, page: editorData.value?.page ?? { languages: [] }, items: firstItems.value, ...(isComponent.value ? { props: sampleProps.value } : {}) }
-})
+const { bindingData, templateLabel, liveValues } = useLiveValues({ draft, entry, editorData, isComponent, meta, locale, label })
 
 // ─── the structure and the selection ─────────────────────────────────────────────────────────────
 
@@ -461,84 +336,7 @@ function fold(rowId: string) {
 
 // ─── changes, undo and redo ──────────────────────────────────────────────────────────────────────
 
-/** What one step of the history holds: the tree and the styles, so undo takes back either. */
-interface EditorState { tree: NodeTree, sheet: StyleSheet, interactions: readonly Interaction[] }
-const history = new History<EditorState>()
-/** Bumped on every change, so the undo and redo buttons follow the history. */
-const steps = ref(0)
-const canUndo = computed(() => steps.value >= 0 && history.canUndo)
-const canRedo = computed(() => steps.value >= 0 && history.canRedo)
-
-interface Change {
-  tree: NodeTree
-  /** What the canvas is sent; null sends it the whole tree. */
-  operations: CanvasOperation[] | null
-  /** What is selected after it. */
-  select?: string[]
-  /** The styles after it, when it changes them. */
-  sheet?: StyleSheet
-  /** The tree's interactions after it, when it changes them (C7). */
-  interactions?: readonly Interaction[]
-}
-
-/**
- * Makes a change: kept for undo, sent to the canvas. What the page's rules or the styles' checks (`validateStyles`)
- * refuse is said, and changes nothing.
- */
-function change(run: (tree: NodeTree) => Change): boolean {
-  if (!editable.value) return false
-  const before = draft.value
-  let result: Change
-  let styles = sheet.value
-  try {
-    result = run(before)
-    // Beyond the role, or past a lock of the saved page: refused as the save would refuse it (C6).
-    const problem = result.tree !== before && role.value !== 'design' ? editProblems(saved.value, result.tree, role.value)[0] : undefined
-    if (problem) throw new Error(t(`website.locks.problems.${problem.code}`, { field: problem.field ?? '' }))
-    if (result.sheet && result.sheet !== styles) {
-      const checked = validateStyles(result.sheet)
-      if (!checked.ok) throw new Error(checked.issues[0]!.message)
-      styles = checked.styles
-    }
-  } catch (error) {
-    toast.add({ title: t('website.editor.cannotDoThat'), description: error instanceof Error ? error.message : String(error), color: 'warning' })
-    return false
-  }
-  const moved = result.interactions ?? interactions.value
-  if (result.tree === before && styles === sheet.value && moved === interactions.value) return false
-  history.record({ tree: before, sheet: sheet.value, interactions: interactions.value })
-  steps.value++
-  if (result.tree !== before) {
-    draft.value = result.tree
-    sendChange(result.operations)
-  }
-  sheet.value = styles
-  interactions.value = moved
-  if (result.select) select(result.select)
-  return true
-}
-
-/** Puts back a state of the history: the tree (sent whole to the canvas when it differs) and the styles. */
-function restore(state: EditorState) {
-  steps.value++
-  if (state.tree !== draft.value) {
-    draft.value = state.tree
-    selected.value = new Set([...selected.value].filter(selectedId => findNode(state.tree, selectedId)))
-    sendChange(null)
-  }
-  sheet.value = state.sheet
-  interactions.value = state.interactions
-}
-
-function undo() {
-  const previous = history.undo({ tree: draft.value, sheet: sheet.value, interactions: interactions.value })
-  if (previous) restore(previous)
-}
-
-function redo() {
-  const next = history.redo({ tree: draft.value, sheet: sheet.value, interactions: interactions.value })
-  if (next) restore(next)
-}
+const { change, undo, redo, canUndo, canRedo } = useHistory({ editable, role, draft, saved, sheet, interactions, selected, select, sendChange, t, toast })
 
 /** A change from the Motion tab to the tree's interactions alone (C7). */
 function changeInteractions(next: readonly Interaction[]) {
@@ -556,94 +354,7 @@ function previewInteraction(interaction: Interaction) {
   send({ type: 'play', interactions: played })
 }
 
-/**
- * Where `nodes` go: at the end of the selected list of an If or an Each; inside the last selected element (or If, or
- * Each: its first list), at its end, when it may hold them (a section takes a heading); else right after it (a heading
- * after a heading); with nothing selected, at the end of the page. Null when the nesting rules allow neither.
- */
-function placeFor(tree: NodeTree, nodes: readonly unknown[]): NodePosition | null {
-  const list = currentList.value
-  const owner = list ? findNode(tree, list.nodeId)?.node : null
-  const last = topSelected(tree, selected.value).at(-1)
-  const found = last ? findNode(tree, last) : null
-  const fits = (position: NodePosition) => {
-    try {
-      nodes.reduce<NodeTree>((next, node, offset) => insertNode(next, withNewIds(node) as TreeNode, { ...position, index: position.index + offset }, rules.value), tree)
-      return true
-    } catch {
-      return false
-    }
-  }
-  const into = (node: TreeNode, list: ListName): NodePosition => ({ parentId: node.id, list, index: childrenIn(node, list).length })
-  const first = found ? firstList(found.node) : undefined
-  const candidates: NodePosition[] = owner && list
-    ? [into(owner, list.list)]
-    : !found
-        ? [{ parentId: null, index: tree.nodes.length }]
-        : [...(first ? [into(found.node, first)] : []), { parentId: found.parentId, list: found.list, index: found.index + 1 }]
-  return candidates.find(fits) ?? null
-}
-
-/** The list something goes into when it goes inside `node`: an element's children, an If's `then`, an instance's first slot. */
-function firstList(node: TreeNode): ListName | undefined {
-  return node.type === 'component' ? listsOf(node, slotsOf)[0] : listNames(node)[0]
-}
-
-/** Inserts `nodes` (new ones, or pasted ones under new ids) where `placeFor` says, and selects them. */
-function insertAll(nodes: readonly unknown[]) {
-  change((tree) => {
-    const position = placeFor(tree, nodes)
-    if (!position) throw new Error(t('website.editor.noPlace'))
-    const ids: string[] = []
-    let next = tree
-    nodes.forEach((given, offset) => {
-      const node = withNewIds(given) as TreeNode
-      next = insertNode(next, node, { ...position, index: position.index + offset }, rules.value)
-      ids.push(node.id)
-    })
-    return { tree: next, operations: ids.map(inserted => insertOperation(next, inserted)), select: ids }
-  })
-}
-
-function remove() {
-  change((tree) => {
-    const ids = topSelected(tree, selected.value)
-    return { tree: ids.reduce((next, removed) => removeNode(next, removed), tree), operations: ids.map(removed => ({ op: 'remove' as const, id: removed })), select: [] }
-  })
-}
-
-function duplicate() {
-  change((tree) => {
-    let next = tree
-    const copies: string[] = []
-    for (const original of topSelected(tree, selected.value)) {
-      const result = duplicateNode(next, original, rules.value)
-      next = result.tree
-      copies.push(result.id)
-    }
-    return { tree: next, operations: inPageOrder(next, copies).map(copy => insertOperation(next, copy)), select: copies }
-  })
-}
-
-/** `ids` in the order they stand in `tree`, so inserting them in turn on the canvas builds the same tree. */
-function inPageOrder(tree: NodeTree, ids: readonly string[]): string[] {
-  const order = outline(tree).map(row => row.id)
-  return [...ids].sort((a, b) => order.indexOf(a) - order.indexOf(b))
-}
-
-function move(nodeId: string, position: NodePosition) {
-  change((tree) => {
-    const next = moveNode(tree, nodeId, position, rules.value)
-    return { tree: next, operations: [moveOperation(next, nodeId)], select: [nodeId] }
-  })
-}
-
-function moveSelected(direction: MoveDirection) {
-  const ids = topSelected(draft.value, selected.value)
-  if (ids.length !== 1) return
-  const position = moveTarget(draft.value, ids[0]!, direction)
-  if (position) move(ids[0]!, position)
-}
+const { placeFor, firstList, insertAll, remove, duplicate, move, moveSelected } = useArranging({ change, draft, selected, currentList, rules, slotsOf, t })
 
 /** A change from the style panel to the styles alone. */
 function changeStyles(next: StyleSheet) {
@@ -765,31 +476,7 @@ async function makeComponent() {
 
 // ─── the clipboard ───────────────────────────────────────────────────────────────────────────────
 
-/** The last copy, for when the browser won't let the admin read the clipboard. */
-let copied = ''
-
-async function copy(): Promise<boolean> {
-  const nodes = topSelected(draft.value, selected.value).map(copiedId => findNode(draft.value, copiedId)!.node)
-  if (!nodes.length) return false
-  copied = clipboardText(nodes)
-  await navigator.clipboard?.writeText(copied).catch(() => {})
-  toast.add({ title: t('website.editor.copied', nodes.length), color: 'neutral' })
-  return true
-}
-
-async function cut() {
-  if (await copy()) remove()
-}
-
-async function paste() {
-  const text = await navigator.clipboard?.readText().catch(() => copied) ?? copied
-  const nodes = nodesFromClipboard(text) ?? nodesFromClipboard(copied)
-  if (!nodes) {
-    toast.add({ title: t('website.editor.nothingToPaste'), color: 'neutral' })
-    return
-  }
-  insertAll(nodes)
-}
+const { copy, cut, paste } = useClipboard({ draft, selected, remove, insertAll, t, toast })
 
 // ─── adding elements ─────────────────────────────────────────────────────────────────────────────
 
@@ -829,208 +516,22 @@ function onPick(kind: ElementKind) {
 
 // ─── dragging in the panel ───────────────────────────────────────────────────────────────────────
 
-/** Where a drop `zone` of row `target` puts node `dragged`, as the move operation counts (after it left its place). */
-function dropPosition(dragged: string, target: string, zone: DropZone): NodePosition | null {
-  const row = outline(draft.value, new Set(), slotsOf).find(item => item.id === target)
-  const from = findNode(draft.value, dragged)
-  if (!row || !from) return null
-  // A list's row takes a drop inside it only: at its end.
-  if (row.type === 'list') {
-    const owner = findNode(draft.value, row.parentId!)?.node
-    return zone === 'inside' && owner ? { parentId: owner.id, list: row.list, index: childrenIn(owner, row.list).length } : null
-  }
-  if (zone === 'inside') {
-    const node = findNode(draft.value, row.id)!.node
-    const list = firstList(node)
-    return list ? { parentId: row.id, list, index: childrenIn(node, list).length } : null
-  }
-  const index = zone === 'before' ? row.index : row.index + 1
-  // Leaving a place before it in the same list moves it one up.
-  return { parentId: row.parentId, list: row.list, index: from.parentId === row.parentId && from.list === row.list && from.index < index ? index - 1 : index }
-}
+const { allowed, onDrop } = useDragAndDrop({ editable, draft, rules, slotsOf, firstList, move })
 
-/** Whether the nesting rules let `dragged` stand there (never inside itself): the move is tried, and kept only if it may. */
-function allowed(dragged: string, target: string, zone: DropZone): boolean {
-  if (!editable.value) return false
-  const position = dropPosition(dragged, target, zone)
-  if (!position) return false
-  try {
-    moveNode(draft.value, dragged, position, rules.value)
-    return true
-  } catch {
-    return false
-  }
-}
-
-function onDrop(dragged: string, target: string, zone: DropZone) {
-  const position = dropPosition(dragged, target, zone)
-  if (position) move(dragged, position)
-}
-
-// ─── saving ──────────────────────────────────────────────────────────────────────────────────────
-
-const saving = ref(false)
-const conflict = ref(false)
-
-/**
- * Saves the page, then the styles: in that order, since the styles keep local styles only of nodes a saved version of
- * the page has. When someone saved the page meanwhile, neither is saved.
- */
-async function save() {
-  if (!editable.value || !dirty.value || saving.value || (!entry.value && !isComponent.value)) return
-  saving.value = true
-  try {
-    // The interactions first, against the draft tree: the page's islands may play one this save adds (C7).
-    if (interactionsDirty.value) {
-      const sent = interactions.value
-      const stored = await $fetch<Interaction[]>(`/api/plugins/website/interactions/${treeId.value}`, { method: 'PUT', body: { interactions: sent, tree: draft.value } })
-      savedInteractions.value = stored
-      if (interactions.value === sent) interactions.value = stored
-    }
-    if (isComponent.value && (treeDirty.value || metaDirty.value) && meta.value) {
-      // The component: its tree and settings in one, its slots as its tree places them.
-      const { slotLabels, ...settings } = meta.value
-      const slots = Object.fromEntries(placedSlots.value.map(slot => [slot, { label: slotLabels[slot] ?? slot }]))
-      const result = await $fetch<LibraryEntry>(`/api/plugins/website/components/${componentName.value}`, { method: 'PUT', body: { ...settings, slots, tree: draft.value } })
-      component.value = result
-      savedMeta.value = meta.value = metaOf(result)
-      saved.value = draft.value = result.tree
-      sendChange(null)
-      await refreshLibrary()
-    }
-    if (!isComponent.value && treeDirty.value && entry.value) {
-      const result = await $fetch<PageEntry>(`/api/collections/${collection.value}/${id.value}`, {
-        method: 'PUT',
-        body: { data: { ...entry.value.data, content: draft.value }, baseVersionId: entry.value.meta.latestVersionId }
-      })
-      entry.value = result
-      // What the server stored is the saved tree; the canvas shows it.
-      saved.value = draft.value = result.data.content ?? EMPTY
-      sendChange(null)
-    }
-    if (stylesDirty.value) {
-      const sent = sheet.value
-      const stored = await $fetch<StyleSheet>('/api/plugins/website/styles', { method: 'PUT', body: sent })
-      // What the server stored is the saved styles; changes made while saving stay unsaved.
-      savedSheet.value = stored
-      if (sheet.value === sent) sheet.value = stored
-    }
-    toast.add({ title: isComponent.value ? t('website.editor.componentSaved') : t('website.editor.saved'), color: 'success' })
-  } catch (error) {
-    // A page saved by someone else meanwhile; a component's refusal says why (what pages still use).
-    if (!isComponent.value && apiErrorOf(error)?.code === 'CONFLICT') conflict.value = true
-    else toast.add({ title: t('website.editor.saveFailed'), description: apiErrorMessage(error), color: 'error' })
-  } finally {
-    saving.value = false
-  }
-}
-
-// ─── publishing, accessibility and history (C8) ──────────────────────────────────────────────────
+// ─── saving, publishing and history (C8) ────────────────────────────────────────────────────────
 
 const mayPublish = computed(() => !isComponent.value && can(`collections.${collection.value}.publish`))
 const mayReview = computed(() => !isComponent.value && !mayPublish.value && can(`collections.${collection.value}.update`))
-const publishing = ref(false)
-/** The side sheet open: none, Accessibility or History. */
-const sheetOpen = ref<'a11y' | 'history' | null>(null)
-const refusal = ref<string[]>([])
-const checks = useTemplateRef<InstanceType<typeof DraftAccessibility>>('checks')
-
-/** Saves what is unsaved, then publishes the draft, or sends it for review. A refused publish opens Accessibility. */
-async function publish() {
-  if (publishing.value || !entry.value) return
-  if (dirty.value) await save()
-  if (dirty.value || conflict.value) return
-  publishing.value = true
-  refusal.value = []
-  try {
-    if (mayPublish.value) {
-      await $fetch(`/api/collections/${collection.value}/${id.value}/publish`, { method: 'POST', body: {} })
-      toast.add({ title: isPart.value ? t('website.parts.published') : t('website.publish.published'), color: 'success' })
-    } else {
-      await $fetch('/api/reviews', { method: 'POST', body: { collection: collection.value, id: id.value } })
-      toast.add({ title: t('website.publish.submitted'), color: 'success' })
-    }
-    await refreshEntry()
-  } catch (error) {
-    const problem = apiErrorOf(error)
-    if (problem?.code === 'VALIDATION' && problem.issues?.length) {
-      refusal.value = problem.issues.map(issue => issue.message)
-      sheetOpen.value = 'a11y'
-      await nextTick()
-      void checks.value?.check()
-    } else {
-      toast.add({ title: t('website.publish.failed'), description: apiErrorMessage(error), color: 'error' })
-    }
-  } finally {
-    publishing.value = false
-  }
-}
-
-/** Shows a version on the canvas, or the draft again (null). */
-function showVersion(version: { id: string, tree: NodeTree } | null) {
-  showing.value = version
-  sendChange(null)
-}
-watch(sheetOpen, (open) => {
-  if (open !== 'history' && showing.value) showVersion(null)
+const { saving, conflict, publishing, sheetOpen, refusal, checks, save, publish, showVersion, restored, reload } = useSaving({
+  id, componentName, isComponent, isPart, collection, editable, entry, component, refreshEntry, refreshLibrary, treeId,
+  saved, draft, savedSheet, sheet, savedInteractions, interactions, savedMeta, meta, metaOf,
+  treeDirty, stylesDirty, interactionsDirty, metaDirty, dirty, placedSlots, mayPublish, showing, selected, sendChange,
+  t, toast, confirm, apiErrorOf, errorMessage: apiErrorMessage
 })
-
-/** After History restored a version: the page as it is now is the draft. */
-async function restored() {
-  showing.value = null
-  await refreshEntry()
-  saved.value = draft.value = entry.value?.data.content ?? EMPTY
-  selected.value = new Set()
-  sendChange(null)
-}
-
-/** Reads the page again after someone else saved it: this editor's unsaved changes go. */
-async function reload() {
-  if (dirty.value && !await confirm({ title: t('website.editor.reload.title'), description: t('website.editor.reload.description'), confirmLabel: t('website.editor.reload.confirm'), danger: true })) return
-  await refreshEntry()
-  saved.value = draft.value = entry.value?.data.content ?? EMPTY
-  conflict.value = false
-  selected.value = new Set()
-  sendChange(null)
-}
 
 // ─── the canvas's messages ───────────────────────────────────────────────────────────────────────
 
-useEventListener(window, 'message', (event: MessageEvent) => {
-  if (!siteOrigin.value || event.origin !== siteOrigin.value || event.source !== frame.value?.contentWindow) return
-  const parsed = CanvasToEditorMessage.safeParse(event.data)
-  if (!parsed.success) return
-  const message = parsed.data
-  switch (message.type) {
-    case 'ready':
-    case 'resync':
-      renderError.value = null
-      send({ type: 'tree', tree: showing.value?.tree ?? draft.value, revision: revision.value })
-      if (message.type === 'ready') {
-        sendMode()
-        void sendStyles()
-        const last = [...selected.value].at(-1)
-        if (last) send({ type: 'select', id: last, label: labels.value[last]?.label })
-      }
-      break
-    case 'select':
-      select([message.id])
-      break
-    case 'rendered':
-      renderError.value = null
-      break
-    case 'error':
-      renderError.value = message.reason === 'expired' ? t('website.editor.expired') : t('website.editor.failed')
-      break
-    case 'hover':
-      break
-  }
-})
-
-function sendMode() {
-  send({ type: 'mode', mode: mode.value === 'visitor' ? null : mode.value })
-}
-watch(mode, sendMode)
+useEventListener(window, 'message', canvasListener(canvas, { draft, showing, selected, labels, select, t }))
 
 // ─── keyboard shortcuts ──────────────────────────────────────────────────────────────────────────
 

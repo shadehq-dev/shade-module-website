@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { ComponentNode, Expression, NodePatch, SourceLiteral } from '@shadestack/tree'
+import { isBinding, type ComponentNode, type Expression, type NodePatch, type SourceLiteral } from '@shadestack/tree'
 import type { LibraryEntry } from '../shared/components'
 import type { EditorData } from '../shared/data'
 import { formulaOf } from './bindings'
@@ -29,7 +29,7 @@ const literalOf = (name: string): unknown => {
 }
 const formulaFor = (name: string): string | null => {
   const value = valueOf(name)
-  return value?.kind === 'binding' ? formulaOf(value.expression) : null
+  return value && isBinding(value) ? formulaOf(value.expression) : null
 }
 
 /** The instance's properties with `name` set to `value` (a literal), or left to the default for `undefined`. */

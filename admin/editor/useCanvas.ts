@@ -1,0 +1,150 @@
+import { CANVAS_PROTOCOL_VERSION, CanvasToEditorMessage, type BridgePayload, type CanvasOperation, type EditorToCanvasMessage, type PreviewLink } from '@shadestack/plugin-sdk/shared'
+import { compileStyles, type StyleSheet } from '@shadestack/styles'
+import type { NodeTree } from '@shadestack/tree'
+import type { Readable, ShownVersion, Translate, Writable } from './context'
+
+export type ColourMode = 'visitor' | 'light' | 'dark'
+
+export interface CanvasOptions {
+  id: Readable<string>
+  componentName: Readable<string | null>
+  isComponent: Readable<boolean>
+  isPart: Readable<boolean>
+  draft: Writable<NodeTree>
+  sheet: Writable<StyleSheet>
+  showing: Writable<ShownVersion | null>
+  mode: Writable<ColourMode>
+  /** The media library's cache and loader (`useMedia`), for the images the styles use. */
+  media: { cache: Writable<Record<string, { url: string } | undefined>>, load: (id: string) => Promise<unknown> }
+  errorMessage: (error: unknown) => string
+}
+
+/**
+ * The canvas: the site's own edit route in an iframe. Its link (a signed token, renewed before it ends), and what is
+ * posted to it (the tree whole or as a patch, the styles as the CSS they compile to, the colour mode, the selection).
+ * What it posts back is `canvasListener`'s.
+ */
+export function useCanvas(options: CanvasOptions) {
+  const { id, componentName, isComponent, isPart, draft, sheet, showing, mode, media, errorMessage } = options
+  const frame = useTemplateRef<HTMLIFrameElement>('frame')
+  const link = ref<PreviewLink | null>(null)
+  const linkError = ref<string | null>(null)
+  const renderError = ref<string | null>(null)
+  const siteOrigin = computed(() => (link.value ? new URL(link.value.url).origin : ''))
+  /** The draft's revision: each change makes a new one, and the canvas says which one it shows. */
+  const revision = ref(0)
+
+  async function fetchLink(): Promise<PreviewLink | null> {
+    try {
+      linkError.value = null
+      const path = isComponent.value ? `/api/plugins/website/components/${componentName.value}/canvas` : isPart.value ? `/api/plugins/website/parts/${id.value}/canvas` : `/api/plugins/website/pages/${id.value}/canvas`
+      return await $fetch<PreviewLink>(path, { method: 'POST' })
+    } catch (error) {
+      linkError.value = errorMessage(error)
+      return null
+    }
+  }
+
+  /** Posts to the canvas with its own origin as the target (never '*'), as plain data. */
+  function send(message: BridgePayload<EditorToCanvasMessage>) {
+    if (!siteOrigin.value) return
+    frame.value?.contentWindow?.postMessage(JSON.parse(JSON.stringify({ ...message, source: 'shade', v: CANVAS_PROTOCOL_VERSION })), siteOrigin.value)
+  }
+
+  /** Tells the canvas about a change: its operations as a patch, or (`null`: an undo, a redo, a save) the whole tree. */
+  function sendChange(operations: CanvasOperation[] | null) {
+    const base = revision.value
+    revision.value++
+    if (operations?.length) send({ type: 'patch', base, revision: revision.value, operations })
+    else send({ type: 'tree', tree: showing.value?.tree ?? draft.value, revision: revision.value })
+  }
+
+  /** The media library images the styles use (background images), by id. */
+  function imagesIn(styles: StyleSheet): string[] {
+    const ids = new Set<string>()
+    JSON.stringify(styles, (key, value: unknown) => {
+      if (key === 'mediaId' && typeof value === 'string') ids.add(value)
+      return value
+    })
+    return [...ids]
+  }
+
+  /**
+   * Sends the canvas the styles as they compile now (unsaved changes too), in place of the CSS the last publish
+   * compiled. Background images are looked up in the media library first; one that is gone is left out.
+   */
+  async function sendStyles() {
+    const styles = sheet.value
+    await Promise.all(imagesIn(styles).filter(mediaId => !media.cache.value[mediaId]).map(media.load))
+    if (styles !== sheet.value) return
+    const result = compileStyles(styles, { resolveMedia: mediaId => media.cache.value[mediaId]?.url ?? null })
+    if (result.ok) send({ type: 'styles', css: result.css })
+  }
+  watch(() => sheet.value, () => void sendStyles())
+
+  // The token lasts 10 minutes: a new one before it ends, sent to the canvas for its next renders.
+  let renew: ReturnType<typeof setInterval> | undefined
+  onMounted(async () => {
+    link.value = await fetchLink()
+    renew = setInterval(async () => {
+      const next = await fetchLink()
+      if (next) send({ type: 'token', token: next.token })
+    }, 8 * 60_000)
+  })
+  onBeforeUnmount(() => clearInterval(renew))
+
+  function sendMode() {
+    send({ type: 'mode', mode: mode.value === 'visitor' ? null : mode.value })
+  }
+  watch(() => mode.value, sendMode)
+
+  return { frame, link, linkError, renderError, siteOrigin, revision, send, sendChange, sendStyles, sendMode }
+}
+
+export type Canvas = ReturnType<typeof useCanvas>
+
+/** What the canvas's messages read and do in the editor: the draft, the selection, the rows' labels, selecting. */
+export interface CanvasListenerOptions {
+  draft: Writable<NodeTree>
+  showing: Writable<ShownVersion | null>
+  selected: Writable<Set<string>>
+  labels: Readable<Record<string, { label: string }>>
+  select: (ids: string[]) => void
+  t: Translate
+}
+
+/** The handler of the canvas's `message` events: only its own origin and window, only messages that parse. */
+export function canvasListener(canvas: Canvas, options: CanvasListenerOptions): (event: MessageEvent) => void {
+  const { draft, showing, selected, labels, select, t } = options
+  const { frame, siteOrigin, renderError, revision, send, sendMode, sendStyles } = canvas
+  return (event) => {
+    if (!siteOrigin.value || event.origin !== siteOrigin.value || event.source !== frame.value?.contentWindow) return
+    const parsed = CanvasToEditorMessage.safeParse(event.data)
+    if (!parsed.success) return
+    const message = parsed.data
+    switch (message.type) {
+      case 'ready':
+      case 'resync':
+        renderError.value = null
+        send({ type: 'tree', tree: showing.value?.tree ?? draft.value, revision: revision.value })
+        if (message.type === 'ready') {
+          sendMode()
+          void sendStyles()
+          const last = [...selected.value].at(-1)
+          if (last) send({ type: 'select', id: last, label: labels.value[last]?.label })
+        }
+        break
+      case 'select':
+        select([message.id])
+        break
+      case 'rendered':
+        renderError.value = null
+        break
+      case 'error':
+        renderError.value = message.reason === 'expired' ? t('website.editor.expired') : t('website.editor.failed')
+        break
+      case 'hover':
+        break
+    }
+  }
+}

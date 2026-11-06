@@ -2,7 +2,6 @@ import { and, count, desc, eq, isNull, lte } from 'drizzle-orm'
 import {
   assertCan,
   buildHookRedirectMessage,
-  getPluginSettings,
   isShadeError,
   ListQuery,
   OutboundFailure,
@@ -20,6 +19,7 @@ import {
 } from '@shadestack/plugin-sdk/server'
 import type * as z from 'zod'
 import { ReportBuildInput, type Build } from '../shared/builds'
+import { siteAddresses } from './settings'
 import { websiteBuilds } from './website.sql'
 
 /*
@@ -27,22 +27,6 @@ import { websiteBuilds } from './website.sql'
  * this plugin's part of each burst (the manifest's `rebuild`) calls the site's build hook, a secret setting of the
  * plugin, and keeps a row per call. The site's builder reports back how the build went (`reportBuild`).
  */
-
-/** The plugin's settings that say where the site is built and previewed. */
-export interface SiteAddresses {
-  /** Where the site's preview server answers (decision 0013): `<previewUrl>/preview?token=…`. Empty: no live preview. */
-  previewUrl: string | null
-  /** The site's build hook (Coolify's, or the site runner's `/rebuild`); empty: no automatic rebuilds of the site. */
-  buildHookUrl: string | null
-}
-
-const clean = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim().replace(/\/+$/, '') : null)
-
-/** The plugin's site addresses (its settings), on a context SHADE made for the plugin. */
-export async function siteAddresses(ctx: ServiceContext): Promise<SiteAddresses> {
-  const settings = await getPluginSettings<{ previewUrl: string | null, buildHookUrl: string | null }>(ctx, 'website')
-  return { previewUrl: clean(settings.previewUrl), buildHookUrl: settings.buildHookUrl?.trim() || null }
-}
 
 /**
  * A webhook call takes at most 10 seconds; a build still `pending` a minute after it started was cut off (SHADE

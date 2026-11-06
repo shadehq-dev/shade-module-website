@@ -1,4 +1,4 @@
-import { childLists, childrenIn, createNodeId, findNode, listNames, type Expression, type ListName, type NodeTree, type TreeNode } from '@shadestack/tree'
+import { childLists, childrenIn, createNodeId, findNode, isBinding, listNames, type Expression, type ListName, type NodeTree, type TreeNode } from '@shadestack/tree'
 import { GLOBAL_ATTRIBUTES, tagSpec, type AttributeSpec } from '@shadestack/tree/html'
 import type { CanvasOperation } from '@shadestack/plugin-sdk/shared'
 
@@ -275,7 +275,7 @@ export function textOf(node: TreeNode, locale: string, max = 60): string {
   while (stack.length && parts.join('').length < max) {
     const next = stack.shift()!
     // A bound text shows what it reads (`= post.title`).
-    if (next.type === 'text' && next.value.kind === 'binding') parts.push(`= ${pathText(next.value.expression)} `)
+    if (next.type === 'text' && isBinding(next.value)) parts.push(`= ${pathText(next.value.expression)} `)
     if (next.type === 'text' && next.value.kind === 'literal') {
       const value = next.value.value
       parts.push(value[locale] ?? Object.values(value)[0] ?? '')

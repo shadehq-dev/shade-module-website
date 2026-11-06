@@ -119,24 +119,24 @@ manifest parts of SHADE it fills, its API and read models, and its tests. Paths 
   `website.pages.build` for pages (both granted to editors and the AI), so core holds builders and content editors to
   `editProblems` when a page is saved; `server/styles.ts`'s `assertStyleLocksKept` refuses a change to the own styles of
   a node with a `styles` lock for whoever isn't a designer. Tests: `test/server/roles.test.ts`; the browser test "locks parts
-  of a page as a designer, and holds a content editor to texts and to the locks (C6)" in `e2e/editor.spec.ts`.
-- `server/starters.ts` (editor plan C5b): the starter components as data (`STARTERS`, built per site by
+  of a page as a designer, and holds a content editor to texts and to the locks (C6)" in `e2e/editor-settings-and-styles.spec.ts`.
+- `server/starters/` (editor plan C5b; `library.ts`, `account.ts`, `helpers.ts`): the starter components as data (`STARTERS`, built per site by
   `buildStarter`: texts in its languages, labels in the admin's, grid breakpoints by its starting point, List and Cards
   by `sourceShape` from their data source, Form by `formShape` from a published form and its translations, C5c; the account
   starters `sign-in`, `sign-up`, `reset-password` and `my-account` with `ACCOUNT_WORDS` and `ACCOUNT_PAGES`, their link
   properties to each other's pages, layout plan step 2),
   `starterList`, `starterKey` (`form-<title>`); `shared/starters.ts` (`StarterInfo`, `AddStarterInput` with `source`
-  and `form`). `server/components.ts`'s `listStarters` and `addStarter` (with the components their slots take,
+  and `form`). `server/starters/service.ts`'s `listStarters` and `addStarter` (with the components their slots take,
   their own styles and their variants' classes, checked by `validateStyles` as a whole, in one transaction), at
   `GET /components/starters` and `POST /components/starters/:name`. A component's tree and a page's publish check
   their `sendForm` actions with core's `treeFormLookup` (C5c); `editorData` gives `page` (`PAGE_TYPE`, the site's
   languages as its sample) and the published forms (`listPublishedForms`, for whoever may read forms).
 - Starters other plugins give (SHADE decision 0009, the plugins' starter components): the manifest's
   `accepts: { starters: ContributedStarters }` (`shared/starters.ts`: `ContributedStarter`, a component as data with
-  `{ en, nl }` texts, its own styles and classes). `server/starters.ts`'s `givenStarters` (from `pluginContributions`;
+  `{ en, nl }` texts, its own styles and classes). `server/starters/given.ts`'s `givenStarters` (from `pluginContributions`;
   a name not starting with its plugin's, or one of the website's own, is left out), `givenStarterInfo` and
   `buildGivenStarter` (each `{ en, nl }` text in each of the site's languages, the English for the others).
-  `server/components.ts`'s `listStarters` lists them with `plugin` and `description`; `addStarter` adds one with the
+  `server/starters/service.ts`'s `listStarters` lists them with `plugin` and `description`; `addStarter` adds one with the
   ones it `requires` (`addGivenStarter`): its input parsed by `ComponentInput`, its tree checked as any component's
   with no embeds allowed, its styles refused as invalid (not a bug) when they don't pass. A component's client islands
   call plugins' visitor routes, checked with `findVisitorRoute`; `editorData`'s `routes` carry each route's `answer`,
@@ -209,7 +209,7 @@ for the AI). A page's `layout` group picks one of each kind, or none.
 - `server/parts.ts`: `partFor` (the part a page shows: none, its own published pick of the right kind, the published
   default, or none) gives `PublishedPart`; `shownPartTree` reads the same tree through a transaction, for the
   accessibility check; `createStartingParts` makes the starting header and footer (`layoutStarter` in
-  `server/starters.ts`), their styles and their publish, called by `onEnable`, `POST /parts/start` and the site seed;
+  `server/starters/layout.ts`), their styles and their publish, called by `onEnable`, `POST /parts/start` and the site seed;
   `makeDefaultPart` switches the default (then asks for a rebuild); `partSaveCheck` keeps one default per kind;
   `pageLayoutSaveCheck` refuses a header picked as a footer and the other way round.
 - `server/layout-sources.ts`: the data sources the starting trees loop over, `website.navigation`, `website.cta`,
@@ -336,7 +336,8 @@ build token, `POST /builds/report`. Its pages, navigation, footer and posts use 
   locked, a breakpoint added, the theme's link, a collection with a dark mode and a renamed colour variable, saved,
   axe).
 - `e2e/website.spec.ts`: its screens and settings in the admin, and a release of two pages whose first drops a
-  styled node; `e2e/editor.spec.ts`: the visual editor opened from a page's form, without and with a Preview address,
+  styled node; `e2e/editor-*.spec.ts` (one per editor area: canvas, arranging, settings and styles, data, components and
+  starters, parts; their stand-in for the site's edit route is `e2e/editor-helpers.ts`): the visual editor opened from a page's form, without and with a Preview address,
   at each breakpoint, the clicked node's path, axe; arranging elements (a keyboard move sent as a patch, delete, undo,
   redo, copy and paste, dragging into a section, the element picker, saving, and a save refused after someone else's);
   the settings panel (a heading's level, a link's address, a text in two languages); the style panel (the whole

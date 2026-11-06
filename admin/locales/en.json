@@ -1,5 +1,9 @@
 {
   "website": {
+    "plugin": {
+      "title": "Website",
+      "description": "Pages, navigation, a footer, posts, a theme, redirects and previews, and the site's builds."
+    },
     "settings": {
       "previewUrl": "Preview address",
       "previewUrlHelp": "Where the site's preview server answers, without trailing slash: previews of pages, the theme and the layout come from there. Often the same as the Site URL. Empty: no live preview.",

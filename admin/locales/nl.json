@@ -1,5 +1,9 @@
 {
   "website": {
+    "plugin": {
+      "title": "Website",
+      "description": "Pagina's, navigatie, een footer, berichten, een thema, doorverwijzingen en voorbeelden, en de bouwacties van de site."
+    },
     "settings": {
       "previewUrl": "Voorbeeldadres",
       "previewUrlHelp": "Waar de voorbeeldserver van de site antwoordt, zonder slash aan het eind: voorbeelden van pagina's, het thema en de layout komen daarvandaan. Vaak hetzelfde als de site-URL. Leeg: geen live voorbeeld.",

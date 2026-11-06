@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Expression, NodePatch, TreeNode } from '@shadestack/tree'
+import { isBinding, type Binding, type Expression, type NodePatch, type TreeNode, type Value } from '@shadestack/tree'
 import type { AttributeSpec } from '@shadestack/tree/html'
 import { attributeType, formulaOf } from './bindings'
 import { attributesOf, tagChoices } from './editor'
@@ -21,7 +21,7 @@ const { t, te } = useI18n()
 type Literal = { kind: 'literal', value: unknown }
 const literalOf = (value: unknown): unknown => ((value as Literal | undefined)?.kind === 'literal' ? (value as Literal).value : undefined)
 /** The formula of a value that comes from data, or null for a fixed one. */
-const formulaFor = (value: unknown): string | null => ((value as { kind?: string } | undefined)?.kind === 'binding' ? formulaOf((value as { expression: Expression }).expression) : null)
+const formulaFor = (value: unknown): string | null => (value && typeof value === 'object' && isBinding(value as Value<unknown>) ? formulaOf((value as Binding).expression) : null)
 
 /** Whether `field` can't be changed here: nothing can, or the role or a lock keeps it. */
 const off = (field: string) => !props.editable || !!props.locked?.(field)
