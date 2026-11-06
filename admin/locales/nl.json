@@ -70,6 +70,12 @@
         "muted": "Gedempte tekst",
         "border": "Rand"
       },
+      "dark": {
+        "title": "Donkere modus",
+        "description": "Kleuren voor bezoekers van wie het apparaat op donker staat, of die op de site op een modusknop drukken (Element toevoegen → Interactief → Licht en donker). Lettertypen en maten blijven hetzelfde.",
+        "on": "Geef de site donkere kleuren",
+        "pick": "Kies donkere kleur voor {name}"
+      },
       "fonts": {
         "title": "Lettertypen",
         "description": "CSS-lettertypestacks. Zet voor een weblettertype de familienaam vooraan, bijv. \"Inter\", system-ui, sans-serif.",
@@ -263,7 +269,8 @@
         "disclosure": "Tonen en verbergen",
         "accordion": "Accordeon",
         "tabs": "Tabbladen",
-        "dialog": "Dialoogvenster"
+        "dialog": "Dialoogvenster",
+        "modeSwitch": "Licht en donker"
       },
       "words": {
         "heading": "Kop",
@@ -1306,6 +1313,12 @@
       },
       "year": {
         "label": "Dit jaar"
+      },
+      "mode-switch": {
+        "label": "Licht- en donkerknop",
+        "props": {
+          "label": "Knoptekst"
+        }
       }
     }
   }

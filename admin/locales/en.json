@@ -70,6 +70,12 @@
         "muted": "Muted text",
         "border": "Border"
       },
+      "dark": {
+        "title": "Dark mode",
+        "description": "Colours for visitors whose device is set to dark, or who press a mode switch on the site (Add element → Interactive → Light and dark). Fonts and sizes stay the same.",
+        "on": "Give the site dark colours",
+        "pick": "Pick dark {name} colour"
+      },
       "fonts": {
         "title": "Fonts",
         "description": "CSS font stacks. To use a web font, put its family name first, e.g. \"Inter\", system-ui, sans-serif.",
@@ -263,7 +269,8 @@
         "disclosure": "Show and hide",
         "accordion": "Accordion",
         "tabs": "Tabs",
-        "dialog": "Dialog"
+        "dialog": "Dialog",
+        "modeSwitch": "Light and dark"
       },
       "words": {
         "heading": "Heading",
@@ -1306,6 +1313,12 @@
       },
       "year": {
         "label": "This year"
+      },
+      "mode-switch": {
+        "label": "Light and dark switch",
+        "props": {
+          "label": "Button text"
+        }
       }
     }
   }

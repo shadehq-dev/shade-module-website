@@ -33,6 +33,27 @@ const colorFields = computed<{ key: keyof ThemeTokens['colors'], label: string }
   ['primary', 'primaryContrast', 'secondary', 'accent', 'background', 'surface', 'text', 'muted', 'border'] as const
 ).map(key => ({ key, label: t(`website.theme.colors.${key}`) })))
 
+/**
+ * The dark colours a site starts with when dark mode is switched on: the light ones' primary and accent, on a dark
+ * ground, to be changed to the site's own.
+ */
+const startingDarkColors = (colors: ThemeTokens['colors']): NonNullable<ThemeTokens['darkColors']> => ({
+  ...colors,
+  secondary: '#e2e8f0',
+  background: '#0f172a',
+  surface: '#1e293b',
+  text: '#f8fafc',
+  muted: '#94a3b8',
+  border: '#334155'
+})
+/** Whether the site has dark colours: switching it on starts them, off removes them. */
+const darkMode = computed({
+  get: () => state.value.darkColors !== null,
+  set: (on: boolean) => {
+    state.value.darkColors = on ? startingDarkColors(state.value.colors) : null
+  }
+})
+
 const { busy: saving, run: onSubmit } = useApiAction(async (event: { data: ThemeTokens }) => {
   await $fetch('/api/plugins/website/theme', { method: 'PUT', body: event.data })
   await refresh()
@@ -216,6 +237,34 @@ useEventListener(window, 'message', (event: MessageEvent) => {
                       />
                       <template #content>
                         <UColorPicker v-model="state.colors[color.key]" format="hex" class="p-2" />
+                      </template>
+                    </UPopover>
+                  </template>
+                </UInput>
+              </UFormField>
+            </div>
+          </UPageCard>
+
+          <UPageCard :title="t('website.theme.dark.title')" :description="t('website.theme.dark.description')" variant="subtle">
+            <USwitch v-model="darkMode" :label="t('website.theme.dark.on')" :disabled="readonly" data-testid="website-theme-dark" />
+            <div v-if="state.darkColors" class="grid gap-4 sm:grid-cols-3">
+              <UFormField
+                v-for="color in colorFields"
+                :key="color.key"
+                :label="color.label"
+                :name="`darkColors.${color.key}`"
+              >
+                <UInput v-model="state.darkColors[color.key]" class="w-full font-mono">
+                  <template #leading>
+                    <UPopover :disabled="readonly">
+                      <button
+                        type="button"
+                        class="block size-4 rounded-sm ring ring-default"
+                        :style="{ background: state.darkColors[color.key] }"
+                        :aria-label="t('website.theme.dark.pick', { name: color.label.toLowerCase() })"
+                      />
+                      <template #content>
+                        <UColorPicker v-model="state.darkColors[color.key]" format="hex" class="p-2" />
                       </template>
                     </UPopover>
                   </template>
