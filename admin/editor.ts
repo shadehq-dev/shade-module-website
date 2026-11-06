@@ -521,6 +521,7 @@ export const ELEMENT_KINDS: readonly ElementKind[] = [
   ]) },
   { kind: 'image', group: 'media', create: locale => element('img', [], { alt: { [locale]: '' } }) },
   { kind: 'figure', group: 'media', create: (locale, word) => element('figure', [element('img', [], { alt: { [locale]: '' } }), element('figcaption', [text(word, locale)])]) },
+  { kind: 'video', group: 'media', create: () => element('video', [], { controls: true, preload: 'metadata' }) },
   { kind: 'icon', group: 'media', create: () => widget('shade:icon', { name: 'star' }) },
   { kind: 'link', group: 'actions', create: (locale, word) => element('a', [text(word, locale)], { href: '/' }) },
   { kind: 'button', group: 'actions', create: (locale, word) => element('button', [text(word, locale)], { type: 'button' }) },

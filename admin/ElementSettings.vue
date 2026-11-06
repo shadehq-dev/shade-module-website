@@ -29,7 +29,12 @@ const off = (field: string) => !props.editable || !!props.locked?.(field)
 const element = computed(() => (props.node.type === 'element' ? props.node : null))
 const attributes = computed(() => (element.value ? attributesOf(element.value.tag) : []))
 const tagItems = computed(() => (element.value ? tagChoices(element.value.tag).map(tag => ({ label: `<${tag}>`, value: tag })) : []))
-const label = (name: string) => (te(`website.editor.attributes.${name}`) ? t(`website.editor.attributes.${name}`) : name)
+/** An attribute's name in the editor: the tag's own (`video_src`) when it has one, else the attribute's. */
+const label = (name: string) => {
+  const own = `website.editor.attributes.${element.value?.tag ?? ''}_${name}`
+  if (te(own)) return t(own)
+  return te(`website.editor.attributes.${name}`) ? t(`website.editor.attributes.${name}`) : name
+}
 
 /** What each field shows, as typed: read again from the node whenever it, or the language, changes. */
 const values = ref<Record<string, string>>({})

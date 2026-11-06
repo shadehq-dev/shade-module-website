@@ -270,7 +270,8 @@
         "accordion": "Accordeon",
         "tabs": "Tabbladen",
         "dialog": "Dialoogvenster",
-        "modeSwitch": "Licht en donker"
+        "modeSwitch": "Licht en donker",
+        "video": "Video"
       },
       "words": {
         "heading": "Kop",
@@ -329,7 +330,8 @@
         "a": "Link",
         "button": "Knop",
         "figure": "Figuur",
-        "figcaption": "Bijschrift"
+        "figcaption": "Bijschrift",
+        "video": "Video"
       },
       "attributes": {
         "href": "Link (een pagina, of een adres: een pad op de site, https, mailto of tel)",
@@ -351,7 +353,16 @@
         "name": "Naam",
         "value": "Waarde",
         "role": "Voorgelezen als het verandert (status: rustig, alert: meteen)",
-        "aria-current": "De huidige (page: de getoonde pagina)"
+        "aria-current": "De huidige (page: de getoonde pagina)",
+        "video_src": "Adres van het videobestand",
+        "aria-pressed": "Ingedrukt (een aan/uit-knop)",
+        "controls": "Toon bediening",
+        "muted": "Zonder geluid",
+        "loop": "Opnieuw afspelen aan het eind",
+        "autoplay": "Vanzelf afspelen (alleen zonder geluid)",
+        "preload": "Laden vóór het afspelen",
+        "poster": "Afbeelding vóór het afspelen",
+        "playsinline": "Op telefoons in de pagina afspelen"
       },
       "settings": {
         "title": "Instellingen",
@@ -802,7 +813,8 @@
         "searchSite": "De site doorzoeken",
         "callRoute": "Een plugin aanroepen",
         "playInteraction": "Een animatie afspelen",
-        "account": "Het account gebruiken"
+        "account": "Het account gebruiken",
+        "copyText": "Kopiëren naar het klembord"
       },
       "addAction": "Een actie toevoegen…",
       "addActionTo": "Een actie toevoegen: {event}",
@@ -877,7 +889,11 @@
       "accountStatusHelp": "Een tekstwaarde die zegt hoe de stap ging: signedIn, signedOut, checkEmail, linkSent, confirmed, passwordChanged, deleted, downloaded, of wrong, notConfirmed, exists, tooShort, tooMany, linkExpired, unavailable, failed. Geopend via een e-maillink zegt het lezen van wie is ingelogd confirmLink of resetLink.",
       "accountUser": "Wie is ingelogd",
       "accountUserHelp": "Een waarde die de naam en het e-mailadres van de ingelogde bezoeker bewaart.",
-      "accountNoUser": "Niet bewaren"
+      "accountNoUser": "Niet bewaren",
+      "copyWhat": "Tekst om te kopiëren",
+      "copyStatus": "Zeg hoe het ging in",
+      "copyStatusHelp": "Een tekstwaarde: copied, of failed als de browser weigert. Toon er een melding mee.",
+      "copyNoStatus": "Nergens"
     },
     "components": {
       "title": "Componenten",

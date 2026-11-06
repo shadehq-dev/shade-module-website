@@ -270,7 +270,8 @@
         "accordion": "Accordion",
         "tabs": "Tabs",
         "dialog": "Dialog",
-        "modeSwitch": "Light and dark"
+        "modeSwitch": "Light and dark",
+        "video": "Video"
       },
       "words": {
         "heading": "Heading",
@@ -329,7 +330,8 @@
         "a": "Link",
         "button": "Button",
         "figure": "Figure",
-        "figcaption": "Caption"
+        "figcaption": "Caption",
+        "video": "Video"
       },
       "attributes": {
         "href": "Link (a page, or an address: a path on the site, https, mailto or tel)",
@@ -351,7 +353,16 @@
         "name": "Name",
         "value": "Value",
         "role": "Read out when it changes (status: politely, alert: at once)",
-        "aria-current": "The current one (page: the page shown)"
+        "aria-current": "The current one (page: the page shown)",
+        "video_src": "Video file address",
+        "aria-pressed": "Pressed (a toggle button)",
+        "controls": "Show controls",
+        "muted": "Muted",
+        "loop": "Play again at the end",
+        "autoplay": "Play on its own (muted only)",
+        "preload": "Load before playing",
+        "poster": "Image before it plays",
+        "playsinline": "Play in the page on phones"
       },
       "settings": {
         "title": "Settings",
@@ -802,7 +813,8 @@
         "searchSite": "Search the site",
         "callRoute": "Call a plugin",
         "playInteraction": "Play an animation",
-        "account": "Use the account"
+        "account": "Use the account",
+        "copyText": "Copy to the clipboard"
       },
       "addAction": "Add an action…",
       "addActionTo": "Add an action: {event}",
@@ -877,7 +889,11 @@
       "accountStatusHelp": "A text value that says how the step went: signedIn, signedOut, checkEmail, linkSent, confirmed, passwordChanged, deleted, downloaded, or wrong, notConfirmed, exists, tooShort, tooMany, linkExpired, unavailable, failed. Opened from an email link, reading who is signed in says confirmLink or resetLink.",
       "accountUser": "Who is signed in",
       "accountUserHelp": "A value that keeps the signed-in visitor's name and email.",
-      "accountNoUser": "Don't keep it"
+      "accountNoUser": "Don't keep it",
+      "copyWhat": "Text to copy",
+      "copyStatus": "Say how it went in",
+      "copyStatusHelp": "A text value: copied, or failed when the browser refuses. Show a message from it.",
+      "copyNoStatus": "Nowhere"
     },
     "components": {
       "title": "Components",

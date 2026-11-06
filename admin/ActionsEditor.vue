@@ -64,7 +64,7 @@ function moveAction(on: EventName, index: number, by: -1 | 1) {
 
 // ─── new actions ────────────────────────────────────────────────────────────────────────────────
 
-type Kind = 'toggleState' | 'setState' | 'navigate' | 'submitForm' | 'sendForm' | 'searchSite' | 'callRoute' | 'playInteraction' | 'account'
+type Kind = 'toggleState' | 'setState' | 'navigate' | 'submitForm' | 'sendForm' | 'searchSite' | 'callRoute' | 'playInteraction' | 'copyText' | 'account'
 type Route = EditorData['routes'][number]
 const routeKey = (route: Route) => `${route.plugin} ${route.method} ${route.path}`
 const textStates = computed(() => states.value.filter(state => state.type === 'text'))
@@ -76,7 +76,7 @@ const accountStates = computed(() => states.value.filter(state => state.type ===
 /**
  * The kinds that can be made here: switching needs an on/off value, setting any value, submitting a form of the
  * island, sending to a published form a text value for its outcome, searching a list of search results, a route,
- * playing one of the tree's animations that an action plays (C7).
+ * playing one of the tree's animations that an action plays (C7), copying a text (always: what it copies is a formula).
  */
 const kindItems = computed(() => ([
   ...(states.value.some(state => state.type === 'boolean') ? ['toggleState' as const] : []),
@@ -87,6 +87,7 @@ const kindItems = computed(() => ([
   ...(resultStates.value.length ? ['searchSite' as const] : []),
   ...(props.data.routes.length ? ['callRoute' as const] : []),
   ...(props.animations?.length ? ['playInteraction' as const] : []),
+  'copyText',
   ...(textStates.value.length ? ['account' as const] : [])
 ] satisfies Kind[]).map(kind => ({ label: t(`website.data.actions.${kind}`), value: kind })))
 const path = (root: string, ...keys: string[]) => ({ type: 'path', root, keys }) as Expression
@@ -110,6 +111,10 @@ function startOf(kind: Kind): Action {
       return { action: 'callRoute', plugin: route.plugin, method: route.method, route: route.path }
     }
     case 'playInteraction': return { action: 'playInteraction', interaction: props.animations![0]!.id }
+    case 'copyText': {
+      const text = textStates.value[0]
+      return { action: 'copyText', text: text ? path('state', text.name) : { type: 'literal', value: '' } as Expression }
+    }
     case 'account': {
       const user = accountStates.value[0]
       return { action: 'account', step: 'session', status: textStates.value[0]!.name, ...(user ? { user: user.name } : {}) }
@@ -398,6 +403,32 @@ const modeItems = computed(() => [{ label: t('website.data.fixed'), value: 'fixe
           class="w-full"
           @update:model-value="(interaction: string) => replaceAction(on, Number(index), { ...action, interaction })"
         />
+
+        <template v-else-if="action.action === 'copyText'">
+          <FormulaBar
+            :ref="remember(`${on}-${index}`)"
+            :expression="action.text"
+            @focusin="lastBar = `${on}-${index}`"
+            :place="{ expected: 'text', scope }"
+            :checker="checker"
+            :entries="entries"
+            :values="values"
+            :locale="locale"
+            :label="t('website.data.copyWhat')"
+            :editable="editable"
+            @commit="(text: Expression) => replaceAction(on, Number(index), { ...action, text })"
+          />
+          <UFormField :label="t('website.data.copyStatus')" :help="t('website.data.copyStatusHelp')">
+            <USelect
+              :model-value="toSelect(action.status)"
+              :items="withNone(t('website.data.copyNoStatus'), namesOf(textStates))"
+              :disabled="!editable"
+              size="sm"
+              class="w-full"
+              @update:model-value="(status: string) => replaceAction(on, Number(index), { action: 'copyText', text: action.text, ...(fromSelect(status) ? { status: fromSelect(status) } : {}) })"
+            />
+          </UFormField>
+        </template>
 
         <template v-else-if="action.action === 'searchSite'">
           <FormulaBar
