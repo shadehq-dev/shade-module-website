@@ -3,12 +3,12 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { publishEntry, tables, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
 import type { NodeTree, ServiceContext } from '@shadestack/plugin-sdk/server'
 import { findNode, type TreeNode } from '@shadestack/tree'
-import website from '../plugin'
-import { PAGES } from '../shared/collections'
-import { createComponent } from './components'
-import { websiteTools } from './mcp'
-import { createPage, getPage, saveDraft } from './pages'
-import { websiteTest, type WebsiteTest } from './test-support'
+import website from '../../plugin'
+import { PAGES } from '../../shared/collections'
+import { createComponent } from '../../server/components'
+import { websiteTools } from '../../server/mcp'
+import { createPage, getPage, saveDraft } from '../../server/pages'
+import { websiteTest, type WebsiteTest } from '../testing/test-support'
 
 /*
  * The website's MCP tools (decision 0013): the AI reads pages and the layout, drafts pages and changes their elements

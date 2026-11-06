@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createExpressionChecker, findNode, insertNode, SCHEMA_VERSION, updateNode, validateTree, type NodeTree, type TreeNode } from '@shadestack/tree'
-import { attributesOf, clipboardText, ELEMENT_KINDS, History, insertOperation, listOfRow, moveOperation, moveTarget, nodesFromClipboard, outline, rangeOf, tagChoices, textOf, topSelected, updateOperation, withNewIds } from './editor'
+import { attributesOf, clipboardText, ELEMENT_KINDS, History, insertOperation, listOfRow, moveOperation, moveTarget, nodesFromClipboard, outline, rangeOf, tagChoices, textOf, topSelected, updateOperation, withNewIds } from '../../admin/editor'
 
 /*
  * The website editor's structure (editor plan C2, C3) without Vue: the panel's rows, the selection, keyboard moves, what

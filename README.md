@@ -112,13 +112,13 @@ manifest parts of SHADE it fills, its API and read models, and its tests. Paths 
   its new tree lost; `interactionsPublishCheck` keeps what `pageInteractions` makes of a published page's and its
   components' (`website_published_interactions`), which the read model gives as `interactions` (a preview's from the
   draft); `pageInteractionLookup` is the manifest's `treeInteractions` (and the accessibility check's), and the styles
-  save refuses removing a breakpoint or colour an animation uses (`missingStyles`). Tests: `server/interactions.test.ts`,
-  `admin/motion.test.ts`, the editor's "animates an element in the Motion tab" and the site's "plays a page's
+  save refuses removing a breakpoint or colour an animation uses (`missingStyles`). Tests: `test/server/interactions.test.ts`,
+  `test/admin/motion.test.ts`, the editor's "animates an element in the Motion tab" and the site's "plays a page's
   animations" and "plays the animation the editor previews".
   Roles and locks (C6, decision 0022): the manifest's `treeRoles` names `website.pages.design` and
   `website.pages.build` for pages (both granted to editors and the AI), so core holds builders and content editors to
   `editProblems` when a page is saved; `server/styles.ts`'s `assertStyleLocksKept` refuses a change to the own styles of
-  a node with a `styles` lock for whoever isn't a designer. Tests: `server/roles.test.ts`; the browser test "locks parts
+  a node with a `styles` lock for whoever isn't a designer. Tests: `test/server/roles.test.ts`; the browser test "locks parts
   of a page as a designer, and holds a content editor to texts and to the locks (C6)" in `e2e/editor.spec.ts`.
 - `server/starters.ts` (editor plan C5b): the starter components as data (`STARTERS`, built per site by
   `buildStarter`: texts in its languages, labels in the admin's, grid breakpoints by its starting point, List and Cards
@@ -273,30 +273,30 @@ build token, `POST /builds/report`. Its pages, navigation, footer and posts use 
 
 ### Tests
 
-- `plugin.test.ts`: the manifest passes SHADE's checks, its texts in both languages.
-- `admin/editor.test.ts`: the structure panel's rows (an If's and an Each's lists too), the selection, keyboard moves
+- `test/plugin.test.ts`: the manifest passes SHADE's checks, its texts in both languages.
+- `test/admin/editor.test.ts`: the structure panel's rows (an If's and an Each's lists too), the selection, keyboard moves
   (within, out of and into those lists), the canvas's operations, undo and redo, the clipboard and new ids for pasted
   nodes, every element the picker makes a page saves (If and Each with their bindings), tags and their attributes.
-- `admin/bindings.test.ts`: the scope where a node stands (not an Each's item in its "none" list; the visitor in a
+- `test/admin/bindings.test.ts`: the scope where a node stands (not an Each's item in its "none" list; the visitor in a
   server island, the state in a client island, the event in an action), the data picker's
   tree with live values, formulas checked as the save does with the part to mark, what a formula shows now,
   autocomplete, which attributes may be bound.
-- `server/data.test.ts`: the editor's types, sources and live items (editors only), a page bound to its title and the
+- `test/server/data.test.ts`: the editor's types, sources and live items (editors only), a page bound to its title and the
   posts saved, published and given with its own values, bindings to fields that aren't there refused with where.
-- `admin/site-styles.test.ts`: collections with a dark mode and a variable of every type, a rename rewriting every
+- `test/admin/site-styles.test.ts`: collections with a dark mode and a variable of every type, a rename rewriting every
   reference, nothing removed while used (the theme's never), dark values dropped and restored, breakpoints and
   container queries changed and removed, the starting point locked by rules at breakpoints, ids from names.
-- `admin/styles.test.ts`: a declaration changed in a node's local styles and a class (rules and local styles made and
+- `test/admin/styles.test.ts`: a declaration changed in a node's local styles and a class (rules and local styles made and
   removed), class ids from names, renaming and containers, the screens previewed desktop-first and mobile-first, every
   allowed property in a section and named in both languages, every kind of value it takes starting valid.
-- `server/read.test.ts`: pages per language, a page in a language (SEO, media, links, alternates), the site data's
+- `test/server/read.test.ts`: pages per language, a page in a language (SEO, media, links, alternates), the site data's
   parts, previews (only its own, only with a Preview address), the canvas's draft with its node tree, the nodes with
   local styles a page names, addresses kept apart; a link's `href` to a page by id given its address per language,
   the linked page kept, a link to a page that is gone refused.
-- `server/components.test.ts`: the library (admins only; a component's tree checked as one; instances on pages
+- `test/server/components.test.ts`: the library (admins only; a component's tree checked as one; instances on pages
   checked against it, a page given its components with their own styles; changes refused while used, naming the page;
   a component alone on the canvas).
-- `server/starters.test.ts`: the starter components (listed for editors, added by admins only; their own styles and
+- `test/server/starters.test.ts`: the starter components (listed for editors, added by admins only; their own styles and
   variant classes, in the admin's language; added once; the components their slots take, those the library has kept;
   List and Cards per data source; every one on a page with an embed, saved, published and passing the accessibility
   check).
@@ -304,34 +304,34 @@ build token, `POST /builds/report`. Its pages, navigation, footer and posts use 
   `/sign-up` and `/reset-password`, in Dutch and English, hidden from search engines.
 - `e2e/site-seed.ts` adds every starter other plugins give and puts each on a page of its own at `/<name>`, with its
   defaults, published, for those plugins' site tests (`/appointments-booking`, `/appointments-staff`).
-- `server/given-starters.test.ts`: starters other plugins give (listed with their plugin, in the admin's language,
+- `test/server/given-starters.test.ts`: starters other plugins give (listed with their plugin, in the admin's language,
   none from a plugin that is off or named otherwise; added as ordinary components with their texts in the site's
   languages, their variant classes and their route calls checked; never with an embed; not while the route they call
   is gone).
-- `server/items.test.ts`: item templates and item pages; a template bound to its item (the item page's `entry`, a
+- `test/server/items.test.ts`: item templates and item pages; a template bound to its item (the item page's `entry`, a
   page's field refused on a template and an item's on a page).
-- `server/redirects.test.ts`: hand-made redirects, no chains or loops, moved pages and items, a switched-off plugin's
+- `test/server/redirects.test.ts`: hand-made redirects, no chains or loops, moved pages and items, a switched-off plugin's
   item pages.
-- `server/builds.test.ts`: the webhook per rebuild through `pluginFetch` (the network stubbed with
+- `test/server/builds.test.ts`: the webhook per rebuild through `pluginFetch` (the network stubbed with
   `stubPluginNetwork`), internal addresses and http only for the site runner's `/rebuild`, a redirect (301, 302 or
   307) failing with `buildHookRedirectMessage`'s words (scheme and host only; none or an unreadable `Location` says "a
   redirect"), Rebuild now, build reports.
-- `server/theme.test.ts`: the theme for admins, web fonts, the default variables.
-- `server/styles.test.ts`: saving validated styles, local styles removed with their nodes (once neither the draft, the
+- `test/server/theme.test.ts`: the theme for admins, web fonts, the default variables.
+- `test/server/styles.test.ts`: saving validated styles, local styles removed with their nodes (once neither the draft, the
   live page nor a version waiting in a review, a release or a schedule has them) and their page, a stale sheet's
   styles of nodes that are gone, compiling on publish, background images whatever the publisher may read, the starting
   point switched only while no rule is set at a breakpoint.
-- `server/accessibility.test.ts`: warnings kept, errors refused, a changed component, a run past its budget or failed,
+- `test/server/accessibility.test.ts`: warnings kept, errors refused, a changed component, a run past its budget or failed,
   publishing from core's own routes, a slow check holding up no other publish, the check run before the publish locks
   anything (the page saves meanwhile; CONFLICT when the page or the styles it reads changed; another page's local
   styles going leave it be).
-- `server/parts.test.ts`: the starting header and footer (once, published as the defaults, their loops over the
+- `test/server/parts.test.ts`: the starting header and footer (once, published as the defaults, their loops over the
   layout's data sources, `aria-current` on the menu), the menu's `current` per page and language, dropdown items
   too, the default on every page, another a page picks or none, the defaults for `/layout`, one
   default per kind and switching it, a part pages pick not removed, a header not a footer, the accessibility check
   alone and on a page with its header, its draft checked with its own elements named, its animations (a designer's,
   on the site from its next publish, gone with their node), a part alone on the canvas.
-- `server/mcp.test.ts`: its MCP tools, moved from SHADE's `tools.test.ts`.
+- `test/server/mcp.test.ts`: its MCP tools, moved from SHADE's `tools.test.ts`.
 - `e2e/styles.spec.ts`: the Site styles screen (a used breakpoint not removed and its use shown, the starting point
   locked, a breakpoint added, the theme's link, a collection with a dark mode and a renamed colour variable, saved,
   axe).

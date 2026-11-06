@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createEntry, publishEntry, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
 import type { PublishedPage, ServiceContext } from '@shadestack/plugin-sdk/server'
-import { PAGES, POSTS } from '../shared/collections'
-import { editorData, sampleItems } from './data'
-import { websiteTest, type WebsiteTest } from './test-support'
+import { PAGES, POSTS } from '../../shared/collections'
+import { editorData, sampleItems } from '../../server/data'
+import { websiteTest, type WebsiteTest } from '../testing/test-support'
 
 /*
  * Pages bound to data (editor plan C4): the editor's types and live items, a page whose texts read its own fields and

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { validateTreeInteractions } from '@shadestack/interactions'
 import { emptyStyleSheet } from '@shadestack/styles'
 import type { NodeTree, TreeNode } from '@shadestack/tree'
-import { changed, clickable, interactionsOf, isFromTo, newInteraction, partNumber, partValue, previewOf, PRESETS, triggerFor, withState } from './motion'
+import { changed, clickable, interactionsOf, isFromTo, newInteraction, partNumber, partValue, previewOf, PRESETS, triggerFor, withState } from '../../admin/motion'
 
 /* The Motion tab's model (editor plan C7): presets, from/to states, what an element starts or moves, and the preview. */
 const heading: TreeNode = { id: 'h', type: 'element', tag: 'h1', children: [{ id: 't', type: 'text', value: { kind: 'literal', value: { en: 'Hi' } } }] }

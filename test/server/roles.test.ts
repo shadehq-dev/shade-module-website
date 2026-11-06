@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createEntry, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
 import { saveEntry, SYSTEM_ACTOR_ID, type ServiceContext, type ShadeError } from '@shadestack/plugin-sdk/server'
-import website from '../plugin'
-import { PAGES, PARTS } from '../shared/collections'
-import { websiteTest, type WebsiteTest } from './test-support'
+import website from '../../plugin'
+import { PAGES, PARTS } from '../../shared/collections'
+import { websiteTest, type WebsiteTest } from '../testing/test-support'
 
 /*
  * The editor's roles on pages (editor plan C6, decision 0022): admins, editors and the AI are designers; whoever may

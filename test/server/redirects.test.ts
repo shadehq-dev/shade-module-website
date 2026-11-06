@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createEntry, publishEntry, tables, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
 import { deleteEntry, getEntry, isSitePath, saveEntry, unpublishEntry, type ServiceContext } from '@shadestack/plugin-sdk/server'
-import { PAGES, POSTS } from '../shared/collections'
-import { createRedirect, deleteRedirect, followPluginSwitch, listPublicRedirects, listRedirects } from './redirects'
-import { websiteTest, type WebsiteTest } from './test-support'
-import { websiteRedirects } from './website.sql'
+import { PAGES, POSTS } from '../../shared/collections'
+import { createRedirect, deleteRedirect, followPluginSwitch, listPublicRedirects, listRedirects } from '../../server/redirects'
+import { websiteTest, type WebsiteTest } from '../testing/test-support'
+import { websiteRedirects } from '../../server/website.sql'
 
 /*
  * Redirects (decision 0013): kept by hand, following core's moves of addresses (`onAddressesMoved`) and the

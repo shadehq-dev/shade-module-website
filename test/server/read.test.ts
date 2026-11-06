@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createEntry, getPublicSite, listPublicEntries, publishEntry, tables, TEST_DATABASE_URL, updateSettings } from '@shadestack/plugin-sdk/testing'
 import { deleteEntry, saveEntry, type PreviewLink, type PublishedPage, type PublishedPageSummary, type ServiceContext } from '@shadestack/plugin-sdk/server'
-import { PAGES } from '../shared/collections'
-import { itemPathsOverlap } from './pages'
-import { createCanvasLink, createPreviewLink, createThemePreviewLink } from './preview'
-import { getStyles, saveStyles } from './styles'
-import { getTheme, updateTheme } from './theme'
-import { websiteTest, type WebsiteTest } from './test-support'
+import { PAGES } from '../../shared/collections'
+import { itemPathsOverlap } from '../../server/pages'
+import { createCanvasLink, createPreviewLink, createThemePreviewLink } from '../../server/preview'
+import { getStyles, saveStyles } from '../../server/styles'
+import { getTheme, updateTheme } from '../../server/theme'
+import { websiteTest, type WebsiteTest } from '../testing/test-support'
 
 /*
  * The website's read models (decision 0013): the pages, the site data's layout and theme, previews; read as the read

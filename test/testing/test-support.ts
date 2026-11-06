@@ -20,11 +20,11 @@ import {
   type TestDatabase
 } from '@shadestack/plugin-sdk/testing'
 import { SYSTEM_ACTOR_ID, type HookName, type ServiceContext } from '@shadestack/plugin-sdk/server'
-import website from '../plugin'
-import { websiteCollections } from '../shared/collections'
+import website from '../../plugin'
+import { websiteCollections } from '../../shared/collections'
 
 export const PREVIEW_SECRET = 'a-preview-secret-that-is-long-enough-for-tests'
-const pluginsDir = fileURLToPath(new URL('../..', import.meta.url))
+const pluginsDir = fileURLToPath(new URL('../../..', import.meta.url))
 
 export interface WebsiteTest {
   test: TestDatabase

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { emptyStyleSheet, PROPERTIES, propertySpec, STATES, validateStyles, type StyleSheet, type StyleSource } from '@shadestack/styles'
-import en from './locales/en.json'
-import nl from './locales/nl.json'
-import { classIdFor, describeValue, GROUPS, propertiesIn, ruleFor, startingValue, valueChoices, variablesFor, viewportsOf, withClassName, withContainer, withDeclaration, withNewClass, type RuleContext } from './styles'
+import en from '../../admin/locales/en.json'
+import nl from '../../admin/locales/nl.json'
+import { classIdFor, describeValue, GROUPS, propertiesIn, ruleFor, startingValue, valueChoices, variablesFor, viewportsOf, withClassName, withContainer, withDeclaration, withNewClass, type RuleContext } from '../../admin/styles'
 
 const base: RuleContext = { breakpoint: null, container: null, state: null, pseudo: null }
 const local: StyleSource = { kind: 'local', treeId: 'page-1', nodeId: 'title' }
