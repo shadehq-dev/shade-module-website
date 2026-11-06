@@ -634,7 +634,6 @@
       "saved": "Site styles saved. They go live when a page is next published.",
       "saveFailed": "The site styles could not be saved",
       "stillUsed": "{what} is still used, so it was not removed. Change these first:",
-      "closeUses": "Close",
       "remove": "Remove {name}",
       "uses": {
         "class": "the class {name}",
@@ -867,7 +866,6 @@
       "stillUsed": "{component} is still used, so it is not removed",
       "usePage": "The page {page}",
       "useComponent": "The component {component}",
-      "closeUses": "Close",
       "removed": "Removed {component}",
       "removeFailed": "The component could not be removed",
       "remove": {

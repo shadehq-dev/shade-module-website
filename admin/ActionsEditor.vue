@@ -78,17 +78,17 @@ const accountStates = computed(() => states.value.filter(state => state.type ===
  * island, sending to a published form a text value for its outcome, searching a list of search results, a route,
  * playing one of the tree's animations that an action plays (C7).
  */
-const kindItems = computed(() => [
-  ...(states.value.some(state => state.type === 'boolean') ? ['toggleState'] : []),
-  ...(states.value.some(state => state.type !== 'answer' && state.type !== 'account') ? ['setState'] : []),
+const kindItems = computed(() => ([
+  ...(states.value.some(state => state.type === 'boolean') ? ['toggleState' as const] : []),
+  ...(states.value.some(state => state.type !== 'answer' && state.type !== 'account') ? ['setState' as const] : []),
   'navigate',
-  ...(forms.value.length ? ['submitForm'] : []),
-  ...(props.data.forms.length && textStates.value.length ? ['sendForm'] : []),
-  ...(resultStates.value.length ? ['searchSite'] : []),
-  ...(props.data.routes.length ? ['callRoute'] : []),
-  ...(props.animations?.length ? ['playInteraction'] : []),
-  ...(textStates.value.length ? ['account'] : [])
-].map(kind => ({ label: t(`website.data.actions.${kind}`), value: kind })))
+  ...(forms.value.length ? ['submitForm' as const] : []),
+  ...(props.data.forms.length && textStates.value.length ? ['sendForm' as const] : []),
+  ...(resultStates.value.length ? ['searchSite' as const] : []),
+  ...(props.data.routes.length ? ['callRoute' as const] : []),
+  ...(props.animations?.length ? ['playInteraction' as const] : []),
+  ...(textStates.value.length ? ['account' as const] : [])
+] satisfies Kind[]).map(kind => ({ label: t(`website.data.actions.${kind}`), value: kind })))
 const path = (root: string, ...keys: string[]) => ({ type: 'path', root, keys }) as Expression
 
 function startOf(kind: Kind): Action {
@@ -126,7 +126,9 @@ function addAction(on: EventName, kind: Kind) {
 const stateItems = (onlyOnOff: boolean) => states.value.filter(state => state.type !== 'answer' && state.type !== 'account' && (!onlyOnOff || state.type === 'boolean')).map(state => ({ label: `state.${state.name}`, value: state.name }))
 const placeOfState = (name: string) => {
   const state = states.value.find(declared => declared.name === name)
-  return { expected: state?.type ?? 'text', scope: scope.value, ...(state ? { type: stateType(state) } : {}) } as const
+  // As the tree's check: a route's answer and who is signed in are data (setState changes neither).
+  const expected = state?.type === 'answer' || state?.type === 'account' ? 'data' : state?.type ?? 'text'
+  return { expected, scope: scope.value, ...(state ? { type: stateType(state) } : {}) } as const
 }
 const formItems = computed(() => props.data.forms.map((form: { id: string, title: string }) => ({ label: form.title || form.id, value: form.id })))
 const namesOf = (list: readonly { name: string }[]) => list.map(state => ({ label: `state.${state.name}`, value: state.name }))

@@ -20,7 +20,8 @@ const readonly = computed(() => !can('website.theme.update'))
 
 const toast = useToast()
 const confirm = useConfirm()
-const form = useTemplateRef('form')
+// Typed by what useApiAction uses: inferred from the template, it would depend on onSubmit, which depends on it.
+const form = useTemplateRef<{ setErrors: (errors: ReturnType<typeof apiFormErrors>) => void }>('form')
 
 const { data: saved, refresh } = await useFetch<ThemeTokens>('/api/plugins/website/theme', { default: () => structuredClone(DEFAULT_THEME) })
 /** A plain copy of the tokens (the compiled package has no Vue `toRaw`). */

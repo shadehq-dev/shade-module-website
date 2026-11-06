@@ -20,7 +20,7 @@ const info = computed(() => props.sources.find((candidate: Source) => candidate.
 const items = computed(() => props.sources.map((candidate: Source) => ({ label: label(candidate.label), value: candidate.name })))
 const parameters = computed(() => (info.value?.parameters ?? []).filter((field: Parameter) => field.kind === 'select' || field.kind === 'number'))
 const parameterValue = (name: string) => props.value?.parameters?.[name] ?? (info.value?.parameters.find((field: Parameter) => field.name === name) as { defaultValue?: unknown } | undefined)?.defaultValue
-const optionsOf = (field: { kind: string, options?: { label: string, value: string }[] }) => (field.options ?? []).map(option => ({ label: label(option.label), value: option.value }))
+const optionsOf = (field: { kind: string, options?: readonly { label: string, value: string }[] }) => (field.options ?? []).map(option => ({ label: label(option.label), value: option.value }))
 
 function setSource(name: string) {
   if (name !== props.value?.source) emit('change', { source: name })

@@ -170,7 +170,7 @@ async function addStarter(starter: StarterInfo, chosen?: string) {
         icon="i-lucide-triangle-alert"
         :title="t('website.components.stillUsed', { component: uses.component.label })"
         data-testid="website-component-uses"
-        :close="{ 'aria-label': t('website.components.closeUses') }"
+        close
         @update:open="uses = null"
       >
         <template #description>

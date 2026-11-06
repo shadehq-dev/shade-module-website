@@ -634,7 +634,6 @@
       "saved": "Sitestijlen opgeslagen. Ze gaan live wanneer er weer een pagina wordt gepubliceerd.",
       "saveFailed": "De sitestijlen konden niet worden opgeslagen",
       "stillUsed": "{what} wordt nog gebruikt en is dus niet verwijderd. Pas eerst dit aan:",
-      "closeUses": "Sluiten",
       "remove": "Verwijder {name}",
       "uses": {
         "class": "de klasse {name}",
@@ -867,7 +866,6 @@
       "stillUsed": "{component} wordt nog gebruikt en is dus niet verwijderd",
       "usePage": "De pagina {page}",
       "useComponent": "Het component {component}",
-      "closeUses": "Sluiten",
       "removed": "{component} verwijderd",
       "removeFailed": "Het component kon niet verwijderd worden",
       "remove": {

@@ -129,7 +129,7 @@ function withLink(name: string, link: Link | null): NodePatch {
           <FieldImage
             :model-value="imageOf(name)"
             :field="imageField(name)"
-            @update:model-value="(image: { mediaId: string } | null) => emit('change', withAttribute(name, image ?? undefined))"
+            @update:model-value="(image: { mediaId: string } | null | undefined) => emit('change', withAttribute(name, image ?? undefined))"
           />
         </UFormField>
         <UFormField v-else-if="spec.kind === 'boolean'" :label="label(name)">

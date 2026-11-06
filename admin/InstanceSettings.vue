@@ -108,7 +108,7 @@ const addressOf = (name: string) => {
           <UInput :model-value="addressOf(String(name))" :disabled="off(`props.${name}`)" class="w-full" @change="(event: Event) => setProp(String(name), (event.target as HTMLInputElement).value.trim() ? { kind: 'url', url: (event.target as HTMLInputElement).value.trim() } : undefined)" />
         </UFormField>
         <UFormField v-else-if="property.type === 'image' && !off(`props.${name}`)" :label="property.label">
-          <FieldImage :model-value="imageOf(String(name))" :field="{ kind: 'image', name: String(name), label: property.label }" @update:model-value="(image: { mediaId: string } | null) => setProp(String(name), image ?? undefined)" />
+          <FieldImage :model-value="imageOf(String(name))" :field="{ kind: 'image', name: String(name), label: property.label }" @update:model-value="(image: { mediaId: string } | null | undefined) => setProp(String(name), image ?? undefined)" />
         </UFormField>
         <UFormField v-else-if="property.type === 'source'" :label="property.label" :data-testid="`website-instance-prop-${name}`">
           <SourceSettings :value="sourceOf(String(name))" :sources="sources" :fixed="property.source" :editable="!off(`props.${name}`)" @change="(value: SourceLiteral) => setProp(String(name), value)" />

@@ -29,7 +29,7 @@ function commitNumber() {
 <template>
   <UFieldGroup class="w-full">
     <UInput
-      v-model="typed"
+      v-model.number="typed"
       type="number"
       step="any"
       size="sm"

@@ -210,7 +210,7 @@ const valueOf = (variable: Variable, mode: Mode): StyleValue => variable.values[
           variant="subtle"
           icon="i-lucide-link"
           :title="t('website.siteStyles.stillUsed', { what: blocked.what })"
-          :close="{ 'aria-label': t('website.siteStyles.closeUses') }"
+          close
           data-testid="website-styles-uses"
           @update:open="(open: boolean) => { if (!open) blocked = null }"
         >

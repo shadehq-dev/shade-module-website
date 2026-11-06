@@ -30,7 +30,7 @@ function commit() {
 
 <template>
   <UInput
-    v-model="typed"
+    v-model.number="typed"
     type="number"
     :step="integer ? 1 : 'any'"
     :min="min"

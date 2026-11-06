@@ -148,7 +148,7 @@ function withCentre(value: Of<'radial-gradient'>, axis: 'x' | 'y', number: numbe
   const next = { x: position?.x ?? 50, y: position?.y ?? 50, [axis]: number ?? 50 }
   set(next.x === 50 && next.y === 50 ? rest : { ...rest, position: next })
 }
-const operatorItems = computed(() => [{ label: t('website.styles.calc.plus'), value: '+' }, { label: t('website.styles.calc.minus'), value: '-' }])
+const operatorItems = computed(() => [{ label: t('website.styles.calc.plus'), value: '+' as const }, { label: t('website.styles.calc.minus'), value: '-' as const }])
 
 /** What a grid track's length may use (`@shadestack/styles`' track check): a length, a percentage or a fraction. */
 const TRACK_UNITS: readonly LengthUnit[] = [...ABSOLUTE_UNITS, '%', 'fr']
@@ -358,7 +358,7 @@ function commitFonts() {
           v-if="'mediaId' in image || !disabled"
           :model-value="'mediaId' in image ? { mediaId: image.mediaId } : null"
           :field="{ kind: 'image', name: 'image', label }"
-          @update:model-value="(picked: { mediaId: string } | null) => picked && set({ kind: 'image', mediaId: picked.mediaId })"
+          @update:model-value="(picked: { mediaId: string } | null | undefined) => picked && set({ kind: 'image', mediaId: picked.mediaId })"
         />
         <UInput
           v-if="'path' in image"
