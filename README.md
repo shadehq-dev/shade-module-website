@@ -65,7 +65,7 @@ pnpm exec shade-plugin sign dist/website-<version>.shade-plugin.json --name <key
 
 Keep this section true in the same pull request as the code it describes.
 
-What the [website plugin](https://docs.shadehq.dev/guide/plugins/website/website) in the docs is made of in the code: the
+What the [website plugin](https://docs.shadehq.dev/guide/website/website) in the docs is made of in the code: the
 manifest parts of SHADE it fills, its API and read models, and its tests. Paths are from this repository's root.
 
 ### Code
