@@ -378,7 +378,9 @@
       "componentSaved": "Component opgeslagen",
       "componentSettings": "Instellingen van het component",
       "closePanel": "Sluiten",
-      "backParts": "Koptekst en voettekst"
+      "backParts": "Koptekst en voettekst",
+      "resizeStructure": "Breedte van de lijst met elementen",
+      "resizeSettings": "Breedte van het instellingenpaneel"
     },
     "styles": {
       "tab": "Stijl",

@@ -25,6 +25,8 @@ import { previewOf } from './motion'
 import ElementPicker from './ElementPicker.vue'
 import ElementSettings from './ElementSettings.vue'
 import StructurePanel from './StructurePanel.vue'
+import PanelResize from './PanelResize.vue'
+import { usePanelWidth } from './editor/usePanelWidth'
 import StylePanel from './StylePanel.vue'
 import { viewportsOf } from './styles'
 
@@ -70,6 +72,9 @@ import { viewportsOf } from './styles'
  * and restores one.
  */
 const { t, te } = useI18n()
+/** The side panels' widths, which the editor drags or moves with the keys; remembered in this browser. */
+const structureWidth = usePanelWidth('structure', 288, 224, 560)
+const settingsWidth = usePanelWidth('settings', 320, 272, 640)
 const route = useRoute()
 const toast = useToast()
 const confirm = useConfirm()
@@ -727,21 +732,32 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
             class="rounded-none"
           />
           <div class="flex min-h-0 flex-1">
-            <aside :aria-label="t('website.editor.structure.title')" class="w-72 shrink-0 overflow-y-auto border-e border-default">
-              <StructurePanel
-                :rows="rows"
-                :labels="labels"
-                :selected="selected"
-                :collapsed="collapsed"
-                :editable="editable"
-                :allowed="allowed"
-                @select="onSelect"
-                @fold="fold"
-                @drop="onDrop"
+            <aside :aria-label="t('website.editor.structure.title')" class="relative shrink-0 border-e border-default" :style="{ width: `${structureWidth.width.value}px` }">
+              <PanelResize
+                side="start"
+                :label="t('website.editor.resizeStructure')"
+                :width="structureWidth.width.value"
+                :min="structureWidth.min"
+                :max="structureWidth.max"
+                :fallback="structureWidth.fallback"
+                @resize="structureWidth.resize"
               />
-              <p v-if="editable" class="border-t border-default p-4 text-xs text-muted">
-                {{ t('website.editor.structure.keys') }}
-              </p>
+              <div class="h-full overflow-y-auto">
+                <StructurePanel
+                  :rows="rows"
+                  :labels="labels"
+                  :selected="selected"
+                  :collapsed="collapsed"
+                  :editable="editable"
+                  :allowed="allowed"
+                  @select="onSelect"
+                  @fold="fold"
+                  @drop="onDrop"
+                />
+                <p v-if="editable" class="border-t border-default p-4 text-xs text-muted">
+                  {{ t('website.editor.structure.keys') }}
+                </p>
+              </div>
             </aside>
             <!-- At a breakpoint's width the canvas keeps it, scrolling sideways when the screen is narrower. -->
             <!-- Focusable, so a keyboard scrolls it too when a breakpoint is wider than the screen. -->
@@ -760,147 +776,170 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
             <aside
               v-if="sheetOpen && entry"
               :aria-label="sheetOpen === 'history' ? t('website.history.title') : t('website.a11y.title')"
-              class="w-80 shrink-0 overflow-y-auto border-s border-default"
+              class="relative shrink-0 border-s border-default"
+              :style="{ width: `${settingsWidth.width.value}px` }"
             >
-              <div class="flex items-center justify-between border-b border-default px-4 py-2">
-                <h2 class="text-sm font-medium">
-                  {{ sheetOpen === 'history' ? t('website.history.title') : t('website.a11y.title') }}
-                </h2>
-                <UButton icon="i-lucide-x" color="neutral" variant="ghost" size="sm" :aria-label="t('website.editor.closePanel')" @click="sheetOpen = null" />
+              <PanelResize
+                side="end"
+                :label="t('website.editor.resizeSettings')"
+                :width="settingsWidth.width.value"
+                :min="settingsWidth.min"
+                :max="settingsWidth.max"
+                :fallback="settingsWidth.fallback"
+                @resize="settingsWidth.resize"
+              />
+              <div class="h-full overflow-y-auto">
+                <div class="flex items-center justify-between border-b border-default px-4 py-2">
+                  <h2 class="text-sm font-medium">
+                    {{ sheetOpen === 'history' ? t('website.history.title') : t('website.a11y.title') }}
+                  </h2>
+                  <UButton icon="i-lucide-x" color="neutral" variant="ghost" size="sm" :aria-label="t('website.editor.closePanel')" @click="sheetOpen = null" />
+                </div>
+                <HistoryPanel
+                  v-if="sheetOpen === 'history'"
+                  :page-id="id"
+                  :collection="collection"
+                  :current="saved"
+                  :latest-version-id="entry.meta.latestVersionId"
+                  :locale="locale"
+                  :can-restore="can(`collections.${collection}.update`) && role === 'design'"
+                  :showing="showing?.id ?? null"
+                  @show="showVersion"
+                  @marks="(ids: string[]) => send({ type: 'marks', ids })"
+                  @restored="restored"
+                />
+                <DraftAccessibility
+                  v-else
+                  ref="checks"
+                  :page-id="id"
+                  :part="isPart"
+                  :tree="draft"
+                  :refusal="refusal"
+                  @select="(nodeId: string) => select([nodeId])"
+                />
               </div>
-              <HistoryPanel
-                v-if="sheetOpen === 'history'"
-                :page-id="id"
-                :collection="collection"
-                :current="saved"
-                :latest-version-id="entry.meta.latestVersionId"
-                :locale="locale"
-                :can-restore="can(`collections.${collection}.update`) && role === 'design'"
-                :showing="showing?.id ?? null"
-                @show="showVersion"
-                @marks="(ids: string[]) => send({ type: 'marks', ids })"
-                @restored="restored"
-              />
-              <DraftAccessibility
-                v-else
-                ref="checks"
-                :page-id="id"
-                :part="isPart"
-                :tree="draft"
-                :refusal="refusal"
-                @select="(nodeId: string) => select([nodeId])"
-              />
             </aside>
-            <aside v-else :aria-label="t('website.editor.settings.title')" class="w-80 shrink-0 overflow-y-auto border-s border-default">
-              <h2 class="border-b border-default px-4 py-3 text-sm font-medium">
-                {{ current ? labels[current.id]?.label : t('website.editor.settings.title') }}
-              </h2>
-              <UTabs
-                v-if="current && !logicNode"
-                v-model="panel"
-                :items="panelTabs"
-                :content="false"
-                variant="link"
-                size="sm"
-                class="border-b border-default px-2"
+            <aside v-else :aria-label="t('website.editor.settings.title')" class="relative shrink-0 border-s border-default" :style="{ width: `${settingsWidth.width.value}px` }">
+              <PanelResize
+                side="end"
+                :label="t('website.editor.resizeSettings')"
+                :width="settingsWidth.width.value"
+                :min="settingsWidth.min"
+                :max="settingsWidth.max"
+                :fallback="settingsWidth.fallback"
+                @resize="settingsWidth.resize"
               />
-              <DataPanel
-                v-if="current && bindingData && (logicNode || panel === 'data')"
-                :kind="isComponent ? 'component' : 'page'"
-                :components="libraryByName"
-                :key="`${current.id}:${dataFocus ?? ''}`"
-                :node="current"
-                :tree="draft"
-                :data="bindingData"
-                :template="templateLabel"
-                :values="liveValues"
-                :locale="locale"
-                :default-locale="defaultLocale"
-                :editable="editable && role === 'design'"
-                :animations="playable"
-                :focus="dataFocus"
-                @change="update"
-                @list="setList"
-              />
-              <StylePanel
-                v-else-if="current?.type === 'element' && panel === 'style'"
-                :key="current.id"
-                :node="current"
-                :tree-id="treeId"
-                :sheet="sheet"
-                :breakpoint="editingBreakpoint"
-                :editable="stylesEditable"
-                @styles="changeStyles"
-                @classes="changeClasses"
-              />
-              <MotionPanel
-                v-else-if="current?.type === 'element' && panel === 'motion'"
-                :key="`motion-${current.id}`"
-                :node="current"
-                :interactions="interactions"
-                :sheet="sheet"
-                :labels="labels"
-                :editable="motionEditable"
-                :picking="picking"
-                :issues="interactionIssues"
-                @change="changeInteractions"
-                @preview="previewInteraction"
-                @pick="(id: string | null) => picking = id"
-              />
-              <EmbedSettings
-                v-else-if="current?.type === 'embed'"
-                :key="current.id"
-                :node="current"
-                :editable="editable"
-                :may-embed="mayEmbed"
-                @change="update"
-              />
-              <InstanceSettings
-                v-else-if="current?.type === 'component'"
-                :key="current.id"
-                :node="current"
-                :component="libraryByName[current.component]"
-                :sources="editorData?.sources ?? []"
-                :classes="classItems"
-                :locale="locale"
-                :editable="editable"
-                :locked="locked"
-                @change="update"
-                @bind="bind"
-              />
-              <ElementSettings
-                v-else-if="current"
-                :key="current.id"
-                :node="current"
-                :locale="locale"
-                :editable="editable"
-                :locked="locked"
-                @change="update"
-                @bind="bind"
-              />
-              <ComponentPanel
-                v-else-if="isComponent && meta && !selected.size"
-                :meta="meta"
-                :slots="placedSlots"
-                :sheet="sheet"
-                :sources="editorData?.sources ?? []"
-                :locale="locale"
-                :editable="editable"
-                @change="(next: ComponentMeta) => meta = next"
-              />
-              <p v-else-if="currentList" class="p-4 text-sm text-muted">
-                {{ t('website.editor.settings.list') }}
-              </p>
-              <p v-else class="p-4 text-sm text-muted">
-                {{ selected.size > 1 ? t('website.editor.settings.several') : t('website.editor.settings.nothing') }}
-              </p>
-              <LockSettings
-                v-if="current && !isComponent && editable && role === 'design' && panel === 'settings' && !logicNode"
-                :key="`locks-${current.id}`"
-                :node="current"
-                :component="current.type === 'component' ? libraryByName[current.component] : undefined"
-                @change="update"
-              />
+              <div class="h-full overflow-y-auto">
+                <h2 class="border-b border-default px-4 py-3 text-sm font-medium">
+                  {{ current ? labels[current.id]?.label : t('website.editor.settings.title') }}
+                </h2>
+                <UTabs
+                  v-if="current && !logicNode"
+                  v-model="panel"
+                  :items="panelTabs"
+                  :content="false"
+                  variant="link"
+                  size="sm"
+                  class="border-b border-default px-2"
+                />
+                <DataPanel
+                  v-if="current && bindingData && (logicNode || panel === 'data')"
+                  :kind="isComponent ? 'component' : 'page'"
+                  :components="libraryByName"
+                  :key="`${current.id}:${dataFocus ?? ''}`"
+                  :node="current"
+                  :tree="draft"
+                  :data="bindingData"
+                  :template="templateLabel"
+                  :values="liveValues"
+                  :locale="locale"
+                  :default-locale="defaultLocale"
+                  :editable="editable && role === 'design'"
+                  :animations="playable"
+                  :focus="dataFocus"
+                  @change="update"
+                  @list="setList"
+                />
+                <StylePanel
+                  v-else-if="current?.type === 'element' && panel === 'style'"
+                  :key="current.id"
+                  :node="current"
+                  :tree-id="treeId"
+                  :sheet="sheet"
+                  :breakpoint="editingBreakpoint"
+                  :editable="stylesEditable"
+                  @styles="changeStyles"
+                  @classes="changeClasses"
+                />
+                <MotionPanel
+                  v-else-if="current?.type === 'element' && panel === 'motion'"
+                  :key="`motion-${current.id}`"
+                  :node="current"
+                  :interactions="interactions"
+                  :sheet="sheet"
+                  :labels="labels"
+                  :editable="motionEditable"
+                  :picking="picking"
+                  :issues="interactionIssues"
+                  @change="changeInteractions"
+                  @preview="previewInteraction"
+                  @pick="(id: string | null) => picking = id"
+                />
+                <EmbedSettings
+                  v-else-if="current?.type === 'embed'"
+                  :key="current.id"
+                  :node="current"
+                  :editable="editable"
+                  :may-embed="mayEmbed"
+                  @change="update"
+                />
+                <InstanceSettings
+                  v-else-if="current?.type === 'component'"
+                  :key="current.id"
+                  :node="current"
+                  :component="libraryByName[current.component]"
+                  :sources="editorData?.sources ?? []"
+                  :classes="classItems"
+                  :locale="locale"
+                  :editable="editable"
+                  :locked="locked"
+                  @change="update"
+                  @bind="bind"
+                />
+                <ElementSettings
+                  v-else-if="current"
+                  :key="current.id"
+                  :node="current"
+                  :locale="locale"
+                  :editable="editable"
+                  :locked="locked"
+                  @change="update"
+                  @bind="bind"
+                />
+                <ComponentPanel
+                  v-else-if="isComponent && meta && !selected.size"
+                  :meta="meta"
+                  :slots="placedSlots"
+                  :sheet="sheet"
+                  :sources="editorData?.sources ?? []"
+                  :locale="locale"
+                  :editable="editable"
+                  @change="(next: ComponentMeta) => meta = next"
+                />
+                <p v-else-if="currentList" class="p-4 text-sm text-muted">
+                  {{ t('website.editor.settings.list') }}
+                </p>
+                <p v-else class="p-4 text-sm text-muted">
+                  {{ selected.size > 1 ? t('website.editor.settings.several') : t('website.editor.settings.nothing') }}
+                </p>
+                <LockSettings
+                  v-if="current && !isComponent && editable && role === 'design' && panel === 'settings' && !logicNode"
+                  :key="`locks-${current.id}`"
+                  :node="current"
+                  :component="current.type === 'component' ? libraryByName[current.component] : undefined"
+                  @change="update"
+                />
+              </div>
             </aside>
           </div>
           <nav :aria-label="t('website.editor.path')" class="flex min-h-10 items-center gap-1 overflow-x-auto border-t border-default px-4 py-2 text-sm" data-testid="website-editor-path">

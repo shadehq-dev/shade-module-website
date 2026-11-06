@@ -378,7 +378,9 @@
       "componentSaved": "Component saved",
       "componentSettings": "Component settings",
       "closePanel": "Close",
-      "backParts": "Header and footer"
+      "backParts": "Header and footer",
+      "resizeStructure": "Width of the elements list",
+      "resizeSettings": "Width of the settings panel"
     },
     "styles": {
       "tab": "Style",
