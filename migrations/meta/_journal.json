@@ -5,50 +5,8 @@
     {
       "idx": 0,
       "version": "7",
-      "when": 1792462066501,
+      "when": 1793994326251,
       "tag": "0000_website",
-      "breakpoints": true
-    },
-    {
-      "idx": 1,
-      "version": "7",
-      "when": 1792809083886,
-      "tag": "0001_builds_renamed",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "7",
-      "when": 1793148542081,
-      "tag": "0002_pages_from_elements",
-      "breakpoints": true
-    },
-    {
-      "idx": 3,
-      "version": "7",
-      "when": 1793199543480,
-      "tag": "0003_components",
-      "breakpoints": true
-    },
-    {
-      "idx": 4,
-      "version": "7",
-      "when": 1793285765802,
-      "tag": "0004_interactions",
-      "breakpoints": true
-    },
-    {
-      "idx": 5,
-      "version": "7",
-      "when": 1793322179303,
-      "tag": "0005_layout",
-      "breakpoints": true
-    },
-    {
-      "idx": 6,
-      "version": "7",
-      "when": 1793393511435,
-      "tag": "0006_part_interactions",
       "breakpoints": true
     }
   ]

@@ -39,8 +39,6 @@ export const WEBSITE_ACTIONS = [
   'website.embeds.manage'
 ] as const
 
-export type WebsiteAction = (typeof WEBSITE_ACTIONS)[number]
-
 declare module '@shadestack/plugin-sdk/shared' {
   interface ActionRegistry {
     'website.pages.design': true

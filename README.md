@@ -84,9 +84,8 @@ manifest parts of SHADE it fills, its API and read models, and its tests. Paths 
 - `server/collections.generated.sql.ts` (`pnpm collections`), `server/website.sql.ts` (`website_theme`,
   `website_styles`, `website_local_styles` with a foreign key to its page, `website_components` (with labels, variants
   and a default variant) and `website_component_styles` (a component's own local styles, removed with it),
-  `website_redirects`, `website_builds`, `website_accessibility`), `migrations/` (`0002_pages_from_elements.sql`: the
-  pages' content a tree, their blocks emptied in every version, the Custom CSS column dropped; `0003_components.sql`),
-  tracked in `__drizzle_migrations_website`.
+  `website_redirects`, `website_builds`, `website_accessibility`), `migrations/` (one baseline, `0000_website.sql`,
+  with every table above), tracked in `__drizzle_migrations_website`.
 - `server/components.ts` (editor plan C5): the library (`libraryOf`, interfaces through `describeComponent`;
   `componentLookup`, the manifest's `treeComponents` for pages), `listComponents`, `getComponent`, `createComponent`,
   `updateComponent` (refused while what it removes is used: `componentUses`, a page's working copy, live version or a

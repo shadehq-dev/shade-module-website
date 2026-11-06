@@ -216,6 +216,3 @@ export default definePlugin({
     }
   }
 })
-
-// The collections' slugs, for code that names them.
-export { FOOTER, NAVIGATION, PAGES, POSTS }

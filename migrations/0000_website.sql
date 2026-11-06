@@ -1,7 +1,6 @@
--- The website plugin's tables (decision 0059): its collections' (pages, navigation, footer, posts, with their versions
--- and translations; `pnpm collections`), the theme, the site's styles and local styles, the component library, redirects,
--- the site's deploy log and the pages' accessibility reports. Core's own copies of the first ones were dropped by core's
--- 0007 without moving anything: no instance stored content yet.
+-- The website plugin's tables (decision 0013): its collections' (pages, navigation, footer, posts, parts, with their
+-- versions and translations; `pnpm collections`), the theme, the site's styles, the component library, interactions,
+-- redirects, the build log and the pages' accessibility reports. One baseline before the first release.
 CREATE TABLE "website_footer" (
 	"id" integer PRIMARY KEY DEFAULT 1 NOT NULL,
 	"copyright" text,
@@ -267,6 +266,10 @@ CREATE TABLE "website_pages" (
 	"seo_noindex" boolean DEFAULT false NOT NULL,
 	"seo_canonical" text,
 	"content" jsonb DEFAULT '{"version":2,"nodes":[]}'::jsonb NOT NULL,
+	"layout_header_id" uuid,
+	"layout_no_header" boolean DEFAULT false NOT NULL,
+	"layout_footer_id" uuid,
+	"layout_no_footer" boolean DEFAULT false NOT NULL,
 	"template_for" text,
 	"item_path" text,
 	"status" "entry_status" DEFAULT 'draft' NOT NULL,
@@ -288,7 +291,6 @@ CREATE TABLE "website_pages_locales" (
 	"slug" text,
 	"seo_title" text,
 	"seo_description" text,
-	"content" jsonb,
 	"item_path" text
 );
 --> statement-breakpoint
@@ -306,6 +308,10 @@ CREATE TABLE "website_pages_versions" (
 	"seo_noindex" boolean DEFAULT false NOT NULL,
 	"seo_canonical" text,
 	"content" jsonb DEFAULT '{"version":2,"nodes":[]}'::jsonb NOT NULL,
+	"layout_header_id" uuid,
+	"layout_no_header" boolean DEFAULT false NOT NULL,
+	"layout_footer_id" uuid,
+	"layout_no_footer" boolean DEFAULT false NOT NULL,
 	"template_for" text,
 	"item_path" text
 );
@@ -318,8 +324,50 @@ CREATE TABLE "website_pages_versions_locales" (
 	"slug" text,
 	"seo_title" text,
 	"seo_description" text,
-	"content" jsonb,
 	"item_path" text
+);
+--> statement-breakpoint
+CREATE TABLE "website_parts" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"title" text,
+	"kind" text,
+	"default" boolean DEFAULT false NOT NULL,
+	"content" jsonb DEFAULT '{"version":2,"nodes":[]}'::jsonb NOT NULL,
+	"status" "entry_status" DEFAULT 'draft' NOT NULL,
+	"latest_version_id" uuid,
+	"published_version_id" uuid,
+	"published_at" timestamp with time zone,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"created_by" uuid,
+	"updated_by" uuid,
+	CONSTRAINT "website_parts_kind_check" CHECK ("website_parts"."kind" in ('header', 'footer'))
+);
+--> statement-breakpoint
+CREATE TABLE "website_parts_locales" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"locale" text NOT NULL,
+	"parent_id" uuid NOT NULL,
+	"title" text
+);
+--> statement-breakpoint
+CREATE TABLE "website_parts_versions" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"version_note" text,
+	"version_author_id" uuid,
+	"version_created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"parent_id" uuid NOT NULL,
+	"title" text,
+	"kind" text,
+	"default" boolean DEFAULT false NOT NULL,
+	"content" jsonb DEFAULT '{"version":2,"nodes":[]}'::jsonb NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "website_parts_versions_locales" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"locale" text NOT NULL,
+	"parent_id" uuid NOT NULL,
+	"title" text
 );
 --> statement-breakpoint
 CREATE TABLE "website_posts" (
@@ -391,15 +439,7 @@ CREATE TABLE "website_accessibility" (
 	"checked_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "website_components" (
-	"name" text PRIMARY KEY NOT NULL,
-	"tree" jsonb NOT NULL,
-	"interface" jsonb NOT NULL,
-	"defaults" jsonb DEFAULT '{}'::jsonb NOT NULL,
-	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
-);
---> statement-breakpoint
-CREATE TABLE "website_deploys" (
+CREATE TABLE "website_builds" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"status" text DEFAULT 'pending' NOT NULL,
 	"reasons" jsonb NOT NULL,
@@ -413,11 +453,71 @@ CREATE TABLE "website_deploys" (
 	"built_at" timestamp with time zone
 );
 --> statement-breakpoint
+CREATE TABLE "website_component_interactions" (
+	"component" text PRIMARY KEY NOT NULL,
+	"interactions" jsonb NOT NULL,
+	"updated_by" uuid,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "website_component_styles" (
+	"component" text NOT NULL,
+	"node_id" text NOT NULL,
+	"style" jsonb NOT NULL,
+	CONSTRAINT "website_component_styles_component_node_id_pk" PRIMARY KEY("component","node_id")
+);
+--> statement-breakpoint
+CREATE TABLE "website_components" (
+	"name" text PRIMARY KEY NOT NULL,
+	"label" text DEFAULT '' NOT NULL,
+	"tree" jsonb NOT NULL,
+	"interface" jsonb NOT NULL,
+	"defaults" jsonb DEFAULT '{}'::jsonb NOT NULL,
+	"variants" jsonb DEFAULT '{}'::jsonb NOT NULL,
+	"default_variant" text,
+	"labels" jsonb DEFAULT '{}'::jsonb NOT NULL,
+	"updated_by" uuid,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
 CREATE TABLE "website_local_styles" (
 	"tree_id" uuid NOT NULL,
 	"node_id" text NOT NULL,
 	"style" jsonb NOT NULL,
 	CONSTRAINT "website_local_styles_tree_id_node_id_pk" PRIMARY KEY("tree_id","node_id")
+);
+--> statement-breakpoint
+CREATE TABLE "website_page_interactions" (
+	"page_id" uuid PRIMARY KEY NOT NULL,
+	"interactions" jsonb NOT NULL,
+	"updated_by" uuid,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "website_part_interactions" (
+	"part" uuid PRIMARY KEY NOT NULL,
+	"interactions" jsonb NOT NULL,
+	"updated_by" uuid,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "website_part_styles" (
+	"part" uuid NOT NULL,
+	"node_id" text NOT NULL,
+	"style" jsonb NOT NULL,
+	CONSTRAINT "website_part_styles_part_node_id_pk" PRIMARY KEY("part","node_id")
+);
+--> statement-breakpoint
+CREATE TABLE "website_published_interactions" (
+	"page_id" uuid PRIMARY KEY NOT NULL,
+	"page" jsonb NOT NULL,
+	"published_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "website_published_part_interactions" (
+	"part" uuid PRIMARY KEY NOT NULL,
+	"page" jsonb NOT NULL,
+	"published_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "website_redirects" (
@@ -446,7 +546,6 @@ CREATE TABLE "website_styles" (
 CREATE TABLE "website_theme" (
 	"id" integer PRIMARY KEY DEFAULT 1 NOT NULL,
 	"tokens" jsonb NOT NULL,
-	"custom_css" text DEFAULT '' NOT NULL,
 	"updated_by" uuid,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "website_theme_singleton" CHECK ("website_theme"."id" = 1)
@@ -487,6 +586,8 @@ ALTER TABLE "website_navigation_versions_items_children_locales" ADD CONSTRAINT 
 ALTER TABLE "website_navigation_versions_items_locales" ADD CONSTRAINT "website_navigation_versions_items_locales_parent_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."website_navigation_versions_items"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "website_navigation_versions_locales" ADD CONSTRAINT "website_navigation_versions_locales_parent_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."website_navigation_versions"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "website_pages" ADD CONSTRAINT "website_pages_seo_image_id_media_id_fk" FOREIGN KEY ("seo_image_id") REFERENCES "public"."media"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "website_pages" ADD CONSTRAINT "website_pages_layout_header_id_website_parts_id_fk" FOREIGN KEY ("layout_header_id") REFERENCES "public"."website_parts"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "website_pages" ADD CONSTRAINT "website_pages_layout_footer_id_website_parts_id_fk" FOREIGN KEY ("layout_footer_id") REFERENCES "public"."website_parts"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "website_pages" ADD CONSTRAINT "website_pages_latest_version_id_website_pages_versions_id_fk" FOREIGN KEY ("latest_version_id") REFERENCES "public"."website_pages_versions"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "website_pages" ADD CONSTRAINT "website_pages_published_version_id_website_pages_versions_id_fk" FOREIGN KEY ("published_version_id") REFERENCES "public"."website_pages_versions"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "website_pages" ADD CONSTRAINT "website_pages_created_by_team_members_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."team_members"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
@@ -495,7 +596,17 @@ ALTER TABLE "website_pages_locales" ADD CONSTRAINT "website_pages_locales_parent
 ALTER TABLE "website_pages_versions" ADD CONSTRAINT "website_pages_versions_version_author_id_team_members_id_fk" FOREIGN KEY ("version_author_id") REFERENCES "public"."team_members"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "website_pages_versions" ADD CONSTRAINT "website_pages_versions_parent_id_website_pages_id_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."website_pages"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "website_pages_versions" ADD CONSTRAINT "website_pages_versions_seo_image_id_media_id_fk" FOREIGN KEY ("seo_image_id") REFERENCES "public"."media"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "website_pages_versions" ADD CONSTRAINT "website_pages_versions_layout_header_id_website_parts_id_fk" FOREIGN KEY ("layout_header_id") REFERENCES "public"."website_parts"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "website_pages_versions" ADD CONSTRAINT "website_pages_versions_layout_footer_id_website_parts_id_fk" FOREIGN KEY ("layout_footer_id") REFERENCES "public"."website_parts"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "website_pages_versions_locales" ADD CONSTRAINT "website_pages_versions_locales_parent_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."website_pages_versions"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "website_parts" ADD CONSTRAINT "website_parts_latest_version_id_website_parts_versions_id_fk" FOREIGN KEY ("latest_version_id") REFERENCES "public"."website_parts_versions"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "website_parts" ADD CONSTRAINT "website_parts_published_version_id_website_parts_versions_id_fk" FOREIGN KEY ("published_version_id") REFERENCES "public"."website_parts_versions"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "website_parts" ADD CONSTRAINT "website_parts_created_by_team_members_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."team_members"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "website_parts" ADD CONSTRAINT "website_parts_updated_by_team_members_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."team_members"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "website_parts_locales" ADD CONSTRAINT "website_parts_locales_parent_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."website_parts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "website_parts_versions" ADD CONSTRAINT "website_parts_versions_version_author_id_team_members_id_fk" FOREIGN KEY ("version_author_id") REFERENCES "public"."team_members"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "website_parts_versions" ADD CONSTRAINT "website_parts_versions_parent_id_website_parts_id_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."website_parts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "website_parts_versions_locales" ADD CONSTRAINT "website_parts_versions_locales_parent_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."website_parts_versions"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "website_posts" ADD CONSTRAINT "website_posts_image_id_media_id_fk" FOREIGN KEY ("image_id") REFERENCES "public"."media"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "website_posts" ADD CONSTRAINT "website_posts_latest_version_id_website_posts_versions_id_fk" FOREIGN KEY ("latest_version_id") REFERENCES "public"."website_posts_versions"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "website_posts" ADD CONSTRAINT "website_posts_published_version_id_website_posts_versions_id_fk" FOREIGN KEY ("published_version_id") REFERENCES "public"."website_posts_versions"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
@@ -507,8 +618,19 @@ ALTER TABLE "website_posts_versions" ADD CONSTRAINT "website_posts_versions_pare
 ALTER TABLE "website_posts_versions" ADD CONSTRAINT "website_posts_versions_image_id_media_id_fk" FOREIGN KEY ("image_id") REFERENCES "public"."media"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "website_posts_versions_locales" ADD CONSTRAINT "website_posts_versions_locales_parent_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."website_posts_versions"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "website_accessibility" ADD CONSTRAINT "website_accessibility_page_id_website_pages_id_fk" FOREIGN KEY ("page_id") REFERENCES "public"."website_pages"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "website_deploys" ADD CONSTRAINT "website_deploys_requested_by_id_team_members_id_fk" FOREIGN KEY ("requested_by_id") REFERENCES "public"."team_members"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "website_builds" ADD CONSTRAINT "website_builds_requested_by_id_team_members_id_fk" FOREIGN KEY ("requested_by_id") REFERENCES "public"."team_members"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "website_component_interactions" ADD CONSTRAINT "website_component_interactions_component_website_components_name_fk" FOREIGN KEY ("component") REFERENCES "public"."website_components"("name") ON DELETE cascade ON UPDATE cascade;--> statement-breakpoint
+ALTER TABLE "website_component_interactions" ADD CONSTRAINT "website_component_interactions_updated_by_team_members_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."team_members"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "website_component_styles" ADD CONSTRAINT "website_component_styles_component_website_components_name_fk" FOREIGN KEY ("component") REFERENCES "public"."website_components"("name") ON DELETE cascade ON UPDATE cascade;--> statement-breakpoint
+ALTER TABLE "website_components" ADD CONSTRAINT "website_components_updated_by_team_members_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."team_members"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "website_local_styles" ADD CONSTRAINT "website_local_styles_tree_id_website_pages_id_fk" FOREIGN KEY ("tree_id") REFERENCES "public"."website_pages"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "website_page_interactions" ADD CONSTRAINT "website_page_interactions_page_id_website_pages_id_fk" FOREIGN KEY ("page_id") REFERENCES "public"."website_pages"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "website_page_interactions" ADD CONSTRAINT "website_page_interactions_updated_by_team_members_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."team_members"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "website_part_interactions" ADD CONSTRAINT "website_part_interactions_part_website_parts_id_fk" FOREIGN KEY ("part") REFERENCES "public"."website_parts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "website_part_interactions" ADD CONSTRAINT "website_part_interactions_updated_by_team_members_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."team_members"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "website_part_styles" ADD CONSTRAINT "website_part_styles_part_website_parts_id_fk" FOREIGN KEY ("part") REFERENCES "public"."website_parts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "website_published_interactions" ADD CONSTRAINT "website_published_interactions_page_id_website_pages_id_fk" FOREIGN KEY ("page_id") REFERENCES "public"."website_pages"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "website_published_part_interactions" ADD CONSTRAINT "website_published_part_interactions_part_website_parts_id_fk" FOREIGN KEY ("part") REFERENCES "public"."website_parts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "website_redirects" ADD CONSTRAINT "website_redirects_created_by_team_members_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."team_members"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "website_styles" ADD CONSTRAINT "website_styles_updated_by_team_members_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."team_members"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "website_theme" ADD CONSTRAINT "website_theme_updated_by_team_members_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."team_members"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
@@ -543,6 +665,11 @@ CREATE UNIQUE INDEX "website_pages_locales_parent_locale_unique" ON "website_pag
 CREATE UNIQUE INDEX "website_pages_locales_locale_slug_unique" ON "website_pages_locales" USING btree ("locale","slug");--> statement-breakpoint
 CREATE INDEX "website_pages_versions_parent_idx" ON "website_pages_versions" USING btree ("parent_id","version_created_at");--> statement-breakpoint
 CREATE UNIQUE INDEX "website_pages_versions_locales_parent_locale_unique" ON "website_pages_versions_locales" USING btree ("parent_id","locale");--> statement-breakpoint
+CREATE INDEX "website_parts_status_idx" ON "website_parts" USING btree ("status");--> statement-breakpoint
+CREATE INDEX "website_parts_updated_at_idx" ON "website_parts" USING btree ("updated_at");--> statement-breakpoint
+CREATE UNIQUE INDEX "website_parts_locales_parent_locale_unique" ON "website_parts_locales" USING btree ("parent_id","locale");--> statement-breakpoint
+CREATE INDEX "website_parts_versions_parent_idx" ON "website_parts_versions" USING btree ("parent_id","version_created_at");--> statement-breakpoint
+CREATE UNIQUE INDEX "website_parts_versions_locales_parent_locale_unique" ON "website_parts_versions_locales" USING btree ("parent_id","locale");--> statement-breakpoint
 CREATE INDEX "website_posts_title_idx" ON "website_posts" USING btree ("title");--> statement-breakpoint
 CREATE INDEX "website_posts_date_idx" ON "website_posts" USING btree ("date");--> statement-breakpoint
 CREATE INDEX "website_posts_status_idx" ON "website_posts" USING btree ("status");--> statement-breakpoint
@@ -551,5 +678,5 @@ CREATE UNIQUE INDEX "website_posts_locales_parent_locale_unique" ON "website_pos
 CREATE UNIQUE INDEX "website_posts_locales_locale_slug_unique" ON "website_posts_locales" USING btree ("locale","slug");--> statement-breakpoint
 CREATE INDEX "website_posts_versions_parent_idx" ON "website_posts_versions" USING btree ("parent_id","version_created_at");--> statement-breakpoint
 CREATE UNIQUE INDEX "website_posts_versions_locales_parent_locale_unique" ON "website_posts_versions_locales" USING btree ("parent_id","locale");--> statement-breakpoint
-CREATE INDEX "website_deploys_created_at_idx" ON "website_deploys" USING btree ("created_at");--> statement-breakpoint
+CREATE INDEX "website_builds_created_at_idx" ON "website_builds" USING btree ("created_at");--> statement-breakpoint
 CREATE INDEX "website_redirects_to_path_idx" ON "website_redirects" USING btree ("to_path");

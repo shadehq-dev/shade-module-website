@@ -138,9 +138,6 @@ export async function deleteRedirect(ctx: ServiceContext, id: string): Promise<v
   requestRebuild(ctx, `Redirect ${row.fromPath} removed`)
 }
 
-/** `/` + slug, normalised like a redirect path. */
-export const pagePath = (slug: string) => RedirectPath.parse(slug ? `/${slug}` : '/')
-
 // ─── following core's moves and the plugin switch ────────────────────────────────────────────────
 
 /**
