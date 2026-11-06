@@ -61,6 +61,308 @@ pnpm package                                         # dist/website-<version>.sh
 pnpm exec shade-plugin sign dist/website-<version>.shade-plugin.json --name <key name> --key <private key file>
 ```
 
+## Code and tests
+
+Keep this section true in the same pull request as the code it describes.
+
+What the [website plugin](https://docs.shadehq.dev/guide/plugins/website/website) in the docs is made of in the code: the
+manifest parts of SHADE it fills, its API and read models, and its tests. Paths are from this repository's root.
+
+### Code
+
+- `plugin.ts`: the manifest. `uses` (`content.read`, `media.read`, its collections' `read`), settings `previewUrl` and
+  `buildHookUrl` (a secret), its collections and their `db.collectionTables`, `saveChecks`, `publishChecks` and
+  `publishPrechecks` (the accessibility check's run in a worker thread, before the publish's transaction) for
+  pages, `paths`, `read`, `rebuild`, `mediaUsers`, `adminFrames`, `hooks` (`onAddressesMoved`, `onPluginSwitch`), `mcp`,
+  `server.routes`, `admin` (pages, the visual editor's page, its sidebar group, two dashboard widgets, the editor's and
+  the accessibility panel) and its
+  `permissions` (`WEBSITE_ACTIONS`, editors' grants).
+- `shared/collections.ts`: `website-pages` (its `content` a `tree` field, editor plan C3; `linkable`, `templates`,
+  `ai: false` with `access.ai` for its page tools), `website-navigation` and `website-footer` (singletons, read by the ai role), `website-posts` (item
+  pages, `ai` read and write). `shared/actions.ts`, `shared/pages.ts`, `shared/redirects.ts`, `shared/builds.ts`.
+- `server/collections.generated.sql.ts` (`pnpm collections`), `server/website.sql.ts` (`website_theme`,
+  `website_styles`, `website_local_styles` with a foreign key to its page, `website_components` (with labels, variants
+  and a default variant) and `website_component_styles` (a component's own local styles, removed with it),
+  `website_redirects`, `website_builds`, `website_accessibility`), `migrations/` (`0002_pages_from_elements.sql`: the
+  pages' content a tree, their blocks emptied in every version, the Custom CSS column dropped; `0003_components.sql`),
+  tracked in `__drizzle_migrations_website`.
+- `server/components.ts` (editor plan C5): the library (`libraryOf`, interfaces through `describeComponent`;
+  `componentLookup`, the manifest's `treeComponents` for pages), `listComponents`, `getComponent`, `createComponent`,
+  `updateComponent` (refused while what it removes is used: `componentUses`, a page's working copy, live version or a
+  version waiting, and other components), `deleteComponent`, `componentsForTree` (what a published page carries: the
+  components it uses, transitively, with their nodes with local styles), `componentMedia`; `shared/components.ts`
+  (`ComponentInput`, `ComponentKey`, `LibraryEntry`, `ComponentUse`). `server/preview.ts`'s `createComponentCanvasLink`
+  and `server/read.ts`'s component canvas (`component:<name>` as the token's subject, on a page that hosts it).
+  `server/styles.ts` keeps local styles under `component-<name>` in `website_component_styles`. Embeds (C5b): the
+  manifest's `treeEmbeds` names `website.embeds.manage` for pages, and a component's tree takes new or changed embeds
+  only from whoever holds it (`embedRule`); the publish's accessibility check takes the embeds a version was saved with.
+  Versions and publishing (C8): `HistoryPanel.vue` (a page's versions, `summarizeChanges` from each to the saved draft,
+  the canvas's `marks` outlining them, a version shown on the canvas read-only, restore), `DraftAccessibility.vue` (the
+  check on the draft, `POST /api/plugins/website/pages/:id/accessibility/check`, `checkDraftAccessibility` in
+  `server/accessibility.ts`: the publish's check, nothing stored, issues with their node on the page) and Publish or
+  Submit for review in `EditorPage.vue`. MCP (`server/mcp.ts`): `website_list_components`, components in
+  `website_add_node` and `website_update_node` (properties, variant, slots by `list: slot:<name>`),
+  `website_get_styles`, `website_set_element_style`, `website_get_animations`, `website_set_animations`; the `ai` role
+  holds `website.components.read`, `website.styles.read` and `website.styles.update`.
+  Interactions (C7, decision 0015): `server/interactions.ts` keeps each tree's (`website_page_interactions`,
+  `website_component_interactions`) checked with `validateTreeInteractions` against the tree (the editor's draft when
+  it sends one) and the styles (`saveTreeInteractions`, `GET`/`PUT /api/plugins/website/interactions/:tree`;
+  `website.styles.update` and the page's `website.pages.design` or the component's `website.components.manage`);
+  `interactionsSaveCheck` drops a page's that name nodes no version it shows has, `components.ts` a component's that
+  its new tree lost; `interactionsPublishCheck` keeps what `pageInteractions` makes of a published page's and its
+  components' (`website_published_interactions`), which the read model gives as `interactions` (a preview's from the
+  draft); `pageInteractionLookup` is the manifest's `treeInteractions` (and the accessibility check's), and the styles
+  save refuses removing a breakpoint or colour an animation uses (`missingStyles`). Tests: `server/interactions.test.ts`,
+  `admin/motion.test.ts`, the editor's "animates an element in the Motion tab" and the site's "plays a page's
+  animations" and "plays the animation the editor previews".
+  Roles and locks (C6, decision 0022): the manifest's `treeRoles` names `website.pages.design` and
+  `website.pages.build` for pages (both granted to editors and the AI), so core holds builders and content editors to
+  `editProblems` when a page is saved; `server/styles.ts`'s `assertStyleLocksKept` refuses a change to the own styles of
+  a node with a `styles` lock for whoever isn't a designer. Tests: `server/roles.test.ts`; the browser test "locks parts
+  of a page as a designer, and holds a content editor to texts and to the locks (C6)" in `e2e/editor.spec.ts`.
+- `server/starters.ts` (editor plan C5b): the starter components as data (`STARTERS`, built per site by
+  `buildStarter`: texts in its languages, labels in the admin's, grid breakpoints by its starting point, List and Cards
+  by `sourceShape` from their data source, Form by `formShape` from a published form and its translations, C5c; the account
+  starters `sign-in`, `sign-up`, `reset-password` and `my-account` with `ACCOUNT_WORDS` and `ACCOUNT_PAGES`, their link
+  properties to each other's pages, layout plan step 2),
+  `starterList`, `starterKey` (`form-<title>`); `shared/starters.ts` (`StarterInfo`, `AddStarterInput` with `source`
+  and `form`). `server/components.ts`'s `listStarters` and `addStarter` (with the components their slots take,
+  their own styles and their variants' classes, checked by `validateStyles` as a whole, in one transaction), at
+  `GET /components/starters` and `POST /components/starters/:name`. A component's tree and a page's publish check
+  their `sendForm` actions with core's `treeFormLookup` (C5c); `editorData` gives `page` (`PAGE_TYPE`, the site's
+  languages as its sample) and the published forms (`listPublishedForms`, for whoever may read forms).
+- Starters other plugins give (SHADE decision 0009, the plugins' starter components): the manifest's
+  `accepts: { starters: ContributedStarters }` (`shared/starters.ts`: `ContributedStarter`, a component as data with
+  `{ en, nl }` texts, its own styles and classes). `server/starters.ts`'s `givenStarters` (from `pluginContributions`;
+  a name not starting with its plugin's, or one of the website's own, is left out), `givenStarterInfo` and
+  `buildGivenStarter` (each `{ en, nl }` text in each of the site's languages, the English for the others).
+  `server/components.ts`'s `listStarters` lists them with `plugin` and `description`; `addStarter` adds one with the
+  ones it `requires` (`addGivenStarter`): its input parsed by `ComponentInput`, its tree checked as any component's
+  with no embeds allowed, its styles refused as invalid (not a bug) when they don't pass. A component's client islands
+  call plugins' visitor routes, checked with `findVisitorRoute`; `editorData`'s `routes` carry each route's `answer`,
+  and the editor types answer states with it (`statesOf`, `islandScope` and `scopeAt` take the routes).
+  `IslandState.vue` edits a route's answer state (its route) and **Keep in the browser**; `ActionsEditor.vue` a route
+  call's address values, its answer state and its status.
+- `server/pages.ts`: typed views over the collection service (`listPages`, `getPage`, `createPage`, `saveDraft`,
+  `untranslatedTexts`, `translatePageTexts`), the save check (`RESERVED_SLUGS`, item paths that contain one another, one template per
+  collection) and the template publish check.
+- `server/paths.ts`: the address sources `website.pages` and `website.items` and the item paths.
+- `server/read.ts`: the read models (a page with its node tree, `PublishedPage.tree`;
+  `getCanvasPage`, the draft for the canvas) and the site data's parts; `server/layout.ts`, `server/theme.ts` (the
+  theme, the theme's default variables, its media use), `server/styles.ts` (`saveStyles`,
+  `localStylesSaveCheck`, `compileStylesPublishCheck`; a node's local styles stay while its working copy, its
+  published version or a version waiting to be published has it, `versionsAwaitingPublish`), `server/accessibility.ts`
+  (`accessibilityPrecheck`, `accessibilityPublishCheck`,
+  `accessibilityBudget`; the check's input, which the publish compares with what the precheck checked, holds only the
+  styles the page reads: the sheet's global parts and the local styles of its own tree and its components'), `server/redirects.ts` (`followMoves`, `followPluginSwitch`), `server/builds.ts`
+  (`siteRebuild`; `callBuildHook`, the webhook POSTed with `pluginFetch` and `allowInternal: 'rebuild'`; `reportBuild`, `rebuildNow`), `server/preview.ts` (preview links, the canvas link `createCanvasLink`, `previewOrigins`),
+  `server/mcp.ts` (its MCP tools: pages node by node, `website_add_node`, `website_update_node`, `website_move_node`,
+  `website_remove_node_from_draft`, `website_translate_texts`), `server/data.ts` (the editor's data, editor plan
+  C4a: `editorData`, the types bindings are checked with (the visitor's too), the data sources, the site's values and
+  the routes client islands may call (C4b); `sampleItems`, a
+  source's first items as live values; `GET /api/plugins/website/data` and `/data/items`; `shared/data.ts`),
+  `server/routes.ts`. A page's read model gives its own field values (`PublishedPage.entry`; an item page its item's,
+  `sourceItemValue`), and the publish check checks its bindings with `treeTypes` (a template's against its item).
+- `admin/`: `ThemePage.vue`, `RedirectsPage.vue`, `BuildsPage.vue`, `EditorPage.vue` (the visual editor, decision 0021,
+  a `fullScreen` page with its own header: the site's edit route in an iframe at each breakpoint, the colour modes,
+  the selected node's path; editor plan C2 and C3: the page's elements and texts, changed with `@shadestack/tree`'s
+  operations and sent to the canvas as patches, the styles compiled with `compileStyles` and sent as `styles`, one
+  undo history over both, the clipboard, the shortcuts, the language text is written in, saving the page with its
+  `baseVersionId` and then the styles), `StructurePanel.vue` (the nodes as a tree, selection, folding, drag and drop
+  where the nesting rules allow), `ElementPicker.vue` (the elements that fit where the new one goes),
+  `ElementSettings.vue` (the selected element's tag, its tag's attributes from `@shadestack/tree/html`, a text's words
+  per language, a bound value's formula; a link's `href` through core's link picker, `FieldLink`: a page by id
+  (`EntryLink`) or an address, its new tab as `target="_blank"`; a bindable enum, `aria-current`, with its bind
+  button), `DataPanel.vue` (the Data tab, C4a: a text, an element's bindable
+  attributes, an If's condition and Otherwise, an Each's source, settings, item name, key and "none" list),
+  `FormulaBar.vue` (the `fx` bar: checked as typed, the problem marked, the value now, autocomplete),
+  `DataPicker.vue` (what may be read, with live values), `IslandState.vue` (a client island's state, C4b),
+  `ActionsEditor.vue` (an element's events and their actions in a client island), `bindings.ts` (the scope where a
+  node stands, islands' included, the picker's tree, a formula checked as the save checks it, what it shows now,
+  autocomplete, a client island's forms and first values, a component's `props`; no Vue), `ComponentsPage.vue` (the
+  library: made, opened, removed, where it is used; the starter components, added), `ComponentPanel.vue` (a
+  component's properties, slots and variants; a source property's data source), `InstanceSettings.vue` (a use's
+  variant and properties), `SourceSettings.vue` (a data source and its settings: an Each's, a source property's),
+  `EmbedSettings.vue` (an embed's HTML, read-only without `website.embeds.manage`), `MotionPanel.vue` with `motion.ts` (C7: the Motion tab, its presets, from/to states and the canvas preview), `LockSettings.vue` (C6: a
+  designer's locks on the selected node: keep in place, keep styles, keep chosen settings; `EditorPage.vue` checks each
+  change with `editProblems` against the saved page for builders and content editors, and `ElementSettings.vue` and
+  `InstanceSettings.vue` take `locked` per field), `StylePanel.vue` (decision 0015: the element's own styles or one of its classes, made, renamed, taken
+  off; the state, pseudo-element and container query; a control per allowed property; `originsOf`'s indicators),
+  `StylesPage.vue` (the Site styles screen: the starting point, breakpoints, container queries and variable
+  collections, with what is still used listed instead of removed), `site-styles.ts` (its changes, the uses of a
+  variable, breakpoint or container query, renaming a variable with every reference; no Vue),
+  `StyleValueInput.vue` with `StyleLength.vue`, `StyleNumber.vue` and `StyleColor.vue` (one typed value of each kind
+  a property takes: a `calc` as two lengths and an operator, a linear or radial gradient with its shape, size, centre,
+  **Repeat the colours** and each stop at a percentage or a length in `STOP_UNITS`), `styles.ts` (one declaration changed, new classes and their ids, the screens previewed, the kinds
+  of value and their starting values; no Vue), `editor.ts` (the panel's rows, the selection, keyboard moves, what the
+  canvas is sent, the history, the clipboard's format, new ids for pasted nodes, the picker's elements with If and
+  Each, a tag's family and attributes, an If's and an Each's lists as rows; no Vue),
+  `PagesWidget.vue`, `BuildsWidget.vue`, `EditorPanel.vue`, `AccessibilityPanel.vue`, `admin/locales/{en,nl,labels.nl,errors.nl}.json`. Like every plugin's screens they use the
+  admin's auto-imports and their own types, never the admin's packages.
+
+### Header and footer
+
+The site's headers and footers are trees (decision 0013's amendment), in the collection
+`website-parts` (`PARTS` in `shared/collections.ts`: title, kind, default, content; hidden from the content menu, not
+for the AI). A page's `layout` group picks one of each kind, or none.
+
+- `server/parts.ts`: `partFor` (the part a page shows: none, its own published pick of the right kind, the published
+  default, or none) gives `PublishedPart`; `shownPartTree` reads the same tree through a transaction, for the
+  accessibility check; `createStartingParts` makes the starting header and footer (`layoutStarter` in
+  `server/starters.ts`), their styles and their publish, called by `onEnable`, `POST /parts/start` and the site seed;
+  `makeDefaultPart` switches the default (then asks for a rebuild); `partSaveCheck` keeps one default per kind;
+  `pageLayoutSaveCheck` refuses a header picked as a footer and the other way round.
+- `server/layout-sources.ts`: the data sources the starting trees loop over, `website.navigation`, `website.cta`,
+  `website.footer`, `website.social` (`PLATFORMS`, with each platform's Lucide icon) and `website.footer-info`, read
+  from the published Navigation and Footer entries, their links resolved (`linksIn`). A menu item's `current`
+  compares its address with the page's, which core's data sources get with the language (`DataSourceOptions.page`,
+  from the content API's `?page=`, sent per page by `@shadestack/client`'s `renderPublishedPage`, `pageAddress`).
+  The starting header (`server/starters.ts`) binds each menu link's `aria-current` to it.
+- `server/styles.ts` and `server/theme.ts`: saving the styles or the theme runs `consentContrastIssues` (the consent
+  banner's `consent-*` variables and the theme colours they fall back to, 4.5:1 in every mode).
+- `server/styles.ts`: a part's local styles in `website_part_styles` under the tree id `part-<id>` (`PART_TREE`,
+  `partShownIds`, `partStyledNodes`); `server/read.ts`: `resolvePage` gives a page its `header` and `footer` (none on
+  the canvas) with their components, media and links, `getPublicLayout` the defaults (`/layout`), and the canvas of a
+  part alone (`partCanvas`, the token's subject `part:<id>`, `PublishedPage.part`); `server/preview.ts`:
+  `createPartCanvasLink`.
+- `server/accessibility.ts`: a page is checked with the header and footer it shows as the layout's parts before and
+  after it; a part alone around an empty page (`partAccessibilityPrecheck`, `partAccessibilityPublishCheck`), and its
+  editor draft the same way (`checkDraftAccessibility` with the collection `website-parts`,
+  `POST /parts/:id/accessibility/check`).
+- `server/interactions.ts`: a part's interactions under the tree id `part-<id>` in `website_part_interactions`
+  (saved as a page's, `website.pages.design`), trimmed on its save (`partInteractionsSaveCheck`, `partShownIds`),
+  kept at its publish in `website_published_part_interactions` (`partInteractionsPublishCheck`), carried by
+  `partFor` as `PublishedPart.interactions`; its islands play its own (`partInteractionLookup`, the manifest's
+  `treeInteractions`).
+- `server/components.ts`: `componentLookup` answers SHADE's widgets (`WIDGETS` from `@shadestack/tree`) by their
+  `shade:` names.
+- `admin/PartsPage.vue`: the Header and footer screen; `admin/EditorPage.vue` edits a part at
+  `/plugins/website/parts/:id/edit` (`isPart`, the collection `website-parts`, its canvas link),
+  `admin/HistoryPanel.vue` takes the collection and `admin/DraftAccessibility.vue` checks a part (`part`).
+- On the site, `Base.astro` renders the page's `header` and `footer` with `renderPart` (`src/lib/page.ts`), the
+  defaults from `shade.layout()` on its own pages, none on the canvas. A page has one interactions script:
+  `Base.astro` takes the page's (`interactions`) and writes them with the header's and footer's (`allInteractions`).
+
+### What SHADE gives it
+
+Each through `@shadestack/plugin-sdk` ([Writing a plugin](https://docs.shadehq.dev/developers/plugins)):
+
+| Manifest part or service | In SHADE | Used for |
+| --- | --- | --- |
+| `read` (read models, site data) | `shade/features/publishing/server/read-api.ts`, `manifest.ts` | pages, preview, redirects, `theme.css`, `styles.css`; `theme`, `navigation`, `footer`, … |
+| `paths`, `onAddressesMoved` | `shade/features/paths/server` | where pages and items live; redirects for moved ones |
+| `saveChecks`, `publishChecks`, `publishPrechecks` | `shade/features/entries/server/save-checks.ts`, `publish-checks.ts` | page rules, local styles, compiling styles, accessibility (its worker run before the transaction) |
+| `versionsAwaitingPublish` | `shade/features/publishing/server/waiting.ts` | keeping the local styles of versions in a release, a schedule or a review |
+| `rebuild`, `requestRebuild` | `shade/features/publishing/server/rebuild.ts`, `rebuild-trigger.ts` | the site's webhook and builds |
+| `createPreviewToken`, `readPreviewToken` | `shade/features/publishing/server/preview.ts` | preview links of pages, the theme and the layout |
+| `adminFrames` | `shade/features/plugin-manager/server/admin-parts.ts` | framing the Preview address |
+| `mediaUsers` | `shade/features/media/server/manifest.ts` | the theme's web fonts |
+| `onPluginSwitch` | `shade/features/plugin-manager/server/plugins.ts` | redirects of a switched-off plugin's item pages |
+| `checkAccessibilityOnServer`, `reportError` | `shade/features/publishing/server/accessibility.ts`, the API's thread entry (`accessibility-thread.ts`) | the publish check |
+| `mcp` | `shade/features/ai/server/mcp` | its page tools |
+
+### API
+
+Session routes under `/api/plugins/website`: `GET`/`PUT /theme`, `POST /theme/preview`,
+`GET`/`PUT /styles`, `POST /pages/:id/preview`, `POST /pages/:id/canvas` (a link to the page on
+the site's edit route, `/preview/canvas`), `GET /pages/overview`,
+`GET /pages/:id/accessibility`, `POST /pages/:id/accessibility/check`, `POST /parts/:id/accessibility/check`, `POST /parts/:id/canvas`, `POST /parts/:id/default`, `POST /parts/start`, `GET`/`POST /redirects`, `DELETE /redirects/:id`, `GET`/`POST /builds`; with the site's
+build token, `POST /builds/report`. Its pages, navigation, footer and posts use the collection routes
+(`/api/collections/website-pages`, …). Read models under the plugin's prefix, `/api/v1/content/website`: `/pages`,
+`/pages/by-slug`, `/layout` (the default header and footer), `/preview`, `/canvas` (the draft, for the edit route), `/redirects`, `/theme.css`, `/styles.css` (so `GET /api/v1/content/website/pages`).
+
+### Tests
+
+- `plugin.test.ts`: the manifest passes SHADE's checks, its texts in both languages.
+- `admin/editor.test.ts`: the structure panel's rows (an If's and an Each's lists too), the selection, keyboard moves
+  (within, out of and into those lists), the canvas's operations, undo and redo, the clipboard and new ids for pasted
+  nodes, every element the picker makes a page saves (If and Each with their bindings), tags and their attributes.
+- `admin/bindings.test.ts`: the scope where a node stands (not an Each's item in its "none" list; the visitor in a
+  server island, the state in a client island, the event in an action), the data picker's
+  tree with live values, formulas checked as the save does with the part to mark, what a formula shows now,
+  autocomplete, which attributes may be bound.
+- `server/data.test.ts`: the editor's types, sources and live items (editors only), a page bound to its title and the
+  posts saved, published and given with its own values, bindings to fields that aren't there refused with where.
+- `admin/site-styles.test.ts`: collections with a dark mode and a variable of every type, a rename rewriting every
+  reference, nothing removed while used (the theme's never), dark values dropped and restored, breakpoints and
+  container queries changed and removed, the starting point locked by rules at breakpoints, ids from names.
+- `admin/styles.test.ts`: a declaration changed in a node's local styles and a class (rules and local styles made and
+  removed), class ids from names, renaming and containers, the screens previewed desktop-first and mobile-first, every
+  allowed property in a section and named in both languages, every kind of value it takes starting valid.
+- `server/read.test.ts`: pages per language, a page in a language (SEO, media, links, alternates), the site data's
+  parts, previews (only its own, only with a Preview address), the canvas's draft with its node tree, the nodes with
+  local styles a page names, addresses kept apart; a link's `href` to a page by id given its address per language,
+  the linked page kept, a link to a page that is gone refused.
+- `server/components.test.ts`: the library (admins only; a component's tree checked as one; instances on pages
+  checked against it, a page given its components with their own styles; changes refused while used, naming the page;
+  a component alone on the canvas).
+- `server/starters.test.ts`: the starter components (listed for editors, added by admins only; their own styles and
+  variant classes, in the admin's language; added once; the components their slots take, those the library has kept;
+  List and Cards per data source; every one on a page with an embed, saved, published and passing the accessibility
+  check).
+- `e2e/site-seed.ts` builds the site's account pages from the account starters: `/account` (Sign in and My account),
+  `/sign-up` and `/reset-password`, in Dutch and English, hidden from search engines.
+- `e2e/site-seed.ts` adds every starter other plugins give and puts each on a page of its own at `/<name>`, with its
+  defaults, published, for those plugins' site tests (`/appointments-booking`, `/appointments-staff`).
+- `server/given-starters.test.ts`: starters other plugins give (listed with their plugin, in the admin's language,
+  none from a plugin that is off or named otherwise; added as ordinary components with their texts in the site's
+  languages, their variant classes and their route calls checked; never with an embed; not while the route they call
+  is gone).
+- `server/items.test.ts`: item templates and item pages; a template bound to its item (the item page's `entry`, a
+  page's field refused on a template and an item's on a page).
+- `server/redirects.test.ts`: hand-made redirects, no chains or loops, moved pages and items, a switched-off plugin's
+  item pages.
+- `server/builds.test.ts`: the webhook per rebuild through `pluginFetch` (the network stubbed with
+  `stubPluginNetwork`), internal addresses and http only for the site runner's `/rebuild`, a redirect (301, 302 or
+  307) failing with `buildHookRedirectMessage`'s words (scheme and host only; none or an unreadable `Location` says "a
+  redirect"), Rebuild now, build reports.
+- `server/theme.test.ts`: the theme for admins, web fonts, the default variables.
+- `server/styles.test.ts`: saving validated styles, local styles removed with their nodes (once neither the draft, the
+  live page nor a version waiting in a review, a release or a schedule has them) and their page, a stale sheet's
+  styles of nodes that are gone, compiling on publish, background images whatever the publisher may read, the starting
+  point switched only while no rule is set at a breakpoint.
+- `server/accessibility.test.ts`: warnings kept, errors refused, a changed component, a run past its budget or failed,
+  publishing from core's own routes, a slow check holding up no other publish, the check run before the publish locks
+  anything (the page saves meanwhile; CONFLICT when the page or the styles it reads changed; another page's local
+  styles going leave it be).
+- `server/parts.test.ts`: the starting header and footer (once, published as the defaults, their loops over the
+  layout's data sources, `aria-current` on the menu), the menu's `current` per page and language, dropdown items
+  too, the default on every page, another a page picks or none, the defaults for `/layout`, one
+  default per kind and switching it, a part pages pick not removed, a header not a footer, the accessibility check
+  alone and on a page with its header, its draft checked with its own elements named, its animations (a designer's,
+  on the site from its next publish, gone with their node), a part alone on the canvas.
+- `server/mcp.test.ts`: its MCP tools, moved from SHADE's `tools.test.ts`.
+- `e2e/styles.spec.ts`: the Site styles screen (a used breakpoint not removed and its use shown, the starting point
+  locked, a breakpoint added, the theme's link, a collection with a dark mode and a renamed colour variable, saved,
+  axe).
+- `e2e/website.spec.ts`: its screens and settings in the admin, and a release of two pages whose first drops a
+  styled node; `e2e/editor.spec.ts`: the visual editor opened from a page's form, without and with a Preview address,
+  at each breakpoint, the clicked node's path, axe; arranging elements (a keyboard move sent as a patch, delete, undo,
+  redo, copy and paste, dragging into a section, the element picker, saving, and a save refused after someone else's);
+  the settings panel (a heading's level, a link's address, a text in two languages); the style panel (the whole
+  window without the sidebar, an element's own colour and a new class's size sent to the canvas as CSS, undo and redo,
+  the origin indicator at a breakpoint, both saved, axe); the Data tab (a text bound to the page's title through a
+  suggestion, with a refused formula first and the value now, a Repeat for each over the posts with its live item and
+  its "none" list, a Show if refused and then kept, saved, axe); islands (an interactive part with a value added, its
+  button's actions with a formula filled from the data picker, a part per visitor, saved, axe); an item template's
+  text bound to its item (a page's field refused, the newest post's title as the value); components (made on the
+  Components screen, a property shown by its heading in the editor, used on a page with its property filled, made from
+  a selection, not removed while used, axe); starter components (Hero added, List added for posts, the hero used
+  with its headline filled, an embed added and written, saved, axe); headers and footers (SHADE's to start from, a
+new header built in the editor, faded in from its Motion tab, checked in Accessibility and published, made the default, axe); `e2e/site/canvas.spec.ts`: the
+  site's edit route with an editor on the admin's origin (the page on the new renderer, every element marked, a tree and patches rendered, a patch on
+  another revision answered with `resync`, selection, the colour mode, clicks that select instead of navigating, its
+  headers and its render route's refusals); `e2e/site/website.spec.ts` (the starting header and footer around the pages, the header's menu on a phone, with the news page bound to its title, the
+  site's name and the newest posts linked to their pages, its part per visitor rendered per request and its "show
+  more" in the browser, its animations played with its own footer's from one script; each post's page from the posts'
+  template) and
+  every site test in
+  the workspace: SHADE's built site on its content (`e2e/site-seed.ts`).
+- In SHADE: `read-api.test.ts`, `moves.test.ts`, `save-checks.test.ts`, `publish-prechecks.test.ts`, `waiting.test.ts`,
+  `rebuild.test.ts`, `frontends.test.ts`, `accessibility.test.ts`, `preview.test.ts`, `switch-hook.test.ts`,
+  `admin-parts.test.ts`, the API's `plugin-read.test.ts` and the architecture test (no website part in core) test the
+  manifest parts it uses, on the `entry-probe` fixture.
+
 ## Licence
 
 Apache-2.0, like SHADE: see `LICENSE` and `NOTICE`.
