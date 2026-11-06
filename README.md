@@ -9,28 +9,29 @@ redirects, the site's builds and its Preview address (decision 0013). It uses SH
 
 Until October 2026 this was part of SHADE's core (`shade/features/pages`, `layout`, `redirects`, the theme in
 `settings`, the deploys in `publishing`); decision 0013 made it a plugin. Earlier history is in SHADE's repository.
-The old visual editor was not moved; the new editor (SHADE's website editor plan, track C) is built here. Until it
-lands, pages are edited as entries, with the blocks field's editor.
+The old visual editor was not moved; the new visual editor (SHADE's website editor plan, track C) is built here:
+pages, headers, footers and components are trees of HTML elements and components, edited over the real site.
 
 ## What it does
-- **Its collections**, with generated tables in its migrations: pages (`website-pages`: a slug, SEO, blocks; the empty
-  slug is the home page), navigation and footer (singletons), posts (`website-posts`, with item pages). A page marked
+- **Its collections**, with generated tables in its migrations: pages (`website-pages`: a slug, SEO, a content tree;
+  the empty slug is the home page), navigation and footer (singletons), posts (`website-posts`, with item pages). A page marked
   as a collection's template gives each published item a page at `/<item path>/<slug>`, for any collection with item
   pages (the shop's products too). Its save checks keep the site's own paths free and one template per collection.
 - **Publishing a page** compiles the site's styles and runs the accessibility check on the server (in a worker thread,
   30 seconds at most): errors refuse the publish, warnings show in the *Accessibility* panel beside the page.
-- **Theme** (`/plugins/website/theme`): colours, fonts, sizes, web fonts from the media library and the client's own
-  CSS, with a live preview from the Preview address. Its tokens are the default variables of the site's styles.
+- **Theme** (`/plugins/website/theme`): colours, fonts, sizes and web fonts from the media library, previewed on the
+  home page in the canvas. Its tokens are the default variables of the site's styles.
 - **Redirects** (`/plugins/website/redirects`): kept by hand, and made when a published page or item moves (SHADE's
   `onAddressesMoved`) or a plugin with item pages is switched off (`onPluginSwitch`); never chains or loops.
 - **Builds** (`/plugins/website/builds`): every rebuild calls the site's build hook (a secret setting) and is
   logged; the site's builder reports back with its build token (`POST /api/plugins/website/builds/report`).
 - **The read API**, under the plugin's prefix `/api/v1/content/website`: `/pages`, `/pages/by-slug`, `/preview`,
-  `/redirects`, `/theme.css`, `/styles.css` (`/api/v1/content/website/pages` …; no aliases at the old unprefixed
-  addresses, as nothing was released), and the site data's `theme`, `fontFaces`, `navigation`, `footer`, `links` and `clientCss`, as SHADE's site and the
-  framework packages read them.
-- **MCP tools** for AI clients: list and read pages and the layout, draft pages and change their blocks one at a time,
-  translate a block. Never publishing.
+  `/canvas`, `/layout`, `/redirects`, `/theme.css`, `/styles.css` (`/api/v1/content/website/pages` …; no aliases at
+  the old unprefixed addresses, as nothing was released), and the site data's `theme`, `fontFaces`, `navigation`,
+  `footer` and `links`, as SHADE's site and the framework packages read them.
+- **MCP tools** for AI clients: list and read pages and the layout, make draft pages, add, change, move and remove
+  nodes one at a time, read the component library, set an element's own styles and a page's animations, and
+  translate a page's texts by node. Never publishing.
 - **Settings** on the Plugins screen: the Preview address and the build hook.
 
 ## Working on it
