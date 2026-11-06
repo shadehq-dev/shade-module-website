@@ -363,6 +363,92 @@ new header built in the editor, faded in from its Motion tab, checked in Accessi
   `admin-parts.test.ts`, the API's `plugin-read.test.ts` and the architecture test (no website part in core) test the
   manifest parts it uses, on the `entry-probe` fixture.
 
+## Behaviour in detail
+
+Facts the guide used to give, kept here for developers.
+
+- Page editor top bar is `VisualToolbar.vue`; autosave is in `useEditor.ts` (a save 2 seconds after each change;
+  changes during a running save are saved next; leaving or closing saves pending changes first). The conflict dialog's
+  **Copy my content** copies the tree as JSON to the clipboard.
+- Languages on the built site: `<html lang>` is the page's language; pages with more than one language carry `<link
+  rel="alternate" hreflang>` for each visible language plus `x-default` (the default language's path); `sitemap.xml` is
+  an index of one sitemap per visible language (`sitemap-nl.xml`, `sitemap-en.xml`), each listing that language's
+  indexable pages with `hreflang` alternates and `x-default`; Pagefind groups pages by `<html lang>`, so search covers
+  the visitor's language only; previews of hidden languages are `noindex` without alternates; the *Language switcher*
+  starter lists the page's alternates.
+- Error codes of the pages' save and publish checks: a slug already taken is refused with CONFLICT; making a page the
+  template of a collection without item pages is refused with VALIDATION; a second template for the same collection
+  (also among the live pages) is refused with CONFLICT naming the page that already is the template; a save whose base
+  version is no longer the latest (someone else saved in between) is refused with CONFLICT and the editor offers to
+  reload.
+- Admin routes: the Header and footer screen is `/plugins/website/parts` (a part's editor
+  `/plugins/website/parts/<id>/edit`); the Navigation and Footer screens are the collection routes
+  `/collections/website-navigation` and `/collections/website-footer`; Site styles is `/plugins/website/styles`.
+- Header and footer on the site: rendered on the same renderer as the page, with their own styles; `<main>` holds the
+  page. AI clients read the published layout with the MCP tool `website_get_layout` (`content.read`).
+- Theme live preview: on opening, the Theme screen asks for a canvas link (`POST /api/plugins/website/theme/preview`)
+  to the home page (else the most recently changed page) on the site's edit route `/preview/canvas` at the Preview
+  address, default language (editor plan C9, decision 0021); the iframe gets the page's draft tree, then, 150 ms after
+  every form change, the canvas protocol's `styles` message (the web fonts as `@font-face` rules, the theme's variables
+  and the site's styles compiled with the unsaved tokens as their theme variables, in place of what the last publish
+  compiled); it waits until all tokens are valid; when the canvas (re)loads and says `ready`, the page and current
+  tokens are sent again. Hidden below the `lg` breakpoint. On the canvas the `styles` message replaces the page's
+  `<style data-shade-styles>` (`connectCanvas` in `packages/client/src/canvas.ts`), which comes after the saved theme,
+  so the unsaved tokens win.
+- Theme on the site: at build time the site fetches the theme with the site data and `Base.astro` puts one `<style>`
+  rule in every page's `<head>`: `themeToCss(site.theme)` from `@shadestack/core/schema`
+  (`shade/features/settings/shared/theme.ts`), e.g. `:root{--color-primary:#2563eb;…}`. Type scale
+  `--text-xs`..`--text-5xl` each `base × ratio^step` in `rem`, `--text-3xl` and larger use `clamp()`; spacing
+  `--space-N` each N × spacing unit in `rem`; `--radius` and `--container` in px. `site/src/styles/base.css` and the
+  site's styles (`themeVariables`, the theme as their default variables) use these variables.
+- Theme rules: `ThemeTokens` in `shade/features/settings/shared/theme.ts` (a shape SHADE keeps for its renderers); font
+  defaults are system-ui / ui-monospace stacks; the colour and font patterns are what keep the generated CSS safe from
+  injection and the code says never to relax them; the editor always sends the whole theme (`PUT /theme`); saving the
+  same values writes nothing, records nothing and does not rebuild; a stored theme missing newer keys is filled in per
+  section from the defaults, an unreadable one falls back to the default theme; a theme change calls `requestRebuild`
+  after the save commits.
+- Theme web fonts: `ThemeTokens.webFonts` is `{ family, mediaId, weight, style }`; the public site data
+  (`getPublicSite`) carries `fontFaces` (each font's family, weight, style and file address); the layout writes them as
+  `@font-face` rules (`fontFacesCss` in `shade/features/settings/shared/theme.ts`) before the theme's variables, with
+  `font-display: swap`; families and addresses that could end the rule are left out; the build copies font files into
+  the site under `/media/…`; the preview loads them from SHADE's `/uploads` (CORS) and the Content-Security-Policy
+  allows fonts from the site and the media address (`font-src`). Tests: the plugin's `theme.test.ts` (refusing an
+  image, media use), `read.test.ts` (`fontFaces`), `e2e/website.spec.ts` (adding, saving, removing a font), core's
+  `media.test.ts` (WOFF2 uploads, a plugin's use), `shade/features/settings/shared/theme.test.ts` (`fontFacesCss`),
+  `site/e2e/site.spec.ts` (the built site serves the font), `e2e/site/canvas.spec.ts` (the canvas takes the styles the
+  screen sends).
+- Redirects on the site: the site build (`site/src/pages/[...slug].astro`) fetches every redirect through the SDK
+  (`shade.redirects()`) and makes a static page at each old path with `Astro.redirect`, unless a published page lives
+  there; the fallback page is plain HTML with `<meta http-equiv="refresh" content="0;url=…">`, `noindex`, a canonical
+  link to the target and a "Redirecting from … to …" link (used on hosting without these Caddyfiles and on the preview
+  server). The build also writes `redirects.caddy` (`site/src/pages/redirects.caddy.ts`, rules from
+  `site/src/lib/redirects.ts`): one `redir` per redirect, for the path with and without a trailing slash, with its 301
+  or 302; both Caddyfiles import it (`site/Caddyfile`, `site/Caddyfile.runner`), so Caddy answers before it looks for a
+  file; the file itself answers 404. The runner reloads Caddy after switching to a new build through Caddy's admin
+  endpoint on `127.0.0.1:2019` (inside the container only). Paths or targets with spaces, quotes or `{` are left out of
+  the Caddy rules (they still get the page).
+- Redirect rules in code: paths are `RedirectPath` and targets `RedirectTarget` (`shade/features/paths/shared`, shapes
+  SHADE keeps); the New redirect form checks input in the browser with the same schema as the server. `%` is refused
+  because the site build decodes the path it renders, so an encoded path stopped the whole build; the site skips any
+  old row with `%` (both the redirect page and the Caddy rule). `putRedirect` refuses a self-redirect (VALIDATION) and
+  a loop (CONFLICT); a redirect pointed further because a plugin was switched off remembers its old target in
+  `repointed_from`; deleting a page or item forgets its `public_paths`; automatic redirects are tracked per
+  `<id>:<locale>`; a hand-made redirect from a published page's path is VALIDATION. Plugin redirects have source
+  `plugin`; switching on removes those with that source and note; the turn-off field is normalised like any target so
+  the skip of the target's own item page compares normalised paths; the redirects are written in the switch's own
+  transaction, and switching on removes them in its transaction. Automatic redirects come from SHADE's
+  `onAddressesMoved` and `onPluginSwitch` hooks; they need no permission of their own beyond the collection's publish
+  (`collections.website-pages.publish`, …). Route: `/plugins/website/redirects`.
+- Builds: statuses `pending` (webhook call under way), `sent` (2xx, with the response status), `failed` (error or
+  non-2xx, with the status or message). The call is a `POST` to the webhook, no body, 10-second timeout, the URL read
+  when the call fires, through SHADE's `pluginFetch` under the plugin's `network` capability; a `3xx` is not followed.
+  Without a webhook URL requests are dropped: no row, no call. The builder reports at `POST
+  /api/plugins/website/builds/report` (`reportBuild`, the site's build token of kind `build`; a read token or a session
+  gets 403) with `{ ok, error?, startedAt }`, which marks every sent, unreported build from before the build started. A
+  build still `pending` a minute after it started is read as `failed`. Admin routes: the Builds screen is
+  `/plugins/website/builds`; the build hook is the plugin's secret setting `buildHookUrl`, never sent back to the
+  admin.
+
 ## Licence
 
 Apache-2.0, like SHADE: see `LICENSE` and `NOTICE`.
