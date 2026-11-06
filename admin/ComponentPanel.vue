@@ -3,6 +3,7 @@ import { Name } from '@shadestack/tree'
 import type { StyleSheet } from '@shadestack/styles'
 import { COMPONENT_PROPERTY_TYPES, ComponentKey, type ComponentInput } from '../shared/components'
 import type { EditorData } from '../shared/data'
+import { fromSelect, toSelect, withNone } from './select-none'
 
 /**
  * A component's own settings in the visual editor (editor plan C5), beside its elements: its name in the editor, its
@@ -101,7 +102,7 @@ function addVariant() {
   setVariant(newVariant.value, { label: newVariant.value })
   newVariant.value = ''
 }
-const defaultItems = computed(() => [{ label: t('website.componentPanel.noDefaultVariant'), value: '' }, ...(Object.entries(props.meta.variants) as [string, ComponentMeta['variants'][string]][]).map(([name, variant]) => ({ label: variant.label, value: name }))])
+const defaultItems = computed(() => withNone(t('website.componentPanel.noDefaultVariant'), (Object.entries(props.meta.variants) as [string, ComponentMeta['variants'][string]][]).map(([name, variant]) => ({ label: variant.label, value: name }))))
 </script>
 
 <template>
@@ -175,23 +176,23 @@ const defaultItems = computed(() => [{ label: t('website.componentPanel.noDefaul
         />
         <USelect
           v-else-if="property.type === 'class'"
-          :model-value="String(meta.defaults[name] ?? '')"
-          :items="[{ label: t('website.componentPanel.noDefault'), value: '' }, ...classItems]"
+          :model-value="toSelect(String(meta.defaults[name] ?? ''))"
+          :items="withNone(t('website.componentPanel.noDefault'), classItems)"
           :aria-label="t('website.componentPanel.default', { name })"
           :disabled="!editable"
           size="sm"
           class="w-full"
-          @update:model-value="(value: string) => setDefault(String(name), value || undefined)"
+          @update:model-value="(value: string) => setDefault(String(name), fromSelect(value) || undefined)"
         />
         <USelect
           v-else-if="property.type === 'choice'"
-          :model-value="String(meta.defaults[name] ?? '')"
-          :items="[{ label: t('website.componentPanel.noDefault'), value: '' }, ...(property.choices ?? []).map((choice: string) => ({ label: choice, value: choice }))]"
+          :model-value="toSelect(String(meta.defaults[name] ?? ''))"
+          :items="withNone(t('website.componentPanel.noDefault'), (property.choices ?? []).map((choice: string) => ({ label: choice, value: choice })))"
           :aria-label="t('website.componentPanel.default', { name })"
           :disabled="!editable"
           size="sm"
           class="w-full"
-          @update:model-value="(value: string) => setDefault(String(name), value || undefined)"
+          @update:model-value="(value: string) => setDefault(String(name), fromSelect(value) || undefined)"
         />
       </div>
       <div v-if="editable" class="flex items-end gap-2">
@@ -254,7 +255,7 @@ const defaultItems = computed(() => [{ label: t('website.componentPanel.noDefaul
         <UButton icon="i-lucide-plus" :label="t('website.componentPanel.add')" :disabled="!newVariant || !!variantProblem" @click="addVariant" />
       </div>
       <UFormField v-if="Object.keys(meta.variants).length" :label="t('website.componentPanel.defaultVariant')">
-        <USelect :model-value="meta.defaultVariant ?? ''" :items="defaultItems" :disabled="!editable" class="w-full" @update:model-value="(value: string) => change({ defaultVariant: value || undefined })" />
+        <USelect :model-value="toSelect(meta.defaultVariant)" :items="defaultItems" :disabled="!editable" class="w-full" @update:model-value="(value: string) => change({ defaultVariant: fromSelect(value) || undefined })" />
       </UFormField>
     </section>
   </div>

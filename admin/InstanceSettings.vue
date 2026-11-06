@@ -3,6 +3,7 @@ import type { ComponentNode, Expression, NodePatch, SourceLiteral } from '@shade
 import type { LibraryEntry } from '../shared/components'
 import type { EditorData } from '../shared/data'
 import { formulaOf } from './bindings'
+import { fromSelect, toSelect, withNone } from './select-none'
 import SourceSettings from './SourceSettings.vue'
 
 /**
@@ -52,10 +53,10 @@ const textOf = (name: string) => {
   return value && typeof value === 'object' ? String((value as Record<string, unknown>)[props.locale] ?? '') : ''
 }
 
-const variantItems = computed(() => [
-  { label: t('website.instance.defaultVariant'), value: '' },
-  ...(Object.entries(props.component?.variants ?? {}) as [string, LibraryEntry['variants'][string]][]).map(([name, variant]) => ({ label: variant.label, value: name }))
-])
+const variantItems = computed(() => withNone(
+  t('website.instance.defaultVariant'),
+  (Object.entries(props.component?.variants ?? {}) as [string, LibraryEntry['variants'][string]][]).map(([name, variant]) => ({ label: variant.label, value: name }))
+))
 const imageOf = (name: string) => {
   const value = literalOf(name)
   return value && typeof value === 'object' && 'mediaId' in value ? value as { mediaId: string } : null
@@ -76,7 +77,7 @@ const addressOf = (name: string) => {
         {{ t('website.instance.help', { component: component.label }) }}
       </p>
       <UFormField v-if="variantItems.length > 1" :label="t('website.instance.variant')">
-        <USelect :model-value="node.variant ?? ''" :items="variantItems" :disabled="off('variant')" class="w-full" @update:model-value="(variant: string) => emit('change', { variant: variant || undefined } as NodePatch)" />
+        <USelect :model-value="toSelect(node.variant)" :items="variantItems" :disabled="off('variant')" class="w-full" @update:model-value="(variant: string) => emit('change', { variant: fromSelect(variant) || undefined } as NodePatch)" />
       </UFormField>
       <template v-for="(property, name) in component.props" :key="name">
         <UFormField v-if="formulaFor(String(name))" :label="property.label">
@@ -96,11 +97,11 @@ const addressOf = (name: string) => {
         </UFormField>
         <UFormField v-else-if="property.type === 'choice'" :label="property.label" :required="property.required">
           <USelect
-            :model-value="String(literalOf(String(name)) ?? '')"
-            :items="[{ label: t('website.instance.useDefault'), value: '' }, ...(property.choices ?? []).map((choice: string) => ({ label: choice, value: choice }))]"
+            :model-value="toSelect(String(literalOf(String(name)) ?? ''))"
+            :items="withNone(t('website.instance.useDefault'), (property.choices ?? []).map((choice: string) => ({ label: choice, value: choice })))"
             :disabled="off(`props.${name}`)"
             class="w-full"
-            @update:model-value="(value: string) => setProp(String(name), value || undefined)"
+            @update:model-value="(value: string) => setProp(String(name), fromSelect(value) || undefined)"
           />
         </UFormField>
         <UFormField v-else-if="property.type === 'link'" :label="property.label" :help="t('website.instance.linkHelp')">
@@ -114,11 +115,11 @@ const addressOf = (name: string) => {
         </UFormField>
         <UFormField v-else-if="property.type === 'class'" :label="property.label">
           <USelect
-            :model-value="String(literalOf(String(name)) ?? '')"
-            :items="[{ label: t('website.instance.useDefault'), value: '' }, ...classes]"
+            :model-value="toSelect(String(literalOf(String(name)) ?? ''))"
+            :items="withNone(t('website.instance.useDefault'), classes)"
             :disabled="off(`props.${name}`)"
             class="w-full"
-            @update:model-value="(value: string) => setProp(String(name), value || undefined)"
+            @update:model-value="(value: string) => setProp(String(name), fromSelect(value) || undefined)"
           />
         </UFormField>
         <p v-else-if="property.type === 'richtext'" class="text-xs text-muted">

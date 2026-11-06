@@ -3,6 +3,7 @@ import { ACCOUNT_FIELDS, ACCOUNT_STEPS, EVENT_KEYS, EVENT_TAGS, LINK_SCHEMES, st
 import type { EditorData } from '../shared/data'
 import { actionScope, checkerFor, dataTree, formsOf, statesOf, type LiveValues } from './bindings'
 import FormulaBar from './FormulaBar.vue'
+import { fromSelect, toSelect, withNone } from './select-none'
 
 /**
  * What an element inside a client island does (editor plan C4b, decision 0014): for each event its tag answers (a
@@ -148,11 +149,10 @@ function setField(on: EventName, index: number, action: Extract<Action, { action
 }
 /** Whether a route call sends a form: none (`''`), the one its element is on or in (`here`), or one by its id. */
 const sendsOf = (action: Extract<Action, { action: 'callRoute' }>) => (action.form === true ? 'here' : action.form ?? '')
-const sendsItems = computed(() => [
-  { label: t('website.data.sendsNoForm'), value: '' },
+const sendsItems = computed(() => withNone(t('website.data.sendsNoForm'), [
   { label: t('website.data.sendsThisForm'), value: 'here' },
   ...forms.value.map((form: string) => ({ label: t('website.data.sendsFormNamed', { form }), value: form }))
-])
+]))
 function setSends(on: EventName, index: number, action: Extract<Action, { action: 'callRoute' }>, sends: string) {
   const { form: _form, ...rest } = action
   replaceAction(on, index, sends ? { ...rest, form: sends === 'here' ? true : sends } : rest)
@@ -167,7 +167,7 @@ function setStep(on: EventName, index: number, action: Extract<Action, { action:
   replaceAction(on, index, ACCOUNT_FIELDS[step] && action.form !== undefined ? { ...rest, step, form: action.form } : { ...rest, step })
 }
 /** The form a step sends: the one its element is on or in (`''`), or one of the island's by its id. */
-const accountFormItems = computed(() => [{ label: t('website.data.sendsThisForm'), value: '' }, ...forms.value.map((form: string) => ({ label: t('website.data.sendsFormNamed', { form }), value: form }))])
+const accountFormItems = computed(() => withNone(t('website.data.sendsThisForm'), forms.value.map((form: string) => ({ label: t('website.data.sendsFormNamed', { form }), value: form }))))
 function setAccountPart(on: EventName, index: number, action: Extract<Action, { action: 'account' }>, part: 'user' | 'form', value: string) {
   const rest = { ...action }
   delete rest[part]
@@ -209,7 +209,7 @@ function insert(path: string): boolean {
   return true
 }
 defineExpose({ insert, entries })
-const keyItems = computed(() => [{ label: t('website.data.anyKey'), value: '' }, ...EVENT_KEYS.map(key => ({ label: key === ' ' ? t('website.data.space') : key, value: key }))])
+const keyItems = computed(() => withNone(t('website.data.anyKey'), EVENT_KEYS.map(key => ({ label: key === ' ' ? t('website.data.space') : key, value: key }))))
 const navigateMode = (action: Extract<Action, { action: 'navigate' }>) => (action.to.kind === 'binding' ? 'data' : 'fixed')
 const modeItems = computed(() => [{ label: t('website.data.fixed'), value: 'fixed' }, { label: t('website.data.fromData'), value: 'data' }])
 </script>
@@ -226,13 +226,13 @@ const modeItems = computed(() => [{ label: t('website.data.fixed'), value: 'fixe
         </h4>
         <USelect
           v-if="on === 'keydown' && actionsOf(on).length"
-          :model-value="handlerOf(on)?.key ?? ''"
+          :model-value="toSelect(handlerOf(on)?.key)"
           :items="keyItems"
           :aria-label="t('website.data.whichKey')"
           :disabled="!editable"
           size="xs"
           class="w-28"
-          @update:model-value="(key: string) => setActions(on, actionsOf(on), (key || undefined) as EventKey | undefined)"
+          @update:model-value="(key: string) => setActions(on, actionsOf(on), (fromSelect(key) || undefined) as EventKey | undefined)"
         />
       </div>
       <div v-for="(action, index) in actionsOf(on)" :key="index" class="flex flex-col gap-2 rounded-md p-2 ring ring-default" :data-testid="`website-action-${on}-${index}`">
@@ -356,12 +356,12 @@ const modeItems = computed(() => [{ label: t('website.data.fixed'), value: 'fixe
           </p>
           <UFormField v-if="ACCOUNT_FIELDS[action.step] && forms.length" :label="t('website.data.accountForm')">
             <USelect
-              :model-value="action.form ?? ''"
+              :model-value="toSelect(action.form)"
               :items="accountFormItems"
               :disabled="!editable"
               size="sm"
               class="w-full"
-              @update:model-value="(form: string) => setAccountPart(on, Number(index), action, 'form', form)"
+              @update:model-value="(form: string) => setAccountPart(on, Number(index), action, 'form', fromSelect(form))"
             />
           </UFormField>
           <UFormField :label="t('website.data.accountStatus')" :help="t('website.data.accountStatusHelp')">
@@ -376,12 +376,12 @@ const modeItems = computed(() => [{ label: t('website.data.fixed'), value: 'fixe
           </UFormField>
           <UFormField :label="t('website.data.accountUser')" :help="t('website.data.accountUserHelp')">
             <USelect
-              :model-value="action.user ?? ''"
-              :items="[{ label: t('website.data.accountNoUser'), value: '' }, ...namesOf(accountStates)]"
+              :model-value="toSelect(action.user)"
+              :items="withNone(t('website.data.accountNoUser'), namesOf(accountStates))"
               :disabled="!editable"
               size="sm"
               class="w-full"
-              @update:model-value="(user: string) => setAccountPart(on, Number(index), action, 'user', user)"
+              @update:model-value="(user: string) => setAccountPart(on, Number(index), action, 'user', fromSelect(user))"
             />
           </UFormField>
         </template>
@@ -472,33 +472,33 @@ const modeItems = computed(() => [{ label: t('website.data.fixed'), value: 'fixe
           </template>
           <UFormField v-if="action.method !== 'GET' && action.method !== 'DELETE'" :label="t('website.data.sendsForm')" :help="t('website.data.sendsFormHelp')">
             <USelect
-              :model-value="sendsOf(action)"
+              :model-value="toSelect(sendsOf(action))"
               :items="sendsItems"
               :disabled="!editable"
               size="sm"
               class="w-full"
-              @update:model-value="(sends: string) => setSends(on, Number(index), action, sends)"
+              @update:model-value="(sends: string) => setSends(on, Number(index), action, fromSelect(sends))"
             />
           </UFormField>
           <UFormField :label="t('website.data.keepsAnswer')" :help="answerStates(action).length ? t('website.data.keepsAnswerHelp') : t('website.data.noAnswerState')">
             <USelect
-              :model-value="action.result ?? ''"
-              :items="[{ label: t('website.data.nowhere'), value: '' }, ...namesOf(answerStates(action))]"
+              :model-value="toSelect(action.result)"
+              :items="withNone(t('website.data.nowhere'), namesOf(answerStates(action)))"
               :disabled="!editable || !answerStates(action).length"
               size="sm"
               class="w-full"
               :data-testid="`website-route-result-${on}-${index}`"
-              @update:model-value="(name: string) => setKept(on, Number(index), action, 'result', name)"
+              @update:model-value="(name: string) => setKept(on, Number(index), action, 'result', fromSelect(name))"
             />
           </UFormField>
           <UFormField :label="t('website.data.callStatus')" :help="t('website.data.callStatusHelp')">
             <USelect
-              :model-value="action.status ?? ''"
-              :items="[{ label: t('website.data.nowhere'), value: '' }, ...namesOf(textStates)]"
+              :model-value="toSelect(action.status)"
+              :items="withNone(t('website.data.nowhere'), namesOf(textStates))"
               :disabled="!editable || !textStates.length"
               size="sm"
               class="w-full"
-              @update:model-value="(name: string) => setKept(on, Number(index), action, 'status', name)"
+              @update:model-value="(name: string) => setKept(on, Number(index), action, 'status', fromSelect(name))"
             />
           </UFormField>
           <USwitch

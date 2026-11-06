@@ -3,6 +3,7 @@ import type { Expression, NodePatch, TreeNode } from '@shadestack/tree'
 import type { AttributeSpec } from '@shadestack/tree/html'
 import { attributeType, formulaOf } from './bindings'
 import { attributesOf, tagChoices } from './editor'
+import { attributeItems, fromSelect, toSelect } from './select-none'
 
 /**
  * The selected node's settings (editor plan C3): an element's tag (among its family: a heading's levels), its
@@ -103,7 +104,6 @@ function withLink(name: string, link: Link | null): NodePatch {
   return { attributes: current } as NodePatch
 }
 /** An attribute with listed values: none, then each of them. */
-const choicesOf = (spec: AttributeSpec) => [{ label: t('website.editor.settings.none'), value: '' }, ...(spec.kind === 'enum' ? spec.values.map(value => ({ label: value, value })) : [])]
 </script>
 
 <template>
@@ -162,11 +162,11 @@ const choicesOf = (spec: AttributeSpec) => [{ label: t('website.editor.settings.
         <UFormField v-else-if="spec.kind === 'enum'" :label="label(name)">
           <div class="flex items-center gap-1">
             <USelect
-              :model-value="String(literalOf(element.attributes?.[name]) ?? '')"
-              :items="choicesOf(spec)"
+              :model-value="toSelect(String(literalOf(element.attributes?.[name]) ?? ''))"
+              :items="attributeItems(spec, t('website.editor.settings.none'))"
               :disabled="off(`attributes.${name}`)"
               class="w-full"
-              @update:model-value="(value: string) => emit('change', withAttribute(name, value || undefined))"
+              @update:model-value="(value: string) => emit('change', withAttribute(name, fromSelect(value) || undefined))"
             />
             <UButton
               v-if="editable && attributeType(spec)"

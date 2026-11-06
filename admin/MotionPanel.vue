@@ -2,6 +2,7 @@
 import { EASING_NAMES, REDUCED_MOTION, type Interaction, type InteractionKeyframe, type Timing, type Trigger } from '@shadestack/interactions'
 import type { StyleSheet } from '@shadestack/styles'
 import type { TreeNode } from '@shadestack/tree'
+import { fromSelect, toSelect, withNone } from './select-none'
 import { changed, clickable, interactionsOf, isFromTo, newInteraction, partNumber, partValue, PRESETS, STATE_PARTS, TRIGGER_CHOICES, triggerFor, withState, type Preset, type StatePart } from './motion'
 
 /**
@@ -31,10 +32,10 @@ const triggerItems = computed(() => TRIGGER_CHOICES.filter(on => on !== 'click' 
 const easingItems = EASING_NAMES.map(easing => ({ label: easing, value: easing }))
 const reducedItems = computed(() => REDUCED_MOTION.map(choice => ({ label: t(`website.motion.reduced.${choice}`), value: choice })))
 const directionItems = computed(() => [{ label: t('website.motion.directionNormal'), value: 'normal' }, { label: t('website.motion.directionAlternate'), value: 'alternate' }])
-const colourItems = computed(() => [
-  { label: t('website.motion.notAnimated'), value: '' },
-  ...props.sheet.variables.flatMap(collection => collection.variables.filter(variable => variable.type === 'color').map(variable => ({ label: variable.label || variable.name, value: variable.name })))
-])
+const colourItems = computed(() => withNone(
+  t('website.motion.notAnimated'),
+  props.sheet.variables.flatMap(collection => collection.variables.filter(variable => variable.type === 'color').map(variable => ({ label: variable.label || variable.name, value: variable.name })))
+))
 const breakpoints = computed(() => props.sheet.breakpoints)
 
 const issuesOf = (interaction: Interaction) => {
@@ -185,12 +186,12 @@ const removeTarget = (interaction: Interaction, id: string) => update(interactio
             <template v-for="which in ([0, 1] as const)" :key="which">
               <USelect
                 v-if="part === 'color' || part === 'backgroundColor'"
-                :model-value="colourOf(interaction, which, part)"
+                :model-value="toSelect(colourOf(interaction, which, part))"
                 :items="colourItems"
                 :disabled="!editable"
                 size="xs"
                 :aria-label="`${t(`website.motion.parts.${part}`)}, ${which ? t('website.motion.to') : t('website.motion.from')}`"
-                @update:model-value="(name: string) => setColour(interaction, which, part, name)"
+                @update:model-value="(name: string) => setColour(interaction, which, part, fromSelect(name))"
               />
               <UInput
                 v-else
