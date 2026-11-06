@@ -1,9 +1,9 @@
 import type { DataSourceInfo, PublishedForm } from '@shadestack/plugin-sdk/server'
-import { bound, ch, columns, el, fit, formula, kw, literal, num, pct, px, radius, rem, row, show, sides, slot, stack, style, tree, use, v, when, words } from '@shadestack/plugin-sdk/build'
+import { bound, ch, columns, el, fit, formula, kw, literal, num, pct, px, radius, rem, row, show, sides, slot, stack, style, tree, use, v, when, words, themeBorder, themeHeading, introHead, themeIntroStyles } from '@shadestack/plugin-sdk/build'
 import type { LocalStyle } from '@shadestack/styles'
 import type { Translated, TreeNode } from '@shadestack/tree'
 import type { StarterInfo } from '../../shared/starters'
-import { type BuildContext, type BuiltStarter, type FormShape, type SourceShape, type Starter, border, button, gridRules, heading, intro, introProps, introStyles, itemLink, klass, sayDoc, statusTexts, text } from './helpers'
+import { type BuildContext, type BuiltStarter, type FormShape, type SourceShape, type Starter, button, gridRules, introProps, itemLink, klass, sayDoc, statusTexts, text } from './helpers'
 import { ACCOUNT_STARTERS } from './account'
 
 
@@ -138,7 +138,7 @@ const PAGE_STARTERS: readonly Starter[] = [
         'hero-root': style({ ...stack('space-8'), ...sides('padding', v('space-16'), v('space-4')), 'align-items': kw('center') }),
         'hero-text': style({ ...stack('space-4'), 'max-width': rem(48), 'justify-content': kw('inherit') }),
         'hero-eyebrow': style({ 'color': v('color-primary'), 'font-size': v('text-sm'), 'font-weight': num(600), 'text-transform': kw('uppercase'), 'letter-spacing': { kind: 'length', value: 0.08, unit: 'em' } }),
-        'hero-title': style(heading('text-5xl')),
+        'hero-title': style(themeHeading('text-5xl')),
         'hero-subtitle': style({ 'color': v('color-muted'), 'font-size': v('text-lg') }),
         'hero-actions': style({ 'display': kw('flex'), 'flex-wrap': kw('wrap'), 'row-gap': v('space-3'), 'column-gap': v('space-3'), 'justify-content': kw('inherit') }),
         'hero-image': style({ 'width': pct(100), 'aspect-ratio': { kind: 'ratio', width: 4, height: 3 }, 'object-fit': kw('cover'), ...radius(v('radius')) })
@@ -192,7 +192,7 @@ const PAGE_STARTERS: readonly Starter[] = [
     build: ({ say, label }) => {
       const local: Record<string, LocalStyle> = {
         'cta-root': style({ 'row-gap': v('space-4'), 'column-gap': v('space-4'), ...sides('padding', v('space-12'), v('space-8')) }),
-        'cta-title': style(heading('text-3xl')),
+        'cta-title': style(themeHeading('text-3xl')),
         'cta-body': style({ 'max-width': rem(40) }),
         'cta-actions': style({ 'display': kw('flex'), 'flex-wrap': kw('wrap'), 'row-gap': v('space-3'), 'column-gap': v('space-3') })
       }
@@ -256,7 +256,7 @@ const PAGE_STARTERS: readonly Starter[] = [
       local: {
         'feature-item-root': style({ ...stack('space-2'), 'align-content': kw('start') }),
         'feature-item-image': style({ 'width': rem(3), 'height': rem(3), 'object-fit': kw('contain') }),
-        'feature-item-title': style(heading('text-xl')),
+        'feature-item-title': style(themeHeading('text-xl')),
         'feature-item-text': style({ color: v('color-muted') })
       },
       classes: []
@@ -270,7 +270,7 @@ const PAGE_STARTERS: readonly Starter[] = [
       input: {
         label: label({ en: 'Features', nl: 'Kenmerken' }),
         tree: tree(el('features-root', 'section', [
-          intro('features'),
+          introHead('features'),
           el('features-items', 'div', [slot('features-slot', 'features', [1, 2, 3].map(n =>
             use(`features-item-${n}`, 'feature-item', { title: say({ en: `Feature ${n}`, nl: `Kenmerk ${n}` }), text: say({ en: 'Say in one sentence what it does for your visitor.', nl: 'Zeg in één zin wat het je bezoeker oplevert.' }) })))])
         ])),
@@ -280,7 +280,7 @@ const PAGE_STARTERS: readonly Starter[] = [
         defaults: { headline: say({ en: 'What we offer', nl: 'Wat we bieden' }) }
       },
       local: {
-        ...introStyles('features'),
+        ...themeIntroStyles('features'),
         'features-root': style({ ...stack('space-8'), ...sides('padding', v('space-12'), v('space-4')) }),
         'features-items': style({ ...stack('space-8'), 'grid-template-columns': fit(14) })
       },
@@ -306,7 +306,7 @@ const PAGE_STARTERS: readonly Starter[] = [
         defaults: { question: say({ en: 'A question visitors ask', nl: 'Een vraag die bezoekers stellen' }), answer: sayDoc(say, { en: 'The answer.', nl: 'Het antwoord.' }) }
       },
       local: {
-        'faq-item-root': style({ ...border(true), ...sides('padding', v('space-3'), px(0)) }),
+        'faq-item-root': style({ ...themeBorder(true), ...sides('padding', v('space-3'), px(0)) }),
         'faq-item-question': style({ 'font-weight': num(600), 'cursor': kw('pointer') }),
         'faq-item-answer': style({ 'padding-top': v('space-2'), 'color': v('color-muted') })
       },
@@ -321,7 +321,7 @@ const PAGE_STARTERS: readonly Starter[] = [
       input: {
         label: label({ en: 'FAQ', nl: 'Veelgestelde vragen' }),
         tree: tree(el('faq-root', 'section', [
-          intro('faq'),
+          introHead('faq'),
           el('faq-items', 'div', [slot('faq-slot', 'questions', [
             use('faq-question-1', 'faq-item', { question: say({ en: 'How do I get in touch?', nl: 'Hoe neem ik contact op?' }), answer: sayDoc(say, { en: 'Through the contact page.', nl: 'Via de contactpagina.' }) }),
             use('faq-question-2', 'faq-item', { question: say({ en: 'How soon do I hear back?', nl: 'Hoe snel hoor ik iets?' }), answer: sayDoc(say, { en: 'Within two working days.', nl: 'Binnen twee werkdagen.' }) })
@@ -333,7 +333,7 @@ const PAGE_STARTERS: readonly Starter[] = [
         defaults: { headline: say({ en: 'Frequently asked questions', nl: 'Veelgestelde vragen' }) }
       },
       local: {
-        ...introStyles('faq'),
+        ...themeIntroStyles('faq'),
         'faq-root': style({ ...stack('space-8'), ...sides('padding', v('space-12'), v('space-4')) }),
         'faq-items': style({ display: kw('grid') })
       },
@@ -374,7 +374,7 @@ const PAGE_STARTERS: readonly Starter[] = [
         'download-description': style({ 'color': v('color-muted'), 'font-size': v('text-sm') }),
         'download-link': style({ 'font-weight': num(600), 'color': v('color-primary') })
       },
-      classes: [klass('download-framed', 'Download in a frame', { ...sides('padding', v('space-4')), ...border(), ...radius(v('radius')) })]
+      classes: [klass('download-framed', 'Download in a frame', { ...sides('padding', v('space-4')), ...themeBorder(), ...radius(v('radius')) })]
     })
   },
   {
@@ -442,7 +442,7 @@ const PAGE_STARTERS: readonly Starter[] = [
           'cards-root': style({ ...stack('space-6'), 'grid-template-columns': fit(16) }),
           'cards-card': style({ ...stack('space-2'), 'align-content': kw('start'), ...sides('padding', v('space-4')), 'background-color': v('color-surface'), ...radius(v('radius')) }),
           'cards-image': style({ 'width': pct(100), 'aspect-ratio': { kind: 'ratio', width: 16, height: 9 }, 'object-fit': kw('cover'), ...radius(v('radius')) }),
-          'cards-title': style(heading('text-xl')),
+          'cards-title': style(themeHeading('text-xl')),
           ...(shape.text ? { 'cards-text': style({ color: v('color-muted') }) } : {})
         },
         classes: []
@@ -512,7 +512,7 @@ const INTERACTIVE_STARTERS: readonly Starter[] = [
         'search-root': style(stack('space-4')),
         'search-form': style({ 'display': kw('flex'), 'flex-wrap': kw('wrap'), 'align-items': kw('end'), 'row-gap': v('space-2'), 'column-gap': v('space-2') }),
         'search-label': style({ ...stack('space-1'), 'flex-grow': num(1) }),
-        'search-input': style({ ...sides('padding', v('space-2'), v('space-3')), ...border(), ...radius(v('radius')), 'font-size': v('text-base') }),
+        'search-input': style({ ...sides('padding', v('space-2'), v('space-3')), ...themeBorder(), ...radius(v('radius')), 'font-size': v('text-base') }),
         'search-button': style({ ...sides('padding', v('space-2'), v('space-4')), ...radius(v('radius')), 'background-color': v('color-primary'), 'color': v('color-primary-contrast'), 'font-weight': num(600) }),
         'search-status': style({ color: v('color-muted') }),
         'search-results': style({ ...stack('space-4'), ...sides('padding', px(0)), 'list-style-type': kw('none') }),
@@ -569,7 +569,7 @@ const INTERACTIVE_STARTERS: readonly Starter[] = [
           return el(id, 'label', [el(`${id}-control`, 'input', [], { type: literal('checkbox'), name: literal(field.name), ...(field.required ? { required: literal(true) } : {}) }), el(`${id}-words`, 'span', [words(`${id}-text`, field.label), ...help])])
         }
         local[id] = style(stack('space-1'))
-        local[`${id}-control`] = style({ ...sides('padding', v('space-2'), v('space-3')), ...border(), ...radius(v('radius')), 'font-size': v('text-base') })
+        local[`${id}-control`] = style({ ...sides('padding', v('space-2'), v('space-3')), ...themeBorder(), ...radius(v('radius')), 'font-size': v('text-base') })
         return el(id, 'label', [el(`${id}-words`, 'span', [words(`${id}-text`, field.label)]), control(field, `${id}-control`), ...help])
       })
       return {
@@ -581,7 +581,7 @@ const INTERACTIVE_STARTERS: readonly Starter[] = [
             render: 'client',
             state: { status: { type: 'text', initial: literal('') } },
             children: [el('form-root', 'div', [
-              intro('form'),
+              introHead('form'),
               {
                 ...el('form-form', 'form', [
                   ...fields,
@@ -607,7 +607,7 @@ const INTERACTIVE_STARTERS: readonly Starter[] = [
           defaults: {}
         },
         local: {
-          ...introStyles('form'),
+          ...themeIntroStyles('form'),
           ...local,
           'form-root': style({ ...stack('space-6'), 'max-width': rem(40) }),
           'form-form': style(stack('space-4')),

@@ -1,5 +1,5 @@
 import type { PublishedForm } from '@shadestack/plugin-sdk/server'
-import { bound, columns, el, fit, formula, kw, num, px, radius, rem, show, sides, stack, style, v, when, words } from '@shadestack/plugin-sdk/build'
+import { bound, columns, el, kw, num, radius, show, sides, style, themeBorder, v, when, words } from '@shadestack/plugin-sdk/build'
 import type { Declarations, LocalStyle, StyleClass, StyleRule, StyleSheet } from '@shadestack/styles'
 import type { JsonValue, Translated, TreeNode } from '@shadestack/tree'
 import type { ComponentInput } from '../../shared/components'
@@ -67,10 +67,6 @@ const doc = (text: string) => ({ type: 'doc', content: [{ type: 'paragraph', con
 // Style values.
 /** `repeat(auto-fit, minmax(<min>rem, 1fr))`: as many columns as fit, none narrower than `min`. */
 
-export const border = (bottomOnly = false): Declarations => Object.fromEntries((bottomOnly ? ['bottom'] : ['top', 'right', 'bottom', 'left']).flatMap(side => [
-  [`border-${side}-width`, px(1)], [`border-${side}-style`, kw('solid')], [`border-${side}-color`, v('color-border')]
-]))
-export const heading = (size: string): Declarations => ({ 'font-family': v('font-heading'), 'font-size': v(size), 'line-height': num(1.15), 'text-wrap': kw('balance') })
 export const klass = (id: string, name: string, declarations: Declarations, ...more: StyleRule[]): StyleClass => ({ id, name, rules: [{ declarations }, ...more] })
 
 /** A button-like link, shown when its label is filled in: `primary` on the theme's colour, else outlined. */
@@ -83,7 +79,7 @@ export function button(id: string, label: string, link: string, primary: boolean
     'text-decoration-line': kw('none'),
     ...(primary
       ? { 'background-color': v('color-primary'), 'color': v('color-primary-contrast') }
-      : { ...border(), 'border-top-color': kw('currentcolor'), 'border-right-color': kw('currentcolor'), 'border-bottom-color': kw('currentcolor'), 'border-left-color': kw('currentcolor'), 'color': kw('inherit') })
+      : { ...themeBorder(), 'border-top-color': kw('currentcolor'), 'border-right-color': kw('currentcolor'), 'border-bottom-color': kw('currentcolor'), 'border-left-color': kw('currentcolor'), 'color': kw('inherit') })
   })
   return when(`${id}-if`, `!isEmpty(props.${label})`, [el(id, 'a', [show(`${id}-text`, `props.${label}`)], { href: bound(`props.${link}`) })])
 }
@@ -113,27 +109,12 @@ export function sayDoc(say: BuildContext['say'], text: Words): JsonValue {
   return Object.fromEntries(Object.entries(say(text)).map(([language, words]) => [language, doc(words)])) as JsonValue
 }
 
-/** A headline and an intro above a section's items, each shown when filled in. */
-export function intro(prefix: string): TreeNode {
-  return el(`${prefix}-head`, 'div', [
-    when(`${prefix}-headline-if`, '!isEmpty(props.headline)', [el(`${prefix}-headline`, 'h2', [show(`${prefix}-headline-text`, 'props.headline')])]),
-    when(`${prefix}-intro-if`, '!isEmpty(props.intro)', [el(`${prefix}-intro`, 'p', [show(`${prefix}-intro-text`, 'props.intro')])])
-  ])
-}
 export function introProps(label: BuildContext['label']): ComponentInput['props'] {
   return {
     headline: { type: 'text', label: label({ en: 'Headline', nl: 'Kop' }) },
     intro: { type: 'text', label: label({ en: 'Intro', nl: 'Inleiding' }) }
   }
 }
-export function introStyles(prefix: string): Record<string, LocalStyle> {
-  return {
-    [`${prefix}-head`]: style({ ...stack('space-3'), 'max-width': rem(48) }),
-    [`${prefix}-headline`]: style(heading('text-3xl')),
-    [`${prefix}-intro`]: style({ color: v('color-muted'), 'font-size': v('text-lg') })
-  }
-}
-
 /** An item's title, as a link to its own page when the source's items have one. */
 export function itemLink(prefix: string, shape: SourceShape): TreeNode {
   const title = show(`${prefix}-title-text`, `item.${shape.title}`)

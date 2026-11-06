@@ -1,7 +1,7 @@
-import { bound, columns, el, fit, formula, kw, literal, num, px, radius, rem, row, show, sides, stack, style, tree, v, when, words } from '@shadestack/plugin-sdk/build'
+import { bound, columns, el, fit, formula, kw, literal, num, px, radius, rem, row, show, sides, stack, style, tree, v, when, words, themeBorder, themeHeading } from '@shadestack/plugin-sdk/build'
 import type { LocalStyle } from '@shadestack/styles'
 import type { NodeTree, Translated, TreeNode } from '@shadestack/tree'
-import { type Words, border, button, heading, text } from './helpers'
+import { type Words, button, text } from './helpers'
 
 // ─── the site's starting header and footer ──────────────────────────────────────────────────────────────────────
 
@@ -62,7 +62,7 @@ export function layoutStarter(kind: 'header' | 'footer', languages: readonly str
         })
       ])])),
       local: {
-        'header-root': style({ ...border(true), 'background-color': v('color-background') }),
+        'header-root': style({ ...themeBorder(true), 'background-color': v('color-background') }),
         'header-bar': style({ 'display': kw('flex'), 'flex-wrap': kw('wrap'), 'align-items': kw('center'), 'justify-content': kw('space-between'), 'column-gap': v('space-6'), 'row-gap': v('space-3'), ...sides('padding', v('space-4'), v('space-6')), 'max-width': rem(72), ...sides('margin', px(0), kw('auto')) }),
         'header-brand': style({ 'font-family': v('font-heading'), 'font-size': v('text-xl'), 'font-weight': num(700), 'color': v('color-text') }),
         'header-items': style({ 'display': kw('flex'), 'flex-wrap': kw('wrap'), 'align-items': kw('center'), 'column-gap': v('space-6'), 'row-gap': v('space-2'), ...sides('margin', px(0)), ...sides('padding', px(0)), 'list-style-type': kw('none') }),

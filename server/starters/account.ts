@@ -1,7 +1,7 @@
-import { bound, el, formula, kw, literal, num, radius, rem, row, show, sides, stack, style, tree, v, when, words } from '@shadestack/plugin-sdk/build'
+import { bound, el, formula, kw, literal, num, radius, rem, row, show, sides, stack, style, tree, v, when, words, themeBorder } from '@shadestack/plugin-sdk/build'
 import type { Declarations, LocalStyle } from '@shadestack/styles'
 import type { TreeNode } from '@shadestack/tree'
-import { type BuildContext, type Starter, type Words, border, button, statusTexts, text } from './helpers'
+import { type BuildContext, type Starter, type Words, button, statusTexts, text } from './helpers'
 
 // ─── the account starters (layout plan step 2) ───────────────────────────────────────────────────────────────────
 
@@ -74,7 +74,7 @@ function accountLinks(names: readonly (keyof typeof ACCOUNT_PAGES)[], label: Bui
 function accountField(prefix: string, name: string, type: string, say: BuildContext['say'], words: Words, attributes: Record<string, unknown>, local: Record<string, LocalStyle>, help?: Words): TreeNode {
   const id = `${prefix}-${name}`
   local[id] = style(stack('space-1'))
-  local[`${id}-control`] = style({ ...sides('padding', v('space-2'), v('space-3')), ...border(), ...radius(v('radius')), 'font-size': v('text-base') })
+  local[`${id}-control`] = style({ ...sides('padding', v('space-2'), v('space-3')), ...themeBorder(), ...radius(v('radius')), 'font-size': v('text-base') })
   return el(id, 'label', [
     el(`${id}-words`, 'span', [wordsOf(`${id}-text`, say(words))]),
     el(`${id}-control`, 'input', [], { name: literal(name), type: literal(type), required: literal(true), ...Object.fromEntries(Object.entries(attributes).map(([key, value]) => [key, literal(value)])) }),
@@ -311,10 +311,10 @@ export const ACCOUNT_STARTERS: readonly Starter[] = [
     build: ({ say, label }) => {
       const local: Record<string, LocalStyle> = {}
       const links = accountLinks(['signedOut'], label)
-      const buttonStyle = style({ 'justify-self': kw('start'), ...sides('padding', v('space-2'), v('space-4')), ...border(), ...radius(v('radius')), 'font-weight': num(600) })
+      const buttonStyle = style({ 'justify-self': kw('start'), ...sides('padding', v('space-2'), v('space-4')), ...themeBorder(), ...radius(v('radius')), 'font-weight': num(600) })
       local['my-account-sign-out'] = buttonStyle
       local['my-account-download'] = buttonStyle
-      local['my-account-delete'] = style({ ...stack('space-3'), ...sides('padding', v('space-4')), ...border(), ...radius(v('radius')) })
+      local['my-account-delete'] = style({ ...stack('space-3'), ...sides('padding', v('space-4')), ...themeBorder(), ...radius(v('radius')) })
       return {
         input: {
           label: label({ en: 'My account', nl: 'Mijn account' }),
