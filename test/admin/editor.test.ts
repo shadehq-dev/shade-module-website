@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { createExpressionChecker, findNode, insertNode, SCHEMA_VERSION, updateNode, validateTree, type NodeTree, type TreeNode } from '@shadestack/tree'
-import { attributesOf, clipboardText, ELEMENT_KINDS, History, insertOperation, listOfRow, moveOperation, moveTarget, nodesFromClipboard, outline, rangeOf, tagChoices, textOf, topSelected, updateOperation, withNewIds } from '../../admin/editor'
+import { createExpressionChecker, findNode, insertNode, SCHEMA_VERSION, updateNode, validateTree, WIDGETS, type NodeTree, type TreeNode, type WidgetName } from '@shadestack/tree'
+import { attributesOf, clipboardText, ELEMENT_KINDS, History, insertOperation, listOfRow, moveOperation, moveTarget, nodesFromClipboard, outline, rangeOf, tagChoices, textOf, topSelected, updateOperation, widgetEntries, withNewIds } from '../../admin/editor'
+import en from '../../admin/locales/en.json'
+import nl from '../../admin/locales/nl.json'
 
 /*
  * The website editor's structure (editor plan C2, C3) without Vue: the panel's rows, the selection, keyboard moves, what
@@ -182,12 +184,31 @@ describe('the element picker and the settings', () => {
     for (const kind of ELEMENT_KINDS) {
       const node = kind.create('nl', 'Woord', { source: { name: 'collection:posts', field: 'title' } })
       // A list item stands in a list; the others anywhere a page's top level may hold them.
-      const holder = kind.kind === 'listItem' ? [element('list', 'ul', [node])] : kind.kind === 'text' || kind.kind === 'bold' ? [element('p', 'p', [node])] : [node]
-      const checked = validateTree({ version: SCHEMA_VERSION, nodes: holder }, { languages: { default: 'nl' }, expressions })
+      const holder = kind.kind === 'listItem' ? [element('list', 'ul', [node])] : ['text', 'bold', 'code', 'icon'].includes(kind.kind) ? [element('p', 'p', [node])] : [node]
+      const checked = validateTree({ version: SCHEMA_VERSION, nodes: holder }, { languages: { default: 'nl' }, expressions, components: name => WIDGETS[name as WidgetName] })
       expect(checked.ok, `${kind.kind}: ${JSON.stringify(checked.ok ? null : checked.issues)}`).toBe(true)
     }
     // An Each needs a source to loop over.
     expect(() => ELEMENT_KINDS.find(kind => kind.kind === 'each')!.create('nl', 'Woord', {})).toThrow()
+  })
+
+  it('names every widget, its properties and its slots in both languages, as the tree has them', () => {
+    for (const texts of [en, nl]) {
+      const missing: string[] = []
+      const label = (key: string) => {
+        const found = key.split('.').reduce<unknown>((at, part) => (at && typeof at === 'object' ? (at as Record<string, unknown>)[part] : undefined), texts)
+        if (typeof found !== 'string') missing.push(key)
+        return String(found)
+      }
+      const entries = widgetEntries(label)
+      expect(missing).toEqual([])
+      for (const [name, widget] of Object.entries(WIDGETS)) {
+        expect(Object.keys(entries[name]!.props)).toEqual(Object.keys(widget.props))
+        expect(Object.keys(entries[name]!.slots)).toEqual(Object.keys(widget.slots))
+      }
+    }
+    // The icon's name is the same in every language.
+    expect(widgetEntries(key => key)['shade:icon']!.props.name).toMatchObject({ type: 'text', translatable: false, required: true })
   })
 
   it('switches a tag within its family, and lists the attributes a tag takes', () => {

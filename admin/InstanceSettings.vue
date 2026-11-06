@@ -74,7 +74,7 @@ const addressOf = (name: string) => {
     <UAlert v-if="!component" color="warning" variant="subtle" :title="t('website.instance.missing', { name: node.component })" />
     <template v-else>
       <p class="text-xs text-muted">
-        {{ t('website.instance.help', { component: component.label }) }}
+        {{ t(node.component.startsWith('shade:') ? 'website.instance.builtinHelp' : 'website.instance.help', { component: component.label }) }}
       </p>
       <UFormField v-if="variantItems.length > 1" :label="t('website.instance.variant')">
         <USelect :model-value="toSelect(node.variant)" :items="variantItems" :disabled="off('variant')" class="w-full" @update:model-value="(variant: string) => emit('change', { variant: fromSelect(variant) || undefined } as NodePatch)" />
@@ -85,6 +85,9 @@ const addressOf = (name: string) => {
             <code class="min-w-0 flex-1 truncate rounded-sm bg-elevated px-2 py-1 text-xs">= {{ formulaFor(String(name)) }}</code>
             <UButton :label="t('website.data.change')" icon="i-lucide-variable" color="neutral" variant="outline" size="xs" @click="emit('bind', String(name))" />
           </div>
+        </UFormField>
+        <UFormField v-else-if="property.type === 'text' && property.translatable === false" :label="property.label" :required="property.required">
+          <UInput :model-value="String(literalOf(String(name)) ?? '')" :disabled="off(`props.${name}`)" class="w-full" :data-testid="`website-instance-prop-${name}`" @change="(event: Event) => setProp(String(name), (event.target as HTMLInputElement).value.trim() || undefined)" />
         </UFormField>
         <UFormField v-else-if="property.type === 'text'" :label="property.label" :hint="locale" :required="property.required">
           <UInput :model-value="textOf(String(name))" :disabled="off(`props.${name}`)" class="w-full" :data-testid="`website-instance-prop-${name}`" @change="(event: Event) => setText(String(name), (event.target as HTMLInputElement).value)" />

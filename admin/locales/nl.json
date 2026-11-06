@@ -226,6 +226,7 @@
           "text": "Tekst",
           "media": "Media",
           "actions": "Links en knoppen",
+          "widgets": "Interactief",
           "data": "Gegevens",
           "components": "Componenten"
         }
@@ -252,7 +253,17 @@
         "serverIsland": "Deel per bezoeker",
         "clientIsland": "Interactief deel",
         "slot": "Slot",
-        "embed": "Ingesloten HTML"
+        "embed": "Ingesloten HTML",
+        "code": "Code",
+        "codeBlock": "Codeblok",
+        "descriptionList": "Begrippenlijst",
+        "table": "Tabel",
+        "figure": "Afbeelding met bijschrift",
+        "icon": "Pictogram",
+        "disclosure": "Tonen en verbergen",
+        "accordion": "Accordeon",
+        "tabs": "Tabbladen",
+        "dialog": "Dialoogvenster"
       },
       "words": {
         "heading": "Kop",
@@ -271,7 +282,16 @@
         "serverIsland": "Welkom terug, ",
         "clientIsland": "Toon meer",
         "slot": "Wat een gebruik hier zet",
-        "embed": "Je HTML hier"
+        "embed": "Je HTML hier",
+        "code": "code",
+        "codeBlock": "code",
+        "descriptionList": "Begrip",
+        "table": "Cel",
+        "figure": "Bijschrift",
+        "disclosure": "Meer",
+        "accordion": "Vraag",
+        "tabs": "Tabblad",
+        "dialog": "Openen"
       },
       "tags": {
         "section": "Sectie",
@@ -961,6 +981,7 @@
     },
     "instance": {
       "help": "Een gebruik van {component}. Vul hier de eigenschappen in; de elementen wijzig je op het scherm Componenten.",
+      "builtinHelp": "{component}, ingebouwd in SHADE. Vul hier de eigenschappen in.",
       "missing": "Het component {name} staat niet meer in de bibliotheek",
       "variant": "Variant",
       "defaultVariant": "De standaard",
@@ -1190,6 +1211,100 @@
         "confirm": "Verwijderen"
       },
       "published": "Gepubliceerd"
+    },
+    "builtins": {
+      "disclosure": {
+        "label": "Tonen en verbergen",
+        "props": {
+          "summary": "Samenvatting",
+          "open": "Eerst open"
+        },
+        "slots": {
+          "content": "Inhoud"
+        }
+      },
+      "accordion": {
+        "label": "Accordeon",
+        "props": {
+          "exclusive": "Eén tegelijk open"
+        },
+        "slots": {
+          "items": "Onderdelen"
+        }
+      },
+      "dialog": {
+        "label": "Dialoogvenster",
+        "props": {
+          "label": "Knoptekst",
+          "title": "Titel",
+          "closeLabel": "Tekst van de sluitknop",
+          "level": "Niveau van de titel"
+        },
+        "slots": {
+          "content": "Inhoud"
+        }
+      },
+      "tabs": {
+        "label": "Tabbladen",
+        "props": {
+          "label": "Naam voor schermlezers"
+        },
+        "slots": {
+          "tabs": "Tabbladen"
+        }
+      },
+      "tab": {
+        "label": "Tabblad",
+        "props": {
+          "label": "Naam van het tabblad"
+        },
+        "slots": {
+          "content": "Inhoud"
+        }
+      },
+      "menu": {
+        "label": "Menu",
+        "props": {
+          "label": "Knoptekst"
+        },
+        "slots": {
+          "items": "Onderdelen"
+        }
+      },
+      "menu-item": {
+        "label": "Menuonderdeel",
+        "props": {
+          "label": "Tekst",
+          "link": "Link"
+        }
+      },
+      "skip-link": {
+        "label": "Overslaanlink",
+        "props": {
+          "label": "Tekst",
+          "target": "Id van het doel"
+        }
+      },
+      "icon": {
+        "label": "Pictogram",
+        "props": {
+          "name": "Naam van het pictogram (Lucide)",
+          "label": "Naam voor schermlezers"
+        }
+      },
+      "navigation": {
+        "label": "Navigatie",
+        "props": {
+          "label": "Naam voor schermlezers",
+          "toggleLabel": "Tekst van de menuknop"
+        },
+        "slots": {
+          "items": "Onderdelen"
+        }
+      },
+      "year": {
+        "label": "Dit jaar"
+      }
     }
   }
 }

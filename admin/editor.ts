@@ -1,6 +1,7 @@
-import { childLists, childrenIn, createNodeId, findNode, isBinding, listNames, type Expression, type ListName, type NodeTree, type TreeNode } from '@shadestack/tree'
+import { childLists, childrenIn, createNodeId, findNode, isBinding, listNames, SCHEMA_VERSION, WIDGETS, type Expression, type ListName, type NodeTree, type TreeNode, type WidgetName } from '@shadestack/tree'
 import { GLOBAL_ATTRIBUTES, tagSpec, type AttributeSpec } from '@shadestack/tree/html'
 import type { CanvasOperation } from '@shadestack/plugin-sdk/shared'
+import type { LibraryEntry } from '../shared/components'
 
 /*
  * The website editor's structure (editor plan C2, C3), without Vue or the DOM: the rows of the structure panel, the
@@ -297,6 +298,30 @@ export interface ComponentSummary {
 }
 
 /**
+ * SHADE's widgets (decision 0017) as the editor's library speaks of components, so the structure panel shows their
+ * slots and the settings panel their properties. Their names in the editor are `website.builtins.<widget>.label`,
+ * `.props.<property>` and `.slots.<slot>` (`label` translates a key). The tree's rules take `WIDGETS` itself.
+ */
+export function widgetEntries(label: (key: string) => string): Record<string, LibraryEntry> {
+  return Object.fromEntries((Object.entries(WIDGETS) as [WidgetName, (typeof WIDGETS)[WidgetName]][]).map(([name, widget]) => {
+    const key = `website.builtins.${name.slice('shade:'.length)}`
+    const entry: LibraryEntry = {
+      name,
+      label: label(`${key}.label`),
+      tree: { version: SCHEMA_VERSION, nodes: [] },
+      props: Object.fromEntries(Object.entries(widget.props).flatMap(([prop, { type, required, translatable, choices }]) => type === 'data'
+        ? []
+        : [[prop, { type, label: label(`${key}.props.${prop}`), required, translatable, ...(choices ? { choices: [...choices] } : {}) }]])),
+      slots: Object.fromEntries(Object.entries(widget.slots).map(([slot, { allow }]) => [slot, { label: label(`${key}.slots.${slot}`), ...(allow ? { allow: [...allow] } : {}) }])),
+      variants: {},
+      defaults: {},
+      updatedAt: ''
+    }
+    return [name, entry]
+  }))
+}
+
+/**
  * The picker's kind for a library component: an instance of it, its required properties filled so it saves (with the
  * component's default when it has one, else a text says the property's name, a number 0, a choice its first), the
  * rest left to the component's defaults.
@@ -363,10 +388,10 @@ export function componentSelection(tree: NodeTree, ids: readonly string[]): { pa
 // ─── the element picker ──────────────────────────────────────────────────────────────────────────
 
 /**
- * The picker's groups, in order: `data` holds If, Each and the islands (editor plan C4), `components` the library's
- * components (and, in a component's own tree, a slot: C5).
+ * The picker's groups, in order: `widgets` holds SHADE's accessible widgets (decision 0017), `data` If, Each and the
+ * islands (editor plan C4), `components` the library's components (and, in a component's own tree, a slot: C5).
  */
-export const ELEMENT_GROUPS = ['layout', 'text', 'media', 'actions', 'data', 'components'] as const
+export const ELEMENT_GROUPS = ['layout', 'text', 'media', 'actions', 'widgets', 'data', 'components'] as const
 export type ElementGroup = (typeof ELEMENT_GROUPS)[number]
 
 /**
@@ -400,6 +425,21 @@ const element = (tag: string, children: TreeNode[] = [], attributes?: Record<str
   ...(attributes ? { attributes: Object.fromEntries(Object.entries(attributes).map(([name, value]) => [name, { kind: 'literal', value }])) } : {}),
   children
 } as TreeNode)
+
+/** A widget (`shade:…`, decision 0017) with its properties (each a literal) and its slots' content. */
+const widget = (component: string, props: Record<string, unknown>, slots: Record<string, TreeNode[]> = {}): TreeNode => ({
+  id: createNodeId(),
+  type: 'component',
+  component,
+  props: Object.fromEntries(Object.entries(props).map(([name, value]) => [name, { kind: 'literal', value }])),
+  slots
+} as TreeNode)
+
+/** A part that opens and closes, its summary the word and a paragraph inside. */
+const disclosure = (locale: string, word: string): TreeNode => widget('shade:disclosure', { summary: { [locale]: word } }, { content: [element('p', [text(word, locale)])] })
+
+/** A tab named `label`, a paragraph inside. */
+const tab = (locale: string, label: string, word: string): TreeNode => widget('shade:tab', { label: { [locale]: label } }, { content: [element('p', [text(word, locale)])] })
 
 /** A new If: shows what it holds (`true`) until its condition is set in the Data tab. */
 function ifNode(locale: string, word: string): TreeNode {
@@ -472,9 +512,22 @@ export const ELEMENT_KINDS: readonly ElementKind[] = [
   { kind: 'list', group: 'text', create: (locale, word) => element('ul', [element('li', [text(word, locale)])]) },
   { kind: 'listItem', group: 'text', create: (locale, word) => element('li', [text(word, locale)]) },
   { kind: 'bold', group: 'text', create: (locale, word) => element('strong', [text(word, locale)]) },
+  { kind: 'code', group: 'text', create: (locale, word) => element('code', [text(word, locale)]) },
+  { kind: 'codeBlock', group: 'text', create: (locale, word) => element('pre', [element('code', [text(word, locale)])]) },
+  { kind: 'descriptionList', group: 'text', create: (locale, word) => element('dl', [element('dt', [text(word, locale)]), element('dd', [text(word, locale)])]) },
+  { kind: 'table', group: 'text', create: (locale, word) => element('table', [
+    element('thead', [element('tr', [element('th', [text(word, locale)], { scope: 'col' }), element('th', [text(word, locale)], { scope: 'col' })])]),
+    element('tbody', [element('tr', [element('td', [text(word, locale)]), element('td', [text(word, locale)])])])
+  ]) },
   { kind: 'image', group: 'media', create: locale => element('img', [], { alt: { [locale]: '' } }) },
+  { kind: 'figure', group: 'media', create: (locale, word) => element('figure', [element('img', [], { alt: { [locale]: '' } }), element('figcaption', [text(word, locale)])]) },
+  { kind: 'icon', group: 'media', create: () => widget('shade:icon', { name: 'star' }) },
   { kind: 'link', group: 'actions', create: (locale, word) => element('a', [text(word, locale)], { href: '/' }) },
   { kind: 'button', group: 'actions', create: (locale, word) => element('button', [text(word, locale)], { type: 'button' }) },
+  { kind: 'disclosure', group: 'widgets', create: disclosure },
+  { kind: 'accordion', group: 'widgets', create: (locale, word) => widget('shade:accordion', {}, { items: [disclosure(locale, word), disclosure(locale, word)] }) },
+  { kind: 'tabs', group: 'widgets', create: (locale, word) => widget('shade:tabs', {}, { tabs: [tab(locale, `${word} 1`, word), tab(locale, `${word} 2`, word)] }) },
+  { kind: 'dialog', group: 'widgets', create: (locale, word) => widget('shade:dialog', { label: { [locale]: word }, title: { [locale]: word } }, { content: [element('p', [text(word, locale)])] }) },
   { kind: 'if', group: 'data', create: ifNode },
   { kind: 'each', group: 'data', create: eachNode },
   { kind: 'serverIsland', group: 'data', create: serverIsland },
@@ -486,7 +539,7 @@ export const TAG_FAMILIES: readonly (readonly string[])[] = [
   ['section', 'div', 'header', 'footer', 'article', 'aside', 'nav', 'main'],
   ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p'],
   ['ul', 'ol'],
-  ['strong', 'em', 'span', 'small', 'mark']
+  ['strong', 'em', 'span', 'small', 'mark', 'code', 'kbd']
 ]
 
 /** The tags `tag` may be switched to (itself among them), or only itself. */

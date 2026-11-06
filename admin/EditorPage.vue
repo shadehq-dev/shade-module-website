@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { childrenIn, createNodeId, findNode, idsIn, insertNode, mayChangeField, removeNode, updateNode, walkNodes, type ComponentInterface, type EditorRole, type ListName, type NodePatch, type NodeTree, type TreeNode, type TreeRules } from '@shadestack/tree'
+import { childrenIn, createNodeId, findNode, idsIn, insertNode, isWidgetName, mayChangeField, removeNode, updateNode, walkNodes, WIDGETS, type ComponentInterface, type EditorRole, type ListName, type NodePatch, type NodeTree, type TreeNode, type TreeRules, type WidgetName } from '@shadestack/tree'
 import { validateTreeInteractions, type Interaction } from '@shadestack/interactions'
 import { emptyStyleSheet, type StyleSheet } from '@shadestack/styles'
 import { PAGES, PARTS } from '../shared/collections'
 import { ComponentKey, type LibraryEntry } from '../shared/components'
 import type { EditorData } from '../shared/data'
-import { componentKind, componentSelection, embedKind, freeSlotName, insertOperation, listOfRow, outline, rangeOf, slotKind, textOf, topSelected, updateOperation, type ElementKind, type KindContext, type MoveDirection } from './editor'
+import { componentKind, componentSelection, embedKind, freeSlotName, insertOperation, listOfRow, outline, rangeOf, slotKind, textOf, topSelected, updateOperation, widgetEntries, type ElementKind, type KindContext, type MoveDirection } from './editor'
 import ComponentPanel, { type ComponentMeta } from './ComponentPanel.vue'
 import DataPanel from './DataPanel.vue'
 import { canvasListener, useCanvas, type ColourMode } from './editor/useCanvas'
@@ -104,7 +104,8 @@ const { data: component, error: componentError } = await useFetch<LibraryEntry>(
 const entryError = computed(() => pageError.value ?? componentError.value)
 /** The component library: what the picker offers, what instances are, their slots and their properties. */
 const { data: library, refresh: refreshLibrary } = await useFetch<LibraryEntry[]>('/api/plugins/website/components', { default: () => [] })
-const libraryByName = computed<Record<string, LibraryEntry>>(() => Object.fromEntries(library.value.map(item => [item.name, item])))
+/** The library's components and SHADE's widgets (`shade:…`), by name. */
+const libraryByName = computed<Record<string, LibraryEntry>>(() => ({ ...widgetEntries(t), ...Object.fromEntries(library.value.map(item => [item.name, item])) }))
 /** A component's slots, by its name, for the structure panel. */
 const slotsOf = (name: string) => Object.keys(libraryByName.value[name]?.slots ?? {})
 /**
@@ -114,6 +115,7 @@ const slotsOf = (name: string) => Object.keys(libraryByName.value[name]?.slots ?
 const rules = computed<TreeRules>(() => ({
   kind: isComponent.value ? 'component' : 'page',
   components: (name) => {
+    if (isWidgetName(name)) return WIDGETS[name as WidgetName]
     const found = libraryByName.value[name]
     if (!found || name === componentName.value) return undefined
     return {

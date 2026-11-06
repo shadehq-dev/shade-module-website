@@ -226,6 +226,7 @@
           "text": "Text",
           "media": "Media",
           "actions": "Links and buttons",
+          "widgets": "Interactive",
           "data": "Data",
           "components": "Components"
         }
@@ -252,7 +253,17 @@
         "serverIsland": "Part per visitor",
         "clientIsland": "Interactive part",
         "slot": "Slot",
-        "embed": "Embedded HTML"
+        "embed": "Embedded HTML",
+        "code": "Code",
+        "codeBlock": "Code block",
+        "descriptionList": "Description list",
+        "table": "Table",
+        "figure": "Image with caption",
+        "icon": "Icon",
+        "disclosure": "Show and hide",
+        "accordion": "Accordion",
+        "tabs": "Tabs",
+        "dialog": "Dialog"
       },
       "words": {
         "heading": "Heading",
@@ -271,7 +282,16 @@
         "serverIsland": "Welcome back, ",
         "clientIsland": "Show more",
         "slot": "What a use puts here",
-        "embed": "Your HTML here"
+        "embed": "Your HTML here",
+        "code": "code",
+        "codeBlock": "code",
+        "descriptionList": "Term",
+        "table": "Cell",
+        "figure": "Caption",
+        "disclosure": "More",
+        "accordion": "Question",
+        "tabs": "Tab",
+        "dialog": "Open"
       },
       "tags": {
         "section": "Section",
@@ -961,6 +981,7 @@
     },
     "instance": {
       "help": "A use of {component}. Fill in its properties here; its elements are changed on the Components screen.",
+      "builtinHelp": "{component}, built into SHADE. Fill in its properties here.",
       "missing": "The component {name} is no longer in the library",
       "variant": "Variant",
       "defaultVariant": "The default",
@@ -1190,6 +1211,100 @@
         "confirm": "Remove"
       },
       "published": "Published"
+    },
+    "builtins": {
+      "disclosure": {
+        "label": "Show and hide",
+        "props": {
+          "summary": "Summary",
+          "open": "Open at first"
+        },
+        "slots": {
+          "content": "Content"
+        }
+      },
+      "accordion": {
+        "label": "Accordion",
+        "props": {
+          "exclusive": "One open at a time"
+        },
+        "slots": {
+          "items": "Items"
+        }
+      },
+      "dialog": {
+        "label": "Dialog",
+        "props": {
+          "label": "Button text",
+          "title": "Title",
+          "closeLabel": "Close button text",
+          "level": "Title level"
+        },
+        "slots": {
+          "content": "Content"
+        }
+      },
+      "tabs": {
+        "label": "Tabs",
+        "props": {
+          "label": "Name for screen readers"
+        },
+        "slots": {
+          "tabs": "Tabs"
+        }
+      },
+      "tab": {
+        "label": "Tab",
+        "props": {
+          "label": "Tab name"
+        },
+        "slots": {
+          "content": "Content"
+        }
+      },
+      "menu": {
+        "label": "Menu",
+        "props": {
+          "label": "Button text"
+        },
+        "slots": {
+          "items": "Items"
+        }
+      },
+      "menu-item": {
+        "label": "Menu item",
+        "props": {
+          "label": "Text",
+          "link": "Link"
+        }
+      },
+      "skip-link": {
+        "label": "Skip link",
+        "props": {
+          "label": "Text",
+          "target": "Target id"
+        }
+      },
+      "icon": {
+        "label": "Icon",
+        "props": {
+          "name": "Icon name (Lucide)",
+          "label": "Name for screen readers"
+        }
+      },
+      "navigation": {
+        "label": "Navigation",
+        "props": {
+          "label": "Name for screen readers",
+          "toggleLabel": "Menu button text"
+        },
+        "slots": {
+          "items": "Items"
+        }
+      },
+      "year": {
+        "label": "This year"
+      }
     }
   }
 }
