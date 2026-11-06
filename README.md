@@ -254,7 +254,7 @@ Each through `@shadestack/plugin-sdk` ([Writing a plugin](https://docs.shadehq.d
 | `saveChecks`, `publishChecks`, `publishPrechecks` | `shade/features/entries/server/save-checks.ts`, `publish-checks.ts` | page rules, local styles, compiling styles, accessibility (its worker run before the transaction) |
 | `versionsAwaitingPublish` | `shade/features/publishing/server/waiting.ts` | keeping the local styles of versions in a release, a schedule or a review |
 | `rebuild`, `requestRebuild` | `shade/features/publishing/server/rebuild.ts`, `rebuild-trigger.ts` | the site's webhook and builds |
-| `createPreviewToken`, `readPreviewToken` | `shade/features/publishing/server/preview.ts` | preview links of pages, the theme and the layout |
+| `createPreviewToken`, `readPreviewToken` | `shade/features/preview/server/preview.ts` | preview links of pages, the theme and the layout |
 | `adminFrames` | `shade/features/plugin-manager/server/admin-parts.ts` | framing the Preview address |
 | `mediaUsers` | `shade/features/media/server/manifest.ts` | the theme's web fonts |
 | `onPluginSwitch` | `shade/features/plugin-manager/server/plugins.ts` | redirects of a switched-off plugin's item pages |
