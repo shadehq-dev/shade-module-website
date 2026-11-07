@@ -1,9 +1,10 @@
 import { sql } from 'drizzle-orm'
 import { check, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core'
-import { createdAt, id, teamMemberReference, type ThemeTokens } from '@shadestack/plugin-sdk/server'
+import { createdAt, id, teamMemberReference } from '@shadestack/plugin-sdk/server'
 import type { StyleSheet } from '@shadestack/styles'
 import type { ComponentInterface, NodeTree } from '@shadestack/tree'
 import { websitePages, websiteParts } from './collections.generated.sql'
+import type { ThemeTokens } from '../shared/theme'
 
 /*
  * The website plugin's own tables (decision 0013), beside its collections' generated ones: the theme, the site's

@@ -1,10 +1,11 @@
 <script setup lang="ts">
 // Its actions, for `useCan` (the ActionRegistry augmentation).
 import '../shared/actions'
-import { CANVAS_PROTOCOL_VERSION, CanvasToEditorMessage, DEFAULT_THEME, ThemeTokens, fontFacesCss, themeToCss, type BridgePayload, type EditorToCanvasMessage, type NodeTree, type PreviewLink } from '@shadestack/plugin-sdk/shared'
-import { compileStyles, emptyStyleSheet, themeVariables, type StyleSheet } from '@shadestack/styles'
+import { CANVAS_PROTOCOL_VERSION, CanvasToEditorMessage, type BridgePayload, type EditorToCanvasMessage, type NodeTree, type PreviewLink } from '@shadestack/plugin-sdk/shared'
+import { compileStyles, emptyStyleSheet, fontFacesCss, themeToCss, themeVariables, type StyleSheet } from '@shadestack/styles'
 import { THEME_COLLECTION } from './site-styles'
 import { GoogleFontInput } from '../shared/google-fonts'
+import { DEFAULT_THEME, ThemeTokens } from '../shared/theme'
 
 /**
  * The theme as a full-page editor (decisions 0013, 0015): the tokens on the left, the site's home page on the

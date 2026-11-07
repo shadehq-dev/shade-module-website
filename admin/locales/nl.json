@@ -1448,6 +1448,9 @@
         }
       }
     },
+    "errors": {
+      "fontFamily": "Alleen letters, cijfers, spaties en streepjes"
+    },
     "changes": {
       "fields": {
         "value": "tekst",

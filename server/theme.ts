@@ -1,7 +1,5 @@
 import { eq, sql } from 'drizzle-orm'
 import {
-  DEFAULT_THEME,
-  ThemeTokens,
   assertCan,
   getMedia,
   isShadeError,
@@ -17,6 +15,7 @@ import {
 import { consentContrastIssues, themeVariables, type VariableCollection } from '@shadestack/styles'
 import { readStyleSheet, THEME_COLLECTION } from './styles'
 import { websiteTheme } from './website.sql'
+import { DEFAULT_THEME, ThemeTokens } from '../shared/theme'
 
 /*
  * The theme (decisions 0013, 0015): the site's design tokens, kept by the plugin. The read API's site data gives them

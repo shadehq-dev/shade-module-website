@@ -1448,6 +1448,9 @@
         }
       }
     },
+    "errors": {
+      "fontFamily": "Letters, digits, spaces and dashes only"
+    },
     "changes": {
       "fields": {
         "value": "text",
