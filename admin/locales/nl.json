@@ -1447,6 +1447,9 @@
           "label": "Knoptekst"
         }
       }
+    },
+    "errors": {
+      "fontFamily": "Alleen letters, cijfers, spaties en streepjes"
     }
   }
 }
