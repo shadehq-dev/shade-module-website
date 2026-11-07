@@ -461,7 +461,9 @@
         "background": "Background",
         "border": "Border",
         "effects": "Effects",
-        "forms": "Forms"
+        "forms": "Forms",
+        "columns": "Columns",
+        "scroll": "Scrolling"
       },
       "origin": {
         "theClass": "class {name}",
@@ -491,7 +493,11 @@
         "tracks": "Tracks",
         "placement": "Lines",
         "ratio": "Ratio",
-        "string": "Text"
+        "string": "Text",
+        "areas": "Named areas",
+        "area": "Area",
+        "filter": "Filters",
+        "clip": "Shape"
       },
       "unit": "unit",
       "variable": "variable",
@@ -568,6 +574,65 @@
       "item": "{label}, value {number}",
       "addItem": "Add a value",
       "remove": "Remove",
+      "areas": {
+        "cell": "{label}: row {row}, column {column}",
+        "hint": "Name the cells an area covers; each area forms a rectangle. Leave a cell empty for none.",
+        "addRow": "Add a row",
+        "removeRow": "Remove the last row",
+        "addColumn": "Add a column",
+        "removeColumn": "Remove the last column"
+      },
+      "filter": {
+        "names": {
+          "blur": "Blur",
+          "brightness": "Brightness",
+          "contrast": "Contrast",
+          "grayscale": "Grayscale",
+          "invert": "Invert",
+          "opacity": "Opacity",
+          "saturate": "Saturation",
+          "sepia": "Sepia",
+          "hue-rotate": "Turn the colours",
+          "drop-shadow": "Drop shadow"
+        },
+        "function": "{label}: filter {number}",
+        "amount": "Amount",
+        "amountHint": "1 is 100%",
+        "add": "Add a filter"
+      },
+      "clip": {
+        "shape": "Shape",
+        "shapes": {
+          "inset": "Rectangle",
+          "circle": "Circle",
+          "ellipse": "Ellipse",
+          "polygon": "Polygon"
+        },
+        "sides": {
+          "top": "From the top",
+          "right": "From the right",
+          "bottom": "From the bottom",
+          "left": "From the left"
+        },
+        "round": "Rounded corners",
+        "radius": "Radius",
+        "rx": "Radius across",
+        "ry": "Radius down",
+        "radii": {
+          "length": "A size",
+          "closest-side": "To the closest side",
+          "farthest-side": "To the farthest side"
+        },
+        "centre": {
+          "x": "Centre across",
+          "y": "Centre down"
+        },
+        "point": {
+          "x": "Point {number} across",
+          "y": "Point {number} down"
+        },
+        "addPoint": "Add a point"
+      },
       "properties": {
         "display": "Display",
         "box-sizing": "Box sizing",
@@ -673,7 +738,28 @@
         "pointer-events": "Pointer events",
         "user-select": "Text selection",
         "accent-color": "Accent colour",
-        "resize": "Resizable by the visitor"
+        "resize": "Resizable by the visitor",
+        "overflow-x": "Overflow across",
+        "overflow-y": "Overflow down",
+        "grid-template-areas": "Areas",
+        "grid-area": "Area",
+        "column-count": "Number of columns",
+        "column-width": "Column width",
+        "column-rule-width": "Line width",
+        "column-rule-style": "Line style",
+        "column-rule-color": "Line colour",
+        "scroll-snap-type": "Snap",
+        "scroll-snap-align": "Snap to",
+        "scroll-padding-top": "Snap margin top",
+        "scroll-padding-right": "Snap margin right",
+        "scroll-padding-bottom": "Snap margin bottom",
+        "scroll-padding-left": "Snap margin left",
+        "text-shadow": "Text shadow",
+        "transform-origin": "Turn and grow around",
+        "filter": "Filter",
+        "backdrop-filter": "Filter behind",
+        "mix-blend-mode": "Blend",
+        "clip-path": "Clip to a shape"
       },
       "notSet": "Not set",
       "classSearch": "Find a class, or type a new name",

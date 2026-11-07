@@ -21,10 +21,13 @@ import {
   type ValueKind,
   type ValueSpec
 } from '@shadestack/styles'
+import StyleAreas from './StyleAreas.vue'
+import StyleClip from './StyleClip.vue'
 import StyleColor from './StyleColor.vue'
+import StyleFilter from './StyleFilter.vue'
 import StyleLength from './StyleLength.vue'
 import StyleNumber from './StyleNumber.vue'
-import { choiceOf, startingValue, unitsOf, valueChoices, type ValueChoice, type VariableChoice } from './styles'
+import { areaNameOf, choiceOf, startingValue, unitsOf, valueChoices, type ValueChoice, type VariableChoice } from './styles'
 
 /**
  * One property's value in the style panel (editor plan C3, decision 0015): first the kind of value (a length, a
@@ -106,7 +109,9 @@ function withLayer(value: Of<'shadow'>, index: number, patch: Partial<ShadowLaye
   else layers[index] = { ...layers[index]!, ...patch }
   set({ ...value, layers })
 }
-const SHADOW_PARTS = ['x', 'y', 'blur', 'spread'] as const
+/** A text shadow (`text-shadow`) has no spread and is never inset. */
+const textShadow = computed(() => !!props.spec.textShadow && !props.spec.shadow)
+const shadowParts = computed(() => (textShadow.value ? (['x', 'y', 'blur'] as const) : (['x', 'y', 'blur', 'spread'] as const)))
 const newLayer = (): ShadowLayer => ({ x: px(0), y: px(4), blur: px(12), color: { kind: 'color', hex: '#00000026' } })
 
 function withStop(value: Of<'gradient' | 'radial-gradient'>, index: number, patch: { color?: ColorLike, at?: GradientStop['at'] | null } | null) {
@@ -210,7 +215,15 @@ watch(current, (value) => {
   if (value?.kind === 'font') fontsTyped.value = value.families.join(', ')
   else if (value?.kind === 'string') textTyped.value = value.value
   else if (value?.kind === 'image' && 'path' in value) textTyped.value = value.path
+  else if (value?.kind === 'area') textTyped.value = value.name
 }, { immediate: true })
+
+/** A grid area's typed name, set when it is one; otherwise the field shows the name it held. */
+function commitArea() {
+  const name = areaNameOf(textTyped.value)
+  if (name) set({ kind: 'area', name })
+  else textTyped.value = current.value?.kind === 'area' ? current.value.name : ''
+}
 
 function commitFonts() {
   const families = fontsTyped.value.split(',').map(family => family.trim()).filter(family => FONT_FAMILY.test(family) || (GENERIC_FONTS as readonly string[]).includes(family)).slice(0, LIMITS.fontFamilies)
@@ -411,11 +424,11 @@ function commitFonts() {
       <div v-else-if="shadow" class="flex flex-col gap-2">
         <div v-for="(layer, index) in shadow.layers" :key="index" class="flex flex-col gap-1 rounded-md border border-default p-2">
           <div class="grid grid-cols-2 gap-1">
-            <StyleLength v-for="part in SHADOW_PARTS" :key="part" :model-value="layer[part] ?? px(0)" :units="ABSOLUTE_UNITS" :label="t(`website.styles.shadow.${part}`)" :disabled="disabled" @update:model-value="(length: LengthValue) => withLayer(shadow!, index, { [part]: length })" />
+            <StyleLength v-for="part in shadowParts" :key="part" :model-value="layer[part] ?? px(0)" :units="ABSOLUTE_UNITS" :label="t(`website.styles.shadow.${part}`)" :disabled="disabled" @update:model-value="(length: LengthValue) => withLayer(shadow!, index, { [part]: length })" />
           </div>
           <StyleColor :model-value="layer.color" :variables="colourVariables" :label="t('website.styles.shadow.color')" :disabled="disabled" @update:model-value="(color: ColorLike) => withLayer(shadow!, index, { color })" />
           <div class="flex items-center justify-between">
-            <UCheckbox :model-value="!!layer.inset" :label="t('website.styles.shadow.inset')" :disabled="disabled" @update:model-value="(inset: boolean | 'indeterminate') => withLayer(shadow!, index, { inset: inset === true })" />
+            <UCheckbox v-if="!textShadow" :model-value="!!layer.inset" :label="t('website.styles.shadow.inset')" :disabled="disabled" @update:model-value="(inset: boolean | 'indeterminate') => withLayer(shadow!, index, { inset: inset === true })" />
             <UButton v-if="shadow.layers.length > 1" icon="i-lucide-x" color="neutral" variant="ghost" size="xs" :aria-label="t('website.styles.remove')" :disabled="disabled" @click="withLayer(shadow!, index, null)" />
           </div>
         </div>
@@ -455,6 +468,19 @@ function commitFonts() {
         <StyleNumber :model-value="ratio.width" :min="0.01" :label="t('website.styles.ratio.width')" :disabled="disabled" @update:model-value="(width: number | null) => width !== null && set({ ...ratio!, width })" />
         <StyleNumber :model-value="ratio.height" :min="0.01" :label="t('website.styles.ratio.height')" :disabled="disabled" @update:model-value="(height: number | null) => height !== null && set({ ...ratio!, height })" />
       </UFieldGroup>
+      <StyleAreas v-else-if="current.kind === 'areas'" :model-value="current" :label="label" :disabled="disabled" @update:model-value="set" />
+      <UInput
+        v-else-if="current.kind === 'area'"
+        v-model="textTyped"
+        size="sm"
+        placeholder="main"
+        :aria-label="label"
+        :disabled="disabled"
+        @change="commitArea"
+        @keydown.enter="commitArea"
+      />
+      <StyleFilter v-else-if="current.kind === 'filter'" :model-value="current" :colour-variables="colourVariables" :label="label" :disabled="disabled" @update:model-value="set" />
+      <StyleClip v-else-if="current.kind === 'clip'" :model-value="current" :label="label" :disabled="disabled" @update:model-value="set" />
       <UInput
         v-else-if="current.kind === 'string'"
         v-model="textTyped"

@@ -461,7 +461,9 @@
         "background": "Achtergrond",
         "border": "Rand",
         "effects": "Effecten",
-        "forms": "Formulieren"
+        "forms": "Formulieren",
+        "columns": "Kolommen",
+        "scroll": "Scrollen"
       },
       "origin": {
         "theClass": "klasse {name}",
@@ -491,7 +493,11 @@
         "tracks": "Sporen",
         "placement": "Lijnen",
         "ratio": "Verhouding",
-        "string": "Tekst"
+        "string": "Tekst",
+        "areas": "Benoemde gebieden",
+        "area": "Gebied",
+        "filter": "Filters",
+        "clip": "Vorm"
       },
       "unit": "eenheid",
       "variable": "variabele",
@@ -568,6 +574,65 @@
       "item": "{label}, waarde {number}",
       "addItem": "Voeg een waarde toe",
       "remove": "Verwijder",
+      "areas": {
+        "cell": "{label}: rij {row}, kolom {column}",
+        "hint": "Geef de cellen van een gebied zijn naam; elk gebied is een rechthoek. Laat een cel leeg voor geen.",
+        "addRow": "Voeg een rij toe",
+        "removeRow": "Verwijder de laatste rij",
+        "addColumn": "Voeg een kolom toe",
+        "removeColumn": "Verwijder de laatste kolom"
+      },
+      "filter": {
+        "names": {
+          "blur": "Vervagen",
+          "brightness": "Helderheid",
+          "contrast": "Contrast",
+          "grayscale": "Grijstinten",
+          "invert": "Omkeren",
+          "opacity": "Dekking",
+          "saturate": "Verzadiging",
+          "sepia": "Sepia",
+          "hue-rotate": "Kleuren draaien",
+          "drop-shadow": "Slagschaduw"
+        },
+        "function": "{label}: filter {number}",
+        "amount": "Hoeveelheid",
+        "amountHint": "1 is 100%",
+        "add": "Voeg een filter toe"
+      },
+      "clip": {
+        "shape": "Vorm",
+        "shapes": {
+          "inset": "Rechthoek",
+          "circle": "Cirkel",
+          "ellipse": "Ellips",
+          "polygon": "Veelhoek"
+        },
+        "sides": {
+          "top": "Vanaf boven",
+          "right": "Vanaf rechts",
+          "bottom": "Vanaf onder",
+          "left": "Vanaf links"
+        },
+        "round": "Afgeronde hoeken",
+        "radius": "Straal",
+        "rx": "Straal horizontaal",
+        "ry": "Straal verticaal",
+        "radii": {
+          "length": "Een maat",
+          "closest-side": "Tot de dichtstbijzijnde zijde",
+          "farthest-side": "Tot de verste zijde"
+        },
+        "centre": {
+          "x": "Midden horizontaal",
+          "y": "Midden verticaal"
+        },
+        "point": {
+          "x": "Punt {number} horizontaal",
+          "y": "Punt {number} verticaal"
+        },
+        "addPoint": "Voeg een punt toe"
+      },
       "properties": {
         "display": "Weergave",
         "box-sizing": "Boxmaat",
@@ -673,7 +738,28 @@
         "pointer-events": "Reageert op de muis",
         "user-select": "Tekst selecteren",
         "accent-color": "Accentkleur",
-        "resize": "Grootte aan te passen door de bezoeker"
+        "resize": "Grootte aan te passen door de bezoeker",
+        "overflow-x": "Overloop horizontaal",
+        "overflow-y": "Overloop verticaal",
+        "grid-template-areas": "Gebieden",
+        "grid-area": "Gebied",
+        "column-count": "Aantal kolommen",
+        "column-width": "Kolombreedte",
+        "column-rule-width": "Dikte van de lijn",
+        "column-rule-style": "Stijl van de lijn",
+        "column-rule-color": "Kleur van de lijn",
+        "scroll-snap-type": "Vastklikken",
+        "scroll-snap-align": "Vastklikken aan",
+        "scroll-padding-top": "Vastklikmarge boven",
+        "scroll-padding-right": "Vastklikmarge rechts",
+        "scroll-padding-bottom": "Vastklikmarge onder",
+        "scroll-padding-left": "Vastklikmarge links",
+        "text-shadow": "Tekstschaduw",
+        "transform-origin": "Draaien en schalen rond",
+        "filter": "Filter",
+        "backdrop-filter": "Filter erachter",
+        "mix-blend-mode": "Mengen",
+        "clip-path": "Bijsnijden tot een vorm"
       },
       "notSet": "Niet ingesteld",
       "classSearch": "Zoek een klasse, of typ een nieuwe naam",

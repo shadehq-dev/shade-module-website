@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { emptyStyleSheet, PROPERTIES, propertySpec, STATES, validateStyles, type StyleSheet, type StyleSource } from '@shadestack/styles'
 import en from '../../admin/locales/en.json'
 import nl from '../../admin/locales/nl.json'
-import { classIdFor, describeValue, GROUPS, propertiesIn, ruleFor, startingValue, valueChoices, variablesFor, viewportsOf, withClassName, withContainer, withDeclaration, withNewClass, type RuleContext } from '../../admin/styles'
+import { areaNameOf, classIdFor, describeValue, GROUPS, propertiesIn, ruleFor, startingValue, valueChoices, variablesFor, viewportsOf, withClassName, withContainer, withDeclaration, withNewClass, type RuleContext } from '../../admin/styles'
 
 const base: RuleContext = { breakpoint: null, container: null, state: null, pseudo: null }
 const local: StyleSource = { kind: 'local', treeId: 'page-1', nodeId: 'title' }
@@ -113,6 +113,9 @@ describe('properties and values', () => {
     expect(describeValue({ kind: 'list', items: [{ kind: 'keyword', value: 'center' }, { kind: 'length', value: 10, unit: '%' }] })).toBe('center 10%')
     expect(describeValue({ kind: 'calc', left: { kind: 'length', value: 100, unit: '%' }, operator: '-', right: { kind: 'length', value: 96, unit: 'px' } })).toBe('100% − 96px')
     expect(describeValue({ kind: 'radial-gradient', shape: 'circle', repeating: true, stops: [] })).toBe('↻ circle')
+    expect(describeValue({ kind: 'areas', rows: [['header', 'header'], [null, 'main']] })).toBe('header header / . main')
+    expect(describeValue({ kind: 'filter', functions: [{ name: 'blur', radius: { kind: 'length', value: 4, unit: 'px' } }, { name: 'sepia', amount: 1 }] })).toBe('blur sepia')
+    expect(describeValue({ kind: 'clip', shape: 'polygon', points: [] })).toBe('polygon')
   })
 
   it('offers sums of sizes where a property takes them, and radial gradients beside linear ones', () => {
@@ -122,5 +125,15 @@ describe('properties and values', () => {
     expect(startingValue('calc', propertySpec('width')!)).toEqual({ kind: 'calc', left: { kind: 'length', value: 100, unit: '%' }, operator: '-', right: { kind: 'length', value: 0, unit: 'px' } })
     expect(GROUPS).toContain('forms')
     expect(propertiesIn('forms')).toEqual(['accent-color', 'resize'])
+  })
+
+  it('offers a text shadow as a shadow, and reads a typed grid area\'s name', () => {
+    expect(valueChoices(propertySpec('text-shadow')!)).toEqual(['shadow', 'var', 'keyword'])
+    expect(valueChoices(propertySpec('clip-path')!)).toEqual(['clip', 'keyword'])
+    expect(valueChoices(propertySpec('grid-template-areas')!)).toEqual(['areas', 'keyword'])
+    expect(areaNameOf(' Header ')).toBe('header')
+    expect(areaNameOf('')).toBeNull()
+    expect(areaNameOf('.')).toBeNull()
+    for (const typed of ['auto', 'span', '1a', 'a b', 'a"', 'a;}']) expect(areaNameOf(typed), typed).toBeUndefined()
   })
 })

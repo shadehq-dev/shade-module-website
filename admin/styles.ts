@@ -1,11 +1,13 @@
 import {
   ABSOLUTE_UNITS,
+  AREA_NAME,
   breakpointsInOrder,
   CLASS_ID,
   DEFAULT_FLUID_RANGE,
   isObjectMember,
   isReserved,
   PROPERTIES,
+  RESERVED_AREA_NAMES,
   RESERVED_CLASS_PREFIXES,
   type LengthUnit,
   type PropertyGroup,
@@ -156,14 +158,16 @@ export function viewportsOf(sheet: Pick<StyleSheet, 'base' | 'breakpoints' | 'fl
 // ─── properties and their values ────────────────────────────────────────────────────────────────
 
 /** The panel's sections, in their order, each with its properties in the allow-list's order. */
-export const GROUPS: readonly PropertyGroup[] = ['layout', 'flex', 'grid', 'size', 'spacing', 'position', 'typography', 'background', 'border', 'effects', 'forms']
+export const GROUPS: readonly PropertyGroup[] = ['layout', 'flex', 'grid', 'columns', 'size', 'spacing', 'position', 'scroll', 'typography', 'background', 'border', 'effects', 'forms']
 
 export function propertiesIn(group: PropertyGroup): string[] {
   return Object.entries(PROPERTIES).filter(([, spec]) => spec.group === group).map(([name]) => name)
 }
 
 /** The kinds of single value a property (or a list's item) may take, most usual first. */
-export type ValueChoice = 'keyword' | 'length' | 'calc' | 'number' | 'color' | 'var' | 'fluid' | 'font' | 'angle' | 'time' | 'shadow' | 'image' | 'gradient' | 'radial-gradient' | 'tracks' | 'placement' | 'ratio' | 'string'
+export type ValueChoice
+  = | 'keyword' | 'length' | 'calc' | 'number' | 'color' | 'var' | 'fluid' | 'font' | 'angle' | 'time' | 'shadow' | 'image'
+    | 'gradient' | 'radial-gradient' | 'tracks' | 'placement' | 'ratio' | 'string' | 'areas' | 'area' | 'filter' | 'clip'
 
 export function valueChoices(spec: ValueSpec): ValueChoice[] {
   const choices: ValueChoice[] = []
@@ -171,11 +175,15 @@ export function valueChoices(spec: ValueSpec): ValueChoice[] {
   if (spec.number) choices.push('number')
   if (spec.color) choices.push('color')
   if (spec.font) choices.push('font')
-  if (spec.shadow) choices.push('shadow')
+  if (spec.shadow || spec.textShadow) choices.push('shadow')
+  if (spec.filter) choices.push('filter')
+  if (spec.clip) choices.push('clip')
   if (spec.image) choices.push('image')
   if (spec.gradient) choices.push('gradient', 'radial-gradient')
   if (spec.tracks) choices.push('tracks')
   if (spec.placement) choices.push('placement')
+  if (spec.areas) choices.push('areas')
+  if (spec.area) choices.push('area')
   if (spec.ratio) choices.push('ratio')
   if (spec.angle) choices.push('angle')
   if (spec.time) choices.push('time')
@@ -235,6 +243,10 @@ export function startingValue(choice: ValueChoice, spec: ValueSpec, variables: r
     case 'placement': return { kind: 'placement', start: 1, span: 1 }
     case 'ratio': return { kind: 'ratio', width: 16, height: 9 }
     case 'string': return { kind: 'string', value: '' }
+    case 'areas': return { kind: 'areas', rows: [['header', 'header'], ['main', 'main']] }
+    case 'area': return { kind: 'area', name: 'main' }
+    case 'filter': return { kind: 'filter', functions: [{ name: 'blur', radius: px(4) }] }
+    case 'clip': return { kind: 'clip', shape: 'inset', top: px(0), right: px(0), bottom: px(0), left: px(0) }
   }
 }
 
@@ -245,6 +257,16 @@ export const unitsOf = (spec: ValueSpec): readonly LengthUnit[] => spec.length?.
 export function itemSpec(spec: PropertySpec): ValueSpec {
   const { list: _list, position: _position, ...rest } = spec
   return rest
+}
+
+/**
+ * A grid area's name as typed (`Header ` is `header`): the name, null for none (empty, or `.`, an empty cell), or
+ * undefined when it can't be a name (`@shadestack/styles`' `AREA_NAME`, and none CSS reads as a keyword).
+ */
+export function areaNameOf(typed: string): string | null | undefined {
+  const name = typed.trim().toLowerCase()
+  if (name === '' || name === '.') return null
+  return AREA_NAME.test(name) && !RESERVED_AREA_NAMES.some(reserved => reserved === name) ? name : undefined
 }
 
 /** A short text for a value: what the panel shows of a value set elsewhere. */
@@ -268,6 +290,10 @@ export function describeValue(value: StyleValue): string {
     case 'placement': return [value.start, value.end ?? (value.span ? `span ${value.span}` : undefined)].filter(part => part !== undefined).join(' / ')
     case 'ratio': return `${value.width} / ${value.height}`
     case 'string': return JSON.stringify(value.value)
+    case 'areas': return value.rows.map(row => row.map(cell => cell ?? '.').join(' ')).join(' / ')
+    case 'area': return value.name
+    case 'filter': return value.functions.map(item => item.name).join(' ')
+    case 'clip': return value.shape
     case 'list': return value.items.map(describeValue).join(' ')
   }
 }
