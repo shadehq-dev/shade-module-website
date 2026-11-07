@@ -1,19 +1,16 @@
-import { inArray } from 'drizzle-orm'
 import {
   can,
-  collectionReferences,
-  eachSourceIssues,
   findMediaReferences,
+  findMediaTypes,
   findVisitorRoute,
   readSiteSettings,
-  treeFormLookup,
-  treeTypes,
   type DbOrTx,
   type FieldCheck,
   type FieldCheckResult
 } from '@shadestack/plugin-sdk/server'
 import { asNodeTree, attributeSpec, createExpressionChecker, editProblems, emptyTree, readTree, walkNodes, type EditorRole, type NodeTree } from '@shadestack/tree'
 import { PARTS, pages, parts } from '../shared/collections'
+import { eachSourceIssues, treeFormLookup, treeTypes } from './bindings'
 import { componentLookup } from './components'
 import { pageInteractionLookup, partInteractionLookup } from './interactions'
 
@@ -76,9 +73,7 @@ function attributeAccepts(tree: NodeTree): Map<string, readonly string[]> {
 async function mediaTypeIssues(db: DbOrTx, tree: NodeTree): Promise<FieldCheckResult['issues']> {
   const refs = findMediaReferences(tree)
   if (!refs.length) return []
-  const { media } = collectionReferences
-  const rows = await db.select({ id: media.id, mime: media.mime }).from(media).where(inArray(media.id, [...new Set(refs.map(ref => ref.mediaId))]))
-  const mimes = new Map(rows.map(row => [row.id, row.mime]))
+  const mimes = await findMediaTypes(db, [...new Set(refs.map(ref => ref.mediaId))])
   const accepts = attributeAccepts(tree)
   const issues: FieldCheckResult['issues'] = []
   for (const ref of refs) {

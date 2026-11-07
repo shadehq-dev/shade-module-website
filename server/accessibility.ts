@@ -5,8 +5,6 @@ import {
   readSiteSettings,
   reportError,
   runThreadTask,
-  treeFormLookup,
-  treeTypes,
   type DbOrTx,
   type ServiceContext,
   type NodeTree,
@@ -18,6 +16,7 @@ import { asNodeTree, createExpressionChecker, emptyTree, validateTree } from '@s
 import type { StyleSheet } from '@shadestack/styles'
 import { PAGES, pages, parts } from '../shared/collections'
 import { PART_TREE, readStyleSheet } from './styles'
+import { treeFormLookup, treeTypes } from './bindings'
 import { componentLookup, componentsForTree } from './components'
 import { shownPartTree } from './parts'
 import { pageInteractionLookup, partInteractionLookup } from './interactions'

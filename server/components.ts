@@ -10,8 +10,6 @@ import {
   readSiteSettings,
   recordAudit,
   teamMemberIdOf,
-  treeFormLookup,
-  treeTypes,
   validation,
   type DbOrTx,
   type PublishedComponent,
@@ -38,6 +36,7 @@ import { INTERACTIONS_VERSION, interactionReferences, type Interaction } from '@
 import { ComponentInput, ComponentKey, type ComponentUse, type LibraryEntry } from '../shared/components'
 import { websitePages, websitePagesVersions } from './collections.generated.sql'
 import { websiteComponentInteractions, websiteComponents, websiteComponentStyles, type ComponentLabels } from './website.sql'
+import { treeFormLookup, treeTypes } from './bindings'
 
 /*
  * The component library (decision 0014: components are data; editor plan C5). A component is a node tree with typed
