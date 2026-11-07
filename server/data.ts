@@ -2,17 +2,14 @@ import { PAGE_TYPE } from '@shadestack/tree'
 import {
   assertCan,
   can,
-  fieldsExpressionType,
   listDataSources,
   listPublishedForms,
   readSiteSettings,
   resolveDataSource,
-  SITE_EXPRESSION_TYPE,
-  sourceItemType,
   visitorRouteList,
-  VISITOR_EXPRESSION_TYPE,
   type ServiceContext
 } from '@shadestack/plugin-sdk/server'
+import { fieldsExpressionType, SITE_EXPRESSION_TYPE, sourceItemType, VISITOR_EXPRESSION_TYPE } from '../shared/bindings'
 import { PAGES, pages } from '../shared/collections'
 import { SAMPLE_ITEMS, type EditorData } from '../shared/data'
 import { sourceItemValue } from '@shadestack/render/published'

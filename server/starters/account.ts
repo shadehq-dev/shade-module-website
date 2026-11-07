@@ -1,4 +1,4 @@
-import { bound, el, formula, kw, literal, num, radius, rem, row, show, sides, stack, style, tree, v, when, words, themeBorder } from '@shadestack/plugin-sdk/build'
+import { bound, el, formula, kw, literal, num, radius, rem, row, show, sides, stack, style, tree, v, when, words, themeBorder } from '../../sdk'
 import type { Declarations, LocalStyle } from '@shadestack/styles'
 import type { TreeNode } from '@shadestack/tree'
 import { type BuildContext, type Starter, type Words, button, statusTexts, text } from './helpers'

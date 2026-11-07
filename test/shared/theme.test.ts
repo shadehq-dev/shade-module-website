@@ -1,10 +1,11 @@
-import { DEFAULT_THEME as DEFAULT_TOKENS } from '@shadestack/styles'
+import { themeWarnings } from '@shadestack/styles'
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_THEME, ThemeTokens } from '../../shared/theme'
 
 describe('the theme schema', () => {
-  it('starts a new site with the styles package default tokens', () => {
-    expect(DEFAULT_THEME).toEqual({ ...DEFAULT_TOKENS, darkColors: null, webFonts: [] })
+  it('starts a new site with a theme the styles take without a warning', () => {
+    expect(themeWarnings(DEFAULT_THEME)).toEqual([])
+    expect(DEFAULT_THEME).toMatchObject({ darkColors: null, webFonts: [] })
   })
 
   it('refuses what could end the CSS it is written into', () => {

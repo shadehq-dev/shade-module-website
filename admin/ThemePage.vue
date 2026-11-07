@@ -1,7 +1,9 @@
 <script setup lang="ts">
 // Its actions, for `useCan` (the ActionRegistry augmentation).
 import '../shared/actions'
-import { CANVAS_PROTOCOL_VERSION, CanvasToEditorMessage, type BridgePayload, type EditorToCanvasMessage, type NodeTree, type PreviewLink } from '@shadestack/plugin-sdk/shared'
+import type { PreviewLink } from '@shadestack/plugin-sdk/shared'
+import type { NodeTree } from '@shadestack/tree'
+import { CANVAS_PROTOCOL_VERSION, CanvasToEditorMessage, type BridgePayload, type EditorToCanvasMessage } from '@shadestack/tree/canvas'
 import { compileStyles, emptyStyleSheet, fontFacesCss, themeToCss, themeVariables, type StyleSheet } from '@shadestack/styles'
 import { THEME_COLLECTION } from './site-styles'
 import { GoogleFontInput } from '../shared/google-fonts'

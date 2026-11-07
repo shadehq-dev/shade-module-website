@@ -1,5 +1,5 @@
 import type { DataSourceInfo, PublishedForm } from '@shadestack/plugin-sdk/server'
-import { bound, ch, columns, el, fit, formula, kw, literal, num, pct, px, radius, rem, row, show, sides, slot, stack, style, tree, use, v, when, words, themeBorder, themeHeading, introHead, themeIntroStyles } from '@shadestack/plugin-sdk/build'
+import { bound, ch, columns, el, fit, formula, kw, literal, num, pct, px, radius, rem, row, show, sides, slot, stack, style, tree, use, v, when, words, themeBorder, themeHeading, introHead, themeIntroStyles } from '../../sdk'
 import type { LocalStyle } from '@shadestack/styles'
 import type { Translated, TreeNode } from '@shadestack/tree'
 import type { StarterInfo } from '../../shared/starters'

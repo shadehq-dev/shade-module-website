@@ -1,5 +1,5 @@
 import type { Interaction } from '@shadestack/interactions'
-import type { CanvasOperation } from '@shadestack/plugin-sdk/shared'
+import type { CanvasOperation } from '@shadestack/tree/canvas'
 import type { StyleSheet } from '@shadestack/styles'
 import type { NodeTree } from '@shadestack/tree'
 import type { LibraryEntry } from '../../shared/components'

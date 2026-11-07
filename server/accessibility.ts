@@ -7,12 +7,11 @@ import {
   runThreadTask,
   type DbOrTx,
   type ServiceContext,
-  type NodeTree,
   type PublishCheck,
   type PublishPrecheck
 } from '@shadestack/plugin-sdk/server'
 import { checkAccessibility, type AccessibilityReport, type CheckInput } from '@shadestack/a11y'
-import { asNodeTree, createExpressionChecker, emptyTree, validateTree } from '@shadestack/tree'
+import { asNodeTree, createExpressionChecker, emptyTree, validateTree, type NodeTree } from '@shadestack/tree'
 import type { StyleSheet } from '@shadestack/styles'
 import { PAGES, pages, parts } from '../shared/collections'
 import { PART_TREE, readStyleSheet } from './styles'

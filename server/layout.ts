@@ -1,11 +1,12 @@
-import { FooterContent, getEntry, getEntryVersion, isShadeError, NavigationContent, type ServiceContext } from '@shadestack/plugin-sdk/server'
+import { getEntry, getEntryVersion, isShadeError, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import type * as z from 'zod'
 import { FOOTER, NAVIGATION } from '../shared/collections'
+import { FooterContent, NavigationContent } from '../shared/layout'
 
 /*
  * The site layout: header navigation and footer, stored as the plugin's singleton collections `website-navigation`
  * and `website-footer` (decision 0013), edited like any entry. This reads the published layout for the read API's site
- * data and the MCP tools, in the shapes SHADE's renderers read (`NavigationContent`, `FooterContent`).
+ * data and the MCP tools, in its own shapes (`NavigationContent`, `FooterContent`, `shared/layout.ts`).
  *
  * The public shape differs slightly from the stored entry data: an empty navigation CTA is `null` publicly and
  * `{ label: null, link: null }` in storage; an empty footer copyright is `''` publicly and `null` in storage.
