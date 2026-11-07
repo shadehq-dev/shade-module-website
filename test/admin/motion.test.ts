@@ -40,7 +40,7 @@ describe('the Motion tab', () => {
   })
 
   it('previews one animation as starting at once, at every width', () => {
-    const played = previewOf({ ...newInteraction('spin', 'a', [], 'Spin'), trigger: { on: 'click', node: 'a' }, scope: { base: false, breakpoints: ['mobile'] } }, 'page-1', styles)
+    const played = previewOf({ ...newInteraction('spin', 'a', [], 'Spin'), trigger: { on: 'click', node: 'a' }, scope: { base: false, breakpoints: ['tablet'] } }, 'page-1', styles)
     expect(played).toMatchObject({ version: 1, interactions: [{ tree: 'page-1', id: 'spin', trigger: { on: 'load' }, targets: ['a'] }] })
     expect(played!.interactions[0]!.bands).toBeUndefined()
   })

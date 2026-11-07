@@ -45,13 +45,13 @@ test('opens a page on the canvas from its form, at each breakpoint, and shows wh
     await expect(path.getByRole('button', { name: '<hr>' })).toHaveAttribute('aria-current', 'location')
     await expect(path.getByRole('button', { name: 'Section' })).toBeVisible()
 
-    // The site's breakpoints (desktop-first: tablet 991, mobile 767) set the canvas's width.
-    // Wide enough that full width is wider than every breakpoint, beside the structure and settings panels.
+    // The site's breakpoints (a new site's, mobile-first: tablet from 768, desktop from 992) set the canvas's width.
+    // Wide enough for the widest breakpoint beside the structure and settings panels.
     await page.setViewportSize({ width: 1920, height: 1000 })
-    await page.getByRole('button', { name: 'Mobile · 767px' }).click()
-    await expect.poll(async () => Math.round((await canvas.boundingBox())!.width)).toBe(767)
-    await page.getByRole('button', { name: 'Full width' }).click()
-    await expect.poll(async () => Math.round((await canvas.boundingBox())!.width)).toBeGreaterThan(767)
+    await page.getByRole('button', { name: 'Tablet · 768px' }).click()
+    await expect.poll(async () => Math.round((await canvas.boundingBox())!.width)).toBe(768)
+    await page.getByRole('button', { name: 'Desktop · 992px' }).click()
+    await expect.poll(async () => Math.round((await canvas.boundingBox())!.width)).toBe(992)
 
     await expectAccessible(page)
   } finally {

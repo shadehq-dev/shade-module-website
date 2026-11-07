@@ -93,7 +93,7 @@ describe('breakpoints and container queries', () => {
     expect(sheet.breakpoints.at(-1)).toEqual({ id: 'wide-screen', label: 'Wide', width: 1600 })
     expect(breakpointUses(sheet, 'tablet')).toEqual([{ kind: 'class', id: 'card', name: 'Card' }])
     expect(() => withoutBreakpoint(sheet, 'tablet')).toThrow(/still used/)
-    expect(withoutBreakpoint(sheet, 'mobile').breakpoints.map(point => point.id)).toEqual(['tablet', 'wide-screen'])
+    expect(withoutBreakpoint(sheet, 'desktop').breakpoints.map(point => point.id)).toEqual(['tablet', 'wide-screen'])
 
     sheet = valid(withNewContainer(sheet, 'Card wide', 'card', 480))
     expect(sheet.containers).toEqual([{ id: 'card-wide', label: 'Card wide', container: 'card', minWidth: 480 }])
@@ -105,10 +105,10 @@ describe('breakpoints and container queries', () => {
 
   it('let the starting point switch only while no rule is set at a breakpoint', () => {
     expect(canSwitchBase(site())).toBe(false)
-    expect(() => withBase(site(), 'mobile-first')).toThrow(/can no longer be switched/)
+    expect(() => withBase(site(), 'desktop-first')).toThrow(/can no longer be switched/)
     const plain = { ...site(), classes: [] }
     expect(canSwitchBase(plain)).toBe(true)
-    expect(valid(withBase(plain, 'mobile-first')).base).toBe('mobile-first')
+    expect(valid(withBase(plain, 'desktop-first')).base).toBe('desktop-first')
   })
 
   it('get ids from their names that the styles take', () => {

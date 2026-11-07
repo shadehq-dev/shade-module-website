@@ -195,7 +195,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the website\'s MCP tools', () => {
     const page = await pageWithHeadings()
     const style = { rules: [{ declarations: { color: { kind: 'color', hex: '#b91c1c' } } }] }
     expect(await call('website_set_element_style', { pageId: page.id, nodeId: 'one', style })).toMatchObject({ nodeId: 'one', style })
-    expect(await call('website_get_styles', { pageId: page.id })).toMatchObject({ ownStyles: { one: style }, breakpoints: [{ id: 'tablet' }, { id: 'mobile' }] })
+    expect(await call('website_get_styles', { pageId: page.id })).toMatchObject({ ownStyles: { one: style }, breakpoints: [{ id: 'tablet' }, { id: 'desktop' }] })
     expect(await call('website_set_element_style', { pageId: page.id, nodeId: 'one', style: null })).toMatchObject({ style: null })
 
     const fade = { id: 'in', trigger: { on: 'load' }, targets: ['one'], animation: { kind: 'keyframes', keyframes: [{ opacity: { kind: 'number', value: 0 } }, { opacity: { kind: 'number', value: 1 } }], timing: { duration: { kind: 'time', value: 400, unit: 'ms' } } } }
