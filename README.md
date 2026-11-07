@@ -517,3 +517,28 @@ Facts the guide used to give, kept here for developers.
 Apache-2.0, like SHADE: see `LICENSE` and `NOTICE`.
 
 The name SHADE and its logo belong to RG Digital and are not covered by the licence: see [TRADEMARKS.md](https://github.com/shadehq-dev/shade/blob/main/TRADEMARKS.md).
+
+## Releasing
+
+The package, `@shadestack/plugin-website`, goes to npm, public, with its own version line (SHADE decisions 0020, 0009
+point 7 and 0013 point 20): the whole plugin, with the editor's SDK for plugin authors (`./sdk`, `./sdk/testing`). Its
+`files` say what goes out; tests, browser tests, scripts and configuration stay here. The signed package an instance
+installs is made separately ("Releasing it", above).
+
+```
+pnpm release              # a dry run: stages, packs and checks the package, publishes nothing
+pnpm release --publish    # the same, then publishes it with npm provenance (the release workflow only)
+```
+
+`scripts/release.ts` holds the package to the rules SHADE's `pnpm release:packages` holds a framework adapter to: a
+`## <version>` section in `CHANGELOG.md`; the plugin SDK as a peer with one caret range that holds the workspace's SDK
+and equals the manifest's `shade`; `access: public`, `license: Apache-2.0`, and `LICENSE` and `NOTICE` in the tarball;
+`workspace:` ranges published as the linked package's version, none left; every export target in the tarball, nothing of
+`test/`, `e2e/` or the repository's configuration, and every import inside the package or declared. Publishing also
+refuses a version npm has already, an `@shadestack` dependency npm doesn't have yet, a git tree with changes and a tag
+other than `v<version>`.
+
+To release: give the version a `## <version>` section in `CHANGELOG.md` with the SHADE versions it supports, set
+`version`, merge, then push the tag `v<version>`. The workflow (`.github/workflows/release.yml`) checks out the SHADE
+workspace with this commit, runs the typecheck and tests, then `pnpm release --publish` with the repository secret
+`NPM_TOKEN`. Run by hand, it is a dry run unless `publish` is ticked.
