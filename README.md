@@ -400,8 +400,9 @@ Facts the guide used to give, kept here for developers.
   and the site's styles compiled with the unsaved tokens as their theme variables, in place of what the last publish
   compiled); it waits until all tokens are valid; when the canvas (re)loads and says `ready`, the page and current
   tokens are sent again. Hidden below the `lg` breakpoint. On the canvas the `styles` message replaces the page's
-  `<style data-shade-styles>` (`connectCanvas` in `packages/client/src/canvas.ts`), which comes after the saved theme,
-  so the unsaved tokens win.
+  `<style data-shade-styles>` with a constructed style sheet (`document.adoptedStyleSheets`; `connectCanvas` in
+  `packages/client/src/canvas.ts`), which comes after the saved theme, so the unsaved tokens win, and which the
+  preview's Content-Security-Policy allows without `'unsafe-inline'`.
 - Theme on the site: at build time the site fetches the theme with the site data and `Base.astro` puts one `<style>`
   rule in every page's `<head>`: `themeToCss(site.theme)` from `@shadestack/core/schema`
   (`shade/features/settings/shared/theme.ts`), e.g. `:root{--color-primary:#2563eb;…}`. Type scale
