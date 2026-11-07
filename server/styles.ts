@@ -1,7 +1,6 @@
 import { and, eq, inArray } from 'drizzle-orm'
 import {
   actAsPlugin,
-  asNodeTree,
   assertCan,
   can,
   getPublicMediaById,
@@ -18,7 +17,7 @@ import {
 } from '@shadestack/plugin-sdk/server'
 import { INTERACTIONS_VERSION, missingStyles, type Interaction, type SiteInteractions } from '@shadestack/interactions'
 import { compileStyles, consentContrastIssues, emptyStyleSheet, styleReferences, themeVariables, validateStyles, type LocalStyle, type StyleSheet } from '@shadestack/styles'
-import { idsIn, walkNodes, type NodeTree } from '@shadestack/tree'
+import { asNodeTree, idsIn, walkNodes, type NodeTree } from '@shadestack/tree'
 import { PAGES } from '../shared/collections'
 import { websitePages, websitePagesVersions, websiteParts, websitePartsVersions } from './collections.generated.sql'
 import { readThemeTokens } from './theme'

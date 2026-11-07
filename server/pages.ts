@@ -19,7 +19,7 @@ import {
   type SaveCheck,
   type ServiceContext
 } from '@shadestack/plugin-sdk/server'
-import { emptyTree, findNode, TreeOperationError, updateNode, walkNodes, type TreeNode } from '@shadestack/tree'
+import { asNodeTree, emptyTree, findNode, TreeOperationError, updateNode, walkNodes, type TreeNode } from '@shadestack/tree'
 import type * as z from 'zod'
 import { PAGES } from '../shared/collections'
 import { CreatePageInput, PageListQuery, type Page, type PageDraft, type PageSeo, type PageSummary, type PageWithDraft } from '../shared/pages'
@@ -31,8 +31,8 @@ import { websitePages, websitePagesVersions } from './collections.generated.sql'
  * plugin's MCP tools. A page's content is a tree of elements and text (editor plan C3), its text in every language.
  */
 
-/** A page version's content as stored: a node tree (the tree field's gate checked it). */
-const treeOf = (content: unknown): NodeTree => (content as NodeTree | null | undefined) ?? emptyTree()
+/** A page version's content as stored: a node tree (its check, `website:tree`, gave it). */
+const treeOf = asNodeTree
 
 interface PageData {
   title: string | null
@@ -98,7 +98,7 @@ export async function getPage(ctx: ServiceContext, id: string): Promise<PageWith
   return withDraft(ctx, await getEntry(ctx, PAGES, id))
 }
 
-/** Creates a page, unpublished. Permission `collections.website-pages.create`; its content through the tree field's gate. */
+/** Creates a page, unpublished. Permission `collections.website-pages.create`; its content through the content check (`website:tree`). */
 export async function createPage(ctx: ServiceContext, input: z.input<typeof CreatePageInput>): Promise<PageWithDraft> {
   const { title, slug, seo, content } = parseInput(CreatePageInput, input)
   const data = { title, slug, seo: { title: seo?.title ?? null, description: seo?.description ?? null, image: seo?.image ?? null, noindex: seo?.noindex ?? false, canonical: seo?.canonical ?? null }, content }

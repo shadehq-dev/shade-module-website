@@ -1,7 +1,6 @@
 import { eq } from 'drizzle-orm'
 import {
   ACCESSIBILITY_BUDGET_MS,
-  asNodeTree,
   checkAccessibilityOnServer,
   conflict,
   getEntry,
@@ -16,7 +15,7 @@ import {
   type PublishPrecheck,
   type ServerAccessibilityResult
 } from '@shadestack/plugin-sdk/server'
-import { createExpressionChecker, emptyTree, validateTree, walkNodes } from '@shadestack/tree'
+import { asNodeTree, createExpressionChecker, emptyTree, validateTree, walkNodes } from '@shadestack/tree'
 import type { StyleSheet } from '@shadestack/styles'
 import { PAGES, pages, parts } from '../shared/collections'
 import { PART_TREE, readStyleSheet } from './styles'

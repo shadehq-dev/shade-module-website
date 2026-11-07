@@ -42,8 +42,8 @@ import { websiteComponentInteractions, websiteComponents, websiteComponentStyles
 /*
  * The component library (decision 0014: components are data; editor plan C5). A component is a node tree with typed
  * properties (`props.title` in its tree), slots (where an instance's own nodes go) and variants (classes and property
- * defaults for its top elements), by the name instances use. Pages and other components hold instances; the tree field's
- * check (`treeComponents` in the manifest), the publish check and the renderer read the library as it is now, so a
+ * defaults for its top elements), by the name instances use. Pages and other components hold instances; the content
+ * check (`server/trees.ts`), the publish check and the renderer read the library as it is now, so a
  * change shows on every page that uses the component once it is next built.
  *
  * Changing one never breaks a page: removing a property, slot or variant, or changing a property's type, is refused
@@ -103,7 +103,7 @@ export async function libraryOf(db: DbOrTx): Promise<Map<string, { row: Row, int
 }
 
 /**
- * What the tree field's check and the tree operations know of components: the library as it is now, and SHADE's
+ * What the content check and the tree operations know of components: the library as it is now, and SHADE's
  * accessible widgets by their reserved `shade:` names (decision 0017).
  */
 export async function componentLookup(db: DbOrTx): Promise<ComponentLookup> {

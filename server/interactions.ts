@@ -20,7 +20,7 @@ import {
   type PageInteractions,
   type SiteInteractions
 } from '@shadestack/interactions'
-import { NodeTree, type InteractionInfo } from '@shadestack/tree'
+import { emptyTree, NodeTree, type InteractionInfo } from '@shadestack/tree'
 import { websitePages, websiteParts } from './collections.generated.sql'
 import { componentsForTree } from './components'
 import { partShownIds, PART_TREE, readStyleSheet, shownNodeIds } from './styles'
@@ -89,12 +89,12 @@ async function storedTree(db: DbOrTx, treeId: string): Promise<NodeTree> {
   if ('part' in tree) {
     const [row] = isUuid(tree.part) ? await db.select({ content: websiteParts.content }).from(websiteParts).where(eq(websiteParts.id, tree.part)) : []
     if (!row) throw notFound('There is no such header or footer')
-    return row.content as NodeTree
+    return row.content ?? emptyTree()
   }
   if ('page' in tree) {
     const [row] = isUuid(tree.page) ? await db.select({ content: websitePages.content }).from(websitePages).where(eq(websitePages.id, tree.page)) : []
     if (!row) throw notFound('There is no such page')
-    return row.content
+    return row.content ?? emptyTree()
   }
   const [row] = await db.select({ tree: websiteComponents.tree }).from(websiteComponents).where(eq(websiteComponents.name, tree.component))
   if (!row) throw notFound('There is no such component')
@@ -233,7 +233,7 @@ export async function publishedInteractions(db: DbOrTx, pageId: string): Promise
 }
 
 /**
- * What an island's `playInteraction` on page `entryId` may play (the manifest's `treeInteractions`): the page's own
+ * What an island's `playInteraction` on page `entryId` may play (the content check's, `server/trees.ts`): the page's own
  * `action` interactions (`interactionLookup`). A new page has none.
  */
 export async function pageInteractionLookup(db: DbOrTx, entryId: string | null): Promise<(id: string) => false | InteractionInfo> {

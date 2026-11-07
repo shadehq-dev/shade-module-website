@@ -14,7 +14,7 @@ import {
   type ServiceContext
 } from '@shadestack/plugin-sdk/server'
 import { validateStyles } from '@shadestack/styles'
-import type { NodeTree } from '@shadestack/tree'
+import { asNodeTree, emptyTree, type NodeTree } from '@shadestack/tree'
 import { PARTS } from '../shared/collections'
 import { websiteParts, websitePartsVersions } from './collections.generated.sql'
 import { publishedPartInteractions } from './interactions'
@@ -48,7 +48,7 @@ export async function partFor(ctx: ServiceContext, kind: PartKind, layout: Layou
   const row = await shownPart(ctx.db, kind, layout)
   if (!row?.publishedVersionId) return null
   const version = await getEntryVersion(ctx, PARTS, row.id, row.publishedVersionId, locale ? { locale } : {})
-  const tree = version.data.content as NodeTree
+  const tree = asNodeTree(version.data.content)
   return { id: `${PART_TREE}${row.id}`, tree, localStyles: await partStyledNodes(ctx.db, row.id, tree), interactions: await publishedPartInteractions(ctx.db, row.id) }
 }
 
@@ -70,7 +70,7 @@ export async function shownPartTree(db: DbOrTx, kind: PartKind, layout: Layout |
   const row = await shownPart(db, kind, layout)
   if (!row?.publishedVersionId) return null
   const [version] = await db.select({ content: websitePartsVersions.content }).from(websitePartsVersions).where(eq(websitePartsVersions.id, row.publishedVersionId))
-  return version ? { id: `${PART_TREE}${row.id}`, tree: version.content as NodeTree } : null
+  return version ? { id: `${PART_TREE}${row.id}`, tree: version.content ?? emptyTree() } : null
 }
 
 /**

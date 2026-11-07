@@ -1,10 +1,17 @@
-import { defineCollection, type CollectionAction } from '@shadestack/plugin-sdk/shared'
+import { defineCollection, jsonValueType, type CollectionAction } from '@shadestack/plugin-sdk/shared'
+import type { NodeTree } from '@shadestack/tree'
 
 /*
  * The website's content (decision 0013): pages, the navigation and footer around them, and posts with pages of their
  * own. Collections like any plugin's, with generated tables (`pnpm collections`) in this plugin's migrations. A page's
  * content is a tree of HTML elements and text (editor plan C3), built in the website editor; its form keeps the rest.
  */
+
+/**
+ * A page's or a header's or footer's content: a node tree in a json field, which the plugin's own check decides
+ * (`website:tree`, server/trees.ts).
+ */
+const content = { kind: 'json', name: 'content', label: 'Content', check: 'website:tree', valueType: jsonValueType<NodeTree>('NodeTree', '@shadestack/tree') } as const
 
 /** The site's pages: each lives at its slug (the empty slug is the home page), in every language (decision 0005). */
 export const pages = defineCollection({
@@ -27,7 +34,7 @@ export const pages = defineCollection({
         { kind: 'url', name: 'canonical', label: 'Canonical URL' }
       ]
     },
-    { kind: 'tree', name: 'content', label: 'Content' },
+    content,
     // Its header and footer (the site's header and footer as trees, Dimitri, 30 October 2026): the default one of each
     // unless it picks another, or none.
     {
@@ -80,7 +87,7 @@ export const parts = defineCollection({
     { kind: 'text', name: 'title', label: 'Name', required: true, maxLength: 120 },
     { kind: 'select', name: 'kind', label: 'Kind', required: true, options: [{ label: 'Header', value: 'header' }, { label: 'Footer', value: 'footer' }] },
     { kind: 'toggle', name: 'default', label: 'Default', help: 'Shown on every page that picks no other.' },
-    { kind: 'tree', name: 'content', label: 'Content' }
+    content
   ],
   // Their own screen (Header and footer), not the generic collection list.
   admin: { group: 'Website', icon: 'i-lucide-panels-top-left', hidden: true },
