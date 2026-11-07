@@ -364,7 +364,7 @@
         "value": "Value",
         "role": "Read out when it changes (status: politely, alert: at once)",
         "aria-current": "The current one (page: the page shown)",
-        "video_src": "Video file address",
+        "video_src": "Video",
         "aria-pressed": "Pressed (a toggle button)",
         "controls": "Show controls",
         "muted": "Muted",
@@ -372,7 +372,10 @@
         "autoplay": "Play on its own (muted only)",
         "preload": "Load before playing",
         "poster": "Image before it plays",
-        "playsinline": "Play in the page on phones"
+        "playsinline": "Play in the page on phones",
+        "audio_src": "Audio",
+        "source_src": "File",
+        "track_src": "Captions (WebVTT)"
       },
       "settings": {
         "title": "Settings",
@@ -382,7 +385,9 @@
         "several": "Several elements are selected. Select one to change its settings.",
         "nothing": "Select an element to change its settings.",
         "tab": "Settings",
-        "list": "Selected: one part of the condition or the list. What you add now goes here."
+        "list": "Selected: one part of the condition or the list. What you add now goes here.",
+        "orAddress": "Or an address (https://…)",
+        "address": "Address of {name}"
       },
       "smallest": "Smallest screen · {width}px",
       "back": "Pages",

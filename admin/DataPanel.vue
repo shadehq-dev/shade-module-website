@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { isBinding, type Expression, type ExpressionPlace, type ListName, type NodePatch, type NodeTree, type SourceLiteral, type TreeNode, type Value, type Binding } from '@shadestack/tree'
+import { isBinding, MEDIA_SCHEMES, type Expression, type ExpressionPlace, type ListName, type NodePatch, type NodeTree, type SourceLiteral, type TreeNode, type Value, type Binding } from '@shadestack/tree'
 import type { AttributeSpec } from '@shadestack/tree/html'
 import type { LibraryEntry } from '../shared/components'
 import type { EditorData } from '../shared/data'
@@ -110,7 +110,7 @@ const attributeName = (name: string) => (te(`website.editor.attributes.${name}`)
 const bindable = computed(() => (props.node.type === 'element' ? attributesOf(props.node.tag).filter(([, spec]) => attributeType(spec)) : []))
 const attributeValue = (name: string) => (props.node.type === 'element' ? props.node.attributes?.[name] : undefined)
 const attributeMode = (name: string) => (boundExpression(attributeValue(name)) || choosingData.value.has(name) ? 'data' : 'fixed')
-const attributePlace = (spec: AttributeSpec): ExpressionPlace => ({ expected: attributeType(spec)!, scope: scope.value, ...(spec.kind === 'url' ? { schemes: spec.schemes } : {}) })
+const attributePlace = (spec: AttributeSpec): ExpressionPlace => ({ expected: attributeType(spec)!, scope: scope.value, ...(spec.kind === 'url' ? { schemes: spec.schemes } : spec.kind === 'media' ? { schemes: MEDIA_SCHEMES } : {}) })
 
 function withAttribute(name: string, value: unknown): NodePatch {
   const current = { ...(props.node.type === 'element' ? props.node.attributes ?? {} : {}) }

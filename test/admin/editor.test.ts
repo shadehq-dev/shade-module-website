@@ -229,5 +229,10 @@ describe('the element picker and the settings', () => {
     expect(attributesOf('div').map(([name]) => name)).toContain('role')
     expect(attributesOf('a').map(([name]) => name)).not.toContain('role')
     expect(attributesOf('img').map(([name]) => name)).toEqual(expect.arrayContaining(['src', 'alt']))
+    // A video's file, its poster and its captions come from the media library (or an address), each of its kind.
+    const video = Object.fromEntries(attributesOf('video'))
+    expect(video.src).toEqual({ kind: 'media', accept: ['video/*'] })
+    expect(video.poster).toEqual({ kind: 'image' })
+    expect(Object.fromEntries(attributesOf('track')).src).toEqual({ kind: 'media', accept: ['text/vtt'] })
   })
 })

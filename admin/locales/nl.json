@@ -364,7 +364,7 @@
         "value": "Waarde",
         "role": "Voorgelezen als het verandert (status: rustig, alert: meteen)",
         "aria-current": "De huidige (page: de getoonde pagina)",
-        "video_src": "Adres van het videobestand",
+        "video_src": "Video",
         "aria-pressed": "Ingedrukt (een aan/uit-knop)",
         "controls": "Toon bediening",
         "muted": "Zonder geluid",
@@ -372,7 +372,10 @@
         "autoplay": "Vanzelf afspelen (alleen zonder geluid)",
         "preload": "Laden vóór het afspelen",
         "poster": "Afbeelding vóór het afspelen",
-        "playsinline": "Op telefoons in de pagina afspelen"
+        "playsinline": "Op telefoons in de pagina afspelen",
+        "audio_src": "Audio",
+        "source_src": "Bestand",
+        "track_src": "Ondertitels (WebVTT)"
       },
       "settings": {
         "title": "Instellingen",
@@ -382,7 +385,9 @@
         "several": "Er zijn meerdere elementen geselecteerd. Selecteer er één om de instellingen te wijzigen.",
         "nothing": "Selecteer een element om de instellingen te wijzigen.",
         "tab": "Instellingen",
-        "list": "Geselecteerd: een deel van de voorwaarde of de lijst. Wat je nu toevoegt, komt hier."
+        "list": "Geselecteerd: een deel van de voorwaarde of de lijst. Wat je nu toevoegt, komt hier.",
+        "orAddress": "Of een adres (https://…)",
+        "address": "Adres van {name}"
       },
       "smallest": "Kleinste scherm · {width}px",
       "back": "Pagina's",

@@ -273,6 +273,11 @@ const path = computed(() => {
 
 /** The one selected node, whose settings the panel shows. */
 const current = computed<TreeNode | null>(() => (selected.value.size === 1 ? findNode(draft.value, [...selected.value][0]!)?.node ?? null : null))
+/** The tag of the element the selected node stands in, if any: a `source` takes a video's or an audio's file. */
+const currentParentTag = computed(() => {
+  const parent = selected.value.size === 1 ? findNode(draft.value, [...selected.value][0]!)?.parent : null
+  return parent?.type === 'element' ? parent.tag : undefined
+})
 /** A list of an If or an Each, when its row is the one selected: what is added goes there. */
 const currentList = computed(() => (selected.value.size === 1 ? listOfRow([...selected.value][0]!) : null))
 /** The side panel's tab: a node's settings, an element's style, or what it reads (an If and an Each have only that). */
@@ -911,6 +916,7 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
                   v-else-if="current"
                   :key="current.id"
                   :node="current"
+                  :parent-tag="currentParentTag"
                   :locale="locale"
                   :editable="editable"
                   :locked="locked"

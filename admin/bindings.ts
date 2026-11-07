@@ -89,7 +89,7 @@ export function checkerFor(data: EditorData): ExpressionChecker {
   })
 }
 
-const ATTRIBUTE_TYPES: Partial<Record<AttributeSpec['kind'], ValueType>> = { text: 'text', string: 'text', url: 'url', image: 'image', number: 'number', boolean: 'boolean' }
+const ATTRIBUTE_TYPES: Partial<Record<AttributeSpec['kind'], ValueType>> = { text: 'text', string: 'text', url: 'url', image: 'image', media: 'url', number: 'number', boolean: 'boolean' }
 
 /**
  * The value type an attribute's binding must give (as the save checks it), or null when it can't be bound here: an

@@ -3,18 +3,20 @@ import { isBinding, type Binding, type Expression, type NodePatch, type TreeNode
 import type { AttributeSpec } from '@shadestack/tree/html'
 import { attributeType, formulaOf } from './bindings'
 import { attributesOf, tagChoices } from './editor'
+import { mediaFileField } from './media-files'
 import { attributeItems, fromSelect, toSelect } from './select-none'
 
 /**
  * The selected node's settings (editor plan C3): an element's tag (among its family: a heading's levels), its
- * attributes as its tag allows them (a link's page or address, an image's file and description) and a text's words, in the
+ * attributes as its tag allows them (a link's page or address, an image's file and description, a video's file from
+ * the media library or an address; `parentTag` says whether a `source` is a video's or an audio's) and a text's words, in the
  * language being edited (`locale`). A change is made when a field is left or a choice is made, as one step of the
  * editor's history (`change` with the node's new fields); the page's rules check it there. What comes from data
  * (editor plan C4) shows its formula here and is changed in the Data tab (`bind`, with the attribute's name, or
  * `value` for a text); an attribute that may come from data has a button that goes there. A field the editor's role
  * may not change, or a lock keeps (`locked`, by the field's name: `tag`, `attributes.href`, `value`; C6), is read-only.
  */
-const props = defineProps<{ node: TreeNode, locale: string, editable: boolean, locked?: (field: string) => boolean }>()
+const props = defineProps<{ node: TreeNode, locale: string, editable: boolean, locked?: (field: string) => boolean, parentTag?: string }>()
 const emit = defineEmits<{ change: [patch: NodePatch], bind: [name: string] }>()
 const { t, te } = useI18n()
 
@@ -84,6 +86,7 @@ const imageOf = (name: string) => {
   return value && typeof value === 'object' && 'mediaId' in value ? value as { mediaId: string } : null
 }
 const imageField = (name: string) => ({ kind: 'image' as const, name, label: label(name) })
+const fileField = (name: string, spec: AttributeSpec & { kind: 'media' }) => mediaFileField(name, label(name), spec, props.parentTag)
 
 /**
  * A link's `href` as the link picker shows it: a page (by id, its address in each language the renderer's) or an
@@ -136,6 +139,38 @@ function withLink(name: string, link: Link | null): NodePatch {
             :field="imageField(name)"
             @update:model-value="(image: { mediaId: string } | null | undefined) => emit('change', withAttribute(name, image ?? undefined))"
           />
+        </UFormField>
+        <UFormField v-else-if="spec.kind === 'media' && !off(`attributes.${name}`)" :label="label(name)">
+          <div class="flex flex-col gap-2" :data-testid="`website-media-${name}`">
+            <div class="flex items-center gap-1">
+              <FieldFile
+                class="min-w-0 flex-1"
+                :model-value="imageOf(name)"
+                :field="fileField(name, spec)"
+                @update:model-value="(file: { mediaId: string } | null | undefined) => emit('change', withAttribute(name, file ?? undefined))"
+              />
+              <UButton
+                v-if="attributeType(spec)"
+                icon="i-lucide-variable"
+                color="neutral"
+                variant="ghost"
+                size="sm"
+                :aria-label="t('website.data.bind', { name: label(name) })"
+                :data-testid="`website-bind-${name}`"
+                @click="emit('bind', name)"
+              />
+            </div>
+            <!-- Or an address: another host's video (over https), or a file on the site. -->
+            <UInput
+              v-if="!imageOf(name)"
+              v-model="values[name]"
+              type="url"
+              :placeholder="t('website.editor.settings.orAddress')"
+              :aria-label="t('website.editor.settings.address', { name: label(name) })"
+              class="w-full"
+              @change="commitAttribute(name, spec)"
+            />
+          </div>
         </UFormField>
         <UFormField v-else-if="spec.kind === 'boolean'" :label="label(name)">
           <USwitch
