@@ -28,6 +28,7 @@
     "db:generate": "drizzle-kit generate"
   },
   "dependencies": {
+    "@shadestack/a11y": "workspace:^",
     "@shadestack/expressions": "workspace:^",
     "@shadestack/interactions": "workspace:^",
     "@shadestack/plugin-sdk": "workspace:^",
