@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { validateTreeInteractions } from '@shadestack/interactions'
 import { emptyStyleSheet } from '@shadestack/styles'
 import type { NodeTree, TreeNode } from '@shadestack/tree'
-import { changed, clickable, interactionsOf, isFromTo, newInteraction, partNumber, partValue, previewOf, PRESETS, triggerFor, withState } from '../../admin/motion'
+import { changed, clickable, interactionsOf, isFromTo, newInteraction, partNumber, partValue, previewOf, PRESETS, triggerFor, withState, withTrigger } from '../../admin/motion'
 
 /* The Motion tab's model (editor plan C7): presets, from/to states, what an element starts or moves, and the preview. */
 const heading: TreeNode = { id: 'h', type: 'element', tag: 'h1', children: [{ id: 't', type: 'text', value: { kind: 'literal', value: { en: 'Hi' } } }] }
@@ -37,6 +37,19 @@ describe('the Motion tab', () => {
     const still = withState(moved, 0, 'translateY', undefined)
     expect(isFromTo(still) && still.animation.keyframes[0]!.translateY).toBeUndefined()
     expect(changed([slide], slide.id, item => ({ ...item, label: 'Up' }))[0]!.label).toBe('Up')
+  })
+
+  it('keeps "Repeat forever" where the new trigger can repeat forever, and drops it where it cannot', () => {
+    const spin = newInteraction('spin', 'a', [], 'Spin')
+    const forever = { ...spin, animation: { ...spin.animation, timing: { ...(spin.animation as { timing: object }).timing, iterations: 'infinite' } } } as typeof spin
+    const timing = (interaction: typeof spin) => (interaction.animation.kind === 'keyframes' ? interaction.animation.timing.iterations : null)
+    for (const on of ['hover', 'load', 'inView', 'action'] as const) expect(timing(withTrigger(forever, on, 'a')), on).toBe('infinite')
+    for (const on of ['click', 'scrollProgress'] as const) expect(timing(withTrigger(forever, on, 'a')), on).toBeUndefined()
+    expect(withTrigger(forever, 'click', 'a').trigger).toEqual({ on: 'click', node: 'a' })
+    // On hover it saves without a pause control; the preview plays it twice instead of forever.
+    expect(validateTreeInteractions('page-1', [withTrigger(forever, 'hover', 'a')], { trees: () => tree, styles }).ok).toBe(true)
+    expect(validateTreeInteractions('page-1', [withTrigger(forever, 'load', 'a')], { trees: () => tree, styles }).ok).toBe(false)
+    expect(previewOf(forever, 'page-1', styles)!.interactions[0]!.steps[0]!.iterations).toBe(2)
   })
 
   it('previews one animation as starting at once, at every width', () => {

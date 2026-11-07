@@ -1,15 +1,16 @@
 <script setup lang="ts">
-import { EASING_NAMES, REDUCED_MOTION, type Interaction, type InteractionKeyframe, type Timing, type Trigger } from '@shadestack/interactions'
+import { EASING_NAMES, ENDLESS_TRIGGERS, REDUCED_MOTION, SELF_STARTED_TRIGGERS, type Interaction, type InteractionKeyframe, type Timing, type Trigger } from '@shadestack/interactions'
 import type { StyleSheet } from '@shadestack/styles'
 import type { TreeNode } from '@shadestack/tree'
 import { fromSelect, toSelect, withNone } from './select-none'
-import { changed, clickable, interactionsOf, isFromTo, newInteraction, partNumber, partValue, PRESETS, STATE_PARTS, TRIGGER_CHOICES, triggerFor, withState, type Preset, type StatePart } from './motion'
+import { changed, clickable, interactionsOf, isFromTo, newInteraction, partNumber, partValue, PRESETS, STATE_PARTS, TRIGGER_CHOICES, withState, withTrigger, type Preset, type StatePart } from './motion'
 
 /**
  * The Motion tab (editor plan C7, decision 0015): the animations the selected element starts or animates. "Add an
  * animation" starts one from a preset (it animates the element when it comes into view); each can then be renamed, given
- * another trigger, more targets (picked in the structure panel: `pick` with its id, again or null to stop), a "from" and
- * a "to" state, its timing, the screens it plays on and what it does for visitors who ask for less motion, previewed on
+ * another trigger (one that can't repeat forever drops "Repeat forever"), more targets (picked in the structure panel: `pick` with its id, again or null to stop), a "from" and
+ * a "to" state, its timing (repeating forever on hover or on what starts by itself, which needs the page's "Pause
+ * animations"), the screens it plays on and what it does for visitors who ask for less motion, previewed on
  * the canvas (`preview`) and removed. Every change is one step of the editor's history (`change` with the tree's
  * interactions); `issues` are what the save would say, by the interaction's index in `interactions`.
  */
@@ -58,7 +59,7 @@ function remove(interaction: Interaction) {
 /** The trigger, keeping its node and options where the new one takes them. */
 function setTrigger(interaction: Interaction, on: typeof TRIGGER_CHOICES[number]) {
   const node = 'node' in interaction.trigger && interaction.trigger.node ? interaction.trigger.node : props.node.id
-  update(interaction, { trigger: triggerFor(on, node) })
+  emit('change', changed(props.interactions, interaction.id, item => withTrigger(item, on, node)))
 }
 const setTriggerPart = (interaction: Interaction, part: Record<string, unknown>) => update(interaction, { trigger: { ...interaction.trigger, ...part } as Trigger })
 
@@ -67,6 +68,9 @@ function setTiming(interaction: Interaction, part: Partial<Timing>) {
   if (interaction.animation.kind !== 'keyframes') return
   update(interaction, { animation: { ...interaction.animation, timing: { ...interaction.animation.timing, ...part } } })
 }
+const endless = (interaction: Interaction) => timingOf(interaction)?.iterations === 'infinite'
+const canRepeatForever = (interaction: Interaction) => ENDLESS_TRIGGERS.includes(interaction.trigger.on)
+const needsPause = (interaction: Interaction) => endless(interaction) && SELF_STARTED_TRIGGERS.includes(interaction.trigger.on)
 const milliseconds = (value: Timing['duration'] | undefined) => (value ? (value.unit === 's' ? value.value * 1000 : value.value) : 0)
 const ms = (value: number) => ({ kind: 'time' as const, value, unit: 'ms' as const })
 /** A whole number typed, or null when the field is empty or not a number. */
@@ -218,8 +222,14 @@ const removeTarget = (interaction: Interaction, id: string) => update(interactio
             <USelect :model-value="timingOf(interaction)?.easing ?? 'ease'" :items="easingItems" :disabled="!editable" @update:model-value="(easing: string) => setTiming(interaction, { easing: easing as Timing['easing'] })" />
           </UFormField>
           <UFormField :label="t('website.motion.repeat')">
-            <UInput :model-value="String(timingOf(interaction)?.iterations ?? 1)" type="number" min="1" max="10" :disabled="!editable" @change="(event: Event) => setTiming(interaction, { iterations: Math.min(10, Math.max(1, Math.round(typed(event) ?? 1))) })" />
+            <UInput :model-value="endless(interaction) ? '' : String(timingOf(interaction)?.iterations ?? 1)" type="number" min="1" max="10" :disabled="!editable || endless(interaction)" @change="(event: Event) => setTiming(interaction, { iterations: Math.min(10, Math.max(1, Math.round(typed(event) ?? 1))) })" />
           </UFormField>
+          <div v-if="canRepeatForever(interaction)" class="col-span-2 flex flex-col gap-1">
+            <UCheckbox :model-value="endless(interaction)" :label="t('website.motion.forever')" :disabled="!editable" data-testid="website-motion-forever" @update:model-value="(on: boolean | 'indeterminate') => setTiming(interaction, { iterations: on === true ? 'infinite' : undefined })" />
+            <p v-if="needsPause(interaction)" class="text-xs text-muted">
+              {{ t('website.motion.foreverPause') }}
+            </p>
+          </div>
           <UFormField :label="t('website.motion.direction')" class="col-span-2">
             <USelect :model-value="timingOf(interaction)?.direction ?? 'normal'" :items="directionItems" :disabled="!editable" @update:model-value="(direction: string) => setTiming(interaction, { direction: direction as Timing['direction'] })" />
           </UFormField>

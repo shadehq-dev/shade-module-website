@@ -280,6 +280,7 @@
         "tabs": "Tabbladen",
         "dialog": "Dialoogvenster",
         "modeSwitch": "Licht en donker",
+        "pauseMotion": "Animaties pauzeren",
         "video": "Video"
       },
       "words": {
@@ -1223,6 +1224,8 @@
       "delay": "Vertraging (ms)",
       "easing": "Verloop",
       "repeat": "Aantal keer (1–10)",
+      "forever": "Eindeloos herhalen",
+      "foreverPause": "Deze start vanzelf, dus de pagina heeft een knop \"Animaties pauzeren\" nodig (Element toevoegen → Interactief). Bezoekers die om minder beweging vragen zien hem nooit.",
       "direction": "Richting",
       "steps": "Deze animatie heeft meerdere stappen. Wijzig hem via de API of een AI-assistent.",
       "screens": "Speelt op",
@@ -1429,6 +1432,12 @@
       },
       "mode-switch": {
         "label": "Licht- en donkerknop",
+        "props": {
+          "label": "Knoptekst"
+        }
+      },
+      "pause-motion": {
+        "label": "Knop animaties pauzeren",
         "props": {
           "label": "Knoptekst"
         }

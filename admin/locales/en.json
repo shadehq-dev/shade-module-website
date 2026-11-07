@@ -280,6 +280,7 @@
         "tabs": "Tabs",
         "dialog": "Dialog",
         "modeSwitch": "Light and dark",
+        "pauseMotion": "Pause animations",
         "video": "Video"
       },
       "words": {
@@ -1223,6 +1224,8 @@
       "delay": "Delay (ms)",
       "easing": "Easing",
       "repeat": "Times played (1–10)",
+      "forever": "Repeat forever",
+      "foreverPause": "It starts by itself, so the page needs a \"Pause animations\" button (Add element → Interactive). Visitors who ask for less motion never see it.",
       "direction": "Direction",
       "steps": "This animation has several steps. Change it through the API or an AI assistant.",
       "screens": "Plays on",
@@ -1429,6 +1432,12 @@
       },
       "mode-switch": {
         "label": "Light and dark switch",
+        "props": {
+          "label": "Button text"
+        }
+      },
+      "pause-motion": {
+        "label": "Pause animations button",
         "props": {
           "label": "Button text"
         }

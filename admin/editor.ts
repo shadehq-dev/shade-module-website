@@ -529,6 +529,7 @@ export const ELEMENT_KINDS: readonly ElementKind[] = [
   { kind: 'accordion', group: 'widgets', create: (locale, word) => widget('shade:accordion', {}, { items: [disclosure(locale, word), disclosure(locale, word)] }) },
   { kind: 'tabs', group: 'widgets', create: (locale, word) => widget('shade:tabs', {}, { tabs: [tab(locale, `${word} 1`, word), tab(locale, `${word} 2`, word)] }) },
   { kind: 'modeSwitch', group: 'widgets', create: () => widget('shade:mode-switch', {}) },
+  { kind: 'pauseMotion', group: 'widgets', create: () => widget('shade:pause-motion', {}) },
   { kind: 'dialog', group: 'widgets', create: (locale, word) => widget('shade:dialog', { label: { [locale]: word }, title: { [locale]: word } }, { content: [element('p', [text(word, locale)])] }) },
   { kind: 'if', group: 'data', create: ifNode },
   { kind: 'each', group: 'data', create: eachNode },

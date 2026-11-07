@@ -1,4 +1,4 @@
-import { pageInteraction, PAGE_VERSION, type Interaction, type InteractionKeyframe, type PageInteractions, type Timing, type Trigger } from '@shadestack/interactions'
+import { ENDLESS_TRIGGERS, pageInteraction, PAGE_VERSION, type Interaction, type InteractionKeyframe, type PageInteractions, type Timing, type Trigger } from '@shadestack/interactions'
 import type { StyleSheet } from '@shadestack/styles'
 import type { ElementNode, TreeNode } from '@shadestack/tree'
 
@@ -64,6 +64,24 @@ export function triggerFor(on: typeof TRIGGER_CHOICES[number], nodeId: string): 
   }
 }
 
+/**
+ * `interaction` started by `on` from `nodeId`; repeating forever is dropped where `on` can't (a click, the scroll), in
+ * every step.
+ */
+export function withTrigger(interaction: Interaction, on: typeof TRIGGER_CHOICES[number], nodeId: string): Interaction {
+  const trigger = triggerFor(on, nodeId)
+  if (ENDLESS_TRIGGERS.includes(on)) return { ...interaction, trigger }
+  const finite = (timing: Timing): Timing => (timing.iterations === 'infinite' ? { ...timing, iterations: undefined } : timing)
+  const animation = interaction.animation
+  return {
+    ...interaction,
+    trigger,
+    animation: animation.kind === 'keyframes'
+      ? { ...animation, timing: finite(animation.timing) }
+      : { ...animation, steps: animation.steps.map(step => ({ ...step, timing: finite(step.timing) })) }
+  }
+}
+
 /** A new animation of the selected element from `preset`: it animates itself when it comes into view. */
 export function newInteraction(preset: Preset, nodeId: string, taken: readonly string[], label: string): Interaction {
   const { from, to, timing } = PRESET_ANIMATIONS[preset]
@@ -123,12 +141,14 @@ export function partNumber(frame: InteractionKeyframe, part: StatePart): number 
 }
 
 /**
- * What the canvas plays to preview `interaction` (the `play` message): it alone, starting at once, at every width.
- * Null when it can't be made (its styles' colours are missing): the panel's check says why.
+ * What the canvas plays to preview `interaction` (the `play` message): it alone, starting at once, at every width; a
+ * step that repeats forever plays twice. Null when it can't be made (its styles' colours are missing): the panel's
+ * check says why.
  */
 export function previewOf(interaction: Interaction, treeId: string, styles: StyleSheet): PageInteractions | null {
   try {
     const played = pageInteraction(treeId, { ...interaction, trigger: { on: 'load' }, scope: undefined }, styles)
+    if (played) played.steps = played.steps.map(step => (step.iterations === 'infinite' ? { ...step, iterations: 2 } : step))
     return played ? { version: PAGE_VERSION, interactions: [played] } : null
   } catch {
     return null

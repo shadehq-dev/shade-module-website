@@ -230,7 +230,7 @@ export const websiteTools: PluginMcpTool[] = [
   }),
   tool({
     name: 'website_get_animations',
-    description: 'Get a page\'s animations (decision 0015): each { id, label?, trigger: { on: "load" | "inView" | "hover" | "click" | "scrollProgress" | "action", node? }, targets: [node ids], animation: { kind: "keyframes", keyframes: [{ opacity?, translateX?, translateY?, scale?, rotate?, blur?, color?, backgroundColor? }], timing: { duration, delay?, easing?, iterations?, direction? } } or { kind: "timeline", steps }, scope?, reducedMotion? }.',
+    description: 'Get a page\'s animations (decision 0015): each { id, label?, trigger: { on: "load" | "inView" | "hover" | "click" | "scrollProgress" | "action", node? }, targets: [node ids], animation: { kind: "keyframes", keyframes: [{ opacity?, translateX?, translateY?, scale?, rotate?, blur?, color?, backgroundColor? }], timing: { duration, delay?, easing?, iterations? (1–10 or "infinite"), direction? } } or { kind: "timeline", steps }, scope?, reducedMotion? }.',
     action: 'website.styles.read',
     readOnly: true,
     input: z.object({ pageId: Id }),
@@ -238,7 +238,7 @@ export const websiteTools: PluginMcpTool[] = [
   }),
   tool({
     name: 'website_set_animations',
-    description: 'Replace a page\'s animations with `animations` (as website_get_animations gives them), checked against the page\'s saved draft and the site\'s styles: what starts by itself runs at most 5 seconds, nothing flashes more than 3 times a second, clicks only on buttons and links. Refused with the reasons. Goes live with the next publish.',
+    description: 'Replace a page\'s animations with `animations` (as website_get_animations gives them), checked against the page\'s saved draft and the site\'s styles: what starts by itself runs at most 5 seconds unless it repeats forever ("infinite": on hover, or on load, inView or action only when the page has a shade:pause-motion widget), nothing flashes more than 3 times a second, clicks only on buttons and links. Refused with the reasons. Goes live with the next publish.',
     action: 'website.styles.update',
     readOnly: false,
     input: z.object({ pageId: Id, animations: z.array(z.unknown()).max(512) }),
