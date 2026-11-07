@@ -4,10 +4,11 @@
 
 Please report security vulnerabilities **privately**, never in a public issue, discussion or pull request.
 
-Email RG Digital at **security@rg-digital.dev**, in Dutch or English. This repository (`shadehq-dev/shade-plugin-website`) is
-private; for SHADE itself, use GitHub's private vulnerability reporting on
-[`shadehq-dev/shade`](https://github.com/shadehq-dev/shade/security/advisories/new) once it is public, or the same
-address. A running SHADE instance names its own contact at `/.well-known/security.txt`.
+Use GitHub's private vulnerability reporting: on this repository, open the **Security** tab and choose **Report a
+vulnerability** (or go to `https://github.com/shadehq-dev/shade-plugin-website/security/advisories/new`). Only the maintainers see the
+report. Or email RG Digital at **security@rg-digital.dev**. Dutch or English, whichever you prefer. A hole in SHADE
+itself rather than this repository goes to [`shadehq-dev/shade`](https://github.com/shadehq-dev/shade/security/advisories/new).
+A running SHADE instance names its own contact at `/.well-known/security.txt`.
 
 Please include:
 - what is affected (the part, the route or screen, the version or commit);
