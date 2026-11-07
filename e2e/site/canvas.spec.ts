@@ -111,13 +111,13 @@ test('outlines what a version changed, beside the selection, until the editor cl
   await expect(frame.locator('.shade-canvas-overlay--marked:visible')).toHaveCount(0)
 })
 
-test('shows the styles the editor and the theme screen send, in place of what the last publish compiled, without inline styles', async ({ page }) => {
-  // The styles the canvas's policy refuses, in every frame.
+test('shows the styles the editor and the theme screen send, in place of what the last publish compiled, without inline styles or eval', async ({ page }) => {
+  // The styles and scripts the canvas's policy refuses, in every frame (zod's `new Function` probe among them).
   await page.addInitScript(() => {
     const refused: string[] = []
     Object.assign(window, { refused })
     document.addEventListener('securitypolicyviolation', (event) => {
-      if (event.effectiveDirective.startsWith('style-src')) refused.push(`${event.effectiveDirective}: ${event.sample || event.blockedURI}`)
+      if (/^(style|script)-src/.test(event.effectiveDirective)) refused.push(`${event.effectiveDirective}: ${event.sample || event.blockedURI}`)
     })
   })
   const { frame, send, received } = await editor(page)
