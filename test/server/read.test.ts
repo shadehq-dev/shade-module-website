@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createEntry, getPublicSite, listPublicEntries, publishEntry, tables, TEST_DATABASE_URL, updateSettings } from '@shadestack/plugin-sdk/testing'
-import { deleteEntry, saveEntry, type PreviewLink, type PublishedPage, type PublishedPageSummary, type ServiceContext } from '@shadestack/plugin-sdk/server'
+import { deleteEntry, saveEntry, type PreviewLink, type PublishedPageSummary, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import { PAGES } from '../../shared/collections'
 import { itemPathsOverlap } from '../../server/pages'
 import { createCanvasLink, createPreviewLink, createThemePreviewLink } from '../../server/preview'
 import { getStyles, saveStyles } from '../../server/styles'
 import { getTheme, updateTheme } from '../../server/theme'
-import { websiteTest, type WebsiteTest } from '../testing/test-support'
+import { publicSite, websiteTest, type WebsiteTest } from '../testing/test-support'
+import type { PublishedPage } from '@shadestack/render/published'
 
 /*
  * The website's read models (decision 0013): the pages, the site data's layout and theme, previews; read as the read
@@ -141,10 +142,10 @@ describe.skipIf(!TEST_DATABASE_URL)('the website\'s read models', () => {
   })
 
   it('serves the theme\'s web fonts with the address of their files', async () => {
-    expect((await getPublicSite(site.token())).fontFaces).toEqual([])
+    expect((await publicSite(site.token())).fontFaces).toEqual([])
     const [font] = await site.test.db.insert(tables.media).values({ filename: 'Inter.woff2', storageKey: 'media/inter.woff2', mime: 'font/woff2', size: 64, width: 0, height: 0 }).returning()
     await updateTheme(admin(), { ...(await getTheme(admin())), webFonts: [{ family: 'Inter', mediaId: font!.id, weight: 'variable', style: 'italic' }] })
-    expect((await getPublicSite(site.token())).fontFaces).toEqual([{ family: 'Inter', url: 'https://admin.example.org/uploads/media/inter.woff2', weight: 'variable', style: 'italic' }])
+    expect((await publicSite(site.token())).fontFaces).toEqual([{ family: 'Inter', url: 'https://admin.example.org/uploads/media/inter.woff2', weight: 'variable', style: 'italic' }])
     // Its CSS, as the Astro site loads it: the font, then the theme's variables.
     const css = await (await site.read<Response>('/theme.css')).text()
     expect(css).toContain('font-family:"Inter"')

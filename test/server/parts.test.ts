@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createEntry, publishEntry, resolveDataSource, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
-import { deleteEntry, getEntry, saveEntry, type PublishedPage, type ServiceContext } from '@shadestack/plugin-sdk/server'
+import { deleteEntry, getEntry, saveEntry, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import { PAGES, PARTS } from '../../shared/collections'
 import { checkDraftAccessibility } from '../../server/accessibility'
 import { getTreeInteractions, saveTreeInteractions } from '../../server/interactions'
 import { createStartingParts, makeDefaultPart } from '../../server/parts'
 import { createPartCanvasLink } from '../../server/preview'
 import { websiteTest, type WebsiteTest } from '../testing/test-support'
+import type { PublishedPage } from '@shadestack/render/published'
 
 /*
  * The site's headers and footers as trees (Dimitri, 30 October 2026): one default of each kind, others a page picks,

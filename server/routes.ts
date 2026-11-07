@@ -1,4 +1,4 @@
-import { assertCan, getEntry, Id, ListQuery, parseInput, ThemeTokens, type PluginRoute } from '@shadestack/plugin-sdk/server'
+import { assertCan, getEntry, Id, ListQuery, parseInput, type PluginRoute } from '@shadestack/plugin-sdk/server'
 import * as z from 'zod'
 import { PAGES, PARTS } from '../shared/collections'
 import { ReportBuildInput } from '../shared/builds'
@@ -16,6 +16,7 @@ import { getTreeInteractions, saveTreeInteractions } from './interactions'
 import { getStyles, saveStyles } from './styles'
 import { getTheme, updateTheme } from './theme'
 import { importGoogleFont } from './google-fonts'
+import { ThemeTokens } from '../shared/theme'
 
 /** The language of a preview: one of the site's (the service checks which), the default when left out. */
 const PreviewInput = z.object({ versionId: Id.optional(), locale: z.string().max(10).optional() })

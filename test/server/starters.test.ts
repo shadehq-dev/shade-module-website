@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createEntry, publishEntry, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
-import type { PublishedPage, ServiceContext } from '@shadestack/plugin-sdk/server'
+import type { ServiceContext } from '@shadestack/plugin-sdk/server'
 import { PAGES, POSTS } from '../../shared/collections'
 import type { LibraryEntry } from '../../shared/components'
 import { createComponent, getComponent, updateComponent } from '../../server/components'
 import { addStarter, listStarters } from '../../server/starters'
 import { getStyles } from '../../server/styles'
 import { websiteTest, type WebsiteTest } from '../testing/test-support'
+import type { PublishedPage } from '@shadestack/render/published'
 
 /*
  * The starter components (editor plan C5b; Search, Form and the language switcher C5c): the old blocks rebuilt from elements, added by an admin when they choose,

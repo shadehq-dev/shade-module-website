@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createEntry, publishEntry, resolveDataSource, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
-import { getEntry, saveEntry, type PublishedPage, type PublishedPageSummary } from '@shadestack/plugin-sdk/server'
+import { getEntry, saveEntry, type PublishedPageSummary } from '@shadestack/plugin-sdk/server'
 import { PAGES, POSTS } from '../../shared/collections'
 import { createPreviewLink } from '../../server/preview'
 import { websiteTest, type WebsiteTest } from '../testing/test-support'
+import type { PublishedPage } from '@shadestack/render/published'
 
 /*
  * Item templates and item pages (decision 0013): a page marked as a collection's template gives each of

@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createEntry, publishEntry, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
-import { getEntry, saveEntry, type PublishedPage, type ShadeError } from '@shadestack/plugin-sdk/server'
+import { getEntry, saveEntry, type ShadeError } from '@shadestack/plugin-sdk/server'
 import { emptyStyleSheet } from '@shadestack/styles'
 import { PAGES } from '../../shared/collections'
 import { createComponent, updateComponent } from '../../server/components'
 import { getTreeInteractions, saveTreeInteractions } from '../../server/interactions'
 import { saveStyles } from '../../server/styles'
 import { websiteTest, type WebsiteTest } from '../testing/test-support'
+import type { PublishedPage } from '@shadestack/render/published'
 
 /*
  * The site's interactions (decision 0015, editor plan C7): kept per tree beside the styles, checked against the tree

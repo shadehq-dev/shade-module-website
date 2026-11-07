@@ -1,10 +1,8 @@
 import {
   assertCan,
   bindableValues,
-  sourceItemValue,
   findEntryLinks,
   findMediaReferences,
-  fontFacesCss,
   getCollection,
   getEntryVersion,
   getPublicEntry,
@@ -17,12 +15,10 @@ import {
   readPreviewToken,
   readSiteSettings,
   settingsIn,
-  themeToCss,
   toIso,
   unauthorized,
   type PublishedEntry,
   type PublishedLanguages,
-  type PublishedPage,
   type PublishedPageSummary,
   type ServiceContext,
   type SiteSettings
@@ -40,12 +36,15 @@ import { itemSlug, itemTemplates, itemTitle, pathIn, pathIndex, type ItemTemplat
 import { listPublicRedirects } from './redirects'
 import { compiledStylesCss, localStyledNodes, partStyledNodes, PART_TREE } from './styles'
 import { readThemeTokens } from './theme'
+import { sourceItemValue, type PublishedPage } from '@shadestack/render/published'
+import { fontFacesCss, themeToCss } from '@shadestack/styles'
 
 /*
  * The website's read models (decision 0013), the plugin's part of the read API (the manifest's `read`): its pages, the
  * layout and theme in the site data, redirects, the theme's and the styles' CSS, and drafts for /preview. Served
  * under the plugin's prefix, where SHADE's site and the framework packages read them (`/api/v1/content/website/pages`
- * …), in the shapes core keeps for them (`PublishedPage`, `PublishedSiteData`). They run as the plugin's reader, behind a read or build token: they read what the
+ * …), in `@shadestack/render`'s shapes (`PublishedPage`, `PublishedLayout`, `PublishedTheme` for its keys of core's
+ * `PublishedSiteData`). They run as the plugin's reader, behind a read or build token: they read what the
  * manifest's `uses` lists, and never serve drafts except through a preview token this plugin signed.
  *
  * Languages (decision 0005): the default language lives at `/<slug>`, every visible other language at `/<code>/<slug>`.

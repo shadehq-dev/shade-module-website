@@ -5,10 +5,10 @@ import {
   pluginFetch,
   uploadMedia,
   validation,
-  type ServiceContext,
-  type ThemeTokens
+  type ServiceContext
 } from '@shadestack/plugin-sdk/server'
 import { GoogleFontInput } from '../shared/google-fonts'
+import type { ThemeTokens } from '../shared/theme'
 
 type WebFont = ThemeTokens['webFonts'][number]
 
