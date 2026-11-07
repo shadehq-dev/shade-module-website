@@ -1,7 +1,11 @@
 {
-  "name": "shade-plugin-website",
+  "name": "@shadestack/plugin-website",
   "version": "0.1.0",
+  "versioning": "own",
   "private": true,
+  "publishConfig": {
+    "access": "public"
+  },
   "type": "module",
   "license": "Apache-2.0",
   "homepage": "https://docs.shadehq.dev",
@@ -12,11 +16,13 @@
     "type": "git",
     "url": "git+https://github.com/shadehq-dev/shade-plugin-website.git"
   },
-  "description": "Website: a SHADE plugin (pages, navigation, footer, posts, theme, redirects, previews and the site's builds).",
+  "description": "Website: a SHADE plugin (pages, navigation, footer, posts, theme, redirects, previews and the site's builds), with the SDK for plugins that give it starter components (`./sdk`, `./sdk/testing`).",
   "exports": {
     ".": "./plugin.ts",
     "./collections": "./shared/collections.ts",
-    "./tables": "./server/website.sql.ts"
+    "./tables": "./server/website.sql.ts",
+    "./sdk": "./sdk/index.ts",
+    "./sdk/testing": "./sdk/testing.ts"
   },
   "scripts": {
     "test": "vitest run",
@@ -31,16 +37,19 @@
     "@shadestack/a11y": "workspace:^",
     "@shadestack/expressions": "workspace:^",
     "@shadestack/interactions": "workspace:^",
-    "@shadestack/plugin-sdk": "workspace:^",
     "@shadestack/render": "workspace:^",
     "@shadestack/styles": "workspace:^",
     "@shadestack/tree": "workspace:^",
     "drizzle-orm": "^0.45.3",
     "zod": "^4.6.7"
   },
+  "peerDependencies": {
+    "@shadestack/plugin-sdk": "^0.1.0"
+  },
   "devDependencies": {
     "@playwright/test": "^1.64.1",
     "@shadestack/e2e": "workspace:*",
+    "@shadestack/plugin-sdk": "workspace:*",
     "@types/node": "^26.6.6",
     "drizzle-kit": "^0.31.11",
     "typescript": "^7.0.2",

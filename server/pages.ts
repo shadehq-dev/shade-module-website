@@ -13,13 +13,12 @@ import {
   validation,
   type DbOrTx,
   type Entry,
-  type NodeTree,
   type Paginated,
   type PublishCheck,
   type SaveCheck,
   type ServiceContext
 } from '@shadestack/plugin-sdk/server'
-import { asNodeTree, emptyTree, findNode, TreeOperationError, updateNode, walkNodes, type TreeNode } from '@shadestack/tree'
+import { asNodeTree, emptyTree, findNode, TreeOperationError, updateNode, walkNodes, type NodeTree, type TreeNode } from '@shadestack/tree'
 import type * as z from 'zod'
 import { PAGES } from '../shared/collections'
 import { CreatePageInput, PageListQuery, type Page, type PageDraft, type PageSeo, type PageSummary, type PageWithDraft } from '../shared/pages'

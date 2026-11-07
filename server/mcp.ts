@@ -3,11 +3,10 @@ import {
   Id,
   ListQuery,
   validation,
-  type NodeTree,
   type PluginMcpTool,
   type ServiceContext
 } from '@shadestack/plugin-sdk/server'
-import { insertNode, moveNode, removeNode, TreeOperationError, updateNode, type NodePatch, type Position, type TreeNode } from '@shadestack/tree'
+import { insertNode, moveNode, removeNode, TreeOperationError, updateNode, type NodePatch, type NodeTree, type Position, type TreeNode } from '@shadestack/tree'
 import * as z from 'zod'
 import { CreatePageInput, PageStatus } from '../shared/pages'
 import { listComponents } from './components'

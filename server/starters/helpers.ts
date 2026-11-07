@@ -1,5 +1,5 @@
 import type { PublishedForm } from '@shadestack/plugin-sdk/server'
-import { bound, columns, el, kw, num, radius, show, sides, style, themeBorder, v, when, words } from '@shadestack/plugin-sdk/build'
+import { bound, columns, el, kw, num, radius, show, sides, style, themeBorder, v, when, words } from '../../sdk'
 import type { Declarations, LocalStyle, StyleClass, StyleRule, StyleSheet } from '@shadestack/styles'
 import type { JsonValue, Translated, TreeNode } from '@shadestack/tree'
 import type { ComponentInput } from '../../shared/components'

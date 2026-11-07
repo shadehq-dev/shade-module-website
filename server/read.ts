@@ -1,6 +1,5 @@
 import {
   assertCan,
-  bindableValues,
   findEntryLinks,
   findMediaReferences,
   getCollection,
@@ -26,6 +25,7 @@ import {
 import { asNodeTree, emptyTree, type NodeTree } from '@shadestack/tree'
 import { eq } from 'drizzle-orm'
 import { PAGES, pages } from '../shared/collections'
+import { bindableValues } from '../shared/bindings'
 import { websitePagesVersions, websiteParts } from './collections.generated.sql'
 import { componentMedia, componentsForTree } from './components'
 import { interactionsOfPage, publishedInteractions } from './interactions'

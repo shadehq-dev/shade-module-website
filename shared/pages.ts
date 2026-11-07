@@ -1,4 +1,4 @@
-import type { NodeTree } from '@shadestack/plugin-sdk/shared'
+import type { NodeTree } from '@shadestack/tree'
 import { Id, ImageValue, Slug, Timestamp } from '@shadestack/plugin-sdk/shared'
 import * as z from 'zod'
 

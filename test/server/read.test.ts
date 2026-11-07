@@ -131,12 +131,12 @@ describe.skipIf(!TEST_DATABASE_URL)('the website\'s read models', () => {
     const translated = await saveEntry(admin(), 'website-navigation', '1', { data: { items: [{ id: items[0]!.id, label: 'About us' }] }, baseVersionId: navigation.meta.latestVersionId, locale: 'en' })
     await publishEntry(admin(), 'website-navigation', '1', { versionId: translated.meta.latestVersionId! } as never)
 
-    const data = await getPublicSite(site.token(), 'en')
+    const data = await publicSite(site.token(), 'en')
     expect(data.locale).toBe('en')
     expect(data.settings.languages).toEqual({ default: 'nl', others: [{ code: 'en', visible: true }] })
     expect(data.navigation.items[0]!.label).toBe('About us')
     expect(data.links).toEqual({ [about.id]: '/en/about-us' })
-    expect((await getPublicSite(site.token())).navigation.items[0]!.label).toBe('Over ons')
+    expect((await publicSite(site.token())).navigation.items[0]!.label).toBe('Over ons')
     // Never published: the footer's defaults.
     expect(data.footer).toEqual({ columns: [], social: [], copyright: '' })
   })

@@ -4,8 +4,26 @@
 
 A SHADE plugin (`website`): a client's website, edited in SHADE's admin and read by the site over the read API.
 Pages, the navigation and footer around them, posts with pages of their own, the theme and the site's styles,
-redirects, the site's builds and its Preview address (decision 0013). It uses SHADE only through
-`@shadestack/plugin-sdk`, and works with SHADE `^0.1.0`. A new instance has none; install it for clients with a site.
+redirects, the site's builds and its Preview address (decision 0013). It uses SHADE through `@shadestack/plugin-sdk`
+and the website editor's packages (`@shadestack/tree`, `styles`, `expressions`, `render`, `interactions`, `a11y`, which
+core doesn't depend on), and works with SHADE `^0.1.0`. A new instance has none; install it for clients with a site.
+
+Its package, `@shadestack/plugin-website`, has a version line of its own (`versioning: 'own'`, `CHANGELOG.md`; SHADE
+decisions 0009 point 7 and 0013 point 20) and gives other plugins the website editor's SDK:
+- `@shadestack/plugin-website/sdk` (`sdk/index.ts`): the tree and style builders (`el`, `words`, `show`, `when`,
+  `each`, `slot`, `use`, `on`, formulas; `v`, `rem`, `style`, `sides`, `radius`…), the starter helpers (`routeCall`,
+  `stateIs`, `outcomes`, `labelledField`, `introHead`, `themeBorder`, `themeButton`, `themeControl`, `themeHeading`,
+  `themeIntroStyles`, with `StarterWords`, `StarterExpression`, `StarterValue`, `StyleDeclarations`), `NodeTree` and
+  `TreeNode`, and how a binding reads fields, a source's items, the site and the visitor (`shared/bindings.ts`:
+  `fieldExpressionType`, `fieldsExpressionType`, `sourceItemType`, `bindableValues`, `SITE_EXPRESSION_TYPE`,
+  `VISITOR_EXPRESSION_TYPE`). The plugin's own starters are built with it.
+- `@shadestack/plugin-website/sdk/testing` (`sdk/testing.ts`): `checkComponent(starter, { uses })`, a starter checked
+  as the editor checks it when an admin adds it (the loaded plugins' data sources and visitor routes, the default
+  theme's variables), with `ComponentInCode` and `CheckComponentOptions`. For tests only.
+A plugin that gives starters (`contributes: { website: { starters } }`: appointments, commerce) takes this package as
+an optional peer and a dev dependency, bundles the builders it uses, and works without this plugin installed (its
+components are then not registered). Both moved here from SHADE's plugin SDK on 7 November 2026 (step 7 of moving the
+editor's engine out of core). Tests: `test/sdk/index.test.ts`, `test/sdk/testing.test.ts`.
 
 Until October 2026 this was part of SHADE's core (`shade/features/pages`, `layout`, `redirects`, the theme in
 `settings`, the deploys in `publishing`); decision 0013 made it a plugin. Earlier history is in SHADE's repository.
@@ -107,8 +125,8 @@ manifest parts of SHADE it fills, its API and read models, and its tests. Paths 
 - `server/bindings.ts` (moved from core on 7 November 2026, step 4 of moving the editor's engine out of core): what a
   tree's bindings, loops and forms may name. `treeTypes(fields, itemSource?)`, the `TypeEnvironment` a tree in an
   entry is checked with (its fields, or an item template's item; the site, the page, the sources' items and the
-  visitor in a server island, typed with core's `fieldsExpressionType`, `sourceItemType`, `SITE_EXPRESSION_TYPE` and
-  `VISITOR_EXPRESSION_TYPE`); `eachSourceIssues(tree, base)`, the data sources its Each nodes and component instances
+  visitor in a server island, typed with `shared/bindings.ts`' `fieldsExpressionType`, `sourceItemType`,
+  `SITE_EXPRESSION_TYPE` and `VISITOR_EXPRESSION_TYPE`); `eachSourceIssues(tree, base)`, the data sources its Each nodes and component instances
   name, looked up with core's `findDataSource` and checked with `dataSourceParameterIssues`; `treeFormLookup(db,
   value)`, what the published forms its `sendForm` actions name take, read with core's `findPublishedForms`. Tests:
   `test/server/bindings.test.ts`.
@@ -444,8 +462,8 @@ Facts the guide used to give, kept here for developers.
   `--space-N` each N × spacing unit in `rem`; `--radius` and `--container` in px. `site/src/styles/base.css` and the
   site's styles (`themeVariables`, the theme as their default variables) use these variables.
 - Theme rules: `ThemeTokens` in `shared/theme.ts`, the plugin's own (core keeps no theme: a frontend without this
-  plugin gets none from SHADE and styles itself), with `WebFont` and `DEFAULT_THEME` (`@shadestack/styles`' default
-  tokens, read with the schema); the site data's `theme` and `fontFaces` are `@shadestack/render`'s `PublishedTheme`; font
+  plugin gets none from SHADE and styles itself), with `WebFont` and `DEFAULT_THEME` (the plugin's own default tokens,
+  read with the schema; `@shadestack/styles` carries no theme); the site data's `theme` and `fontFaces` are `@shadestack/render`'s `PublishedTheme`; font
   defaults are system-ui / ui-monospace stacks; the colour and font patterns are what keep the generated CSS safe from
   injection and the code says never to relax them; the editor always sends the whole theme (`PUT /theme`); saving the
   same values writes nothing, records nothing and does not rebuild; a stored theme missing newer keys is filled in per

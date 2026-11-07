@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createEntry, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
-import { findVisitorRoute, publishEntry, sourceItemType, type FieldDescriptor } from '@shadestack/plugin-sdk/server'
+import { findVisitorRoute, publishEntry, type FieldDescriptor } from '@shadestack/plugin-sdk/server'
+import { sourceItemType } from '../../shared/bindings'
 import { createExpressionChecker, validateTree, type NodeTree, type TreeNode } from '@shadestack/tree'
 import { posts } from '../../shared/collections'
 import { eachSourceIssues, treeFormLookup, treeTypes } from '../../server/bindings'

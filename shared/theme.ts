@@ -1,4 +1,3 @@
-import { DEFAULT_THEME as DEFAULT_TOKENS } from '@shadestack/styles'
 import * as z from 'zod'
 
 /*
@@ -71,5 +70,28 @@ export const ThemeTokens = z.object({
 })
 export type ThemeTokens = z.infer<typeof ThemeTokens>
 
-/** The theme a new site starts with: `@shadestack/styles`' default tokens, read with the schema. */
-export const DEFAULT_THEME: ThemeTokens = ThemeTokens.parse(DEFAULT_TOKENS)
+/** The theme a new site starts with: blue on white, system fonts, no dark colours (in `@shadestack/styles` until 7 November 2026). */
+export const DEFAULT_THEME: ThemeTokens = ThemeTokens.parse({
+  colors: {
+    primary: '#2563eb',
+    primaryContrast: '#ffffff',
+    secondary: '#0f172a',
+    accent: '#f59e0b',
+    background: '#ffffff',
+    surface: '#f8fafc',
+    text: '#0f172a',
+    muted: '#64748b',
+    border: '#e2e8f0'
+  },
+  darkColors: null,
+  fonts: {
+    heading: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+    body: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+    mono: 'ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace'
+  },
+  typeScale: { base: 16, ratio: 1.25 },
+  spacingUnit: 4,
+  radius: 8,
+  containerWidth: 1200,
+  webFonts: []
+})

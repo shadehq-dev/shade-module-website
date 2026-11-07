@@ -1,6 +1,6 @@
 import { childLists, childrenIn, createNodeId, findNode, isBinding, listNames, SCHEMA_VERSION, WIDGETS, type Expression, type ListName, type NodeTree, type TreeNode, type WidgetName } from '@shadestack/tree'
 import { GLOBAL_ATTRIBUTES, tagSpec, type AttributeSpec } from '@shadestack/tree/html'
-import type { CanvasOperation } from '@shadestack/plugin-sdk/shared'
+import type { CanvasOperation } from '@shadestack/tree/canvas'
 import type { LibraryEntry } from '../shared/components'
 
 /*

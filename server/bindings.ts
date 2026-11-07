@@ -1,21 +1,19 @@
 import {
   dataSourceParameterIssues,
-  fieldsExpressionType,
   findDataSource,
   findPublishedForms,
-  SITE_EXPRESSION_TYPE,
-  sourceItemType,
-  VISITOR_EXPRESSION_TYPE,
   type DbOrTx,
   type FieldCheckResult,
   type FieldDescriptor
 } from '@shadestack/plugin-sdk/server'
+import { fieldsExpressionType, SITE_EXPRESSION_TYPE, sourceItemType, VISITOR_EXPRESSION_TYPE } from '../shared/bindings'
 import { PAGE_TYPE, SourceLiteral, walkNodes, type FormInfo, type NodeTree, type TypeEnvironment } from '@shadestack/tree'
 
 /*
  * What a tree's bindings, loops and forms may name (SHADE decisions 0005 and 0014, editor plan C4 and C5c; moved from
  * core on 7 November 2026, step 4 of moving the editor's engine out of core). Core gives the lookups: a data source by
- * name and what its settings refuse, the published forms by id, and how a field reads in a binding.
+ * name and what its settings refuse, and the published forms by id; how a field reads in a binding is
+ * `shared/bindings.ts`.
  */
 
 /**

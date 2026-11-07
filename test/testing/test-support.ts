@@ -24,6 +24,7 @@ import { SYSTEM_ACTOR_ID, type HookName, type PublishedSiteData, type ServiceCon
 import type { PublishedTheme } from '@shadestack/render/published'
 import website from '../../plugin'
 import { websiteCollections } from '../../shared/collections'
+import type { SiteLayoutData } from '../../shared/layout'
 
 export const PREVIEW_SECRET = 'a-preview-secret-that-is-long-enough-for-tests'
 // The plugin's own folder by its path, so its migrations are found whatever the checkout is called (a worktree).
@@ -114,11 +115,11 @@ export async function websiteTest(options: { settings?: Record<string, unknown>,
 
 /** No hooks: for tests where the redirects must not follow. */
 /**
- * The site data as a frontend reads it, with this plugin's theme keys (core types only its own; the plugin's pass as
- * it gave them).
+ * The site data as a frontend reads it, with this plugin's theme and layout keys (core types only its own; the plugin's
+ * pass as it gave them).
  */
-export async function publicSite(ctx: ServiceContext, locale?: string): Promise<PublishedSiteData & PublishedTheme> {
-  return await getPublicSite(ctx, locale)
+export async function publicSite(ctx: ServiceContext, locale?: string): Promise<PublishedSiteData & PublishedTheme & SiteLayoutData> {
+  return await getPublicSite(ctx, locale) as PublishedSiteData & PublishedTheme & SiteLayoutData
 }
 
 export { noopHooks }

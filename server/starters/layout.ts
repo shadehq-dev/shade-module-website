@@ -1,4 +1,4 @@
-import { bound, columns, el, fit, formula, kw, literal, num, px, radius, rem, row, show, sides, stack, style, tree, v, when, words, themeBorder, themeHeading } from '@shadestack/plugin-sdk/build'
+import { bound, columns, el, fit, formula, kw, literal, num, px, radius, rem, row, show, sides, stack, style, tree, v, when, words, themeBorder, themeHeading } from '../../sdk'
 import type { LocalStyle } from '@shadestack/styles'
 import type { NodeTree, Translated, TreeNode } from '@shadestack/tree'
 import { type Words, button, text } from './helpers'
