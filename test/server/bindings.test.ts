@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createEntry, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
-import { findVisitorRoute, publishEntry, sourceItemType, sourceItemValue, type FieldDescriptor } from '@shadestack/plugin-sdk/server'
+import { findVisitorRoute, publishEntry, sourceItemType, type FieldDescriptor } from '@shadestack/plugin-sdk/server'
 import { createExpressionChecker, validateTree, type NodeTree, type TreeNode } from '@shadestack/tree'
 import { posts } from '../../shared/collections'
 import { eachSourceIssues, treeFormLookup, treeTypes } from '../../server/bindings'
 import { websiteTest, type WebsiteTest } from '../testing/test-support'
+import { sourceItemValue } from '@shadestack/render/published'
 
 /*
  * What a tree's bindings, loops and forms may name (server/bindings.ts; moved from core's data sources and forms on 7

@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { getPublicSite, tables, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
-import { DEFAULT_THEME } from '@shadestack/plugin-sdk/server'
 import { emptyStyleSheet } from '@shadestack/styles'
 import { saveStyles } from '../../server/styles'
 import { getTheme, themeDefaultVariables, themeMediaUses, updateTheme } from '../../server/theme'
 import { websiteTest, type WebsiteTest } from '../testing/test-support'
 import { websiteTheme } from '../../server/website.sql'
+import { DEFAULT_THEME } from '../../shared/theme'
 
 /*
  * The theme (decisions 0013, 0015), kept by the plugin and given to the site data. Moved from core's

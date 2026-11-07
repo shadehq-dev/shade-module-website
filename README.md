@@ -183,7 +183,7 @@ manifest parts of SHADE it fills, its API and read models, and its tests. Paths 
   the routes client islands may call (C4b); `sampleItems`, a
   source's first items as live values; `GET /api/plugins/website/data` and `/data/items`; `shared/data.ts`),
   `server/routes.ts`. A page's read model gives its own field values (`PublishedPage.entry`; an item page its item's,
-  `sourceItemValue`), and the publish check checks its bindings with `treeTypes` (a template's against its item).
+  `@shadestack/render`'s `sourceItemValue`), and the publish check checks its bindings with `treeTypes` (a template's against its item).
 - `admin/`: `ThemePage.vue`, `RedirectsPage.vue`, `BuildsPage.vue`, `EditorPage.vue` (the visual editor, decision 0021,
   a `fullScreen` page with its own header: the site's edit route in an iframe at each breakpoint, the colour modes,
   the selected node's path; editor plan C2 and C3: the page's elements and texts, changed with `@shadestack/tree`'s
@@ -431,12 +431,14 @@ Facts the guide used to give, kept here for developers.
   `packages/client/src/canvas.ts`), which comes after the saved theme, so the unsaved tokens win, and which the
   preview's Content-Security-Policy allows without `'unsafe-inline'`.
 - Theme on the site: at build time the site fetches the theme with the site data and `Base.astro` puts one `<style>`
-  rule in every page's `<head>`: `themeToCss(site.theme)` from `@shadestack/core/schema`
-  (`shade/features/settings/shared/theme.ts`), e.g. `:root{--color-primary:#2563eb;…}`. Type scale
+  rule in every page's `<head>`: `themeToCss(site.theme)` from `@shadestack/styles` (given again by
+  `@shadestack/render` and `@shadestack/client/render`), e.g. `:root{--color-primary:#2563eb;…}`. Type scale
   `--text-xs`..`--text-5xl` each `base × ratio^step` in `rem`, `--text-3xl` and larger use `clamp()`; spacing
   `--space-N` each N × spacing unit in `rem`; `--radius` and `--container` in px. `site/src/styles/base.css` and the
   site's styles (`themeVariables`, the theme as their default variables) use these variables.
-- Theme rules: `ThemeTokens` in `shade/features/settings/shared/theme.ts` (a shape SHADE keeps for its renderers); font
+- Theme rules: `ThemeTokens` in `shared/theme.ts`, the plugin's own (core keeps no theme: a frontend without this
+  plugin gets none from SHADE and styles itself), with `WebFont` and `DEFAULT_THEME` (`@shadestack/styles`' default
+  tokens, read with the schema); the site data's `theme` and `fontFaces` are `@shadestack/render`'s `PublishedTheme`; font
   defaults are system-ui / ui-monospace stacks; the colour and font patterns are what keep the generated CSS safe from
   injection and the code says never to relax them; the editor always sends the whole theme (`PUT /theme`); saving the
   same values writes nothing, records nothing and does not rebuild; a stored theme missing newer keys is filled in per
@@ -444,13 +446,13 @@ Facts the guide used to give, kept here for developers.
   after the save commits.
 - Theme web fonts: `ThemeTokens.webFonts` is `{ family, mediaId, weight, style }`; the public site data
   (`getPublicSite`) carries `fontFaces` (each font's family, weight, style and file address); the layout writes them as
-  `@font-face` rules (`fontFacesCss` in `shade/features/settings/shared/theme.ts`) before the theme's variables, with
+  `@font-face` rules (`fontFacesCss` in `@shadestack/styles`) before the theme's variables, with
   `font-display: swap`; families and addresses that could end the rule are left out; the build copies font files into
   the site under `/media/…`, and the site preloads the first three files in each page's head; the preview loads them
   from SHADE's `/uploads` (CORS) and the Content-Security-Policy allows fonts from the site and the media address
   (`font-src`). Tests: the plugin's `theme.test.ts` (refusing an
   image, media use), `read.test.ts` (`fontFaces`), `e2e/website.spec.ts` (adding, saving, removing a font), core's
-  `media.test.ts` (WOFF2 uploads, a plugin's use), `shade/features/settings/shared/theme.test.ts` (`fontFacesCss`),
+  `media.test.ts` (WOFF2 uploads, a plugin's use), `packages/styles/test/theme.test.ts` (`fontFacesCss`), the plugin's `test/shared/theme.test.ts` (the schema),
   `site/e2e/site.spec.ts` (the built site serves the font), `e2e/site/canvas.spec.ts` (the canvas takes the styles the
   screen sends).
 - Redirects on the site: the site build (`site/src/pages/[...slug].astro`) fetches every redirect through the SDK

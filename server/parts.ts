@@ -9,7 +9,6 @@ import {
   requestRebuild,
   saveEntry,
   type DbOrTx,
-  type PublishedPart,
   type SaveCheck,
   type ServiceContext
 } from '@shadestack/plugin-sdk/server'
@@ -21,6 +20,7 @@ import { publishedPartInteractions } from './interactions'
 import { layoutStarter } from './starters'
 import { partStyledNodes, PART_TREE, readStyleSheet } from './styles'
 import { websitePartStyles } from './website.sql'
+import type { PublishedPart } from '@shadestack/render/published'
 
 /*
  * The site's headers and footers (Dimitri, 30 October 2026): trees in the `website-parts` collection, one default of

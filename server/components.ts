@@ -12,7 +12,6 @@ import {
   teamMemberIdOf,
   validation,
   type DbOrTx,
-  type PublishedComponent,
   type ServiceContext
 } from '@shadestack/plugin-sdk/server'
 import {
@@ -37,6 +36,7 @@ import { ComponentInput, ComponentKey, type ComponentUse, type LibraryEntry } fr
 import { websitePages, websitePagesVersions } from './collections.generated.sql'
 import { websiteComponentInteractions, websiteComponents, websiteComponentStyles, type ComponentLabels } from './website.sql'
 import { treeFormLookup, treeTypes } from './bindings'
+import type { PublishedComponent } from '@shadestack/render/published'
 
 /*
  * The component library (decision 0014: components are data; editor plan C5). A component is a node tree with typed
