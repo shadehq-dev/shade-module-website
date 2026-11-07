@@ -85,17 +85,27 @@ manifest parts of SHADE it fills, its API and read models, and its tests. Paths 
 - `server/collections.generated.sql.ts` (`pnpm collections`), `server/website.sql.ts` (`website_theme`,
   `website_styles`, `website_local_styles` with a foreign key to its page, `website_components` (with labels, variants
   and a default variant) and `website_component_styles` (a component's own local styles, removed with it),
-  `website_redirects`, `website_builds`, `website_accessibility`), `migrations/` (one baseline, `0000_website.sql`,
-  with every table above), tracked in `__drizzle_migrations_website`.
+  `website_redirects`, `website_builds`, `website_accessibility`), `migrations/` (the baseline, `0000_website.sql`,
+  with every table above, and `0001_content_json.sql`: the content columns nullable, as a json field's are), tracked in
+  `__drizzle_migrations_website`.
+- `server/trees.ts`: the content check, `website:tree` (the manifest's `fieldChecks.tree`, SHADE decisions 0005 and
+  0014): the pages' and the headers' and footers' `content` is a json field (`jsonValueType<NodeTree>`) that core runs
+  it on at every create, save, restore and publish. `readTree` (an older schema version migrated) with the site's
+  languages, `treeTypes` (an item template's item, from the entry's `templateFor`), `findVisitorRoute`,
+  `treeFormLookup`, `componentLookup` and the entry's interactions; `eachSourceIssues`; media of the type each place
+  takes (an image for an image's `src`, a video's `poster` and a component's image property, a video, audio or WebVTT
+  file per attribute, looked up in the media library); and at a save embeds only for `website.embeds.manage` and the
+  editor roles against the stored tree (`editProblems`). Nothing slow: the accessibility check is the publish check's.
+  Tests: `test/server/trees.test.ts`.
 - `server/components.ts` (editor plan C5): the library (`libraryOf`, interfaces through `describeComponent`;
-  `componentLookup`, the manifest's `treeComponents` for pages), `listComponents`, `getComponent`, `createComponent`,
+  `componentLookup`, which the content check takes components from), `listComponents`, `getComponent`, `createComponent`,
   `updateComponent` (refused while what it removes is used: `componentUses`, a page's working copy, live version or a
   version waiting, and other components), `deleteComponent`, `componentsForTree` (what a published page carries: the
   components it uses, transitively, with their nodes with local styles), `componentMedia`; `shared/components.ts`
   (`ComponentInput`, `ComponentKey`, `LibraryEntry`, `ComponentUse`). `server/preview.ts`'s `createComponentCanvasLink`
   and `server/read.ts`'s component canvas (`component:<name>` as the token's subject, on a page that hosts it).
   `server/styles.ts` keeps local styles under `component-<name>` in `website_component_styles`. Embeds (C5b): the
-  manifest's `treeEmbeds` names `website.embeds.manage` for pages, and a component's tree takes new or changed embeds
+  content check (`server/trees.ts`) holds pages and parts to `website.embeds.manage`, and a component's tree takes new or changed embeds
   only from whoever holds it (`embedRule`); the publish's accessibility check takes the embeds a version was saved with.
   Versions and publishing (C8): `HistoryPanel.vue` (a page's versions, `summarizeChanges` from each to the saved draft,
   the canvas's `marks` outlining them, a version shown on the canvas read-only, restore), `DraftAccessibility.vue` (the
@@ -114,14 +124,14 @@ manifest parts of SHADE it fills, its API and read models, and its tests. Paths 
   `interactionsSaveCheck` drops a page's that name nodes no version it shows has, `components.ts` a component's that
   its new tree lost; `interactionsPublishCheck` keeps what `pageInteractions` makes of a published page's and its
   components' (`website_published_interactions`), which the read model gives as `interactions` (a preview's from the
-  draft); `pageInteractionLookup` is the manifest's `treeInteractions` (and the accessibility check's), and the styles
+  draft); `pageInteractionLookup` is what the content check (and the accessibility check) plays from, and the styles
   save refuses removing a breakpoint or colour an animation uses (`missingStyles`). Tests: `test/server/interactions.test.ts`,
   `test/admin/motion.test.ts`, the editor's "animates an element in the Motion tab" and the site's "plays a page's
   animations" and "plays the animation the editor previews".
-  Roles and locks (C6, decision 0022): the manifest's `treeRoles` names `website.pages.design` and
-  `website.pages.build` for pages (both granted to editors and the AI), so core holds builders and content editors to
-  `editProblems` when a page is saved; `server/styles.ts`'s `assertStyleLocksKept` refuses a change to the own styles of
-  a node with a `styles` lock for whoever isn't a designer. Tests: `test/server/roles.test.ts`; the browser test "locks parts
+  Roles and locks (C6, decision 0022): `website.pages.design` and `website.pages.build` (both granted to editors
+  and the AI); the content check (`server/trees.ts`) holds builders and content editors to `editProblems` when a page,
+  header or footer is saved; `server/styles.ts`'s `assertStyleLocksKept` refuses a change to the own styles of
+  a node with a `styles` lock for whoever isn't a designer. Tests: `test/server/roles.test.ts`, `test/server/trees.test.ts`; the browser test "locks parts
   of a page as a designer, and holds a content editor to texts and to the locks (C6)" in `e2e/editor-settings-and-styles.spec.ts`.
 - `server/starters/` (editor plan C5b; `library.ts`, `account.ts`, `helpers.ts`): the starter components as data (`STARTERS`, built per site by
   `buildStarter`: texts in its languages, labels in the admin's, grid breakpoints by its starting point, List and Cards
@@ -235,8 +245,8 @@ for the AI). A page's `layout` group picks one of each kind, or none.
 - `server/interactions.ts`: a part's interactions under the tree id `part-<id>` in `website_part_interactions`
   (saved as a page's, `website.pages.design`), trimmed on its save (`partInteractionsSaveCheck`, `partShownIds`),
   kept at its publish in `website_published_part_interactions` (`partInteractionsPublishCheck`), carried by
-  `partFor` as `PublishedPart.interactions`; its islands play its own (`partInteractionLookup`, the manifest's
-  `treeInteractions`).
+  `partFor` as `PublishedPart.interactions`; its islands play its own (`partInteractionLookup`, which the content check
+  plays from).
 - `server/components.ts`: `componentLookup` answers SHADE's widgets (`WIDGETS` from `@shadestack/tree`) by their
   `shade:` names.
 - `admin/PartsPage.vue`: the Header and footer screen; `admin/EditorPage.vue` edits a part at
@@ -338,6 +348,11 @@ build token, `POST /builds/report`. Its pages, navigation, footer and posts use 
   alone and on a page with its header, its draft checked with its own elements named, its animations (a designer's,
   on the site from its next publish, gone with their node), a part alone on the canvas.
 - `test/server/mcp.test.ts`: its MCP tools, moved from SHADE's `tools.test.ts`.
+- `test/server/trees.test.ts`: the content check, moved from SHADE's `tree-field.test.ts` (7 November 2026): elements and
+  text in the site's languages, saved and published as checked, empty and migrated trees, scripts and unknown
+  components and bindings refused, the library's components, embeds and who may add them, builders and content
+  editors against the stored tree (pages and parts), forms and `page.languages`, data sources and an item template's
+  bindings, media types per place.
 - `e2e/styles.spec.ts`: the Site styles screen (a used breakpoint not removed and its use shown, the starting point
   locked, a breakpoint added, the theme's link, a collection with a dark mode and a renamed colour variable, saved,
   axe).

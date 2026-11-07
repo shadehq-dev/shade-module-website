@@ -233,7 +233,7 @@ export async function publishedInteractions(db: DbOrTx, pageId: string): Promise
 }
 
 /**
- * What an island's `playInteraction` on page `entryId` may play (the manifest's `treeInteractions`): the page's own
+ * What an island's `playInteraction` on page `entryId` may play (the content check's, `server/trees.ts`): the page's own
  * `action` interactions (`interactionLookup`). A new page has none.
  */
 export async function pageInteractionLookup(db: DbOrTx, entryId: string | null): Promise<(id: string) => false | InteractionInfo> {

@@ -98,7 +98,7 @@ export async function getPage(ctx: ServiceContext, id: string): Promise<PageWith
   return withDraft(ctx, await getEntry(ctx, PAGES, id))
 }
 
-/** Creates a page, unpublished. Permission `collections.website-pages.create`; its content through the tree field's gate. */
+/** Creates a page, unpublished. Permission `collections.website-pages.create`; its content through the content check (`website:tree`). */
 export async function createPage(ctx: ServiceContext, input: z.input<typeof CreatePageInput>): Promise<PageWithDraft> {
   const { title, slug, seo, content } = parseInput(CreatePageInput, input)
   const data = { title, slug, seo: { title: seo?.title ?? null, description: seo?.description ?? null, image: seo?.image ?? null, noindex: seo?.noindex ?? false, canonical: seo?.canonical ?? null }, content }
