@@ -1447,6 +1447,28 @@
           "label": "Button text"
         }
       }
+    },
+    "changes": {
+      "fields": {
+        "value": "text",
+        "valueIn": "text ({language})",
+        "tag": "element type",
+        "classes": "style",
+        "events": "actions",
+        "condition": "condition",
+        "source": "what it repeats",
+        "item": "item name",
+        "index": "position name",
+        "key": "key",
+        "variant": "variant",
+        "component": "component",
+        "render": "where it runs",
+        "locks": "locks",
+        "html": "HTML",
+        "name": "name",
+        "state": "values"
+      },
+      "note": "Styles and animations are kept with the site, not in versions: publishing puts their latest state live."
     }
   }
 }

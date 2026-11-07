@@ -24,7 +24,8 @@ import website from '../../plugin'
 import { websiteCollections } from '../../shared/collections'
 
 export const PREVIEW_SECRET = 'a-preview-secret-that-is-long-enough-for-tests'
-const pluginsDir = fileURLToPath(new URL('../../..', import.meta.url))
+// The plugin's own folder by its path, so its migrations are found whatever the checkout is called (a worktree).
+const pluginDirs = { website: fileURLToPath(new URL('../..', import.meta.url)) }
 
 export interface WebsiteTest {
   test: TestDatabase
@@ -71,7 +72,7 @@ export async function websiteTest(options: { settings?: Record<string, unknown>,
   registerCollections([...builtinCollections, ...websiteCollections])
   registerCollectionActions([...builtinCollections, ...websiteCollections])
   const test = await createTestDatabase()
-  const loaded = await loadPlugins([website, ...(options.plugins ?? []) as never[]], { db: test.db, migrate: true, pluginsDir })
+  const loaded = await loadPlugins([website, ...(options.plugins ?? []) as never[]], { db: test.db, migrate: true, pluginDirs })
   setPluginSwitch(loaded.plugins.map(plugin => plugin.name), loaded.plugins.map(plugin => plugin.name))
   await test.db.insert(tables.settings).values({ id: 1, values: { ...SETTINGS, ...options.settings } as never })
   await test.db.insert(tables.plugins).values({ name: 'website', enabled: true, settings: { previewUrl: 'https://preview.example.org' } })
