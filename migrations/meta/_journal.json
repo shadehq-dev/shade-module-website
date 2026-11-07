@@ -8,6 +8,13 @@
       "when": 1793994326251,
       "tag": "0000_website",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1794072116030,
+      "tag": "0001_content_json",
+      "breakpoints": true
     }
   ]
 }

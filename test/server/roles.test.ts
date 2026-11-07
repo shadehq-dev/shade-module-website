@@ -9,7 +9,8 @@ import { websiteTest, type WebsiteTest } from '../testing/test-support'
  * The editor's roles on pages (editor plan C6, decision 0022): admins, editors and the AI are designers; whoever may
  * change a page without `website.pages.design` or `website.pages.build` is a content editor (here a data token that
  * may write pages, which holds neither), held to texts, media and properties and to the locks, against the stored
- * page. Builders and custom roles are the core check's tests (`tree-field.test.ts`) and the editor's browser test.
+ * page, by the content's check (`website:tree`). Builders and custom roles are that check's tests (`trees.test.ts`) and
+ * the editor's browser test.
  */
 describe.skipIf(!TEST_DATABASE_URL)('roles and locks on pages', () => {
   let site: WebsiteTest
@@ -34,10 +35,11 @@ describe.skipIf(!TEST_DATABASE_URL)('roles and locks on pages', () => {
     return []
   }
 
-  it('names a designer\'s and a builder\'s actions for pages, and makes admins, editors and the AI designers', () => {
-    // Headers and footers are designed and built as pages are.
-    const roles = { design: 'website.pages.design', build: 'website.pages.build' }
-    expect(website.treeRoles).toEqual({ [PAGES]: roles, [PARTS]: roles })
+  it('checks the content of pages, headers and footers itself, and makes admins, editors and the AI designers', () => {
+    // Headers and footers are designed and built as pages are: one check holds both to the roles.
+    expect(Object.keys(website.fieldChecks ?? {})).toEqual(['tree'])
+    const contents = (website.collections ?? []).filter(one => one.slug === PAGES || one.slug === PARTS).map(one => one.fields.find(field => field.name === 'content'))
+    expect(contents).toEqual([expect.objectContaining({ kind: 'json', check: 'website:tree' }), expect.objectContaining({ kind: 'json', check: 'website:tree' })])
     expect(website.permissions?.grants?.editor).toEqual(expect.arrayContaining(['website.pages.design', 'website.pages.build']))
     expect(website.permissions?.grants?.ai).toEqual(expect.arrayContaining(['website.pages.design', 'website.pages.build']))
   })

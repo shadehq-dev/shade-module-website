@@ -6,8 +6,7 @@ import { SETTINGS_FIELDS } from './shared/settings'
 import { createStartingParts, pageLayoutSaveCheck, partSaveCheck } from './server/parts'
 import { ContributedStarters } from './shared/starters'
 import { accessibilityPrecheck, accessibilityPublishCheck, partAccessibilityPrecheck, partAccessibilityPublishCheck } from './server/accessibility'
-import { componentLookup } from './server/components'
-import { interactionsPublishCheck, interactionsSaveCheck, pageInteractionLookup, partInteractionLookup, partInteractionsPublishCheck, partInteractionsSaveCheck } from './server/interactions'
+import { interactionsPublishCheck, interactionsSaveCheck, partInteractionsPublishCheck, partInteractionsSaveCheck } from './server/interactions'
 import { collectionTables } from './server/collections.generated.sql'
 import { siteRebuild } from './server/builds'
 import { websiteTools } from './server/mcp'
@@ -20,6 +19,7 @@ import { routes } from './server/routes'
 import { LAYOUT_SOURCES } from './server/layout-sources'
 import { compileStylesPublishCheck, localStylesSaveCheck } from './server/styles'
 import { themeMediaUses } from './server/theme'
+import { treeCheck } from './server/trees'
 import { websiteTables } from './server/website.sql'
 
 export * from './shared/actions'
@@ -93,15 +93,10 @@ export default definePlugin({
     await createStartingParts(ctx)
   },
   saveChecks: { [PAGES]: allSaveChecks(pageSaveCheck, pageLayoutSaveCheck, localStylesSaveCheck, interactionsSaveCheck), [PARTS]: allSaveChecks(partSaveCheck, partInteractionsSaveCheck) },
-  // A page's tree holds instances of the component library's components (editor plan C5), checked against it, and raw
-  // HTML embeds only from whoever may manage them (editor plan rule 1).
-  // Headers and footers are trees like pages (the site's header and footer as trees): the same components and rules.
-  treeComponents: { [PAGES]: componentLookup, [PARTS]: componentLookup },
-  treeEmbeds: { [PAGES]: 'website.embeds.manage', [PARTS]: 'website.embeds.manage' },
-  // Who may change what on a page (editor plan C6, decision 0022): designers anything, builders components.
-  treeRoles: { [PAGES]: { design: 'website.pages.design', build: 'website.pages.build' }, [PARTS]: { design: 'website.pages.design', build: 'website.pages.build' } },
-  // A page's islands play its own interactions (editor plan C7).
-  treeInteractions: { [PAGES]: pageInteractionLookup, [PARTS]: partInteractionLookup },
+  // A page's and a header's or footer's content (the json field `website:tree`, server/trees.ts): a node tree of the
+  // component library's components (editor plan C5), raw HTML embeds only from whoever may manage them (rule 1), what
+  // each editor role may change (C6, decision 0022), the entry's own interactions (C7) and media of the right types.
+  fieldChecks: { tree: treeCheck },
   // The styles compile last: they lock the styles' one row, so only once the page passed its other checks. Its
   // interactions are kept for the site as it is published (C7).
   publishChecks: {

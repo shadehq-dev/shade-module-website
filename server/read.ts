@@ -27,7 +27,7 @@ import {
   type ServiceContext,
   type SiteSettings
 } from '@shadestack/plugin-sdk/server'
-import { emptyTree, type NodeTree } from '@shadestack/tree'
+import { asNodeTree, emptyTree, type NodeTree } from '@shadestack/tree'
 import { eq } from 'drizzle-orm'
 import { PAGES, pages } from '../shared/collections'
 import { websitePagesVersions, websiteParts } from './collections.generated.sql'
@@ -240,7 +240,7 @@ async function resolvePage(ctx: ServiceContext, settings: SiteSettings, index: P
   // An item page: its SEO comes from the item, which the page carries for the bindings editor plan C4 brings.
   const item = entry ? asItem(entry) : undefined
   // Built from elements (editor plan C3): the tree as saved; the block view (`content`) is empty.
-  const tree = (data.content as NodeTree | undefined) ?? emptyTree()
+  const tree = asNodeTree(data.content)
   const seo = (item ? itemSeo(entry!) : data.seo ?? {}) as Seo
   const slug = item ? `${(index.templates.get(entry!.collection)?.bases[locale]) ?? ''}/${String(entry!.data[getCollection(entry!.collection)?.slugField ?? ''] ?? '')}` : (data.slug as string | null) ?? ''
   const path = item ? pathOf(index.languages, locale, slug) : pathIn(index, pageId, locale) ?? pathOf(index.languages, locale, slug)
@@ -388,7 +388,7 @@ async function partCanvas(ctx: ServiceContext, settings: SiteSettings, index: Pa
   const [version] = await ctx.db.select({ pageId: websitePagesVersions.parentId }).from(websitePagesVersions).where(eq(websitePagesVersions.id, versionId))
   if (!version) throw notFound('Page not found')
   const host = await resolvePage(ctx, settings, index, version.pageId, versionId, locale, true, undefined, true)
-  const tree = (row.content ?? emptyTree()) as NodeTree
+  const tree = row.content ?? emptyTree()
   const media = await getPublicMediaById(ctx, findMediaReferences(tree).map(ref => ref.mediaId), locale === index.languages.default ? undefined : locale)
   return {
     ...host,
