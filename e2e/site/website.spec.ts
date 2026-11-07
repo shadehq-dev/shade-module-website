@@ -154,8 +154,13 @@ test('gives the site its redirects, its theme and its styles', async ({ page }) 
   expect(rules).toContain('/team')
   await page.goto('/')
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--color-primary').trim())).toBe('#2563eb')
-  // The styles the last publish compiled (decision 0015), the theme's variables among them.
-  await expect(page.locator('style[data-shade-styles]')).toHaveCount(1)
+  // The styles the last publish compiled (decision 0015): one file every page links, named by its content.
+  const link = page.locator('link[rel="stylesheet"][href^="/styles/"]')
+  await expect(link).toHaveCount(1)
+  await expect(page.locator('style[data-shade-styles]')).toHaveCount(0)
+  const sheet = await page.request.get((await link.getAttribute('href'))!)
+  expect(sheet.ok()).toBe(true)
+  expect(sheet.headers()['content-type']).toContain('text/css')
   const { api } = JSON.parse(readFileSync(PREVIEW_FILE, 'utf8')) as { api: string }
   // Its read models answer a read token only.
   expect((await page.request.get(`${api}/api/v1/content/website/theme.css`)).status()).toBe(401)
