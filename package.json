@@ -24,6 +24,19 @@
     "./sdk": "./sdk/index.ts",
     "./sdk/testing": "./sdk/testing.ts"
   },
+  "files": [
+    "plugin.ts",
+    "admin/",
+    "server/",
+    "shared/",
+    "sdk/",
+    "migrations/",
+    "README.md",
+    "LICENSE",
+    "NOTICE",
+    "CHANGELOG.md",
+    "!**/*.test.ts"
+  ],
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
@@ -31,7 +44,8 @@
     "test:site": "playwright test --config e2e/site.config.ts",
     "collections": "shade-plugin collections",
     "package": "shade-plugin build --out dist",
-    "db:generate": "drizzle-kit generate"
+    "db:generate": "drizzle-kit generate",
+    "release": "node scripts/release.ts"
   },
   "dependencies": {
     "@shadestack/a11y": "workspace:^",
