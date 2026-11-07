@@ -5,7 +5,7 @@ import { FOOTER, NAVIGATION, PAGES, PARTS, POSTS, websiteCollections } from './s
 import { SETTINGS_FIELDS } from './shared/settings'
 import { createStartingParts, pageLayoutSaveCheck, partSaveCheck } from './server/parts'
 import { ContributedStarters } from './shared/starters'
-import { accessibilityPrecheck, accessibilityPublishCheck, partAccessibilityPrecheck, partAccessibilityPublishCheck } from './server/accessibility'
+import { accessibilityPrecheck, accessibilityPublishCheck, accessibilityTask, partAccessibilityPrecheck, partAccessibilityPublishCheck } from './server/accessibility'
 import { interactionsPublishCheck, interactionsSaveCheck, partInteractionsPublishCheck, partInteractionsSaveCheck } from './server/interactions'
 import { collectionTables } from './server/collections.generated.sql'
 import { siteRebuild } from './server/builds'
@@ -105,6 +105,8 @@ export default definePlugin({
   },
   // The accessibility check's worker run, before the publish's transaction: it holds no lock or connection while it runs.
   publishPrechecks: { [PAGES]: accessibilityPrecheck, [PARTS]: partAccessibilityPrecheck },
+  // The accessibility check itself, in a worker thread with its budget (SHADE decision 0010 point 26).
+  threadTasks: { accessibility: accessibilityTask },
 
   db: {
     tables: websiteTables,

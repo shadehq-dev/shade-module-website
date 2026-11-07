@@ -75,7 +75,7 @@ manifest parts of SHADE it fills, its API and read models, and its tests. Paths 
 - `plugin.ts`: the manifest. `uses` (`content.read`, `media.read`, its collections' `read`), settings `previewUrl` and
   `buildHookUrl` (a secret), its collections and their `db.collectionTables`, `saveChecks`, `publishChecks` and
   `publishPrechecks` (the accessibility check's run in a worker thread, before the publish's transaction) for
-  pages, `paths`, `read`, `rebuild`, `mediaUsers`, `adminFrames`, `hooks` (`onAddressesMoved`, `onPluginSwitch`), `mcp`,
+  pages, `threadTasks` (`accessibility`: that run, in its thread), `paths`, `read`, `rebuild`, `mediaUsers`, `adminFrames`, `hooks` (`onAddressesMoved`, `onPluginSwitch`), `mcp`,
   `server.routes`, `admin` (pages, the visual editor's page, its sidebar group, two dashboard widgets, the editor's and
   the accessibility panel) and its
   `permissions` (`WEBSITE_ACTIONS`, editors' grants).
@@ -165,7 +165,7 @@ manifest parts of SHADE it fills, its API and read models, and its tests. Paths 
   theme, the theme's default variables, its media use), `server/styles.ts` (`saveStyles`,
   `localStylesSaveCheck`, `compileStylesPublishCheck`; a node's local styles stay while its working copy, its
   published version or a version waiting to be published has it, `versionsAwaitingPublish`), `server/accessibility.ts`
-  (`accessibilityPrecheck`, `accessibilityPublishCheck`,
+  (`accessibilityPrecheck`, `accessibilityPublishCheck`, `accessibilityTask` (the thread task),
   `accessibilityBudget`; the check's input, which the publish compares with what the precheck checked, holds only the
   styles the page reads: the sheet's global parts and the local styles of its own tree and its components'), `server/redirects.ts` (`followMoves`, `followPluginSwitch`), `server/builds.ts`
   (`siteRebuild`; `callBuildHook`, the webhook POSTed with `pluginFetch` and `allowInternal: 'rebuild'`; `reportBuild`, `rebuildNow`), `server/preview.ts` (preview links, the canvas link `createCanvasLink`, `previewOrigins`),
@@ -271,7 +271,7 @@ Each through `@shadestack/plugin-sdk` ([Writing a plugin](https://docs.shadehq.d
 | `adminFrames` | `shade/features/plugin-manager/server/admin-parts.ts` | framing the Preview address |
 | `mediaUsers` | `shade/features/media/server/manifest.ts` | the theme's web fonts |
 | `onPluginSwitch` | `shade/features/plugin-manager/server/plugins.ts` | redirects of a switched-off plugin's item pages |
-| `checkAccessibilityOnServer`, `reportError` | `shade/features/publishing/server/accessibility.ts`, the API's thread entry (`accessibility-thread.ts`) | the publish check |
+| `threadTasks`, `runThreadTask`, `reportError` | `shade/kernel/plugins/thread-tasks.ts`, the API's thread entry (`apps/api/src/threads/task-thread.ts`) | the accessibility check (`@shadestack/a11y`) in a worker thread with its budget |
 | `mcp` | `shade/features/ai/server/mcp` | its page tools |
 
 ### API

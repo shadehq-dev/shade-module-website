@@ -8,11 +8,13 @@ import { accessibilityPrecheck, accessibilityPublishCheck, accessibilityWarnings
 import { saveStyles } from '../../server/styles'
 import { websiteTest, type WebsiteTest } from '../testing/test-support'
 import { websiteAccessibility, websiteLocalStyles } from '../../server/website.sql'
+import { websitePagesVersions } from '../../server/collections.generated.sql'
 
 /*
  * The accessibility check on publish (decisions 0013, 0016): the page, built from elements (editor plan C3), checked
- * by `checkAccessibility` on the server with its budget. Errors refuse the publish, whichever way it is asked for;
- * warnings are kept beside the page; a run past the budget or one that failed refuses and goes to the error log.
+ * by `checkAccessibility` on the server, as the plugin's thread task with its budget. Errors refuse the publish,
+ * whichever way it is asked for; warnings are kept beside the page; a run past the budget or one that failed refuses
+ * and goes to the error log.
  */
 describe.skipIf(!TEST_DATABASE_URL)('the accessibility check on publish', () => {
   let site: WebsiteTest
@@ -70,16 +72,16 @@ describe.skipIf(!TEST_DATABASE_URL)('the accessibility check on publish', () => 
 
   it('refuses a run past its budget, or one that failed, and writes it to the error log', async () => {
     const created = await page()
-    const timeout = { accessibility: async () => ({ status: 'timeout' as const, timeoutMs: 30_000 }) }
-    await expect(publishEntry(admin({ checks: timeout }), PAGES, created.id, {})).rejects.toMatchObject({
+    const timeout = { run: async () => ({ status: 'timeout' as const, timeoutMs: 30_000 }) }
+    await expect(publishEntry(admin({ threadTasks: timeout }), PAGES, created.id, {})).rejects.toMatchObject({
       code: 'VALIDATION',
       issues: [expect.objectContaining({ message: expect.stringContaining('took longer than 30 seconds') })]
     })
-    const failed = { accessibility: async () => ({ status: 'failed' as const, error: 'The worker stopped (exit code 1) before it answered' }) }
-    await expect(publishEntry(admin({ checks: failed }), PAGES, created.id, {})).rejects.toMatchObject({ code: 'VALIDATION' })
+    const failed = { run: async () => ({ status: 'failed' as const, error: 'The worker stopped (exit code 1) before it answered' }) }
+    await expect(publishEntry(admin({ threadTasks: failed }), PAGES, created.id, {})).rejects.toMatchObject({ code: 'VALIDATION' })
     // A report that says the check stopped (`internal`) refuses too.
-    const internal = { accessibility: async () => ({ status: 'done' as const, result: { errors: [{ rule: 'internal', severity: 'error', message: 'The check stopped' }], warnings: [] } }) }
-    await expect(publishEntry(admin({ checks: internal }), PAGES, created.id, {})).rejects.toMatchObject({ code: 'VALIDATION' })
+    const internal = { run: async () => ({ status: 'done' as const, result: { errors: [{ rule: 'internal', severity: 'error', message: 'The check stopped' }], warnings: [] } }) }
+    await expect(publishEntry(admin({ threadTasks: internal }), PAGES, created.id, {})).rejects.toMatchObject({ code: 'VALIDATION' })
     expect(await published(created.id)).toBe('draft')
     // One group in the error log (the same place in the plugin's code), seen three times.
     expect(await errorLog()).toEqual([['plugin:website', 'accessibility check', 3]])
@@ -97,12 +99,12 @@ describe.skipIf(!TEST_DATABASE_URL)('the accessibility check on publish', () => 
       release = resolve
     })
     // A's check runs until the test lets it go: a page that takes long to check.
-    const slow = { accessibility: async () => {
+    const slow = { run: async () => {
       begin()
       await gate
       return { status: 'done' as const, result: { errors: [], warnings: [] } }
     } }
-    const first = publishEntry(admin({ checks: slow }), PAGES, a.id, {})
+    const first = publishEntry(admin({ threadTasks: slow }), PAGES, a.id, {})
     await begun
     const others = Promise.all([publishEntry(admin(), PAGES, b.id, {}), saveStyles(admin(), emptyStyleSheet())]).then(() => 'done')
     const waited = new Promise(resolve => setTimeout(() => resolve('waiting'), 5000))
@@ -125,7 +127,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the accessibility check on publish', () => 
       const gate = new Promise<void>((resolve) => {
         release = resolve
       })
-      const slow = { accessibility: async () => {
+      const slow = { run: async () => {
         begin()
         await gate
         return { status: 'done' as const, result: { errors: [], warnings: [] } }
@@ -137,7 +139,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the accessibility check on publish', () => 
 
     // The page saves while its check runs: the publish holds no lock on it (nor a connection) yet.
     const first = slowCheck()
-    const publishing = outcomeOf(publishEntry(admin({ checks: first.slow }), PAGES, a.id, {}))
+    const publishing = outcomeOf(publishEntry(admin({ threadTasks: first.slow }), PAGES, a.id, {}))
     await first.begun
     const saving = saveEntry(admin(), PAGES, a.id, { data: { ...a.data, title: 'Welkom!' }, baseVersionId: a.meta.latestVersionId }).then(() => 'saved')
     const outcome = await Promise.race([saving, new Promise(resolve => setTimeout(() => resolve('waiting'), 5000))])
@@ -150,7 +152,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the accessibility check on publish', () => 
     // A version named by its id, whose styles changed while it was checked: the check saw other styles.
     const current = await getEntry(admin(), PAGES, a.id)
     const second = slowCheck()
-    const named = outcomeOf(publishEntry(admin({ checks: second.slow }), PAGES, a.id, { versionId: current.meta.latestVersionId! }))
+    const named = outcomeOf(publishEntry(admin({ threadTasks: second.slow }), PAGES, a.id, { versionId: current.meta.latestVersionId! }))
     await second.begun
     await saveStyles(admin(), { ...emptyStyleSheet(), classes: [{ id: 'note', name: 'Note', rules: [{ declarations: { color: { kind: 'var', name: 'color-primary' } } }] }] } as never)
     second.release()
@@ -166,23 +168,37 @@ describe.skipIf(!TEST_DATABASE_URL)('the accessibility check on publish', () => 
     const created = await page()
     const entry = { id: created.id, data: created.data }
     const done = { status: 'done' as const, report: { errors: [], warnings: [] } }
-    // The precheck found the page didn't fit its components; now it does: they changed meanwhile.
-    await expect(accessibilityPublishCheck(site.test.db, { ...entry, prechecked: null }, admin())).rejects.toMatchObject({ code: 'CONFLICT' })
     // A result for another input (other styles, another library).
     await expect(accessibilityPublishCheck(site.test.db, { ...entry, prechecked: { input: '{}', result: done } }, admin())).rejects.toMatchObject({ code: 'CONFLICT' })
-    // The precheck's own result for this page, as it is: no second run.
+    // The precheck's own result for this page, as it is: no second run. Each run is the plugin's thread task
+    // `accessibility`, with the 30-second budget (SHADE decision 0010 point 26).
     const ran: unknown[] = []
-    const counting = { accessibility: async (input: unknown) => {
-      ran.push(input)
+    const counting = { run: async (run: unknown) => {
+      ran.push(run)
       return { status: 'done' as const, result: { errors: [], warnings: [] } }
     } }
-    const prechecked = await accessibilityPrecheck({ ...entry, versionId: created.meta.latestVersionId! }, admin({ checks: counting }))
-    expect(ran).toHaveLength(1)
-    expect(await accessibilityPublishCheck(site.test.db, { ...entry, prechecked }, admin({ checks: counting }))).toEqual([])
+    const prechecked = await accessibilityPrecheck({ ...entry, versionId: created.meta.latestVersionId! }, admin({ threadTasks: counting }))
+    expect(ran).toEqual([expect.objectContaining({ plugin: 'website', task: 'accessibility', timeoutMs: 30_000, memoryMb: 256 })])
+    expect(await accessibilityPublishCheck(site.test.db, { ...entry, prechecked }, admin({ threadTasks: counting }))).toEqual([])
     expect(ran).toHaveLength(1)
     // Called on its own, it runs the check itself.
-    expect(await accessibilityPublishCheck(site.test.db, entry, admin({ checks: counting }))).toEqual([])
+    expect(await accessibilityPublishCheck(site.test.db, entry, admin({ threadTasks: counting }))).toEqual([])
     expect(ran).toHaveLength(2)
+  })
+
+  it('leaves a version that no longer fits to the content\'s own check at publish, which refuses it before any accessibility run', async () => {
+    const created = await page()
+    // The stored version holds what its content's check refuses (as a component changed since it was saved would).
+    await site.test.db.update(websitePagesVersions).set({ content: { version: 2, nodes: [{ id: 's', type: 'element', tag: 'script' }] } as never })
+      .where(eq(websitePagesVersions.id, created.meta.latestVersionId!))
+    const ran: unknown[] = []
+    const counting = { run: async (run: unknown) => {
+      ran.push(run)
+      return { status: 'done' as const, result: { errors: [], warnings: [] } }
+    } }
+    await expect(publishEntry(admin({ threadTasks: counting }), PAGES, created.id, {})).rejects.toMatchObject({ code: 'VALIDATION' })
+    expect(ran).toEqual([])
+    expect(await published(created.id)).toBe('draft')
   })
 
   it('compares only the styles a page reads: another page\'s local styles going (as in a release with both) leave its precheck good, its own don\'t', async () => {
@@ -204,8 +220,8 @@ describe.skipIf(!TEST_DATABASE_URL)('the accessibility check on publish', () => 
   it('refuses with VALIDATION and writes the error log when core\'s own route publishes, not only the plugin\'s code', async () => {
     // The entry routes, releases, schedules and reviews publish with core's context, never one made for the plugin.
     const created = await page()
-    const timeout = { accessibility: async () => ({ status: 'timeout' as const, timeoutMs: 30_000 }) }
-    await expect(publishEntry(site.core('editor', { checks: timeout }), PAGES, created.id, {})).rejects.toMatchObject({
+    const timeout = { run: async () => ({ status: 'timeout' as const, timeoutMs: 30_000 }) }
+    await expect(publishEntry(site.core('editor', { threadTasks: timeout }), PAGES, created.id, {})).rejects.toMatchObject({
       code: 'VALIDATION',
       issues: [expect.objectContaining({ message: expect.stringContaining('took longer than 30 seconds') })]
     })
