@@ -1186,6 +1186,8 @@
       "help": "De controle die bij publiceren draait, op de pagina zoals hij nu is. Fouten houden publiceren tegen, waarschuwingen niet. Klik er een aan om het element te selecteren.",
       "check": "Pagina controleren",
       "refused": "De pagina is niet gepubliceerd",
+      "published": "Gepubliceerd, met toegankelijkheidswaarschuwingen",
+      "publishedHelp": "Waarschuwingen houden publiceren niet tegen. Los ze op wanneer het kan: klik er een aan om het element te selecteren.",
       "none": "Geen problemen gevonden.",
       "errors": "{count} fout | {count} fouten",
       "warnings": "{count} waarschuwing | {count} waarschuwingen",

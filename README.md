@@ -101,7 +101,9 @@ manifest parts of SHADE it fills, its API and read models, and its tests. Paths 
   the canvas's `marks` outlining them, a version shown on the canvas read-only, restore), `DraftAccessibility.vue` (the
   check on the draft, `POST /api/plugins/website/pages/:id/accessibility/check`, `checkDraftAccessibility` in
   `server/accessibility.ts`: the publish's check, nothing stored, issues with their node on the page) and Publish or
-  Submit for review in `EditorPage.vue`. MCP (`server/mcp.ts`): `website_list_components`, components in
+  Submit for review in `EditorPage.vue` (`editor/useSaving.ts`: a publish with warnings, which never stop it, opens
+  `DraftAccessibility.vue` with them, `published`, checked on the saved tree; decision 0016). Tests: the Playwright
+  spec `e2e/editor-canvas.spec.ts` (C8). MCP (`server/mcp.ts`): `website_list_components`, components in
   `website_add_node` and `website_update_node` (properties, variant, slots by `list: slot:<name>`),
   `website_get_styles`, `website_set_element_style`, `website_get_animations`, `website_set_animations`; the `ai` role
   holds `website.components.read`, `website.styles.read` and `website.styles.update`.

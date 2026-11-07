@@ -124,6 +124,17 @@ test('compares, shows and restores versions in History, and publishes from the e
     await expect(page.getByTestId('website-editor-path').getByRole('button', { name: 'Image' })).toHaveAttribute('aria-current', 'location')
     expect(((await (await page.request.get(`/api/collections/website-pages/${other.id}`)).json()) as { meta: { status: string } }).meta.status).toBe('draft')
 
+    // A page whose h3 skips a level: it publishes all the same (decision 0016), Accessibility opens with the warning,
+    // and the warning selects its heading.
+    const skipping = { version: 2, nodes: [{ id: 'title3', type: 'element', tag: 'h1', children: [text('title3-text', 'Over ons')] }, { id: 'sub', type: 'element', tag: 'h3', children: [text('sub-text', 'Team')] }] }
+    const third = await openEditor(page, site, `Headings ${stamp}`, skipping)
+    await page.getByTestId('website-editor-publish').click()
+    await expect(page.getByText('Page published').first()).toBeVisible()
+    await expect(a11y.getByTestId('website-a11y-published')).toBeVisible()
+    await a11y.getByRole('button', { name: /skips a level/ }).click()
+    await expect(page.getByTestId('website-editor-path').getByRole('button', { name: 'Heading 3' })).toHaveAttribute('aria-current', 'location')
+    expect(((await (await page.request.get(`/api/collections/website-pages/${third.id}`)).json()) as { meta: { status: string } }).meta.status).toBe('published')
+
     await expectAccessible(page)
   } finally {
     await settings(page.request, { previewUrl: 'http://localhost:4321' })

@@ -9,6 +9,11 @@ import type { Readable, ShownVersion, Toaster, Translate, Writable } from './con
 
 export interface PageEntry { id: string, data: Record<string, unknown> & { title?: string, content?: NodeTree }, meta: { latestVersionId: string | null } }
 
+/** One problem the accessibility check found: its element (on the page) when it has one. */
+export interface AccessibilityIssue { rule: string, message: string, nodeId?: string }
+/** What the accessibility check on a draft found (decision 0016), or why it couldn't check. */
+export interface AccessibilityCheck { status: 'done' | 'invalid' | 'timeout' | 'failed', errors: AccessibilityIssue[], warnings: AccessibilityIssue[] }
+
 /** The tree of a page that has none yet. */
 export const EMPTY: NodeTree = { version: 2, nodes: [] }
 
@@ -127,24 +132,32 @@ export function useSaving(options: SavingOptions) {
   /** The side sheet open: none, Accessibility or History. */
   const sheetOpen = ref<'a11y' | 'history' | null>(null)
   const refusal = ref<string[]>([])
+  /** What the check found on what was just published, when it has warnings: Accessibility lists them. */
+  const published = ref<AccessibilityCheck | null>(null)
   const checks = useTemplateRef<InstanceType<typeof DraftAccessibility>>('checks')
 
-  /** Saves what is unsaved, then publishes the draft, or sends it for review. A refused publish opens Accessibility. */
+  /**
+   * Saves what is unsaved, then publishes the draft, or sends it for review. A refused publish opens Accessibility; so
+   * does one with warnings, which never stop it (decision 0016), listing them with their elements.
+   */
   async function publish() {
     if (publishing.value || !entry.value) return
     if (dirty.value) await save()
     if (dirty.value || conflict.value) return
     publishing.value = true
     refusal.value = []
+    published.value = null
     try {
       if (mayPublish.value) {
         await $fetch(`/api/collections/${collection.value}/${id.value}/publish`, { method: 'POST', body: {} })
         toast.add({ title: isPart.value ? t('website.parts.published') : t('website.publish.published'), color: 'success' })
+        await refreshEntry()
+        await listWarnings()
       } else {
         await $fetch('/api/reviews', { method: 'POST', body: { collection: collection.value, id: id.value } })
         toast.add({ title: t('website.publish.submitted'), color: 'success' })
+        await refreshEntry()
       }
-      await refreshEntry()
     } catch (error) {
       const problem = apiErrorOf(error)
       if (problem?.code === 'VALIDATION' && problem.issues?.length) {
@@ -160,6 +173,21 @@ export function useSaving(options: SavingOptions) {
     }
   }
 
+  /**
+   * The warnings of what was just published: the check a publish runs, on the saved tree (what was published), since a
+   * publish's answer doesn't carry them. Accessibility opens only when there are some.
+   */
+  async function listWarnings() {
+    try {
+      const found = await $fetch<AccessibilityCheck>(`/api/plugins/website/${isPart.value ? 'parts' : 'pages'}/${id.value}/accessibility/check`, { method: 'POST', body: { tree: saved.value } })
+      if (!found.warnings.length) return
+      published.value = found
+      sheetOpen.value = 'a11y'
+    } catch (error) {
+      toast.add({ title: isPart.value ? t('website.a11y.part.cannotCheck') : t('website.a11y.cannotCheck'), description: errorMessage(error), color: 'error' })
+    }
+  }
+
   /** Shows a version on the canvas, or the draft again (null). */
   function showVersion(version: ShownVersion | null) {
     showing.value = version
@@ -167,6 +195,7 @@ export function useSaving(options: SavingOptions) {
   }
   watch(() => sheetOpen.value, (open) => {
     if (open !== 'history' && showing.value) showVersion(null)
+    if (open !== 'a11y') published.value = null
   })
 
   /** After History restored a version: the page as it is now is the draft. */
@@ -188,5 +217,5 @@ export function useSaving(options: SavingOptions) {
     sendChange(null)
   }
 
-  return { saving, conflict, publishing, sheetOpen, refusal, checks, save, publish, showVersion, restored, reload }
+  return { saving, conflict, publishing, sheetOpen, refusal, published, checks, save, publish, showVersion, restored, reload }
 }

@@ -1186,6 +1186,8 @@
       "help": "The check a publish runs, on the page as it is now. Errors stop a publish; warnings don't. Click one to select its element.",
       "check": "Check the page",
       "refused": "The page wasn't published",
+      "published": "Published, with accessibility warnings",
+      "publishedHelp": "Warnings don't stop a publish. Fix them when you can: click one to select its element.",
       "none": "No problems found.",
       "errors": "{count} error | {count} errors",
       "warnings": "{count} warning | {count} warnings",

@@ -529,7 +529,7 @@ const { allowed, onDrop } = useDragAndDrop({ editable, draft, rules, slotsOf, fi
 
 const mayPublish = computed(() => !isComponent.value && can(`collections.${collection.value}.publish`))
 const mayReview = computed(() => !isComponent.value && !mayPublish.value && can(`collections.${collection.value}.update`))
-const { saving, conflict, publishing, sheetOpen, refusal, checks, save, publish, showVersion, restored, reload } = useSaving({
+const { saving, conflict, publishing, sheetOpen, refusal, published, checks, save, publish, showVersion, restored, reload } = useSaving({
   id, componentName, isComponent, isPart, collection, editable, entry, component, refreshEntry, refreshLibrary, treeId,
   saved, draft, savedSheet, sheet, savedInteractions, interactions, savedMeta, meta, metaOf,
   treeDirty, stylesDirty, interactionsDirty, metaDirty, dirty, placedSlots, mayPublish, showing, selected, sendChange,
@@ -815,6 +815,7 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
                   :part="isPart"
                   :tree="draft"
                   :refusal="refusal"
+                  :published="published"
                   @select="(nodeId: string) => select([nodeId])"
                 />
               </div>

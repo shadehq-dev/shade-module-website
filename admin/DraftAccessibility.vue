@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import type { NodeTree } from '@shadestack/tree'
+import type { AccessibilityCheck } from './editor/useSaving'
 
 /**
  * Accessibility in the visual editor (editor plan C8, decision 0016): "Check the page" runs the check a publish runs
  * on the draft as it is now, saved or not, and lists its errors (which stop a publish) and warnings. One that is about
  * an element of the page selects it (`select`). A refused publish opens it with what the publish said (`refusal`)
- * and checks again. A header's or footer's (`part`) is checked alone, around an empty page, in its own words.
+ * and checks again; a publish with warnings, which never stop it (decision 0016), opens it with them (`published`). A
+ * header's or footer's (`part`) is checked alone, around an empty page, in its own words.
  */
 interface Props {
   pageId: string
@@ -14,6 +16,8 @@ interface Props {
   tree: NodeTree
   /** What a refused publish said, shown above the check's own list. */
   refusal: readonly string[]
+  /** What the check found on what was just published, when it has warnings: listed until the next check. */
+  published?: AccessibilityCheck | null
 }
 const props: Props = defineProps<Props>()
 const emit = defineEmits<{ select: [nodeId: string] }>()
@@ -21,13 +25,13 @@ const { t } = useI18n()
 /** A text of the panel, a header's or footer's own wording where it has one. */
 const say = (key: string) => t(props.part && ['help', 'check', 'refused', 'timeout', 'cannotCheck'].includes(key) ? `website.a11y.part.${key}` : `website.a11y.${key}`)
 
-interface Issue { rule: string, message: string, nodeId?: string }
-interface Check { status: 'done' | 'invalid' | 'timeout' | 'failed', errors: Issue[], warnings: Issue[] }
-
-const result = ref<Check | null>(null)
+const result = ref<AccessibilityCheck | null>(props.published ?? null)
+watch(() => props.published, (found) => {
+  if (found) result.value = found
+})
 
 const { busy: checking, run: check } = useApiAction(async () => {
-  result.value = await $fetch<Check>(`/api/plugins/website/${props.part ? 'parts' : 'pages'}/${props.pageId}/accessibility/check`, { method: 'POST', body: { tree: props.tree } })
+  result.value = await $fetch<AccessibilityCheck>(`/api/plugins/website/${props.part ? 'parts' : 'pages'}/${props.pageId}/accessibility/check`, { method: 'POST', body: { tree: props.tree } })
 }, { failed: () => say('cannotCheck') })
 /** A refusal's words in the admin's language, for the template (host names resolve in the script). */
 const said = (message: string) => serverMessage(message)
@@ -48,6 +52,7 @@ defineExpose({ check })
         </ul>
       </template>
     </UAlert>
+    <UAlert v-if="published" color="warning" variant="subtle" icon="i-lucide-triangle-alert" :title="t('website.a11y.published')" :description="t('website.a11y.publishedHelp')" data-testid="website-a11y-published" />
     <UButton :label="say('check')" icon="i-lucide-scan-eye" :loading="checking" class="self-start" data-testid="website-a11y-check" @click="check" />
     <template v-if="result">
       <p v-if="result.status === 'timeout' || result.status === 'failed'" class="text-sm text-error">
