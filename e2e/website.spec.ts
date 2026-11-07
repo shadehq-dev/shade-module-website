@@ -36,6 +36,29 @@ test('edits pages as entries of its collection, with the site\'s own paths kept 
   expect(checked.checkedAt).not.toBeNull()
 })
 
+test('lists the changes of a page node by node in the version history, as its tree check describes them', async ({ page }) => {
+  const heading = (words: string) => ({ version: 2, nodes: [{ id: 'title', type: 'element', tag: 'h1', children: [{ id: 'title-text', type: 'text', value: { kind: 'literal', value: { nl: words } } }] }] })
+  const stamp = Date.now()
+  const created = await page.request.post('/api/collections/website-pages', { data: { data: { title: `Geschiedenis ${stamp}`, slug: `geschiedenis-${stamp}`, content: heading('Welkom') } } })
+  const entry = await created.json() as { id: string, data: Record<string, unknown>, meta: { latestVersionId: string } }
+  const saved = await page.request.put(`/api/collections/website-pages/${entry.id}`, { data: { data: { ...entry.data, content: heading('Hallo') }, baseVersionId: entry.meta.latestVersionId } })
+  expect(saved.ok()).toBe(true)
+
+  await page.goto(`/collections/website-pages/${entry.id}`)
+  await page.getByRole('button', { name: 'More actions' }).click()
+  await page.getByRole('menuitem', { name: 'History' }).click()
+  const versions = page.getByTestId('version')
+  await expect(versions).toHaveCount(2)
+  // The newest version outlines its top nodes; the older one lists what changed since, node by node.
+  await versions.first().getByRole('button').first().click()
+  await expect(versions.first()).toContainText('<h1>')
+  await versions.nth(1).getByRole('button').first().click()
+  const changes = versions.nth(1).getByTestId('version-changes')
+  await expect(changes).toContainText('Changed')
+  await expect(changes).toContainText('“Hallo” · text (nl)')
+  await expect(changes).toContainText('Styles and animations are kept with the site')
+})
+
 test('publishes a release of two pages when the first one dropped a styled node', async ({ page }) => {
   // Each page's accessibility check runs before the release's transaction; in it, the first page's publish removes
   // its orphan local style, which must not count as a change of what the second page's check checked.

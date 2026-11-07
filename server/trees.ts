@@ -11,6 +11,7 @@ import {
 import { asNodeTree, attributeSpec, createExpressionChecker, editProblems, emptyTree, readTree, walkNodes, type EditorRole, type NodeTree } from '@shadestack/tree'
 import { PARTS, pages, parts } from '../shared/collections'
 import { eachSourceIssues, treeFormLookup, treeTypes } from './bindings'
+import { treeChanges } from './changes'
 import { componentLookup } from './components'
 import { pageInteractionLookup, partInteractionLookup } from './interactions'
 
@@ -98,9 +99,13 @@ function embedsOf(tree: NodeTree): Map<string, string> {
 /** An issue's translation key, when it has one (SHADE decision 0029). */
 const keyOf = (issue: { key?: string }) => (issue.key ? { key: issue.key } : {})
 
-/** The json field check `website:tree` (manifest `fieldChecks.tree`). */
+/**
+ * The json field check `website:tree` (manifest `fieldChecks.tree`), with what changed between two trees node by node
+ * for SHADE's version history, reviews and AI changes (`treeChanges`).
+ */
 export const treeCheck: FieldCheck = {
   empty: () => emptyTree(),
+  changes: treeChanges,
   check: async (value, { ctx, db, collection, entryId, data, stage }, stored) => {
     const isPart = collection === PARTS
     // An item template's bindings read the item of the collection it is the template for (SHADE decision 0013).

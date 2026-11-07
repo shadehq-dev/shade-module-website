@@ -97,6 +97,13 @@ manifest parts of SHADE it fills, its API and read models, and its tests. Paths 
   file per attribute, read with core's `findMediaTypes`); and at a save embeds only for `website.embeds.manage` and the
   editor roles against the stored tree (`editProblems`). Nothing slow: the accessibility check is the publish check's.
   Tests: `test/server/trees.test.ts`.
+- `server/changes.ts` (7 November 2026, step 6 of moving the editor's engine out of core): `treeChanges`, the check's
+  `changes`: what changed between two versions of a tree for SHADE's version history, reviews and AI changes, node by
+  node (`summarizeChanges`), as plain data SHADE shows as it is (`ValueChanges`): each node by its tag, component or
+  kind (`website.history.nodes.*`), its first words in the language asked for, the fields that changed
+  (`website.changes.fields.*`) and the note that styles and animations are the site's (`website.changes.note`).
+  Tests: `test/server/changes.test.ts`; the browser test "lists the changes of a page node by node in the version
+  history" (`e2e/website.spec.ts`).
 - `server/bindings.ts` (moved from core on 7 November 2026, step 4 of moving the editor's engine out of core): what a
   tree's bindings, loops and forms may name. `treeTypes(fields, itemSource?)`, the `TypeEnvironment` a tree in an
   entry is checked with (its fields, or an item template's item; the site, the page, the sources' items and the
