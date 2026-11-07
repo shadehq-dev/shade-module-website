@@ -94,9 +94,17 @@ manifest parts of SHADE it fills, its API and read models, and its tests. Paths 
   languages, `treeTypes` (an item template's item, from the entry's `templateFor`), `findVisitorRoute`,
   `treeFormLookup`, `componentLookup` and the entry's interactions; `eachSourceIssues`; media of the type each place
   takes (an image for an image's `src`, a video's `poster` and a component's image property, a video, audio or WebVTT
-  file per attribute, looked up in the media library); and at a save embeds only for `website.embeds.manage` and the
+  file per attribute, read with core's `findMediaTypes`); and at a save embeds only for `website.embeds.manage` and the
   editor roles against the stored tree (`editProblems`). Nothing slow: the accessibility check is the publish check's.
   Tests: `test/server/trees.test.ts`.
+- `server/bindings.ts` (moved from core on 7 November 2026, step 4 of moving the editor's engine out of core): what a
+  tree's bindings, loops and forms may name. `treeTypes(fields, itemSource?)`, the `TypeEnvironment` a tree in an
+  entry is checked with (its fields, or an item template's item; the site, the page, the sources' items and the
+  visitor in a server island, typed with core's `fieldsExpressionType`, `sourceItemType`, `SITE_EXPRESSION_TYPE` and
+  `VISITOR_EXPRESSION_TYPE`); `eachSourceIssues(tree, base)`, the data sources its Each nodes and component instances
+  name, looked up with core's `findDataSource` and checked with `dataSourceParameterIssues`; `treeFormLookup(db,
+  value)`, what the published forms its `sendForm` actions name take, read with core's `findPublishedForms`. Tests:
+  `test/server/bindings.test.ts`.
 - `server/components.ts` (editor plan C5): the library (`libraryOf`, interfaces through `describeComponent`;
   `componentLookup`, which the content check takes components from), `listComponents`, `getComponent`, `createComponent`,
   `updateComponent` (refused while what it removes is used: `componentUses`, a page's working copy, live version or a
@@ -142,7 +150,7 @@ manifest parts of SHADE it fills, its API and read models, and its tests. Paths 
   and `form`). `server/starters/service.ts`'s `listStarters` and `addStarter` (with the components their slots take,
   their own styles and their variants' classes, checked by `validateStyles` as a whole, in one transaction), at
   `GET /components/starters` and `POST /components/starters/:name`. A component's tree and a page's publish check
-  their `sendForm` actions with core's `treeFormLookup` (C5c); `editorData` gives `page` (`PAGE_TYPE`, the site's
+  their `sendForm` actions with `treeFormLookup` (`server/bindings.ts`, C5c); `editorData` gives `page` (`PAGE_TYPE`, the site's
   languages as its sample) and the published forms (`listPublishedForms`, for whoever may read forms).
 - Starters other plugins give (SHADE decision 0009, the plugins' starter components): the manifest's
   `accepts: { starters: ContributedStarters }` (`shared/starters.ts`: `ContributedStarter`, a component as data with
@@ -348,6 +356,10 @@ build token, `POST /builds/report`. Its pages, navigation, footer and posts use 
   alone and on a page with its header, its draft checked with its own elements named, its animations (a designer's,
   on the site from its next publish, gone with their node), a part alone on the canvas.
 - `test/server/mcp.test.ts`: its MCP tools, moved from SHADE's `tools.test.ts`.
+- `test/server/bindings.test.ts`: what a tree's bindings, loops and forms may name, moved from SHADE's `sources.test.ts`
+  and `forms.test.ts` (7 November 2026): an Each's and a component instance's source and its settings, bindings to
+  the entry, the site and a source's items (an item template's item), islands (the visitor in a server island, state
+  and actions in a client island, a route no plugin has), and the published forms a tree sends to.
 - `test/server/trees.test.ts`: the content check, moved from SHADE's `tree-field.test.ts` (7 November 2026): elements and
   text in the site's languages, saved and published as checked, empty and migrated trees, scripts and unknown
   components and bindings refused, the library's components, embeds and who may add them, builders and content
