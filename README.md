@@ -75,12 +75,6 @@ The browser tests need SHADE built first (`pnpm --dir ../../shade build`), Postg
 plugins' site tests install this plugin first (`siteE2eConfig(…, { plugins })`), so its `e2e/site-seed.ts` is the
 content every site test builds on.
 
-## Releasing it
-```
-pnpm package                                         # dist/website-<version>.shade-plugin.json
-pnpm exec shade-plugin sign dist/website-<version>.shade-plugin.json --name <key name> --key <private key file>
-```
-
 ## Code and tests
 
 Keep this section true in the same pull request as the code it describes.
@@ -520,10 +514,24 @@ The name SHADE and its logo belong to RG Digital and are not covered by the lice
 
 ## Releasing
 
+A release has two parts: the signed package an instance installs, and the npm package for plugin authors.
+
+### The signed package
+
+An instance never installs plugins from npm: it runs packages signed by a key its operator trusts, or approved by an
+admin (SHADE decision 0007). The package is built and signed on the machine that holds the private key, never in CI:
+
+```
+pnpm package                                         # dist/website-<version>.shade-plugin.json
+pnpm exec shade-plugin sign dist/website-<version>.shade-plugin.json --name <key name> --key <private key file>
+```
+
+### npm
+
 The package, `@shadestack/plugin-website`, goes to npm, public, with its own version line (SHADE decisions 0020, 0009
 point 7 and 0013 point 20): the whole plugin, with the editor's SDK for plugin authors (`./sdk`, `./sdk/testing`). Its
 `files` say what goes out; tests, browser tests, scripts and configuration stay here. The signed package an instance
-installs is made separately ("Releasing it", above).
+installs is made separately (above).
 
 ```
 pnpm release              # a dry run: stages, packs and checks the package, publishes nothing
