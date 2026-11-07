@@ -54,12 +54,12 @@ export default definePlugin({
   description: 'Pages, navigation, footer, posts, the theme, redirects, previews and the site\'s builds.',
   // What it may do (SHADE decision 0008): its admin and token routes, serving its read models and the site data
   // (content), taking part in every rebuild, calling the build hook its admin sets (network, from the buildHookUrl
-  // setting), framing the Preview address in the admin (allowedSources), and its places in the admin.
+  // setting), downloading a Google font an admin imports into the media library (network: Google Fonts), framing the Preview address in the admin (allowedSources), and its places in the admin.
   capabilities: {
     http: {},
     content: {},
     rebuild: {},
-    network: { hosts: [], fromSettings: ['buildHookUrl'] },
+    network: { hosts: ['fonts.googleapis.com', 'fonts.gstatic.com'], fromSettings: ['buildHookUrl'] },
     allowedSources: {},
     adminPlaces: {}
   },

@@ -112,6 +112,15 @@
         "styles": {
           "normal": "Rechtop",
           "italic": "Cursief"
+        },
+        "google": {
+          "family": "Importeren uit Google Fonts",
+          "help": "De naam van de familie zoals Google Fonts die noemt. SHADE downloadt de bestanden één keer naar de mediabibliotheek; de site levert ze zelf, dus bezoekers maken geen contact met Google. Google Fonts mag je gratis op een website gebruiken (OFL- of Apache-licentie).",
+          "italic": "Met cursief",
+          "import": "Importeren",
+          "imported": "{family} is geïmporteerd",
+          "use": "Gebruik \"{family}\" in de lettertypen hierboven en sla het thema op.",
+          "failed": "Het lettertype kon niet worden geïmporteerd"
         }
       },
       "narrow": "De live voorvertoning van het thema verschijnt vanaf 1024 pixels breed, bijvoorbeeld een tablet in liggende stand."

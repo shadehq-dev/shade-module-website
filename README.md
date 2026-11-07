@@ -20,7 +20,8 @@ pages, headers, footers and components are trees of HTML elements and components
 - **Publishing a page** compiles the site's styles and runs the accessibility check on the server (in a worker thread,
   30 seconds at most): errors refuse the publish, warnings show in the *Accessibility* panel beside the page.
 - **Theme** (`/plugins/website/theme`): colours, fonts, sizes and web fonts from the media library, previewed on the
-  home page in the canvas. Its tokens are the default variables of the site's styles.
+  home page in the canvas. Its tokens are the default variables of the site's styles. A Google Fonts family is
+  imported, never linked: its WOFF2 files are downloaded once into the media library (`server/google-fonts.ts`).
 - **Redirects** (`/plugins/website/redirects`): kept by hand, and made when a published page or item moves (SHADE's
   `onAddressesMoved`) or a plugin with item pages is switched off (`onPluginSwitch`); never chains or loops.
 - **Builds** (`/plugins/website/builds`): every rebuild calls the site's build hook (a secret setting) and is
@@ -263,7 +264,7 @@ Each through `@shadestack/plugin-sdk` ([Writing a plugin](https://docs.shadehq.d
 
 ### API
 
-Session routes under `/api/plugins/website`: `GET`/`PUT /theme`, `POST /theme/preview`,
+Session routes under `/api/plugins/website`: `GET`/`PUT /theme`, `POST /theme/preview`, `POST /theme/google-fonts`,
 `GET`/`PUT /styles`, `POST /pages/:id/preview`, `POST /pages/:id/canvas` (a link to the page on
 the site's edit route, `/preview/canvas`), `GET /pages/overview`,
 `GET /pages/:id/accessibility`, `POST /pages/:id/accessibility/check`, `POST /parts/:id/accessibility/check`, `POST /parts/:id/canvas`, `POST /parts/:id/default`, `POST /parts/start`, `GET`/`POST /redirects`, `DELETE /redirects/:id`, `GET`/`POST /builds`; with the site's
@@ -317,6 +318,9 @@ build token, `POST /builds/report`. Its pages, navigation, footer and posts use 
   307) failing with `buildHookRedirectMessage`'s words (scheme and host only; none or an unreadable `Location` says "a
   redirect"), Rebuild now, build reports.
 - `test/server/theme.test.ts`: the theme for admins, web fonts, the default variables.
+- `test/server/google-fonts.test.ts`: the Google Fonts CSS addresses asked in order, the latin WOFF2 files read from
+  the answer (variable, regular, bold; only on fonts.gstatic.com), an unknown family refused, and the import through
+  `pluginFetch` (the network stubbed): admins only, stored once in the media library, reused on a second import.
 - `test/server/styles.test.ts`: saving validated styles, local styles removed with their nodes (once neither the draft, the
   live page nor a version waiting in a review, a release or a schedule has them) and their page, a stale sheet's
   styles of nodes that are gone, compiling on publish, background images whatever the publisher may read, the starting
@@ -412,8 +416,9 @@ Facts the guide used to give, kept here for developers.
   (`getPublicSite`) carries `fontFaces` (each font's family, weight, style and file address); the layout writes them as
   `@font-face` rules (`fontFacesCss` in `shade/features/settings/shared/theme.ts`) before the theme's variables, with
   `font-display: swap`; families and addresses that could end the rule are left out; the build copies font files into
-  the site under `/media/…`; the preview loads them from SHADE's `/uploads` (CORS) and the Content-Security-Policy
-  allows fonts from the site and the media address (`font-src`). Tests: the plugin's `theme.test.ts` (refusing an
+  the site under `/media/…`, and the site preloads the first three files in each page's head; the preview loads them
+  from SHADE's `/uploads` (CORS) and the Content-Security-Policy allows fonts from the site and the media address
+  (`font-src`). Tests: the plugin's `theme.test.ts` (refusing an
   image, media use), `read.test.ts` (`fontFaces`), `e2e/website.spec.ts` (adding, saving, removing a font), core's
   `media.test.ts` (WOFF2 uploads, a plugin's use), `shade/features/settings/shared/theme.test.ts` (`fontFacesCss`),
   `site/e2e/site.spec.ts` (the built site serves the font), `e2e/site/canvas.spec.ts` (the canvas takes the styles the

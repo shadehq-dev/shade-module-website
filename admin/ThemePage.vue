@@ -4,6 +4,7 @@ import '../shared/actions'
 import { CANVAS_PROTOCOL_VERSION, CanvasToEditorMessage, DEFAULT_THEME, ThemeTokens, fontFacesCss, themeToCss, type BridgePayload, type EditorToCanvasMessage, type NodeTree, type PreviewLink } from '@shadestack/plugin-sdk/shared'
 import { compileStyles, emptyStyleSheet, themeVariables, type StyleSheet } from '@shadestack/styles'
 import { THEME_COLLECTION } from './site-styles'
+import { GoogleFontInput } from '../shared/google-fonts'
 
 /**
  * The theme as a full-page editor (decisions 0013, 0015): the tokens on the left, the site's home page on the
@@ -93,6 +94,20 @@ watch(newFont, async (value) => {
   state.value.webFonts.push({ family, mediaId: value.mediaId, weight: 'variable', style: 'normal' })
   newFont.value = null
 })
+/**
+ * A Google Fonts family to import: SHADE downloads its files once into the media library and they join the draft's web
+ * fonts (saved with "Save"). The site serves them itself; visitors never contact Google.
+ */
+const googleFont = ref({ family: '', italic: false })
+const googleFontValid = computed(() => GoogleFontInput.safeParse(googleFont.value).success)
+const { busy: importing, run: importGoogleFont } = useApiAction(async () => {
+  if (!googleFontValid.value) return
+  const { fonts } = await $fetch<{ fonts: ThemeTokens['webFonts'] }>('/api/plugins/website/theme/google-fonts', { method: 'POST', body: googleFont.value })
+  state.value.webFonts.push(...fonts)
+  const family = fonts[0]?.family ?? googleFont.value.family
+  toast.add({ title: t('website.theme.webFonts.google.imported', { family }), description: t('website.theme.webFonts.google.use', { family }), color: 'success' })
+  googleFont.value = { family: '', italic: false }
+}, { failed: 'website.theme.webFonts.google.failed' })
 const weightItems = computed(() => (['variable', 'normal', 'bold'] as const).map(value => ({ label: t(`website.theme.webFonts.weights.${value}`), value })))
 const styleItems = computed(() => (['normal', 'italic'] as const).map(value => ({ label: t(`website.theme.webFonts.styles.${value}`), value })))
 
@@ -321,6 +336,25 @@ useEventListener(window, 'message', (event: MessageEvent) => {
               />
             </div>
             <FieldFile v-if="!readonly && state.webFonts.length < 12" v-model="newFont" :field="fontField" />
+            <div v-if="!readonly && state.webFonts.length < 12" class="flex flex-wrap items-end gap-2" data-testid="google-fonts">
+              <UFormField :label="t('website.theme.webFonts.google.family')" :help="t('website.theme.webFonts.google.help')" class="min-w-48 flex-1">
+                <UInput
+                  v-model="googleFont.family"
+                  placeholder="Open Sans"
+                  class="w-full"
+                  @keydown.enter.prevent="importGoogleFont()"
+                />
+              </UFormField>
+              <UCheckbox v-model="googleFont.italic" :label="t('website.theme.webFonts.google.italic')" class="pb-2" />
+              <UButton
+                type="button"
+                icon="i-lucide-download"
+                :label="t('website.theme.webFonts.google.import')"
+                :disabled="!googleFontValid"
+                :loading="importing"
+                @click="importGoogleFont()"
+              />
+            </div>
           </UPageCard>
 
           <UPageCard :title="t('website.theme.sizing.title')" variant="subtle">

@@ -99,6 +99,13 @@ test('edits, resets and saves the theme, and keeps editors to reading it', async
 test('adds a self-hosted web font to the theme, which the library then keeps', async ({ page }) => {
   await page.goto('/plugins/website/theme')
   const fonts = page.getByTestId('web-fonts')
+  // A Google font is imported by its name: letters, digits and spaces only (the import itself would call Google).
+  const google = page.getByTestId('google-fonts')
+  await google.getByLabel('Import from Google Fonts').fill('Open Sans;')
+  await expect(google.getByRole('button', { name: 'Import' })).toBeDisabled()
+  await google.getByLabel('Import from Google Fonts').fill('Open Sans')
+  await expect(google.getByRole('button', { name: 'Import' })).toBeEnabled()
+  await google.getByLabel('Import from Google Fonts').fill('')
   await fonts.getByRole('button', { name: 'Add a web font' }).click()
   const library = page.getByRole('dialog', { name: 'Choose file' })
   await library.locator('input[type="file"]').setInputFiles(fileURLToPath(new URL('fixtures/test-font.woff2', import.meta.url)))

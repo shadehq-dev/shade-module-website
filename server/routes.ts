@@ -15,6 +15,7 @@ import { createRedirect, deleteRedirect, listRedirects } from './redirects'
 import { getTreeInteractions, saveTreeInteractions } from './interactions'
 import { getStyles, saveStyles } from './styles'
 import { getTheme, updateTheme } from './theme'
+import { importGoogleFont } from './google-fonts'
 
 /** The language of a preview: one of the site's (the service checks which), the default when left out. */
 const PreviewInput = z.object({ versionId: Id.optional(), locale: z.string().max(10).optional() })
@@ -43,6 +44,8 @@ export const routes: PluginRoute[] = [
   { method: 'PUT', path: '/theme', handler: (ctx, request) => updateTheme(ctx, parseInput(ThemeTokens, request.body)) },
   // `{ token, url, expiresAt }`: the home page on the site's /preview, for the theme screen's live preview.
   { method: 'POST', path: '/theme/preview', handler: ctx => createThemePreviewLink(ctx) },
+  // `{ family, italic }` → `{ fonts }`: a Google Fonts family's files in the media library, as web fonts for the draft.
+  { method: 'POST', path: '/theme/google-fonts', handler: (ctx, request) => importGoogleFont(ctx, request.body) },
   { method: 'GET', path: '/styles', handler: ctx => getStyles(ctx) },
   { method: 'PUT', path: '/styles', handler: (ctx, request) => saveStyles(ctx, request.body) },
   // A tree's interactions (editor plan C7): a page's by its id, a component's as `component-<name>`; PUT takes

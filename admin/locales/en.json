@@ -112,6 +112,15 @@
         "styles": {
           "normal": "Upright",
           "italic": "Italic"
+        },
+        "google": {
+          "family": "Import from Google Fonts",
+          "help": "The family's name as Google Fonts lists it. SHADE downloads its files once into the media library; the site serves them itself, so visitors never contact Google. Google Fonts are free to use on a website (OFL or Apache licence).",
+          "italic": "With italics",
+          "import": "Import",
+          "imported": "{family} is imported",
+          "use": "Use \"{family}\" in the fonts above, then save the theme.",
+          "failed": "The font could not be imported"
         }
       },
       "narrow": "The live preview of the theme appears from 1024 pixels wide, for example a tablet held sideways."

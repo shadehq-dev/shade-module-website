@@ -36,5 +36,8 @@
   "There is no such starter": "Dat startcomponent bestaat niet",
   "This element's styles are locked: only a designer changes them": "De stijlen van dit element zijn vergrendeld: alleen een ontwerper wijzigt ze",
   "There is no such header or footer": "Die koptekst of voettekst bestaat niet",
-  "Create a page first: a header or footer is shown on one": "Maak eerst een pagina: een koptekst of voettekst wordt op een pagina getoond"
+  "Create a page first: a header or footer is shown on one": "Maak eerst een pagina: een koptekst of voettekst wordt op een pagina getoond",
+  "Google Fonts has no font by that name": "Google Fonts heeft geen lettertype met die naam",
+  "Google Fonts did not send the font's files: try again later": "Google Fonts stuurde de bestanden van het lettertype niet: probeer het later opnieuw",
+  "Letters, digits and spaces only": "Alleen letters, cijfers en spaties"
 }
