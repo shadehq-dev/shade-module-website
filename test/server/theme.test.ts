@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { getPublicSite, tables, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
+import { tables, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
 import { emptyStyleSheet } from '@shadestack/styles'
 import { saveStyles } from '../../server/styles'
 import { getTheme, themeDefaultVariables, themeMediaUses, updateTheme } from '../../server/theme'
-import { websiteTest, type WebsiteTest } from '../testing/test-support'
+import { publicSite, websiteTest, type WebsiteTest } from '../testing/test-support'
 import { websiteTheme } from '../../server/website.sql'
 import { DEFAULT_THEME } from '../../shared/theme'
 
@@ -27,7 +27,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the theme', () => {
     expect(await site.test.db.$count(websiteTheme)).toBe(0)
     await updateTheme(site.ctx('admin'), { ...DEFAULT_THEME, radius: 12 })
     expect(site.rebuilds).toEqual(['website: update theme'])
-    expect((await getPublicSite(site.token())).theme.radius).toBe(12)
+    expect((await publicSite(site.token())).theme?.radius).toBe(12)
   })
 
   it('keeps the consent banner readable: its own colours and the theme\'s it falls back to (decision 0018)', async () => {

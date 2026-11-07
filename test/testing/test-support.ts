@@ -8,6 +8,7 @@ import {
   createPreviewTokens,
   createTestDatabase,
   createVault,
+  getPublicSite,
   loadPlugins,
   noopHooks,
   pluginContext,
@@ -19,7 +20,8 @@ import {
   tables,
   type TestDatabase
 } from '@shadestack/plugin-sdk/testing'
-import { SYSTEM_ACTOR_ID, type HookName, type ServiceContext } from '@shadestack/plugin-sdk/server'
+import { SYSTEM_ACTOR_ID, type HookName, type PublishedSiteData, type ServiceContext } from '@shadestack/plugin-sdk/server'
+import type { PublishedTheme } from '@shadestack/render/published'
 import website from '../../plugin'
 import { websiteCollections } from '../../shared/collections'
 
@@ -110,4 +112,12 @@ export async function websiteTest(options: { settings?: Record<string, unknown>,
 }
 
 /** No hooks: for tests where the redirects must not follow. */
+/**
+ * The site data as a frontend reads it, with this plugin's theme keys (core types only its own; the plugin's pass as
+ * it gave them).
+ */
+export async function publicSite(ctx: ServiceContext, locale?: string): Promise<PublishedSiteData & PublishedTheme> {
+  return await getPublicSite(ctx, locale)
+}
+
 export { noopHooks }
