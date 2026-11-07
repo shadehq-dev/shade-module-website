@@ -269,21 +269,32 @@ function pathText(expression: Expression): string {
   return path.type === 'path' ? [path.root, ...(path.keys ?? [])].join('.') : '…'
 }
 
-/** The text of `node` and what it holds, in `locale` (else the first language it has), shortened for a label. */
+/** Whether `node` runs on in the same line of text: a text, or a phrasing element (`strong`, `a`, `span`…) other than a line break. */
+const inline = (node: TreeNode): boolean => node.type === 'text' || (node.type === 'element' && node.tag !== 'br' && !!tagSpec(node.tag)?.phrasing)
+
+/**
+ * The text of `node` and what it holds, in `locale` (else the first language it has), shortened for a label. Texts of
+ * different blocks are kept apart by a space; a word split over inline elements (`<strong>Fiets</strong>en`) is not.
+ */
 export function textOf(node: TreeNode, locale: string, max = 60): string {
-  const parts: string[] = []
-  const stack: TreeNode[] = [node]
-  while (stack.length && parts.join('').length < max) {
-    const next = stack.shift()!
+  let text = ''
+  const collect = (next: TreeNode) => {
     // A bound text shows what it reads (`= post.title`).
-    if (next.type === 'text' && isBinding(next.value)) parts.push(`= ${pathText(next.value.expression)} `)
+    if (next.type === 'text' && isBinding(next.value)) text += `= ${pathText(next.value.expression)} `
     if (next.type === 'text' && next.value.kind === 'literal') {
       const value = next.value.value
-      parts.push(value[locale] ?? Object.values(value)[0] ?? '')
+      text += value[locale] ?? Object.values(value)[0] ?? ''
     }
-    stack.unshift(...childrenOf(next))
+    let previous: TreeNode | undefined
+    for (const child of childrenOf(next)) {
+      if (text.length >= max) return
+      if (previous && !(inline(previous) && inline(child))) text += ' '
+      collect(child)
+      previous = child
+    }
   }
-  const text = parts.join('').replace(/\s+/g, ' ').trim()
+  collect(node)
+  text = text.replace(/\s+/g, ' ').trim()
   return text.length > max ? `${text.slice(0, max - 1)}…` : text
 }
 

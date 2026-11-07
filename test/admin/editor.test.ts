@@ -39,6 +39,15 @@ describe('the structure panel\'s rows', () => {
     expect(textOf(findNode(tree, 'sec')!.node, 'en')).toBe('Hallo')
     expect(textOf(element('long', 'p', [text('t', { nl: 'a'.repeat(80) })]), 'nl')).toHaveLength(60)
   })
+
+  it('keeps the texts of different blocks apart, but not a word split over inline elements', () => {
+    const hero = element('hero', 'section', [
+      element('h', 'h2', [text('h-text', { nl: 'FIETSENMAKER IN NOORD EN ZUID' })]),
+      element('p', 'p', [element('b', 'strong', [text('b-text', { nl: 'Fiets' })]), text('p-text', { nl: 'en vandaag gebracht' })]),
+      element('d', 'div', [text('d1', { nl: 'Morgen' }), element('br', 'br'), text('d2', { nl: 'klaar' })])
+    ])
+    expect(textOf(hero, 'nl', 100)).toBe('FIETSENMAKER IN NOORD EN ZUID Fietsen vandaag gebracht Morgen klaar')
+  })
 })
 
 /** A page with an If (with an Otherwise) and an Each over the posts (editor plan C4). */
