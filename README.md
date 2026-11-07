@@ -22,7 +22,11 @@ decisions 0009 point 7 and 0013 point 20) and gives other plugins the website ed
   theme's variables), with `ComponentInCode` and `CheckComponentOptions`. For tests only.
 A plugin that gives starters (`contributes: { website: { starters } }`: appointments, commerce) takes this package as
 an optional peer and a dev dependency, bundles the builders it uses, and works without this plugin installed (its
-components are then not registered). Both moved here from SHADE's plugin SDK on 7 November 2026 (step 7 of moving the
+components are then not registered). A starter's tree carries the tree format's schema version (`tree(…)` writes
+`{ version, nodes }` with the `@shadestack/tree` the giving plugin was built with); adding it checks the version with
+the rest (`validateComponent` in `server/components.ts`'s `checkedTree`), so a starter of another version is refused
+with the version's message and nothing is added. A release that changes the tree format says so in `CHANGELOG.md`.
+The two entries moved here from SHADE's plugin SDK on 7 November 2026 (step 7 of moving the
 editor's engine out of core). Tests: `test/sdk/index.test.ts`, `test/sdk/testing.test.ts`.
 
 Until October 2026 this was part of SHADE's core (`shade/features/pages`, `layout`, `redirects`, the theme in
@@ -97,7 +101,7 @@ manifest parts of SHADE it fills, its API and read models, and its tests. Paths 
   `server.routes`, `admin` (pages, the visual editor's page, its sidebar group, two dashboard widgets, the editor's and
   the accessibility panel) and its
   `permissions` (`WEBSITE_ACTIONS`, editors' grants).
-- `shared/collections.ts`: `website-pages` (its `content` a `tree` field, editor plan C3; `linkable`, `templates`,
+- `shared/collections.ts`: `website-pages` (its `content` a json field checked by `website:tree`, editor plan C3; `linkable`, `templates`,
   `ai: false` with `access.ai` for its page tools), `website-navigation` and `website-footer` (singletons, read by the ai role), `website-posts` (item
   pages, `ai` read and write). `shared/actions.ts`, `shared/pages.ts`, `shared/redirects.ts`, `shared/builds.ts`.
 - `server/collections.generated.sql.ts` (`pnpm collections`), `server/website.sql.ts` (`website_theme`,
@@ -297,6 +301,7 @@ Each through `@shadestack/plugin-sdk` ([Writing a plugin](https://docs.shadehq.d
 | --- | --- | --- |
 | `read` (read models, site data) | `shade/features/publishing/server/read-api.ts`, `manifest.ts` | pages, preview, redirects, `theme.css`, `styles.css`; `theme`, `navigation`, `footer`, … |
 | `paths`, `onAddressesMoved` | `shade/features/paths/server` | where pages and items live; redirects for moved ones |
+| `fieldChecks` (`check`, `empty`, `changes`) on a json field | `shade/features/entries/server/field-checks.ts` | `website:tree`: the trees of pages, headers and footers checked on every write, and what changed in them for the version history |
 | `saveChecks`, `publishChecks`, `publishPrechecks` | `shade/features/entries/server/save-checks.ts`, `publish-checks.ts` | page rules, local styles, compiling styles, accessibility (its worker run before the transaction) |
 | `versionsAwaitingPublish` | `shade/features/publishing/server/waiting.ts` | keeping the local styles of versions in a release, a schedule or a review |
 | `rebuild`, `requestRebuild` | `shade/features/publishing/server/rebuild.ts`, `rebuild-trigger.ts` | the site's webhook and builds |
