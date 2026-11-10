@@ -100,7 +100,7 @@ function add() {
               @update:model-value="(kept: boolean) => setKept(name, declared, kept)"
             />
           </UTooltip>
-          <UButton icon="i-lucide-trash-2" color="neutral" variant="ghost" size="xs" :aria-label="t('website.data.removeState', { name })" :disabled="!editable" @click="withState(name, undefined)" />
+          <UButton icon="i-lucide-trash-2" color="neutral" variant="ghost" size="xs" :aria-label="t('website.data.removeState', { name })" :title="t('website.data.removeState', { name })" :disabled="!editable" @click="withState(name, undefined)" />
         </div>
         <template v-if="declared.type === 'answer'">
           <USelect

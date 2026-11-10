@@ -233,6 +233,7 @@ function toggle(group: PropertyGroup, open: boolean) {
             :color="styling === id ? 'primary' : 'neutral'"
             :variant="styling === id ? 'solid' : 'outline'"
             :aria-label="t('website.styles.removeClass', { name: className(id) })"
+            :title="t('website.styles.removeClass', { name: className(id) })"
             @click="removeClass(id)"
           />
         </UFieldGroup>
@@ -310,6 +311,7 @@ function toggle(group: PropertyGroup, open: boolean) {
               :variant="state && !MAIN_STATES.includes(state) ? 'solid' : 'ghost'"
               size="xs"
               :aria-label="t('website.styles.moreStates')"
+              :title="t('website.styles.moreStates')"
               data-testid="website-style-state"
             />
           </UDropdownMenu>
@@ -385,6 +387,7 @@ function toggle(group: PropertyGroup, open: boolean) {
                   variant="ghost"
                   size="xs"
                   :aria-label="t('website.styles.clear', { property: label(entry.property) })"
+                  :title="t('website.styles.clear', { property: label(entry.property) })"
                   @click="setValue(entry.property, null)"
                 />
               </span>

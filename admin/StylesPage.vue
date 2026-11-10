@@ -272,6 +272,7 @@ const valueOf = (variable: Variable, mode: Mode): StyleValue => variable.values[
                 variant="ghost"
                 size="sm"
                 :aria-label="t('website.siteStyles.remove', { name: point.label ?? point.id })"
+                :title="t('website.siteStyles.remove', { name: point.label ?? point.id })"
                 @click="removeOrShow(point.label ?? point.id, breakpointUses(sheet, point.id), (current: StyleSheet) => withoutBreakpoint(current, point.id))"
               />
             </li>
@@ -337,6 +338,7 @@ const valueOf = (variable: Variable, mode: Mode): StyleValue => variable.values[
                 variant="ghost"
                 size="sm"
                 :aria-label="t('website.siteStyles.remove', { name: query.label ?? query.id })"
+                :title="t('website.siteStyles.remove', { name: query.label ?? query.id })"
                 @click="removeOrShow(query.label ?? query.id, containerUses(sheet, query.id), (current: StyleSheet) => withoutContainer(current, query.id))"
               />
             </li>
@@ -414,6 +416,7 @@ const valueOf = (variable: Variable, mode: Mode): StyleValue => variable.values[
                 variant="ghost"
                 size="sm"
                 :aria-label="t('website.siteStyles.remove', { name: collection.label ?? collection.id })"
+                :title="t('website.siteStyles.remove', { name: collection.label ?? collection.id })"
                 @click="removeOrShow(collection.label ?? collection.id, collectionUses(collection), (current: StyleSheet) => withoutCollection(current, collection.id))"
               />
             </div>
@@ -478,6 +481,7 @@ const valueOf = (variable: Variable, mode: Mode): StyleValue => variable.values[
                       variant="ghost"
                       size="sm"
                       :aria-label="t('website.siteStyles.remove', { name: `--${variable.name}` })"
+                      :title="t('website.siteStyles.remove', { name: `--${variable.name}` })"
                       @click="removeOrShow(`--${variable.name}`, variableUses(sheet, variable.name), (current: StyleSheet) => withoutVariable(current, variable.name))"
                     />
                   </div>

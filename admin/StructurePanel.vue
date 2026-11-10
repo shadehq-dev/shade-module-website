@@ -153,6 +153,7 @@ watch(() => [...props.selected][0], async (id) => {
               class="ms-auto opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
               :class="selected.has(row.id) ? 'opacity-100' : ''"
               :aria-label="t('website.editor.menu.open', { name: labels[row.id]?.label ?? row.type })"
+              :title="t('website.editor.menu.open', { name: labels[row.id]?.label ?? row.type })"
               tabindex="-1"
               @pointerdown="onContextMenu(row)"
               @click.stop
@@ -166,6 +167,7 @@ watch(() => [...props.selected][0], async (id) => {
             variant="ghost"
             size="xs"
             :aria-label="collapsed.has(row.id) ? t('website.editor.structure.unfold') : t('website.editor.structure.fold')"
+            :title="collapsed.has(row.id) ? t('website.editor.structure.unfold') : t('website.editor.structure.fold')"
             tabindex="-1"
             @click.stop="emit('fold', row.id)"
           />

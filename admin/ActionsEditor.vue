@@ -245,9 +245,9 @@ const modeItems = computed(() => [{ label: t('website.data.fixed'), value: 'fixe
       <div v-for="(action, index) in actionsOf(on)" :key="index" class="flex flex-col gap-2 rounded-md p-2 ring ring-default" :data-testid="`website-action-${on}-${index}`">
         <div class="flex items-center gap-1">
           <span class="flex-1 text-sm font-medium">{{ t(`website.data.actions.${action.action}`) }}</span>
-          <UButton icon="i-lucide-arrow-up" color="neutral" variant="ghost" size="xs" :aria-label="t('website.data.moveUp')" :disabled="!editable || Number(index) === 0" @click="moveAction(on, Number(index), -1)" />
-          <UButton icon="i-lucide-arrow-down" color="neutral" variant="ghost" size="xs" :aria-label="t('website.data.moveDown')" :disabled="!editable || Number(index) === actionsOf(on).length - 1" @click="moveAction(on, Number(index), 1)" />
-          <UButton icon="i-lucide-trash-2" color="neutral" variant="ghost" size="xs" :aria-label="t('website.data.removeAction')" :disabled="!editable" @click="removeAction(on, Number(index))" />
+          <UButton icon="i-lucide-arrow-up" color="neutral" variant="ghost" size="xs" :aria-label="t('website.data.moveUp')" :title="t('website.data.moveUp')" :disabled="!editable || Number(index) === 0" @click="moveAction(on, Number(index), -1)" />
+          <UButton icon="i-lucide-arrow-down" color="neutral" variant="ghost" size="xs" :aria-label="t('website.data.moveDown')" :title="t('website.data.moveDown')" :disabled="!editable || Number(index) === actionsOf(on).length - 1" @click="moveAction(on, Number(index), 1)" />
+          <UButton icon="i-lucide-trash-2" color="neutral" variant="ghost" size="xs" :aria-label="t('website.data.removeAction')" :title="t('website.data.removeAction')" :disabled="!editable" @click="removeAction(on, Number(index))" />
         </div>
 
         <template v-if="action.action === 'toggleState' || action.action === 'setState'">

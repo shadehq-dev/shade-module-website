@@ -128,7 +128,7 @@ const defaultItems = computed(() => withNone(t('website.componentPanel.noDefault
           <code class="min-w-0 flex-1 truncate text-sm">props.{{ name }}</code>
           <USelect :model-value="property.type" :items="typeItems" :aria-label="t('website.componentPanel.propType', { name })" :disabled="!editable" size="xs" class="w-24" :ui="{ content: 'min-w-fit' }" @update:model-value="(type: Property['type']) => setType(String(name), type)" />
           <USwitch :model-value="!!property.required" :label="t('website.componentPanel.requiredShort')" :title="t('website.componentPanel.required')" size="xs" :disabled="!editable" @update:model-value="(on: boolean) => setProperty(String(name), { ...property, required: on || undefined })" />
-          <UButton icon="i-lucide-trash-2" color="neutral" variant="ghost" size="xs" :aria-label="t('website.componentPanel.removeProp', { name })" :disabled="!editable" @click="setProperty(String(name), undefined)" />
+          <UButton icon="i-lucide-trash-2" color="neutral" variant="ghost" size="xs" :aria-label="t('website.componentPanel.removeProp', { name })" :title="t('website.componentPanel.removeProp', { name })" :disabled="!editable" @click="setProperty(String(name), undefined)" />
         </div>
         <div class="grid grid-cols-2 gap-1.5">
         <UInput :model-value="property.label" :placeholder="t('website.componentPanel.labelShort')" :aria-label="t('website.componentPanel.propLabel', { name })" :disabled="!editable" size="xs" class="w-full" @change="(event: Event) => setProperty(String(name), { ...property, label: (event.target as HTMLInputElement).value.trim() || property.label })" />
@@ -237,7 +237,7 @@ const defaultItems = computed(() => withNone(t('website.componentPanel.noDefault
       <div v-for="(variant, name) in meta.variants" :key="name" class="flex flex-col gap-2 rounded-md p-2 ring ring-default" :data-testid="`website-variant-${name}`">
         <div class="flex items-center gap-2">
           <code class="min-w-0 flex-1 truncate text-sm">{{ name }}</code>
-          <UButton icon="i-lucide-trash-2" color="neutral" variant="ghost" size="xs" :aria-label="t('website.componentPanel.removeVariant', { name })" :disabled="!editable" @click="setVariant(String(name), undefined)" />
+          <UButton icon="i-lucide-trash-2" color="neutral" variant="ghost" size="xs" :aria-label="t('website.componentPanel.removeVariant', { name })" :title="t('website.componentPanel.removeVariant', { name })" :disabled="!editable" @click="setVariant(String(name), undefined)" />
         </div>
         <UInput :model-value="variant.label" :aria-label="t('website.componentPanel.variantLabel', { name })" :disabled="!editable" size="sm" class="w-full" @change="(event: Event) => setVariant(String(name), { ...variant, label: (event.target as HTMLInputElement).value.trim() || variant.label })" />
         <USelectMenu
