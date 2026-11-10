@@ -1065,7 +1065,9 @@
       "copyNoStatus": "Nergens",
       "noneBound": "Hier komt nog niets uit data.",
       "unbind": "{name} niet meer uit data halen",
-      "addBinding": "Een waarde uit data toevoegen"
+      "addBinding": "Een waarde uit data toevoegen",
+      "keptShort": "Bewaren",
+      "accountStateShort": "De ingelogde bezoeker (state.{name}.name, .email), of niets."
     },
     "components": {
       "title": "Componenten",
@@ -1174,7 +1176,9 @@
       "defaultVariant": "Standaardvariant",
       "noDefaultVariant": "Geen",
       "source": "De gegevensbron van {name}",
-      "sourcePick": "Kies de gegevensbron waar de onderdelen uit komen"
+      "sourcePick": "Kies de gegevensbron waar de onderdelen uit komen",
+      "requiredShort": "Verplicht",
+      "labelShort": "Label"
     },
     "instance": {
       "help": "Een gebruik van {component}. Vul hier de eigenschappen in; de elementen wijzig je op het scherm Componenten.",
@@ -1307,7 +1311,9 @@
       "screens": "Speelt op",
       "base": "Basis",
       "reducedMotion": "Voor bezoekers die minder beweging willen",
-      "cannotPreview": "Deze animatie kan geen voorbeeld tonen: kijk wat er hierboven staat."
+      "cannotPreview": "Deze animatie kan geen voorbeeld tonen: kijk wat er hierboven staat.",
+      "addPart": "Eigenschap toevoegen",
+      "removePart": "{part} niet meer animeren"
     },
     "history": {
       "title": "Geschiedenis",

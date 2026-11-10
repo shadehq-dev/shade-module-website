@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { validateTreeInteractions } from '@shadestack/interactions'
 import { emptyStyleSheet } from '@shadestack/styles'
 import type { NodeTree, TreeNode } from '@shadestack/tree'
-import { changed, clickable, interactionsOf, isFromTo, newInteraction, partNumber, partValue, previewOf, PRESETS, triggerFor, withState, withTrigger } from '../../admin/motion.ts'
+import { changed, clickable, interactionsOf, isFromTo, newInteraction, partNumber, partValue, previewOf, PRESETS, triggerFor, usedParts, withState, withTrigger } from '../../admin/motion.ts'
 
 /* The Motion tab's model (editor plan C7): presets, from/to states, what an element starts or moves, and the preview. */
 const heading: TreeNode = { id: 'h', type: 'element', tag: 'h1', children: [{ id: 't', type: 'text', value: { kind: 'literal', value: { en: 'Hi' } } }] }
@@ -56,5 +56,17 @@ describe('the Motion tab', () => {
     const played = previewOf({ ...newInteraction('spin', 'a', [], 'Spin'), trigger: { on: 'click', node: 'a' }, scope: { base: false, breakpoints: ['tablet'] } }, 'page-1', styles)
     expect(played).toMatchObject({ version: 1, interactions: [{ tree: 'page-1', id: 'spin', trigger: { on: 'load' }, targets: ['a'] }] })
     expect(played!.interactions[0]!.bands).toBeUndefined()
+  })
+})
+
+describe('the rows of an animation', () => {
+  it('lists only the parts its start or end sets, in the panel\'s order, and drops one taken out of both', () => {
+    const slide = newInteraction('slideUp', 'h', [], 'slideUp')
+    const parts = usedParts(slide)
+    expect(parts.length).toBeGreaterThan(0)
+    expect(parts).toContain('translateY')
+    const without = withState(withState(slide, 0, 'translateY', undefined), 1, 'translateY', undefined)
+    expect(usedParts(without)).not.toContain('translateY')
+    expect(usedParts(withState(without, 1, 'blur', partValue('blur', 4)))).toContain('blur')
   })
 })

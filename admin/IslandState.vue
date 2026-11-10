@@ -84,54 +84,56 @@ function add() {
     <p class="text-xs text-muted">
       {{ t('website.data.stateHelp') }}
     </p>
-    <div v-for="[name, declared] in entries" :key="name" class="flex flex-col gap-2 rounded-md p-2 ring ring-default" :data-testid="`website-state-${name}`">
-      <div class="flex items-center gap-2">
-        <code class="min-w-0 flex-1 truncate text-sm">state.{{ name }}</code>
-        <UButton icon="i-lucide-trash-2" color="neutral" variant="ghost" size="xs" :aria-label="t('website.data.removeState', { name })" :disabled="!editable" @click="withState(name, undefined)" />
-      </div>
-      <USelect :model-value="typeOf(declared)" :items="typeItems" :disabled="!editable" :aria-label="t('website.data.stateType', { name })" size="sm" class="w-full" @update:model-value="(type: StateType) => setType(name, type)" />
-      <template v-if="declared.type === 'answer'">
-        <USelect
-          :model-value="declared.route ? routeKey(declared.route) : undefined"
-          :items="routeItems"
-          :aria-label="t('website.data.answerOf')"
-          :disabled="!editable"
-          size="sm"
-          class="w-full"
-          @update:model-value="(key: string) => setRoute(name, declared, key)"
-        />
-        <p class="text-xs text-muted">
-          {{ t('website.data.answerHelp') }}
+    <!-- One compact row per value: its name, type, whether it is kept and remove; under it, how it starts. -->
+    <ul v-if="entries.length" class="flex flex-col divide-y divide-default rounded-md ring ring-default">
+      <li v-for="[name, declared] in entries" :key="name" class="flex flex-col gap-1.5 p-2" :data-testid="`website-state-${name}`">
+        <div class="flex items-center gap-2">
+          <code class="min-w-0 flex-1 truncate text-sm">state.{{ name }}</code>
+          <USelect :model-value="typeOf(declared)" :items="typeItems" :disabled="!editable" :aria-label="t('website.data.stateType', { name })" size="xs" class="w-24" :ui="{ content: 'min-w-fit' }" @update:model-value="(type: StateType) => setType(name, type)" />
+          <UTooltip v-if="keepable(declared)" :text="t('website.data.keptHelp')">
+            <USwitch
+              :model-value="declared.kept === true"
+              :label="t('website.data.keptShort')"
+              size="xs"
+              :disabled="!editable"
+              :data-testid="`website-state-kept-${name}`"
+              @update:model-value="(kept: boolean) => setKept(name, declared, kept)"
+            />
+          </UTooltip>
+          <UButton icon="i-lucide-trash-2" color="neutral" variant="ghost" size="xs" :aria-label="t('website.data.removeState', { name })" :disabled="!editable" @click="withState(name, undefined)" />
+        </div>
+        <template v-if="declared.type === 'answer'">
+          <USelect
+            :model-value="declared.route ? routeKey(declared.route) : undefined"
+            :items="routeItems"
+            :aria-label="t('website.data.answerOf')"
+            :title="t('website.data.answerHelp')"
+            :disabled="!editable"
+            size="xs"
+            class="w-full"
+            @update:model-value="(key: string) => setRoute(name, declared, key)"
+          />
+        </template>
+        <p v-else-if="declared.type === 'account'" class="text-xs text-muted" :title="t('website.data.accountStateHelp')">
+          {{ t('website.data.accountStateShort', { name }) }}
         </p>
-      </template>
-      <p v-else-if="declared.type === 'account'" class="text-xs text-muted">
-        {{ t('website.data.accountStateHelp') }}
-      </p>
-      <USwitch v-else-if="declared.type === 'boolean'" :model-value="firstOf(declared) === true" :label="t('website.data.startsOn')" :disabled="!editable" @update:model-value="(on: boolean) => setFirst(name, declared, on)" />
-      <UInput
-        v-else-if="declared.type !== 'list'"
-        :model-value="String(firstOf(declared) ?? '')"
-        :type="declared.type === 'number' ? 'number' : 'text'"
-        :aria-label="t('website.data.firstValue', { name })"
-        :placeholder="t('website.data.firstValue', { name })"
-        :disabled="!editable"
-        size="sm"
-        class="w-full"
-        @change="(event: Event) => setFirst(name, declared, (event.target as HTMLInputElement).value)"
-      />
-      <p v-else class="text-xs text-muted">
-        {{ t('website.data.listStartsEmpty') }}
-      </p>
-      <USwitch
-        v-if="keepable(declared)"
-        :model-value="declared.kept === true"
-        :label="t('website.data.kept')"
-        :description="t('website.data.keptHelp')"
-        :disabled="!editable"
-        :data-testid="`website-state-kept-${name}`"
-        @update:model-value="(kept: boolean) => setKept(name, declared, kept)"
-      />
-    </div>
+        <USwitch v-else-if="declared.type === 'boolean'" :model-value="firstOf(declared) === true" :label="t('website.data.startsOn')" size="xs" :disabled="!editable" @update:model-value="(on: boolean) => setFirst(name, declared, on)" />
+        <UInput
+          v-else-if="declared.type !== 'list'"
+          :model-value="String(firstOf(declared) ?? '')"
+          :type="declared.type === 'number' ? 'number' : 'text'"
+          :aria-label="t('website.data.firstValue', { name })"
+          :placeholder="t('website.data.firstValue', { name })"
+          :disabled="!editable"
+          size="xs"
+          class="w-full"
+          @change="(event: Event) => setFirst(name, declared, (event.target as HTMLInputElement).value)"
+        />
+        <p v-else class="text-xs text-muted">
+          {{ t('website.data.listStartsEmpty') }}
+        </p>
+      </li>
+    </ul>
     <div v-if="editable" class="flex items-end gap-2">
       <UFormField :label="t('website.data.newState')" class="min-w-0 flex-1">
         <UInput v-model="newName" class="w-full font-mono" placeholder="open" data-testid="website-state-new-name" @keydown.enter.prevent="add" />
