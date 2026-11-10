@@ -1,10 +1,10 @@
 import type { DataSourceInfo, PublishedForm } from '@shadestack/plugin-sdk/server'
-import { bound, ch, columns, el, fit, formula, kw, literal, num, pct, px, radius, rem, row, show, sides, slot, stack, style, tree, use, v, when, words, themeBorder, themeHeading, introHead, themeIntroStyles } from '../../sdk'
+import { bound, ch, columns, el, fit, formula, kw, literal, num, pct, px, radius, rem, row, show, sides, slot, stack, style, tree, use, v, when, words, themeBorder, themeHeading, introHead, themeIntroStyles } from '../../sdk/index.ts'
 import type { LocalStyle } from '@shadestack/styles'
 import type { Translated, TreeNode } from '@shadestack/tree'
-import type { StarterInfo } from '../../shared/starters'
-import { type BuildContext, type BuiltStarter, type FormShape, type SourceShape, type Starter, button, gridRules, introProps, itemLink, klass, sayDoc, statusTexts, text } from './helpers'
-import { ACCOUNT_STARTERS } from './account'
+import type { StarterInfo } from '../../shared/starters.ts'
+import { type BuildContext, type BuiltStarter, type FormShape, type SourceShape, type Starter, button, gridRules, introProps, itemLink, klass, sayDoc, statusTexts, text } from './helpers.ts'
+import { ACCOUNT_STARTERS } from './account.ts'
 
 
 /*

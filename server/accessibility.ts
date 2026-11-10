@@ -13,13 +13,13 @@ import {
 import { checkAccessibility, type AccessibilityReport, type CheckInput } from '@shadestack/a11y'
 import { asNodeTree, createExpressionChecker, emptyTree, validateTree, type NodeTree } from '@shadestack/tree'
 import type { StyleSheet } from '@shadestack/styles'
-import { PAGES, pages, parts } from '../shared/collections'
-import { PART_TREE, readStyleSheet } from './styles'
-import { treeFormLookup, treeTypes } from './bindings'
-import { componentLookup, componentsForTree } from './components'
-import { shownPartTree } from './parts'
-import { pageInteractionLookup, partInteractionLookup } from './interactions'
-import { websiteAccessibility } from './website.sql'
+import { PAGES, pages, parts } from '../shared/collections.ts'
+import { PART_TREE, readStyleSheet } from './styles.ts'
+import { treeFormLookup, treeTypes } from './bindings.ts'
+import { componentLookup, componentsForTree } from './components.ts'
+import { shownPartTree } from './parts.ts'
+import { pageInteractionLookup, partInteractionLookup } from './interactions.ts'
+import { websiteAccessibility } from './website.sql.ts'
 
 /*
  * Publishing a page checks its accessibility (decisions 0013, 0016), whichever route publishes it (the entry routes,

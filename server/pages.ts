@@ -20,9 +20,9 @@ import {
 } from '@shadestack/plugin-sdk/server'
 import { asNodeTree, emptyTree, findNode, TreeOperationError, updateNode, walkNodes, type NodeTree, type TreeNode } from '@shadestack/tree'
 import type * as z from 'zod'
-import { PAGES } from '../shared/collections'
-import { CreatePageInput, PageListQuery, type Page, type PageDraft, type PageSeo, type PageSummary, type PageWithDraft } from '../shared/pages'
-import { websitePages, websitePagesVersions } from './collections.generated.sql'
+import { PAGES } from '../shared/collections.ts'
+import { CreatePageInput, PageListQuery, type Page, type PageDraft, type PageSeo, type PageSummary, type PageWithDraft } from '../shared/pages.ts'
+import { websitePages, websitePagesVersions } from './collections.generated.sql.ts'
 
 /*
  * Pages are the `website-pages` collection (decision 0013), written through the collection service like any entries,

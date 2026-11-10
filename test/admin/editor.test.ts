@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createExpressionChecker, findNode, insertNode, SCHEMA_VERSION, updateNode, validateTree, WIDGETS, type NodeTree, type TreeNode, type WidgetName } from '@shadestack/tree'
-import { attributesOf, clipboardText, ELEMENT_KINDS, History, insertOperation, listOfRow, moveOperation, moveTarget, nodesFromClipboard, outline, rangeOf, tagChoices, textOf, topSelected, updateOperation, widgetEntries, withNewIds } from '../../admin/editor'
+import { attributesOf, clipboardText, ELEMENT_KINDS, History, insertOperation, listOfRow, moveOperation, moveTarget, nodesFromClipboard, outline, rangeOf, tagChoices, textOf, topSelected, updateOperation, widgetEntries, withNewIds } from '../../admin/editor.ts'
 import en from '../../admin/locales/en.json'
 import nl from '../../admin/locales/nl.json'
 

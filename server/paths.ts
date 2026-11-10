@@ -16,8 +16,8 @@ import {
   type PublishedLanguages,
   type ServiceContext
 } from '@shadestack/plugin-sdk/server'
-import { PAGES } from '../shared/collections'
-import { websitePages, websitePagesVersions, websitePagesVersionsLocales } from './collections.generated.sql'
+import { PAGES } from '../shared/collections.ts'
+import { websitePages, websitePagesVersions, websitePagesVersionsLocales } from './collections.generated.sql.ts'
 
 /*
  * Where the website's entries live (decisions 0005, 0013), given to core's paths registry (the manifest's

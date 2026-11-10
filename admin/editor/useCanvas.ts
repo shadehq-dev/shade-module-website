@@ -2,7 +2,7 @@ import type { PreviewLink } from '@shadestack/plugin-sdk/shared'
 import { CANVAS_PROTOCOL_VERSION, CanvasToEditorMessage, type BridgePayload, type CanvasOperation, type EditorToCanvasMessage } from '@shadestack/tree/canvas'
 import { compileStyles, type StyleSheet } from '@shadestack/styles'
 import type { NodeTree } from '@shadestack/tree'
-import type { Readable, ShownVersion, Translate, Writable } from './context'
+import type { Readable, ShownVersion, Translate, Writable } from './context.ts'
 
 export type ColourMode = 'visitor' | 'light' | 'dark'
 

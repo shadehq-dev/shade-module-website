@@ -1,14 +1,14 @@
 import { assertCan, conflict, listDataSources, notFound, parseInput, readPublishedForm, readSiteSettings, recordAudit, teamMemberIdOf, validation, type DbOrTx, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import { eq } from 'drizzle-orm'
 import { emptyStyleSheet, validateStyles, type StyleSheet } from '@shadestack/styles'
-import { ComponentInput, type LibraryEntry } from '../../shared/components'
-import { AddStarterInput, type StarterInfo } from '../../shared/starters'
-import { checkedTree, columnsOf, entryOf, type Row } from '../components'
-import { readStyleSheet } from '../styles'
-import { websiteComponents, websiteComponentStyles, websiteStyles } from '../website.sql'
-import type { BuiltStarter, FormShape } from './helpers'
-import { buildGivenStarter, givenStarterInfo, givenStarters, type GivenStarter } from './given'
-import { buildStarter, formShape, sourceShape, starterList, starterNamed } from './library'
+import { ComponentInput, type LibraryEntry } from '../../shared/components.ts'
+import { AddStarterInput, type StarterInfo } from '../../shared/starters.ts'
+import { checkedTree, columnsOf, entryOf, type Row } from '../components.ts'
+import { readStyleSheet } from '../styles.ts'
+import { websiteComponents, websiteComponentStyles, websiteStyles } from '../website.sql.ts'
+import type { BuiltStarter, FormShape } from './helpers.ts'
+import { buildGivenStarter, givenStarterInfo, givenStarters, type GivenStarter } from './given.ts'
+import { buildStarter, formShape, sourceShape, starterList, starterNamed } from './library.ts'
 
 /**
  * The starter components (editor plan C5b), the website's own and those other plugins that are on give it (SHADE

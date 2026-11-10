@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { expectAccessible } from '@shadestack/e2e/a11y'
-import { settings, linesTree, openEditor, standIn } from './editor-helpers'
+import { settings, linesTree, openEditor, standIn } from './editor-helpers.ts'
 
 /*
  * Building a page from elements in the editor (editor plan C2, C3): add, move by keyboard and by dragging, copy and

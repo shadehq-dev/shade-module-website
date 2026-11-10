@@ -1,6 +1,6 @@
 import { attributeSpec, type AttributeSpec } from '@shadestack/tree/html'
 import { describe, expect, it } from 'vitest'
-import { mediaFileField, pickerAccept } from '../../admin/media-files'
+import { mediaFileField, pickerAccept } from '../../admin/media-files.ts'
 
 const media = (tag: string) => attributeSpec(tag, 'src') as AttributeSpec & { kind: 'media' }
 

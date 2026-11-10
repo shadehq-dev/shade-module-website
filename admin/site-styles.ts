@@ -14,7 +14,7 @@ import {
   type VariableCollection,
   type VariableType
 } from '@shadestack/styles'
-import { startingValue, valueChoices } from './styles'
+import { startingValue, valueChoices } from './styles.ts'
 
 /*
  * The Site styles screen's own logic (editor plan C3, decision 0015), apart from its screen so it can be tested: the

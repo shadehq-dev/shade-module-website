@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { treeChanges } from '../../server/changes'
+import { treeChanges } from '../../server/changes.ts'
 
 const heading = (words: Record<string, string>) => ({ id: 'h', type: 'element', tag: 'h1', attributes: {}, children: [{ id: 't', type: 'text', value: { kind: 'literal', value: words } }] })
 const tree = (...nodes: unknown[]) => ({ version: 2, nodes })

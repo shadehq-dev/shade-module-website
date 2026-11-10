@@ -1,6 +1,6 @@
 import { findNode, type NodeTree } from '@shadestack/tree'
-import { clipboardText, nodesFromClipboard, topSelected } from '../editor'
-import type { Toaster, Translate, Writable } from './context'
+import { clipboardText, nodesFromClipboard, topSelected } from '../editor.ts'
+import type { Toaster, Translate, Writable } from './context.ts'
 
 export interface ClipboardOptions {
   draft: Writable<NodeTree>

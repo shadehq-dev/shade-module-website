@@ -1,10 +1,10 @@
 import { pluginContributions } from '@shadestack/plugin-sdk/server'
-import { slot, tree, when, words } from '../../sdk'
+import { slot, tree, when, words } from '../../sdk/index.ts'
 import type { LocalStyle, StyleClass } from '@shadestack/styles'
-import type { ComponentInput } from '../../shared/components'
-import type { ContributedStarter, StarterInfo } from '../../shared/starters'
-import { type BuiltStarter, type Words, text } from './helpers'
-import { STARTERS } from './library'
+import type { ComponentInput } from '../../shared/components.ts'
+import type { ContributedStarter, StarterInfo } from '../../shared/starters.ts'
+import { type BuiltStarter, type Words, text } from './helpers.ts'
+import { STARTERS } from './library.ts'
 
 // ─── starters other plugins give ─────────────────────────────────────────────────────────────────────────────────
 

@@ -1,7 +1,7 @@
 import { childrenIn, duplicateNode, findNode, insertNode, listNames, moveNode, removeNode, type ListName, type NodeTree, type TreeNode, type TreeRules } from '@shadestack/tree'
-import { insertOperation, listOfRow, listsOf, moveOperation, moveTarget, outline, topSelected, withNewIds, type MoveDirection, type NodePosition } from '../editor'
-import type { Readable, Translate, Writable } from './context'
-import type { Change } from './useHistory'
+import { insertOperation, listOfRow, listsOf, moveOperation, moveTarget, outline, topSelected, withNewIds, type MoveDirection, type NodePosition } from '../editor.ts'
+import type { Readable, Translate, Writable } from './context.ts'
+import type { Change } from './useHistory.ts'
 
 export interface ArrangingOptions {
   change: (run: (tree: NodeTree) => Change) => boolean

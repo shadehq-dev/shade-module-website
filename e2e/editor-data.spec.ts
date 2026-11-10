@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { expectAccessible } from '@shadestack/e2e/a11y'
-import { settings, openEditor, standIn } from './editor-helpers'
+import { settings, openEditor, standIn } from './editor-helpers.ts'
 
 /*
  * The editor's Data tab (editor plan C4, C4b, decision 0013): formulas bound to a page's data, parts per visitor and

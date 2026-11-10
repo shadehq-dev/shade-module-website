@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { expectAccessible } from '@shadestack/e2e/a11y'
-import { settings, openEditor, standIn } from './editor-helpers'
+import { settings, openEditor, standIn } from './editor-helpers.ts'
 
 /*
  * The editor's settings and style panels (editor plan C3, C6, C7): an element's tag, attributes and texts, its own

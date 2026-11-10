@@ -6,8 +6,8 @@
 import { findVisitorRoute } from '@shadestack/plugin-sdk/server'
 import { emptyStyleSheet, themeVariables, validateStyles, type LocalStyle, type StyleSheet } from '@shadestack/styles'
 import { describeComponent, validateComponent, WIDGETS, type ComponentDefinition, type ComponentInterface, type ComponentRules, type TypeEnvironment, type WidgetName } from '@shadestack/tree'
-import { treeTypes } from '../server/bindings'
-import { DEFAULT_THEME } from '../shared/theme'
+import { treeTypes } from '../server/bindings.ts'
+import { DEFAULT_THEME } from '../shared/theme.ts'
 
 /** A component as a plugin writes one in code (a starter it gives the website editor): its definition and its elements' own styles. */
 export interface ComponentInCode {

@@ -9,11 +9,11 @@ import {
   type FieldCheckResult
 } from '@shadestack/plugin-sdk/server'
 import { asNodeTree, attributeSpec, createExpressionChecker, editProblems, emptyTree, readTree, walkNodes, type EditorRole, type NodeTree } from '@shadestack/tree'
-import { PARTS, pages, parts } from '../shared/collections'
-import { eachSourceIssues, treeFormLookup, treeTypes } from './bindings'
-import { treeChanges } from './changes'
-import { componentLookup } from './components'
-import { pageInteractionLookup, partInteractionLookup } from './interactions'
+import { PARTS, pages, parts } from '../shared/collections.ts'
+import { eachSourceIssues, treeFormLookup, treeTypes } from './bindings.ts'
+import { treeChanges } from './changes.ts'
+import { componentLookup } from './components.ts'
+import { pageInteractionLookup, partInteractionLookup } from './interactions.ts'
 
 /*
  * The check of a page's and a header's or footer's content (SHADE decisions 0005 and 0014: the json field's

@@ -7,8 +7,8 @@ import {
   validation,
   type ServiceContext
 } from '@shadestack/plugin-sdk/server'
-import { GoogleFontInput } from '../shared/google-fonts'
-import type { ThemeTokens } from '../shared/theme'
+import { GoogleFontInput } from '../shared/google-fonts.ts'
+import type { ThemeTokens } from '../shared/theme.ts'
 
 type WebFont = ThemeTokens['webFonts'][number]
 

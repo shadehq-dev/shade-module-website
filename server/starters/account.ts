@@ -1,7 +1,7 @@
-import { bound, el, formula, kw, literal, num, radius, rem, row, show, sides, stack, style, tree, v, when, words, themeBorder } from '../../sdk'
+import { bound, el, formula, kw, literal, num, radius, rem, row, show, sides, stack, style, tree, v, when, words, themeBorder } from '../../sdk/index.ts'
 import type { Declarations, LocalStyle } from '@shadestack/styles'
 import type { TreeNode } from '@shadestack/tree'
-import { type BuildContext, type Starter, type Words, button, statusTexts, text } from './helpers'
+import { type BuildContext, type Starter, type Words, button, statusTexts, text } from './helpers.ts'
 
 // ─── the account starters (layout plan step 2) ───────────────────────────────────────────────────────────────────
 

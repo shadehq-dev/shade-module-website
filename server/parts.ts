@@ -14,12 +14,12 @@ import {
 } from '@shadestack/plugin-sdk/server'
 import { validateStyles } from '@shadestack/styles'
 import { asNodeTree, emptyTree, type NodeTree } from '@shadestack/tree'
-import { PARTS } from '../shared/collections'
-import { websiteParts, websitePartsVersions } from './collections.generated.sql'
-import { publishedPartInteractions } from './interactions'
-import { layoutStarter } from './starters'
-import { partStyledNodes, PART_TREE, readStyleSheet } from './styles'
-import { websitePartStyles } from './website.sql'
+import { PARTS } from '../shared/collections.ts'
+import { websiteParts, websitePartsVersions } from './collections.generated.sql.ts'
+import { publishedPartInteractions } from './interactions.ts'
+import { layoutStarter } from './starters/index.ts'
+import { partStyledNodes, PART_TREE, readStyleSheet } from './styles.ts'
+import { websitePartStyles } from './website.sql.ts'
 import type { PublishedPart } from '@shadestack/render/published'
 
 /*

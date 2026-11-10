@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createEntry, publishEntry, resolveDataSource, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
 import { getEntry, saveEntry, type PublishedPageSummary } from '@shadestack/plugin-sdk/server'
-import { PAGES, POSTS } from '../../shared/collections'
-import { createPreviewLink } from '../../server/preview'
-import { websiteTest, type WebsiteTest } from '../testing/test-support'
+import { PAGES, POSTS } from '../../shared/collections.ts'
+import { createPreviewLink } from '../../server/preview.ts'
+import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
 import type { PublishedPage } from '@shadestack/render/published'
 
 /*

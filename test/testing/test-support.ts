@@ -22,9 +22,9 @@ import {
 } from '@shadestack/plugin-sdk/testing'
 import { SYSTEM_ACTOR_ID, type HookName, type PublishedSiteData, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import type { PublishedTheme } from '@shadestack/render/published'
-import website from '../../plugin'
-import { websiteCollections } from '../../shared/collections'
-import type { SiteLayoutData } from '../../shared/layout'
+import website from '../../plugin.ts'
+import { websiteCollections } from '../../shared/collections.ts'
+import type { SiteLayoutData } from '../../shared/layout.ts'
 
 export const PREVIEW_SECRET = 'a-preview-secret-that-is-long-enough-for-tests'
 // The plugin's own folder by its path, so its migrations are found whatever the checkout is called (a worktree).

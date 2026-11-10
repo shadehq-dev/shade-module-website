@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createEntry, publishEntry, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
 import { saveEntry, type ServiceContext } from '@shadestack/plugin-sdk/server'
-import { PAGES } from '../../shared/collections'
-import type { ComponentInput } from '../../shared/components'
-import { componentUses, createComponent, deleteComponent, getComponent, listComponents, updateComponent } from '../../server/components'
-import { createComponentCanvasLink } from '../../server/preview'
-import { getStyles, saveStyles } from '../../server/styles'
-import { websiteTest, type WebsiteTest } from '../testing/test-support'
+import { PAGES } from '../../shared/collections.ts'
+import type { ComponentInput } from '../../shared/components.ts'
+import { componentUses, createComponent, deleteComponent, getComponent, listComponents, updateComponent } from '../../server/components.ts'
+import { createComponentCanvasLink } from '../../server/preview.ts'
+import { getStyles, saveStyles } from '../../server/styles.ts'
+import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
 import type { PublishedPage } from '@shadestack/render/published'
 
 /*

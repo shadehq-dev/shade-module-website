@@ -13,9 +13,9 @@ import {
   type ServiceContext
 } from '@shadestack/plugin-sdk/server'
 import { consentContrastIssues, themeVariables, type VariableCollection } from '@shadestack/styles'
-import { readStyleSheet, THEME_COLLECTION } from './styles'
-import { websiteTheme } from './website.sql'
-import { DEFAULT_THEME, ThemeTokens } from '../shared/theme'
+import { readStyleSheet, THEME_COLLECTION } from './styles.ts'
+import { websiteTheme } from './website.sql.ts'
+import { DEFAULT_THEME, ThemeTokens } from '../shared/theme.ts'
 
 /*
  * The theme (decisions 0013, 0015): the site's design tokens, kept by the plugin. The read API's site data gives them

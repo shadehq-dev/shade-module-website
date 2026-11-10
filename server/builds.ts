@@ -18,9 +18,9 @@ import {
   type ServiceContext
 } from '@shadestack/plugin-sdk/server'
 import type * as z from 'zod'
-import { ReportBuildInput, type Build } from '../shared/builds'
-import { siteAddresses } from './settings'
-import { websiteBuilds } from './website.sql'
+import { ReportBuildInput, type Build } from '../shared/builds.ts'
+import { siteAddresses } from './settings.ts'
+import { websiteBuilds } from './website.sql.ts'
 
 /*
  * The site's builds (decision 0013). Core's rebuild trigger gathers every request for a rebuild into one burst;
