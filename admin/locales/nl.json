@@ -85,16 +85,19 @@
       },
       "sizing": {
         "title": "Maten",
-        "baseFontSize": "Basislettergrootte (px)",
+        "baseFontSize": "Basislettergrootte",
         "typeScaleRatio": "Verhouding typeschaal",
-        "spacingUnit": "Ruimte-eenheid (px)",
-        "radius": "Hoekradius (px)",
-        "containerWidth": "Containerbreedte (px)"
+        "spacingUnit": "Ruimte-eenheid",
+        "radius": "Hoekafronding",
+        "containerWidth": "Containerbreedte"
       },
       "preview": {
         "unavailable": "Geen voorbeeld",
         "expired": "De preview-link is verlopen: open het scherm opnieuw om wijzigingen te zien.",
-        "failed": "De site kon de pagina niet tonen."
+        "failed": "De site kon de pagina niet tonen.",
+        "light": "Licht",
+        "dark": "Donker",
+        "mode": "Kleuren in het voorbeeld"
       },
       "webFonts": {
         "title": "Weblettertypen",
@@ -105,7 +108,7 @@
         "add": "Weblettertype toevoegen",
         "remove": "{family} verwijderen",
         "weights": {
-          "variable": "Elk gewicht (variabel)",
+          "variable": "Alle gewichten",
           "normal": "Normaal",
           "bold": "Vet"
         },
@@ -123,7 +126,18 @@
           "failed": "Het lettertype kon niet worden geïmporteerd"
         }
       },
-      "narrow": "De live voorvertoning van het thema verschijnt vanaf 1024 pixels breed, bijvoorbeeld een tablet in liggende stand."
+      "narrow": "De live voorvertoning van het thema verschijnt vanaf 1024 pixels breed, bijvoorbeeld een tablet in liggende stand.",
+      "unsaved": "Niet opgeslagen",
+      "contrast": {
+        "text": "Tekst",
+        "primary": "Tekst op primair",
+        "muted": "Gedempte tekst",
+        "levels": {
+          "AAA": "AAA",
+          "AA": "AA",
+          "low": "te laag"
+        }
+      }
     },
     "redirects": {
       "title": "Doorverwijzingen",
