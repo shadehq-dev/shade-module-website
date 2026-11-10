@@ -154,3 +154,10 @@ export function previewOf(interaction: Interaction, treeId: string, styles: Styl
     return null
   }
 }
+
+/** The parts a from/to animation sets in its start or end state, in the panel's order: the rows it shows. */
+export function usedParts(interaction: Interaction): StatePart[] {
+  if (!isFromTo(interaction)) return []
+  const [from, to] = interaction.animation.keyframes
+  return STATE_PARTS.filter(part => from?.[part] !== undefined || to?.[part] !== undefined)
+}

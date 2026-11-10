@@ -121,24 +121,27 @@ const defaultItems = computed(() => withNone(t('website.componentPanel.noDefault
           {{ t('website.componentPanel.propsHelp') }}
         </p>
       </div>
-      <div v-for="(property, name) in meta.props" :key="name" class="flex flex-col gap-2 rounded-md p-2 ring ring-default" :data-testid="`website-prop-${name}`">
+      <!-- One compact row per property: its name, type, required and remove; then its label and default. -->
+      <div class="flex flex-col divide-y divide-default rounded-md ring ring-default" v-if="Object.keys(meta.props).length">
+      <div v-for="(property, name) in meta.props" :key="name" class="flex flex-col gap-1.5 p-2" :data-testid="`website-prop-${name}`">
         <div class="flex items-center gap-2">
           <code class="min-w-0 flex-1 truncate text-sm">props.{{ name }}</code>
+          <USelect :model-value="property.type" :items="typeItems" :aria-label="t('website.componentPanel.propType', { name })" :disabled="!editable" size="xs" class="w-24" :ui="{ content: 'min-w-fit' }" @update:model-value="(type: Property['type']) => setType(String(name), type)" />
+          <USwitch :model-value="!!property.required" :label="t('website.componentPanel.requiredShort')" :title="t('website.componentPanel.required')" size="xs" :disabled="!editable" @update:model-value="(on: boolean) => setProperty(String(name), { ...property, required: on || undefined })" />
           <UButton icon="i-lucide-trash-2" color="neutral" variant="ghost" size="xs" :aria-label="t('website.componentPanel.removeProp', { name })" :disabled="!editable" @click="setProperty(String(name), undefined)" />
         </div>
-        <UInput :model-value="property.label" :aria-label="t('website.componentPanel.propLabel', { name })" :disabled="!editable" size="sm" class="w-full" @change="(event: Event) => setProperty(String(name), { ...property, label: (event.target as HTMLInputElement).value.trim() || property.label })" />
-        <USelect :model-value="property.type" :items="typeItems" :aria-label="t('website.componentPanel.propType', { name })" :disabled="!editable" size="sm" class="w-full" @update:model-value="(type: Property['type']) => setType(String(name), type)" />
+        <div class="grid grid-cols-2 gap-1.5">
+        <UInput :model-value="property.label" :placeholder="t('website.componentPanel.labelShort')" :aria-label="t('website.componentPanel.propLabel', { name })" :disabled="!editable" size="xs" class="w-full" @change="(event: Event) => setProperty(String(name), { ...property, label: (event.target as HTMLInputElement).value.trim() || property.label })" />
         <UInput
           v-if="property.type === 'choice'"
           :model-value="(property.choices ?? []).join(', ')"
           :aria-label="t('website.componentPanel.choices', { name })"
           :placeholder="t('website.componentPanel.choicesHint')"
           :disabled="!editable"
-          size="sm"
-          class="w-full"
+          size="xs"
+          class="col-span-2 w-full"
           @change="(event: Event) => setProperty(String(name), { ...property, choices: (event.target as HTMLInputElement).value.split(',').map(choice => choice.trim()).filter(Boolean) })"
         />
-        <USwitch :model-value="!!property.required" :label="t('website.componentPanel.required')" :disabled="!editable" @update:model-value="(on: boolean) => setProperty(String(name), { ...property, required: on || undefined })" />
         <!-- Its default: what a use that leaves it empty shows. -->
         <UInput
           v-if="property.type === 'text'"
@@ -146,7 +149,7 @@ const defaultItems = computed(() => withNone(t('website.componentPanel.noDefault
           :aria-label="t('website.componentPanel.default', { name })"
           :placeholder="t('website.componentPanel.default', { name })"
           :disabled="!editable"
-          size="sm"
+          size="xs"
           class="w-full"
           @change="(event: Event) => setTextDefault(String(name), (event.target as HTMLInputElement).value)"
         />
@@ -157,7 +160,7 @@ const defaultItems = computed(() => withNone(t('website.componentPanel.noDefault
           :aria-label="t('website.componentPanel.default', { name })"
           :placeholder="t('website.componentPanel.default', { name })"
           :disabled="!editable"
-          size="sm"
+          size="xs"
           class="w-full"
           @change="(event: Event) => setDefault(String(name), (event.target as HTMLInputElement).value === '' ? undefined : Number((event.target as HTMLInputElement).value))"
         />
@@ -169,7 +172,7 @@ const defaultItems = computed(() => withNone(t('website.componentPanel.noDefault
           :aria-label="t('website.componentPanel.source', { name })"
           :placeholder="t('website.componentPanel.sourcePick')"
           :disabled="!editable"
-          size="sm"
+          size="xs"
           class="w-full"
           :data-testid="`website-prop-${name}-source`"
           @update:model-value="(source: string) => setSource(String(name), source)"
@@ -180,7 +183,7 @@ const defaultItems = computed(() => withNone(t('website.componentPanel.noDefault
           :items="withNone(t('website.componentPanel.noDefault'), classItems)"
           :aria-label="t('website.componentPanel.default', { name })"
           :disabled="!editable"
-          size="sm"
+          size="xs"
           class="w-full"
           @update:model-value="(value: string) => setDefault(String(name), fromSelect(value) || undefined)"
         />
@@ -190,10 +193,12 @@ const defaultItems = computed(() => withNone(t('website.componentPanel.noDefault
           :items="withNone(t('website.componentPanel.noDefault'), (property.choices ?? []).map((choice: string) => ({ label: choice, value: choice })))"
           :aria-label="t('website.componentPanel.default', { name })"
           :disabled="!editable"
-          size="sm"
+          size="xs"
           class="w-full"
           @update:model-value="(value: string) => setDefault(String(name), fromSelect(value) || undefined)"
         />
+        </div>
+      </div>
       </div>
       <div v-if="editable" class="flex items-end gap-2">
         <UFormField :label="t('website.componentPanel.newProp')" :error="propertyProblem ?? undefined" class="min-w-0 flex-1">

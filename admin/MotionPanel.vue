@@ -3,7 +3,7 @@ import { EASING_NAMES, ENDLESS_TRIGGERS, REDUCED_MOTION, SELF_STARTED_TRIGGERS, 
 import type { StyleSheet } from '@shadestack/styles'
 import type { TreeNode } from '@shadestack/tree'
 import { fromSelect, toSelect, withNone } from './select-none'
-import { changed, clickable, interactionsOf, isFromTo, newInteraction, partNumber, partValue, PRESETS, STATE_PARTS, TRIGGER_CHOICES, withState, withTrigger, type Preset, type StatePart } from './motion'
+import { changed, clickable, interactionsOf, isFromTo, newInteraction, partNumber, partValue, PRESETS, STATE_PARTS, TRIGGER_CHOICES, usedParts, withState, withTrigger, type Preset, type StatePart } from './motion'
 
 /**
  * The Motion tab (editor plan C7, decision 0015): the animations the selected element starts or animates. "Add an
@@ -86,6 +86,22 @@ function setPart(interaction: Interaction, which: 0 | 1, part: StatePart, event:
 function setColour(interaction: Interaction, which: 0 | 1, part: StatePart, name: string) {
   emit('change', changed(props.interactions, interaction.id, item => withState(item, which, part, name ? { kind: 'var', name } as InteractionKeyframe[StatePart] : undefined)))
 }
+/**
+ * The rows of an animation's start and end: the parts it sets, and those just added here (by animation id) that have
+ * no value yet; adding one changes nothing until a value is typed. The others are in **Add property**.
+ */
+const added = ref<Record<string, StatePart[]>>({})
+const shownParts = (interaction: Interaction) => STATE_PARTS.filter(part => usedParts(interaction).includes(part) || added.value[interaction.id]?.includes(part))
+const partChoices = (interaction: Interaction) => [STATE_PARTS.filter(part => !shownParts(interaction).includes(part)).map(part => ({
+  label: t(`website.motion.parts.${part}`),
+  onSelect: () => { added.value = { ...added.value, [interaction.id]: [...(added.value[interaction.id] ?? []), part] } }
+}))]
+/** Takes a part out of both states (and out of the rows). */
+function removePart(interaction: Interaction, part: StatePart) {
+  added.value = { ...added.value, [interaction.id]: (added.value[interaction.id] ?? []).filter(item => item !== part) }
+  if (usedParts(interaction).includes(part)) emit('change', changed(props.interactions, interaction.id, item => withState(withState(item, 0, part, undefined), 1, part, undefined)))
+}
+
 const frameOf = (interaction: Interaction, which: 0 | 1): InteractionKeyframe => (isFromTo(interaction) ? interaction.animation.keyframes[which]! : {})
 const colourOf = (interaction: Interaction, which: 0 | 1, part: StatePart) => ((frameOf(interaction, which)[part] as { name?: string } | undefined)?.name ?? '')
 
@@ -181,12 +197,14 @@ const removeTarget = (interaction: Interaction, id: string) => update(interactio
       </UFormField>
 
       <template v-if="isFromTo(interaction)">
-        <div class="grid grid-cols-[1fr_5rem_5rem] items-center gap-x-2 gap-y-1 text-sm">
+        <!-- Only the parts it animates, each from and to; the others are added from the menu below. -->
+        <div v-if="shownParts(interaction).length" class="grid grid-cols-[minmax(0,1fr)_4rem_4rem_auto] items-center gap-x-1.5 gap-y-1 text-sm">
           <span />
           <span class="text-xs font-medium text-muted">{{ t('website.motion.from') }}</span>
           <span class="text-xs font-medium text-muted">{{ t('website.motion.to') }}</span>
-          <template v-for="part in STATE_PARTS" :key="part">
-            <span>{{ t(`website.motion.parts.${part}`) }}</span>
+          <span />
+          <template v-for="part in shownParts(interaction)" :key="part">
+            <span class="truncate" :title="t(`website.motion.parts.${part}`)">{{ t(`website.motion.parts.${part}`) }}</span>
             <template v-for="which in ([0, 1] as const)" :key="which">
               <USelect
                 v-if="part === 'color' || part === 'backgroundColor'"
@@ -209,8 +227,12 @@ const removeTarget = (interaction: Interaction, id: string) => update(interactio
                 @change="(event: Event) => setPart(interaction, which, part, event)"
               />
             </template>
+            <UButton icon="i-lucide-x" color="neutral" variant="ghost" size="xs" :aria-label="t('website.motion.removePart', { part: t(`website.motion.parts.${part}`) })" :disabled="!editable" @click="removePart(interaction, part)" />
           </template>
         </div>
+        <UDropdownMenu v-if="editable && partChoices(interaction)[0]!.length" :items="partChoices(interaction)">
+          <UButton icon="i-lucide-plus" :label="t('website.motion.addPart')" color="neutral" variant="outline" size="xs" class="self-start" data-testid="website-motion-add-part" />
+        </UDropdownMenu>
         <div class="grid grid-cols-2 gap-2">
           <UFormField :label="t('website.motion.duration')">
             <UInput :model-value="String(milliseconds(timingOf(interaction)?.duration))" type="number" :disabled="!editable" data-testid="website-motion-duration" @change="(event: Event) => setTiming(interaction, { duration: ms(Math.max(0, typed(event) ?? 0)) })" />

@@ -1065,7 +1065,9 @@
       "copyNoStatus": "Nowhere",
       "noneBound": "Nothing here comes from data yet.",
       "unbind": "Stop taking {name} from data",
-      "addBinding": "Add a value from data"
+      "addBinding": "Add a value from data",
+      "keptShort": "Keep",
+      "accountStateShort": "The signed-in visitor (state.{name}.name, .email), or nothing."
     },
     "components": {
       "title": "Components",
@@ -1174,7 +1176,9 @@
       "defaultVariant": "Default variant",
       "noDefaultVariant": "None",
       "source": "The data source of {name}",
-      "sourcePick": "Choose the data source its items come from"
+      "sourcePick": "Choose the data source its items come from",
+      "requiredShort": "Required",
+      "labelShort": "Label"
     },
     "instance": {
       "help": "A use of {component}. Fill in its properties here; its elements are changed on the Components screen.",
@@ -1307,7 +1311,9 @@
       "screens": "Plays on",
       "base": "Base",
       "reducedMotion": "For visitors who ask for less motion",
-      "cannotPreview": "This animation can't be previewed: check what it says above."
+      "cannotPreview": "This animation can't be previewed: check what it says above.",
+      "addPart": "Add a property",
+      "removePart": "Stop animating {part}"
     },
     "history": {
       "title": "History",
