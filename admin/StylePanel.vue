@@ -250,7 +250,8 @@ function toggle(group: PropertyGroup, open: boolean) {
       <p class="text-xs text-muted" data-testid="website-style-where">
         {{ t('website.styles.where', { where }) }}
       </p>
-      <div class="grid grid-cols-2 gap-2">
+      <!-- One under the other: a part's name ("The element itself", "Before its content (::before)") needs the width. -->
+      <div class="flex flex-col gap-2">
         <USelect
           :model-value="state ?? NONE"
           :items="stateItems"

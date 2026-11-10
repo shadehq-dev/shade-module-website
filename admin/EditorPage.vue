@@ -257,7 +257,8 @@ function rowLabel(row: { id: string, type: string, list: ListName }): string {
   return tagLabel(row.type)
 }
 
-const labels = computed(() => Object.fromEntries(rows.value.map((row) => {
+// Every node's name, folded or not: the path, the settings' title and the canvas's badge name nodes the panel hides.
+const labels = computed(() => Object.fromEntries(outline(draft.value, new Set(), slotsOf).map((row) => {
   const node = row.type === 'list' ? null : findNode(draft.value, row.id)?.node
   const summary = node && node.type !== 'if' && node.type !== 'each' && node.type !== 'island' ? textOf(node, locale.value) : ''
   return [row.id, { label: rowLabel(row), ...(summary ? { summary } : {}), ...(node?.locks ? { locked: true } : {}) }]
@@ -311,8 +312,16 @@ function select(ids: string[]) {
   if (ids.length === 1) anchor = last
   // A list's row outlines its If or Each on the canvas.
   const shown = last ? listOfRow(last)?.nodeId ?? last : null
+  if (shown) unfoldAround(shown)
   send({ type: 'select', id: shown, ...(shown && labels.value[shown] ? { label: labels.value[shown]!.label } : {}) })
   if (shown) send({ type: 'scroll-to', id: shown })
+}
+
+/** Unfolds the rows node `id` sits in, so its row shows (and the panel scrolls to it) when it is selected elsewhere. */
+function unfoldAround(id: string) {
+  const ancestors = findNode(draft.value, id)?.ancestors.map(step => step.node.id) ?? []
+  if (!ancestors.some(ancestor => collapsed.value.has(ancestor))) return
+  collapsed.value = new Set([...collapsed.value].filter(folded => !ancestors.includes(folded)))
 }
 
 function onSelect(rowId: string, how: 'only' | 'toggle' | 'range') {

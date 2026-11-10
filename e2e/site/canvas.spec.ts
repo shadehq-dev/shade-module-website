@@ -74,6 +74,9 @@ test('outlines the node the editor selects, shows its colour mode, and selects o
   await received('ready')
   await send({ type: 'select', id: 'hero', label: 'hero' })
   await expect(frame.locator('.shade-canvas-overlay--selected')).toBeVisible()
+  // Its name shows only while the pointer is on it (it would cover what sits next to it).
+  await expect(frame.locator('.shade-canvas-overlay--selected .shade-canvas-overlay__label')).toBeHidden()
+  await frame.locator('[data-shade-node="hero"]').first().hover()
   await expect(frame.locator('.shade-canvas-overlay--selected')).toContainText('hero')
 
   await send({ type: 'mode', mode: 'dark' })

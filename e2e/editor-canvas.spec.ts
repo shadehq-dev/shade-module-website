@@ -45,6 +45,15 @@ test('opens a page on the canvas from its form, at each breakpoint, and shows wh
     await expect(path.getByRole('button', { name: '<hr>' })).toHaveAttribute('aria-current', 'location')
     await expect(path.getByRole('button', { name: 'Section' })).toBeVisible()
 
+    // Folded away, the selected line keeps its name in the bar and the settings (never its id), and selecting it
+    // from elsewhere (here the bar) unfolds the rows it is in.
+    const structure = page.getByTestId('website-structure')
+    await structure.locator('[data-id="sec"]').getByRole('button', { name: 'Hide what is inside' }).click()
+    await expect(structure.locator('[data-id="gap"]')).toHaveCount(0)
+    await expect(path.getByRole('button', { name: '<hr>' })).toHaveAttribute('aria-current', 'location')
+    await path.getByRole('button', { name: '<hr>' }).click()
+    await expect(structure.locator('[data-id="gap"]')).toHaveAttribute('aria-selected', 'true')
+
     // The site's breakpoints (a new site's, mobile-first: tablet from 768, desktop from 992) set the canvas's width.
     // Wide enough for the widest breakpoint beside the structure and settings panels.
     await page.setViewportSize({ width: 1920, height: 1000 })
