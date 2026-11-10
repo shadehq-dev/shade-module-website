@@ -17,6 +17,7 @@ const toast = useToast()
 useSeoMeta({ title: () => t('website.builds.title') })
 
 const UBadge = resolveComponent('UBadge')
+const RelativeTime = resolveComponent('RelativeTime')
 
 const { list: data, page, refresh } = useApiList<Build>('/api/plugins/website/builds', { perPage: 25 })
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -45,7 +46,7 @@ const columns = computed(() => [
   },
   { id: 'reasons', header: t('website.builds.reasons'), cell: ({ row }: Cell) => h('span', { class: 'text-muted' }, row.original.reasons.join(', ')) },
   { id: 'error', cell: ({ row }: Cell) => h('span', { class: 'text-error text-xs' }, [row.original.error, row.original.buildError].filter((text): text is string => !!text).map(serverMessage).join(' · ')) },
-  { accessorKey: 'createdAt', header: '', cell: ({ row }: Cell) => timeAgo(row.original.createdAt) }
+  { accessorKey: 'createdAt', header: '', cell: ({ row }: Cell) => h(RelativeTime, { value: row.original.createdAt }) }
 ])
 </script>
 

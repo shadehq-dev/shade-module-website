@@ -19,11 +19,12 @@ const { data, refresh } = await useFetch<{ warnings: Warning[], checkedAt: strin
 watch(() => (props.entry.meta as { publishedVersionId?: string | null }).publishedVersionId, () => void refresh())
 /** When it was checked, for the template: a compiled screen's template doesn't reach the host's helpers. */
 const checkedWhen = (iso: string) => timeAgo(iso)
+const checkedAt = (iso: string) => formatDate(iso)
 </script>
 
 <template>
   <div class="flex flex-col gap-2 text-sm" data-testid="website-accessibility">
-    <p class="text-muted">
+    <p class="text-muted" :title="data.checkedAt ? checkedAt(data.checkedAt) : undefined">
       {{ data.checkedAt ? t('website.panels.checked', { when: checkedWhen(data.checkedAt) }) : t('website.panels.notChecked') }}
     </p>
     <template v-if="data.checkedAt">

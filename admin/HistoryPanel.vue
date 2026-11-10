@@ -77,8 +77,6 @@ async function restore() {
 const kindColor = (change: TreeChange) => ({ added: 'success', removed: 'error', moved: 'neutral', changed: 'warning' } as const)[change.kind]
 const nodeLabel = (change: TreeChange) => (change.node.type === 'element' ? `<${change.node.tag}>` : change.node.type === 'component' ? change.node.component ?? '' : t(`website.history.nodes.${change.node.type}`))
 const fieldsOf = (change: TreeChange) => [...new Set((change.fields ?? []).map(field => field.split('.')[1] ?? field))].join(', ')
-/** When a version was saved, for the template (host names resolve in the script). */
-const when = (iso: string) => timeAgo(iso)
 onBeforeUnmount(() => emit('marks', []))
 </script>
 
@@ -99,7 +97,7 @@ onBeforeUnmount(() => emit('marks', []))
         >
           <span class="font-medium">{{ version.note || t('website.history.saved') }}</span>
           <span class="text-xs text-muted">
-            {{ when(version.createdAt) }}<template v-if="version.authorName"> · {{ version.authorName }}</template><template v-if="version.id === latestVersionId"> · {{ t('website.history.draft') }}</template><template v-if="version.isPublished"> · {{ t('website.history.live') }}</template>
+            <RelativeTime :value="version.createdAt" /><template v-if="version.authorName"> · {{ version.authorName }}</template><template v-if="version.id === latestVersionId"> · {{ t('website.history.draft') }}</template><template v-if="version.isPublished"> · {{ t('website.history.live') }}</template>
           </span>
         </button>
       </li>

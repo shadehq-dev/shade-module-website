@@ -20,6 +20,7 @@ useSeoMeta({ title: () => t('website.redirects.title') })
 const UButton = resolveComponent('UButton')
 const UBadge = resolveComponent('UBadge')
 const UTooltip = resolveComponent('UTooltip')
+const RelativeTime = resolveComponent('RelativeTime')
 
 const search = ref('')
 const { list: data, page, error, refresh } = useApiList<Redirect>('/api/plugins/website/redirects', { query: () => ({ search: search.value }), perPage: 50 })
@@ -84,7 +85,7 @@ const columns = computed(() => [
   { accessorKey: 'status', header: t('website.redirects.columns.status'), cell: ({ row }: Cell) => h(UBadge, { variant: 'subtle', color: 'neutral' }, () => t(`website.redirects.status.${row.original.status}`)) },
   { accessorKey: 'source', header: t('website.redirects.columns.source'), cell: ({ row }: Cell) => t(`website.redirects.source.${row.original.source}`) },
   { accessorKey: 'note', header: t('website.redirects.columns.note'), cell: ({ row }: Cell) => h('span', { class: 'text-muted' }, row.original.note ?? '') },
-  { accessorKey: 'createdAt', header: t('website.redirects.columns.created'), cell: ({ row }: Cell) => timeAgo(row.original.createdAt) },
+  { accessorKey: 'createdAt', header: t('website.redirects.columns.created'), cell: ({ row }: Cell) => h(RelativeTime, { value: row.original.createdAt }) },
   {
     id: 'actions',
     cell: ({ row }: Cell) => can('website.redirects.manage')
