@@ -29,7 +29,7 @@ const editorOf = (id: string) => `/collections/website-pages/${id}`
             <UIcon name="i-lucide-file-pen" class="size-4 shrink-0 text-warning" />
             <span class="min-w-0 flex-1 truncate font-medium">{{ page.title || t('website.common.untitled') }}</span>
             <UBadge :color="page.status === 'published' ? 'warning' : 'neutral'" variant="subtle" :label="page.status === 'published' ? t('website.widgets.changes') : t('website.widgets.draft')" />
-            <span class="shrink-0 text-xs text-muted">{{ timeAgo(page.updatedAt) }}</span>
+            <span class="shrink-0 text-xs text-muted"><RelativeTime :value="page.updatedAt" /></span>
           </NuxtLink>
         </li>
       </ul>
@@ -57,7 +57,7 @@ const editorOf = (id: string) => `/collections/website-pages/${id}`
             <UIcon name="i-lucide-file-text" class="size-4 shrink-0 text-muted" />
             <span class="min-w-0 flex-1 truncate font-medium">{{ page.title || t('website.common.untitled') }}</span>
             <span class="shrink-0 font-mono text-xs text-muted">/{{ page.slug }}</span>
-            <span class="w-20 shrink-0 text-right text-xs text-muted">{{ timeAgo(page.updatedAt) }}</span>
+            <span class="w-20 shrink-0 text-right text-xs text-muted"><RelativeTime :value="page.updatedAt" /></span>
           </NuxtLink>
         </li>
       </ul>

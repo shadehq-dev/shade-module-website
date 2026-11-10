@@ -48,7 +48,7 @@ const { busy: busy, run: rebuildNow } = useApiAction(async () => {
     <div class="flex items-center gap-2">
       <UIcon :name="status.icon" class="size-4 shrink-0" :class="[status.class, latest?.status === 'pending' && 'animate-spin']" />
       <span class="flex-1">{{ status.label }}</span>
-      <span v-if="latest" class="text-xs text-dimmed">{{ timeAgo(latest.createdAt) }}</span>
+      <span v-if="latest" class="text-xs text-dimmed"><RelativeTime :value="latest.createdAt" /></span>
     </div>
     <div class="flex flex-wrap gap-2">
       <UButton
