@@ -176,9 +176,21 @@ test('styles a checked state with a radial gradient and a width that subtracts a
     await second.press('Tab')
     await expect.poll(css).toContain(`[data-shade-style="${id}:sec"]{width:calc(100% - 96px)}`)
 
+    // Padding, linked: one number sets every side, as one change.
+    await find.fill('Padding')
+    const padding = panel.getByTestId('website-style-sides-padding')
+    await expect(padding.getByRole('button', { name: 'Padding: the same on every side' })).toHaveAttribute('aria-pressed', 'true')
+    const all = padding.getByRole('spinbutton', { name: 'Padding' })
+    await all.fill('8')
+    await all.press('Tab')
+    await expect.poll(css).toContain('padding-top:8px;padding-right:8px;padding-bottom:8px;padding-left:8px')
+    // Unlinked, each side has its own field.
+    await padding.getByRole('button', { name: 'Padding: the same on every side' }).click()
+    await expect(padding.getByRole('spinbutton', { name: 'Padding: Left' })).toHaveValue('8')
+
     // When checked (or holding a checked one): a radial gradient, a dot one pixel wide.
     await page.getByTestId('website-style-state').click()
-    await page.getByRole('option', { name: 'Checked, or holding a checked one' }).click()
+    await page.getByRole('menuitem', { name: 'Checked, or holding a checked one' }).click()
     await find.fill('gradient')
     const imageRow = panel.getByTestId('website-style-background-image')
     await imageRow.getByRole('button', { name: 'Image or gradient: Kind of value' }).click()
