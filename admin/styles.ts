@@ -344,3 +344,112 @@ export function describeValue(value: StyleValue): string {
     case 'list': return value.items.map(describeValue).join(' ')
   }
 }
+
+// ─── grouped sides, and what applies ─────────────────────────────────────────────────────────────
+
+/**
+ * Properties set side by side (or corner by corner, or row and column) shown as one row: one field for all of them
+ * while linked, one per side when not. `sides` names each in `website.styles.sides`.
+ */
+export interface SideSet { id: string, properties: readonly string[], sides: readonly string[] }
+
+const FOUR = ['top', 'right', 'bottom', 'left'] as const
+const corners = ['topLeft', 'topRight', 'bottomRight', 'bottomLeft'] as const
+export const SIDE_SETS: readonly SideSet[] = [
+  { id: 'margin', properties: FOUR.map(side => `margin-${side}`), sides: FOUR },
+  { id: 'padding', properties: FOUR.map(side => `padding-${side}`), sides: FOUR },
+  { id: 'inset', properties: FOUR, sides: FOUR },
+  { id: 'scroll-padding', properties: FOUR.map(side => `scroll-padding-${side}`), sides: FOUR },
+  { id: 'border-width', properties: FOUR.map(side => `border-${side}-width`), sides: FOUR },
+  { id: 'border-style', properties: FOUR.map(side => `border-${side}-style`), sides: FOUR },
+  { id: 'border-color', properties: FOUR.map(side => `border-${side}-color`), sides: FOUR },
+  { id: 'radius', properties: ['border-top-left-radius', 'border-top-right-radius', 'border-bottom-right-radius', 'border-bottom-left-radius'], sides: corners },
+  { id: 'gap', properties: ['row-gap', 'column-gap'], sides: ['row', 'column'] }
+]
+
+/** One row of a group: a property, or a set of sides shown together. */
+export type StyleEntry = { kind: 'property', property: string } | { kind: 'sides', set: SideSet, properties: string[] }
+
+/**
+ * A group's properties as rows: a set of sides where its first property is, holding those of its properties that are
+ * listed (a search may list only some); every other property on its own.
+ */
+export function entriesOf(properties: readonly string[]): StyleEntry[] {
+  const entries: StyleEntry[] = []
+  const done = new Set<string>()
+  for (const property of properties) {
+    if (done.has(property)) continue
+    const set = SIDE_SETS.find(item => item.properties.includes(property))
+    const listed = set?.properties.filter(item => properties.includes(item)) ?? []
+    if (set && listed.length > 1) {
+      listed.forEach(item => done.add(item))
+      entries.push({ kind: 'sides', set, properties: listed })
+    } else {
+      entries.push({ kind: 'property', property })
+    }
+  }
+  return entries
+}
+
+const keywordOf = (value: StyleValue | null | undefined) => (value?.kind === 'keyword' ? value.value : null)
+const FLEX = ['flex', 'inline-flex']
+const GRID = ['grid', 'inline-grid']
+
+/**
+ * Whether a property does anything given the values that apply to the element (`valueOf`, what the panel shows):
+ * a flex container's properties on flex, a grid's on grid, the alignment and gaps on either, the insets on a
+ * positioned element, the decoration's details with a decoration, a background image's size and place with one, the
+ * column rule with columns, an outline's colour and offset with an outline, a transition's timing with a transition.
+ * What isn't listed always applies; an item's own flex or grid properties too (the panel doesn't know the parent).
+ */
+export function applies(property: string, valueOf: (property: string) => StyleValue | null | undefined): boolean {
+  const set = (name: string) => {
+    const value = valueOf(name)
+    return !!value && keywordOf(value) !== 'none' && keywordOf(value) !== 'normal'
+  }
+  const display = keywordOf(valueOf('display')) ?? ''
+  switch (property) {
+    case 'flex-direction':
+    case 'flex-wrap':
+      return FLEX.includes(display)
+    case 'justify-content':
+    case 'align-items':
+    case 'align-content':
+    case 'justify-items':
+    case 'row-gap':
+    case 'column-gap':
+      return FLEX.includes(display) || GRID.includes(display)
+    case 'grid-template-columns':
+    case 'grid-template-rows':
+    case 'grid-template-areas':
+    case 'grid-auto-flow':
+      return GRID.includes(display)
+    case 'top':
+    case 'right':
+    case 'bottom':
+    case 'left':
+      return !!valueOf('position') && keywordOf(valueOf('position')) !== 'static'
+    case 'text-decoration-color':
+    case 'text-decoration-style':
+    case 'text-decoration-thickness':
+    case 'text-underline-offset':
+      return set('text-decoration-line')
+    case 'background-size':
+    case 'background-position':
+    case 'background-repeat':
+      return set('background-image')
+    case 'column-rule-width':
+    case 'column-rule-style':
+    case 'column-rule-color':
+      return set('column-count') || set('column-width')
+    case 'outline-color':
+    case 'outline-offset':
+      return set('outline-style')
+    case 'transition-duration':
+    case 'transition-timing-function':
+    case 'transition-delay':
+      return set('transition-property')
+    default:
+      return true
+  }
+}

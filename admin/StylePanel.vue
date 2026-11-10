@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { originsOf, propertySpec, PSEUDO_ELEMENTS, STATES, type Breakpoint, type ContainerQuery, type Contribution, type Origin, type PropertyGroup, type PseudoElement, type State, type StyleClass, type StyleSheet, type StyleSource, type StyleValue } from '@shadestack/styles'
+import StyleSides from './StyleSides.vue'
 import StyleValueInput from './StyleValueInput.vue'
-import { describeValue, GROUPS, KEYWORD_ICONS, PRIMARY_KEYWORDS, propertiesIn, ruleFor, variableChoices, withClassName, withContainer, withDeclaration, withNewClass, type RuleContext } from './styles'
+import { applies, describeValue, entriesOf, GROUPS, KEYWORD_ICONS, PRIMARY_KEYWORDS, propertiesIn, ruleFor, variableChoices, withClassName, withContainer, withDeclaration, withNewClass, type RuleContext, type StyleEntry } from './styles'
 
 /**
  * The style panel (editor plan C3, decision 0015): how the selected element looks. It styles one source at a time:
@@ -47,7 +48,13 @@ const state = ref<State | null>(null)
 const pseudo = ref<PseudoElement | null>(null)
 const container = ref<string | null>(null)
 const NONE = '__none'
-const stateItems = computed(() => [{ label: t('website.styles.states.none'), value: NONE }, ...STATES.map(item => ({ label: t(`website.styles.states.${item}`), value: item }))])
+/** The states used most are buttons; the others (keyboard focus, checked, disabled) are in the menu beside them. */
+const MAIN_STATES: readonly State[] = ['hover', 'focus', 'active']
+const moreStates = computed(() => [STATES.filter(item => !MAIN_STATES.includes(item)).map(item => ({
+  label: t(`website.styles.states.${item}`),
+  icon: state.value === item ? 'i-lucide-check' : undefined,
+  onSelect: () => { state.value = item }
+}))])
 const pseudoItems = computed(() => [{ label: t('website.styles.pseudo.none'), value: NONE }, ...PSEUDO_ELEMENTS.map(item => ({ label: t(`website.styles.pseudo.${item}`), value: item }))])
 const containers = computed<ContainerQuery[]>(() => props.sheet.containers ?? [])
 const containerItems = computed(() => [{ label: t('website.styles.containers.none'), value: NONE }, ...containers.value.map((item: ContainerQuery) => ({ label: item.label ?? item.id, value: item.id }))])
@@ -112,7 +119,11 @@ function indicator(origin: Origin | undefined): { dot: string, color: 'info' | '
 // ─── changes ─────────────────────────────────────────────────────────────────────────────────────
 
 function setValue(property: string, value: StyleValue | null) {
-  emit('styles', withDeclaration(props.sheet, source.value, context.value, property, value))
+  setValues([property], value)
+}
+/** Sets (or clears) several properties at once, as one change: a set of sides while linked. */
+function setValues(properties: readonly string[], value: StyleValue | null) {
+  emit('styles', properties.reduce((sheet: StyleSheet, property) => withDeclaration(sheet, source.value, context.value, property, value), props.sheet))
 }
 
 /** Classes the element doesn't have yet, to add. */
@@ -159,13 +170,26 @@ const label = (property: string) => (te(`website.styles.properties.${property}`)
 const variables = computed(() => variableChoices(props.sheet))
 /** `content` only on ::before and ::after, where CSS writes it. */
 const shown = (property: string) => property !== 'content' || pseudo.value === 'before' || pseudo.value === 'after'
+/** What applies to the element here, from wherever it is set: what decides which properties do anything. */
+const applied = (property: string): StyleValue | null => origins.value.get(property)?.value ?? null
+/** Only the properties with a value (set here or applying from elsewhere). */
+const onlySet = ref(false)
+/**
+ * The properties listed: those that do anything on this element (`applies`), and always those with a value; a search
+ * finds any by name, applying or not, so nothing is out of reach.
+ */
 const groups = computed(() => {
   const query = search.value.trim().toLowerCase()
-  return GROUPS.map(group => ({
-    group,
-    properties: propertiesIn(group).filter(property => shown(property) && (!query || property.includes(query) || label(property).toLowerCase().includes(query)))
-  })).filter(item => item.properties.length)
+  const listed = (property: string) => {
+    if (!shown(property)) return false
+    if (onlySet.value && !applied(property)) return false
+    if (query) return property.includes(query) || label(property).toLowerCase().includes(query)
+    return !!applied(property) || applies(property, applied)
+  }
+  return GROUPS.map(group => ({ group, entries: entriesOf(propertiesIn(group).filter(listed)) })).filter(item => item.entries.length)
 })
+const propertiesOf = (entries: readonly StyleEntry[]) => entries.flatMap(entry => (entry.kind === 'sides' ? entry.properties : [entry.property]))
+const sideSetLabel = (id: string) => t(`website.styles.sideSets.${id}`)
 const setCount = (properties: readonly string[]) => properties.filter(property => here(property) !== null).length
 /** Open sections: those the reader opened, and while searching, every one. */
 const opened = ref<Set<PropertyGroup>>(new Set(['layout', 'spacing', 'typography']))
@@ -251,19 +275,45 @@ function toggle(group: PropertyGroup, open: boolean) {
     </section>
 
     <section class="flex flex-col gap-2 border-b border-default p-4">
-      <p class="text-xs text-muted" data-testid="website-style-where">
-        {{ t('website.styles.where', { where }) }}
-      </p>
+      <!-- What a change goes to, in one line; tinted when it is a screen, container or state of its own. -->
+      <UTooltip :text="t('website.styles.where', { where })">
+        <p
+          class="rounded-md px-2 py-1 text-xs"
+          :class="breakpoint || container || state ? 'bg-info/10 text-highlighted ring ring-info/40' : 'text-muted'"
+          data-testid="website-style-where"
+        >
+          {{ t('website.styles.editing', { source: styling === LOCAL ? t('website.styles.ownStyles') : className(styling), where, state: t(`website.styles.states.${state ?? 'none'}`) }) }}
+        </p>
+      </UTooltip>
       <!-- One under the other: a part's name ("The element itself", "Before its content (::before)") needs the width. -->
       <div class="flex flex-col gap-2">
-        <USelect
-          :model-value="state ?? NONE"
-          :items="stateItems"
-          size="sm"
-          :aria-label="t('website.styles.state')"
-          data-testid="website-style-state"
-          @update:model-value="(picked: string) => state = picked === NONE ? null : picked as State"
-        />
+        <div class="flex items-center gap-1">
+          <div class="grid flex-1 grid-cols-4 rounded-md ring ring-default" role="group" :aria-label="t('website.styles.state')">
+            <UButton
+              v-for="item in [null, ...MAIN_STATES]"
+              :key="item ?? NONE"
+              :label="t(`website.styles.statesShort.${item ?? 'none'}`)"
+              :title="t(`website.styles.states.${item ?? 'none'}`)"
+              :aria-pressed="state === item"
+              :color="state === item ? 'primary' : 'neutral'"
+              :variant="state === item ? 'solid' : 'ghost'"
+              size="xs"
+              class="min-w-0 justify-center rounded-none px-1 first:rounded-s-md last:rounded-e-md"
+              :ui="{ label: 'truncate' }"
+              @click="state = item"
+            />
+          </div>
+          <UDropdownMenu :items="moreStates" :content="{ align: 'end' }">
+            <UButton
+              icon="i-lucide-ellipsis-vertical"
+              :color="state && !MAIN_STATES.includes(state) ? 'primary' : 'neutral'"
+              :variant="state && !MAIN_STATES.includes(state) ? 'solid' : 'ghost'"
+              size="xs"
+              :aria-label="t('website.styles.moreStates')"
+              data-testid="website-style-state"
+            />
+          </UDropdownMenu>
+        </div>
         <USelect
           :model-value="pseudo ?? NONE"
           :items="pseudoItems"
@@ -281,6 +331,7 @@ function toggle(group: PropertyGroup, open: boolean) {
         @update:model-value="(picked: string) => container = picked === NONE ? null : picked"
       />
       <UInput v-model="search" icon="i-lucide-search" size="sm" :placeholder="t('website.styles.search')" :aria-label="t('website.styles.search')" />
+      <USwitch v-model="onlySet" size="xs" :label="t('website.styles.onlySet')" data-testid="website-style-only-set" />
     </section>
 
     <details
@@ -292,52 +343,65 @@ function toggle(group: PropertyGroup, open: boolean) {
     >
       <summary class="flex cursor-pointer items-center justify-between px-4 py-2.5 text-sm font-medium">
         {{ t(`website.styles.groups.${item.group}`) }}
-        <UBadge v-if="setCount(item.properties)" :label="String(setCount(item.properties))" size="sm" variant="subtle" />
+        <UBadge v-if="setCount(propertiesOf(item.entries))" :label="String(setCount(propertiesOf(item.entries)))" size="sm" variant="subtle" />
       </summary>
       <div v-if="isOpen(item.group)" class="flex flex-col gap-3 px-4 pb-4">
-        <div v-for="property in item.properties" :key="property" class="flex flex-col gap-1" :data-testid="`website-style-${property}`">
-          <div class="flex items-center justify-between gap-2">
-            <span class="flex min-w-0 items-center gap-1.5 text-xs font-medium">
-              <span class="size-2 shrink-0 rounded-full" :class="indicator(origins.get(property))?.dot ?? 'bg-transparent ring ring-default'" aria-hidden="true" />
-              <span class="truncate">{{ label(property) }}</span>
-            </span>
-            <span class="flex min-w-0 items-center gap-1">
-              <!-- Where the value comes from, in a word (the class); the tooltip and screen readers get the whole sentence. -->
-              <UTooltip v-if="indicator(origins.get(property))?.text" :text="indicator(origins.get(property))!.text">
-                <UBadge
-                  :color="indicator(origins.get(property))!.color"
-                  variant="subtle"
-                  size="sm"
-                  class="max-w-32 min-w-0"
-                  :data-testid="`website-style-origin-${property}`"
-                >
-                  <span class="truncate" aria-hidden="true">{{ indicator(origins.get(property))!.short }}</span>
-                  <span class="sr-only">{{ indicator(origins.get(property))!.text }}</span>
-                </UBadge>
-              </UTooltip>
-              <UButton
-                v-if="editable && here(property)"
-                icon="i-lucide-eraser"
-                color="neutral"
-                variant="ghost"
-                size="xs"
-                :aria-label="t('website.styles.clear', { property: label(property) })"
-                @click="setValue(property, null)"
-              />
-            </span>
-          </div>
-          <StyleValueInput
-            :model-value="here(property)"
-            :shown="origins.get(property)?.value ?? null"
-            :icons="KEYWORD_ICONS[property]"
-            :primary="PRIMARY_KEYWORDS[property]"
-            :spec="propertySpec(property)!"
+        <template v-for="entry in item.entries" :key="entry.kind === 'sides' ? entry.set.id : entry.property">
+          <StyleSides
+            v-if="entry.kind === 'sides'"
+            :set="entry.set"
+            :properties="entry.properties"
+            :label="sideSetLabel(entry.set.id)"
+            :here="here"
+            :shown="applied"
             :variables="variables"
-            :label="label(property)"
-            :disabled="!editable"
-            @update:model-value="(value: StyleValue) => setValue(property, value)"
+            :editable="editable"
+            @set="setValues"
           />
-        </div>
+          <div v-else class="flex flex-col gap-1" :data-testid="`website-style-${entry.property}`">
+            <div class="flex items-center justify-between gap-2">
+              <span class="flex min-w-0 items-center gap-1.5 text-xs font-medium">
+                <span class="size-2 shrink-0 rounded-full" :class="indicator(origins.get(entry.property))?.dot ?? 'bg-transparent ring ring-default'" aria-hidden="true" />
+                <span class="truncate">{{ label(entry.property) }}</span>
+              </span>
+              <span class="flex min-w-0 items-center gap-1">
+                <!-- Where the value comes from, in a word (the class); the tooltip and screen readers get the whole sentence. -->
+                <UTooltip v-if="indicator(origins.get(entry.property))?.text" :text="indicator(origins.get(entry.property))!.text">
+                  <UBadge
+                    :color="indicator(origins.get(entry.property))!.color"
+                    variant="subtle"
+                    size="sm"
+                    class="max-w-32 min-w-0"
+                    :data-testid="`website-style-origin-${entry.property}`"
+                  >
+                    <span class="truncate" aria-hidden="true">{{ indicator(origins.get(entry.property))!.short }}</span>
+                    <span class="sr-only">{{ indicator(origins.get(entry.property))!.text }}</span>
+                  </UBadge>
+                </UTooltip>
+                <UButton
+                  v-if="editable && here(entry.property)"
+                  icon="i-lucide-eraser"
+                  color="neutral"
+                  variant="ghost"
+                  size="xs"
+                  :aria-label="t('website.styles.clear', { property: label(entry.property) })"
+                  @click="setValue(entry.property, null)"
+                />
+              </span>
+            </div>
+            <StyleValueInput
+              :model-value="here(entry.property)"
+              :shown="origins.get(entry.property)?.value ?? null"
+              :icons="KEYWORD_ICONS[entry.property]"
+              :primary="PRIMARY_KEYWORDS[entry.property]"
+              :spec="propertySpec(entry.property)!"
+              :variables="variables"
+              :label="label(entry.property)"
+              :disabled="!editable"
+              @update:model-value="(value: StyleValue) => setValue(entry.property, value)"
+            />
+          </div>
+        </template>
       </div>
     </details>
   </div>

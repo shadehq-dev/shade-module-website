@@ -770,7 +770,40 @@
       },
       "notSet": "Not set",
       "classSearch": "Find a class, or type a new name",
-      "siteStyles": "Variables, breakpoints and container queries of the site"
+      "siteStyles": "Variables, breakpoints and container queries of the site",
+      "editing": "{source} · {where} · {state}",
+      "moreStates": "More states",
+      "onlySet": "Only properties with a value",
+      "statesShort": {
+        "none": "Normal",
+        "hover": "Hover",
+        "focus": "Focus",
+        "active": "Pressed"
+      },
+      "sides": {
+        "top": "Top",
+        "right": "Right",
+        "bottom": "Bottom",
+        "left": "Left",
+        "topLeft": "Top left",
+        "topRight": "Top right",
+        "bottomRight": "Bottom right",
+        "bottomLeft": "Bottom left",
+        "row": "Rows",
+        "column": "Columns",
+        "link": "{label}: the same on every side"
+      },
+      "sideSets": {
+        "margin": "Margin",
+        "padding": "Padding",
+        "inset": "Offsets",
+        "scroll-padding": "Snap margin",
+        "border-width": "Border width",
+        "border-style": "Border style",
+        "border-color": "Border colour",
+        "radius": "Corner radius",
+        "gap": "Gap"
+      }
     },
     "siteStyles": {
       "title": "Site styles",

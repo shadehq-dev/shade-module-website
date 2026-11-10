@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { emptyStyleSheet, PROPERTIES, propertySpec, STATES, validateStyles, type StyleSheet, type StyleSource } from '@shadestack/styles'
+import { emptyStyleSheet, PROPERTIES, propertySpec, STATES, validateStyles, type StyleSheet, type StyleSource, type StyleValue } from '@shadestack/styles'
 import en from '../../admin/locales/en.json'
 import nl from '../../admin/locales/nl.json'
-import { areaNameOf, classIdFor, describeValue, GROUPS, KEYWORD_ICONS, propertiesIn, ruleFor, segmentedKeywords, startingValue, stepped, unitGroups, valueChoices, variablesFor, viewportsOf, withClassName, withContainer, withDeclaration, withNewClass, type RuleContext } from '../../admin/styles.ts'
+import { applies, areaNameOf, classIdFor, describeValue, entriesOf, GROUPS, KEYWORD_ICONS, propertiesIn, ruleFor, segmentedKeywords, SIDE_SETS, startingValue, stepped, unitGroups, valueChoices, variablesFor, viewportsOf, withClassName, withContainer, withDeclaration, withNewClass, type RuleContext } from '../../admin/styles.ts'
 
 const base: RuleContext = { breakpoint: null, container: null, state: null, pseudo: null }
 const local: StyleSource = { kind: 'local', treeId: 'page-1', nodeId: 'title' }
@@ -165,5 +165,40 @@ describe('the value controls', () => {
     for (const [property, icons] of Object.entries(KEYWORD_ICONS)) {
       expect(propertySpec(property)!.keywords).toEqual(expect.arrayContaining(Object.keys(icons)))
     }
+  })
+})
+
+describe('sides and what applies', () => {
+  it('shows a set of sides as one row where its first property is, and a lone side on its own', () => {
+    const entries = entriesOf(['display', 'margin-top', 'margin-right', 'margin-bottom', 'margin-left', 'opacity'])
+    expect(entries.map(entry => (entry.kind === 'sides' ? `sides:${entry.set.id}` : entry.property))).toEqual(['display', 'sides:margin', 'opacity'])
+    // A search that lists one side shows it as a property; two make a row of those two.
+    expect(entriesOf(['margin-top'])).toEqual([{ kind: 'property', property: 'margin-top' }])
+    expect(entriesOf(['row-gap', 'column-gap'])).toMatchObject([{ kind: 'sides', set: { id: 'gap' }, properties: ['row-gap', 'column-gap'] }])
+    // Every set names properties the styles know, and a side for each.
+    for (const set of SIDE_SETS) {
+      expect(set.properties.every(property => propertySpec(property))).toBe(true)
+      expect(set.sides).toHaveLength(set.properties.length)
+    }
+  })
+
+  it('lists a property only where it does something, by the values that apply', () => {
+    const values = (applied: Record<string, StyleValue>) => (property: string) => applied[property] ?? null
+    const keyword = (value: string): StyleValue => ({ kind: 'keyword', value })
+    const block = values({ display: keyword('block') })
+    expect(applies('flex-direction', block)).toBe(false)
+    expect(applies('justify-content', block)).toBe(false)
+    expect(applies('flex-direction', values({ display: keyword('flex') }))).toBe(true)
+    expect(applies('justify-content', values({ display: keyword('grid') }))).toBe(true)
+    expect(applies('grid-template-columns', values({ display: keyword('flex') }))).toBe(false)
+    // Offsets need a position other than static; a decoration's details a decoration; and so on.
+    expect(applies('top', values({}))).toBe(false)
+    expect(applies('top', values({ position: keyword('static') }))).toBe(false)
+    expect(applies('top', values({ position: keyword('sticky') }))).toBe(true)
+    expect(applies('text-decoration-color', values({ 'text-decoration-line': keyword('none') }))).toBe(false)
+    expect(applies('text-decoration-color', values({ 'text-decoration-line': keyword('underline') }))).toBe(true)
+    // An item's own flex properties, and anything not listed, always apply.
+    expect(applies('flex-grow', block)).toBe(true)
+    expect(applies('opacity', block)).toBe(true)
   })
 })

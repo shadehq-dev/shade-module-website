@@ -770,7 +770,40 @@
       },
       "notSet": "Niet ingesteld",
       "classSearch": "Zoek een klasse, of typ een nieuwe naam",
-      "siteStyles": "Variabelen, breekpunten en containerquery's van de site"
+      "siteStyles": "Variabelen, breekpunten en containerquery's van de site",
+      "editing": "{source} · {where} · {state}",
+      "moreStates": "Meer toestanden",
+      "onlySet": "Alleen eigenschappen met een waarde",
+      "statesShort": {
+        "none": "Normaal",
+        "hover": "Aanwijzer",
+        "focus": "Focus",
+        "active": "Ingedrukt"
+      },
+      "sides": {
+        "top": "Boven",
+        "right": "Rechts",
+        "bottom": "Onder",
+        "left": "Links",
+        "topLeft": "Linksboven",
+        "topRight": "Rechtsboven",
+        "bottomRight": "Rechtsonder",
+        "bottomLeft": "Linksonder",
+        "row": "Rijen",
+        "column": "Kolommen",
+        "link": "{label}: aan elke kant hetzelfde"
+      },
+      "sideSets": {
+        "margin": "Marge",
+        "padding": "Binnenruimte",
+        "inset": "Afstanden",
+        "scroll-padding": "Snapmarge",
+        "border-width": "Randdikte",
+        "border-style": "Randstijl",
+        "border-color": "Randkleur",
+        "radius": "Hoekafronding",
+        "gap": "Tussenruimte"
+      }
     },
     "siteStyles": {
       "title": "Sitestijlen",
