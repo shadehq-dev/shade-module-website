@@ -858,7 +858,8 @@
         "description": "Which screens styles start from: breakpoints change them for smaller screens (desktop first) or for larger ones (mobile first).",
         "desktop-first": "Desktop first",
         "mobile-first": "Mobile first",
-        "locked": "Styles are set at breakpoints, so the starting point can no longer be switched: switching would turn what each breakpoint means around. Clear those styles first to switch."
+        "locked": "Styles are set at breakpoints, so the starting point can no longer be switched: switching would turn what each breakpoint means around. Clear those styles first to switch.",
+        "lockedShort": "Locked: styles are set at breakpoints"
       },
       "breakpoints": {
         "title": "Breakpoints",
@@ -878,7 +879,8 @@
         "minWidth": "From width (px)",
         "maxWidth": "To width (px)",
         "add": "Add container query",
-        "none": "No class is a container yet. Make one in the visual editor: select an element, pick its class in Style, and choose \"Container for container queries\"."
+        "none": "No class is a container yet. Make one in the visual editor: select an element, pick its class in Style, and choose \"Container for container queries\".",
+        "openEditor": "Open the visual editor"
       },
       "theme": {
         "title": "Theme",
