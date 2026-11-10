@@ -347,7 +347,7 @@
         "video": "Video"
       },
       "attributes": {
-        "href": "Link (a page, or an address: a path on the site, https, mailto or tel)",
+        "href": "Link",
         "target": "Opens in",
         "rel": "Relation",
         "src": "Image",
@@ -365,8 +365,8 @@
         "disabled": "Disabled",
         "name": "Name",
         "value": "Value",
-        "role": "Read out when it changes (status: politely, alert: at once)",
-        "aria-current": "The current one (page: the page shown)",
+        "role": "Read out when it changes",
+        "aria-current": "Mark as current (page, step…)",
         "video_src": "Video",
         "aria-pressed": "Pressed (a toggle button)",
         "controls": "Show controls",
@@ -378,7 +378,11 @@
         "playsinline": "Play in the page on phones",
         "audio_src": "Audio",
         "source_src": "File",
-        "track_src": "Captions (WebVTT)"
+        "track_src": "Captions (WebVTT)",
+        "hreflang": "Language of the linked page",
+        "download": "Download instead of opening",
+        "decoding": "Image decoding",
+        "sizes": "Image sizes (sizes)"
       },
       "settings": {
         "title": "Settings",
@@ -390,7 +394,10 @@
         "tab": "Settings",
         "list": "Selected: one part of the condition or the list. What you add now goes here.",
         "orAddress": "Or an address (https://…)",
-        "address": "Address of {name}"
+        "address": "Address of {name}",
+        "accessibility": "Accessibility",
+        "advanced": "Advanced",
+        "translated": "Translated per language"
       },
       "smallest": "Smallest screen · {width}px",
       "back": "Pages",
@@ -429,6 +436,17 @@
         "moveIn": "Move in",
         "delete": "Delete",
         "more": "More"
+      },
+      "values": {
+        "target": {
+          "_self": "Same tab",
+          "_blank": "New tab"
+        },
+        "type": {
+          "button": "Button",
+          "submit": "Submit",
+          "reset": "Reset"
+        }
       }
     },
     "styles": {
@@ -1044,7 +1062,10 @@
       "copyWhat": "Text to copy",
       "copyStatus": "Say how it went in",
       "copyStatusHelp": "A text value: copied, or failed when the browser refuses. Show a message from it.",
-      "copyNoStatus": "Nowhere"
+      "copyNoStatus": "Nowhere",
+      "noneBound": "Nothing here comes from data yet.",
+      "unbind": "Stop taking {name} from data",
+      "addBinding": "Add a value from data"
     },
     "components": {
       "title": "Components",
@@ -1178,7 +1199,7 @@
       "structureHelp": "It can't be moved or removed, and nothing is added to it or taken out of it.",
       "styles": "Keep styles",
       "stylesHelp": "Its classes, its own styles and its animations stay as they are.",
-      "properties": "Keep these settings",
+      "properties": "Lock these settings",
       "nothingKept": "None",
       "locked": "Locked",
       "fields": {

@@ -229,8 +229,11 @@ test('locks parts of a page as a designer, and holds a content editor to texts a
     // The admin, a designer, keeps the section in place and the link's address as it is.
     const locks = page.getByTestId('website-lock-settings')
     await row('sec').click()
+    // Closed while nothing is locked: opened from its summary.
+    await locks.getByText('Locks', { exact: true }).click()
     await locks.getByRole('switch', { name: 'Keep in place' }).click()
     await row('more').click()
+    await locks.getByText('Locks', { exact: true }).click()
     await locks.getByTestId('website-lock-properties').click()
     await page.getByRole('option', { name: /^Attribute: Link/ }).click()
     await page.keyboard.press('Escape')

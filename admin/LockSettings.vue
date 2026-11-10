@@ -15,6 +15,8 @@ const emit = defineEmits<{ change: [patch: NodePatch] }>()
 const { t, te } = useI18n()
 
 const locks = computed<NodeLocks>(() => props.node.locks ?? {})
+/** Whether anything is locked: the section then opens by itself. */
+const anyLock = computed(() => locks.value.structure === true || locks.value.styles === true || !!locks.value.properties?.length)
 
 /** The node's locks with `next` merged in; none left: no locks at all. */
 function setLocks(next: Partial<NodeLocks>) {
@@ -45,15 +47,15 @@ const items = computed(() => {
 </script>
 
 <template>
-  <section class="flex flex-col gap-3 border-t border-default p-4" data-testid="website-lock-settings">
-    <div>
-      <h3 class="text-sm font-medium">
-        {{ t('website.locks.title') }}
-      </h3>
-      <p class="text-xs text-muted">
-        {{ t('website.locks.help') }}
-      </p>
-    </div>
+  <!-- Closed unless something is locked: most elements have no locks, and the switches take room. -->
+  <details class="border-t border-default" :open="anyLock || undefined" data-testid="website-lock-settings">
+    <summary class="cursor-pointer px-4 py-3 text-sm font-medium" :title="t('website.locks.help')">
+      {{ t('website.locks.title') }}
+    </summary>
+    <div class="flex flex-col gap-3 px-4 pb-4">
+    <p class="text-xs text-muted">
+      {{ t('website.locks.help') }}
+    </p>
     <USwitch
       :model-value="locks.structure === true"
       :label="t('website.locks.structure')"
@@ -80,5 +82,6 @@ const items = computed(() => {
         @update:model-value="(fields: string[]) => setLocks({ properties: fields })"
       />
     </UFormField>
-  </section>
+    </div>
+  </details>
 </template>

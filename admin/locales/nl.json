@@ -347,7 +347,7 @@
         "video": "Video"
       },
       "attributes": {
-        "href": "Link (een pagina, of een adres: een pad op de site, https, mailto of tel)",
+        "href": "Link",
         "target": "Opent in",
         "rel": "Relatie",
         "src": "Afbeelding",
@@ -365,8 +365,8 @@
         "disabled": "Uitgeschakeld",
         "name": "Naam",
         "value": "Waarde",
-        "role": "Voorgelezen als het verandert (status: rustig, alert: meteen)",
-        "aria-current": "De huidige (page: de getoonde pagina)",
+        "role": "Voorlezen als het verandert",
+        "aria-current": "Markeren als huidige (pagina, stap…)",
         "video_src": "Video",
         "aria-pressed": "Ingedrukt (een aan/uit-knop)",
         "controls": "Toon bediening",
@@ -378,7 +378,11 @@
         "playsinline": "Op telefoons in de pagina afspelen",
         "audio_src": "Audio",
         "source_src": "Bestand",
-        "track_src": "Ondertitels (WebVTT)"
+        "track_src": "Ondertitels (WebVTT)",
+        "hreflang": "Taal van de gelinkte pagina",
+        "download": "Downloaden in plaats van openen",
+        "decoding": "Afbeelding decoderen",
+        "sizes": "Afbeeldingsmaten (sizes)"
       },
       "settings": {
         "title": "Instellingen",
@@ -390,7 +394,10 @@
         "tab": "Instellingen",
         "list": "Geselecteerd: een deel van de voorwaarde of de lijst. Wat je nu toevoegt, komt hier.",
         "orAddress": "Of een adres (https://…)",
-        "address": "Adres van {name}"
+        "address": "Adres van {name}",
+        "accessibility": "Toegankelijkheid",
+        "advanced": "Geavanceerd",
+        "translated": "Per taal vertaald"
       },
       "smallest": "Kleinste scherm · {width}px",
       "back": "Pagina's",
@@ -429,6 +436,17 @@
         "moveIn": "Naar binnen",
         "delete": "Verwijderen",
         "more": "Meer"
+      },
+      "values": {
+        "target": {
+          "_self": "Zelfde tabblad",
+          "_blank": "Nieuw tabblad"
+        },
+        "type": {
+          "button": "Knop",
+          "submit": "Versturen",
+          "reset": "Wissen"
+        }
       }
     },
     "styles": {
@@ -1044,7 +1062,10 @@
       "copyWhat": "Tekst om te kopiëren",
       "copyStatus": "Zeg hoe het ging in",
       "copyStatusHelp": "Een tekstwaarde: copied, of failed als de browser weigert. Toon er een melding mee.",
-      "copyNoStatus": "Nergens"
+      "copyNoStatus": "Nergens",
+      "noneBound": "Hier komt nog niets uit data.",
+      "unbind": "{name} niet meer uit data halen",
+      "addBinding": "Een waarde uit data toevoegen"
     },
     "components": {
       "title": "Componenten",
@@ -1178,7 +1199,7 @@
       "structureHelp": "Het kan niet worden verplaatst of verwijderd, en er wordt niets aan toegevoegd of uit gehaald.",
       "styles": "Stijlen vasthouden",
       "stylesHelp": "De classes, eigen stijlen en animaties blijven zoals ze zijn.",
-      "properties": "Deze instellingen vasthouden",
+      "properties": "Deze instellingen vergrendelen",
       "nothingKept": "Geen",
       "locked": "Vergrendeld",
       "fields": {

@@ -614,3 +614,14 @@ export interface MenuItem {
   color?: 'error'
   onSelect: () => void
 }
+
+/** Where an attribute's field is in the settings: most in the main list; the rarely used ones in a closed section. */
+const SETTING_SECTIONS: Readonly<Record<string, 'accessibility' | 'advanced'>> = {
+  'aria-label': 'accessibility', 'aria-current': 'accessibility', 'aria-pressed': 'accessibility', 'role': 'accessibility',
+  'id': 'advanced', 'title': 'advanced', 'rel': 'advanced', 'hreflang': 'advanced', 'download': 'advanced', 'loading': 'advanced',
+  'decoding': 'advanced', 'sizes': 'advanced', 'autocomplete': 'advanced', 'headers': 'advanced', 'scope': 'advanced', 'abbr': 'advanced',
+  'media': 'advanced', 'cite': 'advanced'
+}
+
+/** The section an attribute's field goes in. */
+export const settingSection = (name: string): 'main' | 'accessibility' | 'advanced' => SETTING_SECTIONS[name] ?? 'main'

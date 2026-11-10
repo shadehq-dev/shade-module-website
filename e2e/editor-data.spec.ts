@@ -193,3 +193,28 @@ test('binds an item template to the item it is shown for, with the newest item a
     server.close()
   }
 })
+
+test('lists only what comes from data, adds a value from data from its menu, and takes it away again', async ({ page }) => {
+  const { site, server } = await standIn()
+  try {
+    const content = { version: 2, nodes: [{ id: 'sec', type: 'element', tag: 'section', children: [{ id: 'more', type: 'element', tag: 'a', attributes: { href: { kind: 'literal', value: '/over-ons' } }, children: [{ id: 'more-text', type: 'text', value: { kind: 'literal', value: { nl: 'Meer' } } }] }] }] }
+    const { row } = await openEditor(page, site, `Bindings ${Date.now()}`, content)
+    await row('more').click()
+    await page.getByRole('tab', { name: 'Data' }).click()
+    const panel = page.getByTestId('website-data-panel')
+    // Nothing comes from data yet: no fields, only the menu that adds one.
+    await expect(panel).toContainText('Nothing here comes from data yet.')
+    await expect(panel.getByTestId(/^website-data-attribute-/)).toHaveCount(0)
+    await panel.getByTestId('website-data-add').click()
+    await page.getByRole('menuitem', { name: 'Tooltip' }).click()
+    await expect(panel.getByTestId('website-data-attribute-title')).toBeVisible()
+    await expect(panel.getByRole('combobox', { name: 'Formula for Tooltip' })).toBeVisible()
+    // Taken away again: the attribute is fixed, in the settings.
+    await panel.getByRole('button', { name: 'Stop taking Tooltip from data' }).click()
+    await expect(panel.getByTestId(/^website-data-attribute-/)).toHaveCount(0)
+    await expectAccessible(page)
+  } finally {
+    await settings(page.request, { previewUrl: 'http://localhost:4321' })
+    server.close()
+  }
+})
