@@ -1,28 +1,48 @@
 <script setup lang="ts">
 import type { LengthUnit, LengthValue } from '@shadestack/styles'
+import { stepped, unitGroups } from './styles'
 
 /**
- * A length in the style panel (editor plan C3): a number and a unit from those the property takes. A change is made
- * when the number is left or a unit is picked; a number that isn't one is put back.
+ * A length in the style panel (editor plan C3): a number with its unit beside it, from those the property takes (the
+ * usual ones first). A change is made when the number is left, an arrow key steps it (Shift by 10, Alt by 0.1) or a
+ * unit is picked; a number that isn't one is put back. Without a value (`null`) the field is empty, with `placeholder`
+ * in it, and typing a number sets one in the unit shown.
  */
-const props = defineProps<{ modelValue: LengthValue, units: readonly LengthUnit[], label: string, disabled?: boolean }>()
+const props = defineProps<{ modelValue: LengthValue | null, units: readonly LengthUnit[], label: string, placeholder?: string, disabled?: boolean }>()
 const emit = defineEmits<{ 'update:modelValue': [value: LengthValue] }>()
 const { t } = useI18n()
 
-const typed = ref<string | number>(String(props.modelValue.value))
-watch(() => props.modelValue.value, (value) => {
-  typed.value = String(value)
+const typed = ref<string | number>(props.modelValue ? String(props.modelValue.value) : '')
+watch(() => props.modelValue?.value, (value) => {
+  typed.value = value === undefined ? '' : String(value)
 })
+/** The unit shown: the value's, or (without one) the one picked for the next number, else the first offered. */
+const pickedUnit = ref<LengthUnit | null>(null)
+const unit = computed<LengthUnit>(() => props.modelValue?.unit ?? pickedUnit.value ?? props.units[0]!)
+const unitItems = computed(() => unitGroups(props.units))
 
 function commitNumber() {
   // A number field's model may come back a number.
   const text = String(typed.value ?? '').trim()
   const value = Number(text)
   if (text === '' || !Number.isFinite(value)) {
-    typed.value = String(props.modelValue.value)
+    typed.value = props.modelValue ? String(props.modelValue.value) : ''
     return
   }
-  if (value !== props.modelValue.value) emit('update:modelValue', { ...props.modelValue, value })
+  if (value !== props.modelValue?.value) emit('update:modelValue', { kind: 'length', value, unit: unit.value })
+}
+
+function step(event: KeyboardEvent, direction: 1 | -1) {
+  event.preventDefault()
+  const value = Number(String(typed.value ?? '').trim() || 0)
+  if (!Number.isFinite(value)) return
+  typed.value = String(stepped(value, direction, { shift: event.shiftKey, alt: event.altKey }))
+  commitNumber()
+}
+
+function pickUnit(next: LengthUnit) {
+  if (props.modelValue) emit('update:modelValue', { ...props.modelValue, unit: next })
+  else pickedUnit.value = next
 }
 </script>
 
@@ -34,19 +54,24 @@ function commitNumber() {
       step="any"
       size="sm"
       class="min-w-0 flex-1"
+      :placeholder="placeholder"
       :aria-label="label"
       :disabled="disabled"
       @change="commitNumber"
       @keydown.enter="commitNumber"
+      @keydown.up="step($event, 1)"
+      @keydown.down="step($event, -1)"
     />
     <USelect
-      :model-value="modelValue.unit"
-      :items="[...units]"
+      :model-value="unit"
+      :items="unitItems"
       size="sm"
-      class="w-20"
+      variant="soft"
+      class="w-18"
+      :ui="{ content: 'min-w-fit' }"
       :aria-label="`${label}: ${t('website.styles.unit')}`"
       :disabled="disabled"
-      @update:model-value="(unit: LengthUnit) => emit('update:modelValue', { ...modelValue, unit })"
+      @update:model-value="pickUnit"
     />
   </UFieldGroup>
 </template>

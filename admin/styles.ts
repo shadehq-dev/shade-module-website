@@ -253,6 +253,53 @@ export function startingValue(choice: ValueChoice, spec: ValueSpec, variables: r
 /** The units a length of `spec` may use: its own list, else the usual ones. */
 export const unitsOf = (spec: ValueSpec): readonly LengthUnit[] => spec.length?.units ?? ABSOLUTE_UNITS
 
+/** The units most lengths use, offered first; the rest of a property's units come after them. */
+const COMMON_UNITS: readonly LengthUnit[] = ['px', 'rem', 'em', '%', 'vw', 'vh']
+
+/** A property's units in two groups for its menu: the common ones it takes, then the others (empty groups left out). */
+export function unitGroups(units: readonly LengthUnit[]): LengthUnit[][] {
+  const common = COMMON_UNITS.filter(unit => units.includes(unit))
+  const rest = units.filter(unit => !COMMON_UNITS.includes(unit))
+  return [common, rest].filter(group => group.length > 0)
+}
+
+/**
+ * A number after an arrow key in a size or number field: up or down by 1, by 10 with Shift, by 0.1 with Alt (1 for
+ * whole numbers), rounded so 0.1 steps don't drift (0.30000000000000004).
+ */
+export function stepped(value: number, direction: 1 | -1, keys: { shift: boolean, alt: boolean }, integer = false): number {
+  const step = keys.shift ? 10 : keys.alt && !integer ? 0.1 : 1
+  return Math.round((value + direction * step) * 1000) / 1000
+}
+
+/** At most this many keywords are buttons side by side (as words); more stay a menu. */
+const SEGMENTED_MAX = 5
+/** Icons are narrower: a property with an icon for every keyword may have this many buttons. */
+const SEGMENTED_ICONS_MAX = 8
+
+/** The keywords some properties show as icons (each button still named by its keyword). */
+export const KEYWORD_ICONS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  'text-align': { start: 'i-lucide-text-align-start', end: 'i-lucide-text-align-end', left: 'i-lucide-align-left', right: 'i-lucide-align-right', center: 'i-lucide-text-align-center', justify: 'i-lucide-text-align-justify' },
+  'flex-direction': { 'row': 'i-lucide-arrow-right', 'row-reverse': 'i-lucide-arrow-left', 'column': 'i-lucide-arrow-down', 'column-reverse': 'i-lucide-arrow-up' }
+}
+
+/** For properties with many keywords, the few used most: these are the buttons, the others are in the menu beside them. */
+export const PRIMARY_KEYWORDS: Readonly<Record<string, readonly string[]>> = {
+  display: ['block', 'flex', 'grid', 'inline', 'none']
+}
+
+/**
+ * The keywords of a property that only takes keywords, as buttons side by side: its `primary` ones when it has those,
+ * else all of them; null when it takes other values too, or has too many (more than 5 words, or more than 8 when
+ * `icons` has one for each).
+ */
+export function segmentedKeywords(spec: ValueSpec, icons: Readonly<Record<string, string>> = {}, primary?: readonly string[]): readonly string[] | null {
+  const keywordsOnly = valueChoices(spec).every(choice => choice === 'keyword')
+  const keywords = primary?.filter(keyword => spec.keywords?.includes(keyword)) ?? spec.keywords ?? []
+  const max = keywords.every(keyword => icons[keyword]) ? SEGMENTED_ICONS_MAX : SEGMENTED_MAX
+  return !spec.list && keywordsOnly && keywords.length > 1 && keywords.length <= max ? keywords : null
+}
+
 /** The spec of a property, for one value of a list: the same kinds, not a list. */
 export function itemSpec(spec: PropertySpec): ValueSpec {
   const { list: _list, position: _position, ...rest } = spec

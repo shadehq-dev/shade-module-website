@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { emptyStyleSheet, PROPERTIES, propertySpec, STATES, validateStyles, type StyleSheet, type StyleSource } from '@shadestack/styles'
 import en from '../../admin/locales/en.json'
 import nl from '../../admin/locales/nl.json'
-import { areaNameOf, classIdFor, describeValue, GROUPS, propertiesIn, ruleFor, startingValue, valueChoices, variablesFor, viewportsOf, withClassName, withContainer, withDeclaration, withNewClass, type RuleContext } from '../../admin/styles.ts'
+import { areaNameOf, classIdFor, describeValue, GROUPS, KEYWORD_ICONS, propertiesIn, ruleFor, segmentedKeywords, startingValue, stepped, unitGroups, valueChoices, variablesFor, viewportsOf, withClassName, withContainer, withDeclaration, withNewClass, type RuleContext } from '../../admin/styles.ts'
 
 const base: RuleContext = { breakpoint: null, container: null, state: null, pseudo: null }
 const local: StyleSource = { kind: 'local', treeId: 'page-1', nodeId: 'title' }
@@ -135,5 +135,35 @@ describe('properties and values', () => {
     expect(areaNameOf('')).toBeNull()
     expect(areaNameOf('.')).toBeNull()
     for (const typed of ['auto', 'span', '1a', 'a b', 'a"', 'a;}']) expect(areaNameOf(typed), typed).toBeUndefined()
+  })
+})
+
+describe('the value controls', () => {
+  it('offers the usual units first, the rest after, and leaves out an empty group', () => {
+    expect(unitGroups(['px', 'rem', 'em', 'ch', 'vw', 'svh', '%'])).toEqual([['px', 'rem', 'em', '%', 'vw'], ['ch', 'svh']])
+    expect(unitGroups(['ch', 'ex'])).toEqual([['ch', 'ex']])
+    expect(unitGroups(['px'])).toEqual([['px']])
+  })
+
+  it('steps a number by 1, 10 with Shift and 0.1 with Alt, without drifting, and only whole numbers when asked', () => {
+    const keys = (shift = false, alt = false) => ({ shift, alt })
+    expect(stepped(4, 1, keys())).toBe(5)
+    expect(stepped(4, -1, keys(true))).toBe(-6)
+    expect(stepped(0.2, 1, keys(false, true))).toBe(0.3)
+    expect(stepped(1, 1, keys(false, true), true)).toBe(2)
+  })
+
+  it('shows short keyword lists as buttons, longer ones only when each has an icon, and never mixed kinds or lists', () => {
+    expect(segmentedKeywords(propertySpec('position')!)).toEqual(['static', 'relative', 'absolute', 'fixed', 'sticky'])
+    expect(segmentedKeywords(propertySpec('display')!)).toBeNull()
+    // Six keywords: buttons only with an icon for each.
+    expect(segmentedKeywords(propertySpec('text-align')!)).toBeNull()
+    expect(segmentedKeywords(propertySpec('text-align')!, KEYWORD_ICONS['text-align'])).toHaveLength(6)
+    // A size takes lengths too: no buttons.
+    expect(segmentedKeywords(propertySpec('width')!)).toBeNull()
+    // Every icon names a keyword the property takes.
+    for (const [property, icons] of Object.entries(KEYWORD_ICONS)) {
+      expect(propertySpec(property)!.keywords).toEqual(expect.arrayContaining(Object.keys(icons)))
+    }
   })
 })
