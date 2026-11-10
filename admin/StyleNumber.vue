@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { stepped } from './styles'
+
 /**
  * A number in the style panel (editor plan C3), made a change when the field is left. With `optional`, an empty field
  * gives null (a grid line left out); otherwise what isn't a number is put back. Whole numbers with `integer`.
@@ -26,6 +28,16 @@ function commit() {
   }
   if (value !== current) emit('update:modelValue', value)
 }
+
+/** An arrow key steps the number (Shift by 10, Alt by 0.1 unless whole), kept within `min` and `max`. */
+function step(event: KeyboardEvent, direction: 1 | -1) {
+  event.preventDefault()
+  const value = Number(String(typed.value ?? '').trim() || 0)
+  if (!Number.isFinite(value)) return
+  const next = stepped(value, direction, { shift: event.shiftKey, alt: event.altKey }, props.integer)
+  typed.value = String(Math.min(props.max ?? Infinity, Math.max(props.min ?? -Infinity, next)))
+  commit()
+}
 </script>
 
 <template>
@@ -41,5 +53,7 @@ function commit() {
     :disabled="disabled"
     @change="commit"
     @keydown.enter="commit"
+    @keydown.up="step($event, 1)"
+    @keydown.down="step($event, -1)"
   />
 </template>

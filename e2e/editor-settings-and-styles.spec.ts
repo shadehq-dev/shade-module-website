@@ -104,10 +104,11 @@ test('styles the selected element: its own styles and a class, at a breakpoint, 
     await expect(page.getByTestId('website-style-own')).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByTestId('website-style-where')).toContainText('All screens')
 
-    // A property nothing sets says so; picking a kind of value sets it.
+    // A property nothing sets says so; picking a kind of value in the menu beside it sets it.
     const colourRow = panel.getByTestId('website-style-color')
-    await colourRow.getByRole('combobox', { name: 'Colour: Kind of value' }).click()
-    await page.getByRole('option', { name: 'Colour', exact: true }).click()
+    await expect(colourRow).toContainText('Not set')
+    await colourRow.getByRole('button', { name: 'Colour: Kind of value' }).click()
+    await page.getByRole('menuitem', { name: 'Colour', exact: true }).click()
     // The heading's own colour: the canvas gets the CSS at once, under the node's own key.
     const colour = colourRow.getByRole('textbox', { name: 'Colour' })
     await colour.fill('#ff0000')
@@ -128,8 +129,7 @@ test('styles the selected element: its own styles and a class, at a breakpoint, 
     const sizes = (await sent()).filter(message => message.type === 'patch').flatMap(message => message.operations ?? [])
     expect(sizes).toContainEqual({ op: 'update', id: 'title', patch: expect.objectContaining({ classes: ['big-title'] }) })
     const sizeRow = panel.getByTestId('website-style-font-size')
-    await sizeRow.getByRole('combobox', { name: 'Size: Kind of value' }).click()
-    await page.getByRole('option', { name: 'Size', exact: true }).click()
+    // A size starts as an empty field: typing a number sets it, in the unit shown.
     const size = sizeRow.getByRole('spinbutton', { name: 'Size' })
     await size.fill('40')
     await size.press('Tab')
@@ -169,8 +169,8 @@ test('styles a checked state with a radial gradient and a width that subtracts a
     const find = panel.getByRole('textbox', { name: 'Find a property' })
     await find.fill('Width')
     const widthRow = panel.getByTestId('website-style-width')
-    await widthRow.getByRole('combobox', { name: 'Width: Kind of value' }).click()
-    await page.getByRole('option', { name: 'Size plus or minus a size' }).click()
+    await widthRow.getByRole('button', { name: 'Width: Kind of value' }).click()
+    await page.getByRole('menuitem', { name: 'Calc (size ± size)' }).click()
     const second = widthRow.getByRole('spinbutton', { name: 'Width: second size' })
     await second.fill('96')
     await second.press('Tab')
@@ -181,8 +181,8 @@ test('styles a checked state with a radial gradient and a width that subtracts a
     await page.getByRole('option', { name: 'Checked, or holding a checked one' }).click()
     await find.fill('gradient')
     const imageRow = panel.getByTestId('website-style-background-image')
-    await imageRow.getByRole('combobox', { name: 'Image or gradient: Kind of value' }).click()
-    await page.getByRole('option', { name: 'Radial gradient' }).click()
+    await imageRow.getByRole('button', { name: 'Image or gradient: Kind of value' }).click()
+    await page.getByRole('menuitem', { name: 'Radial gradient' }).click()
     await expect.poll(css).toContain(`[data-shade-style="${id}:sec"]:where(:checked,:has(:checked)){background-image:radial-gradient(circle,#ffffff,#000000)}`)
     const at = imageRow.getByRole('spinbutton', { name: 'Colour 1 at' })
     await at.fill('1')

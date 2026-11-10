@@ -27,7 +27,7 @@ import StyleColor from './StyleColor.vue'
 import StyleFilter from './StyleFilter.vue'
 import StyleLength from './StyleLength.vue'
 import StyleNumber from './StyleNumber.vue'
-import { areaNameOf, choiceOf, startingValue, unitsOf, valueChoices, type ValueChoice, type VariableChoice } from './styles'
+import { areaNameOf, choiceOf, segmentedKeywords, startingValue, unitsOf, valueChoices, type ValueChoice, type VariableChoice } from './styles'
 
 /**
  * One property's value in the style panel (editor plan C3, decision 0015): first the kind of value (a length, a
@@ -46,6 +46,10 @@ const props = defineProps<{
   label: string
   /** What applies here when nothing is set (from another rule), to start from. */
   shown?: StyleValue | null
+  /** Icons for some of its keywords (`KEYWORD_ICONS`), shown on their buttons. */
+  icons?: Readonly<Record<string, string>>
+  /** Of many keywords, the ones shown as buttons (`PRIMARY_KEYWORDS`); the others are in the menu beside them. */
+  primary?: readonly string[]
   disabled?: boolean
 }>()
 const emit = defineEmits<{ 'update:modelValue': [value: StyleValue] }>()
@@ -91,7 +95,6 @@ function start(next: ValueChoice | 'list'): StyleValue | null {
   return startingValue(next, props.spec, offeredVariables.value)
 }
 
-const choiceItems = computed(() => choices.value.map(item => ({ label: t(`website.styles.kinds.${item}`), value: item, disabled: item === 'var' && !offeredVariables.value.length })))
 function pickChoice(next: ValueChoice | 'list') {
   const value = start(next)
   if (value) emit('update:modelValue', value)
@@ -99,6 +102,36 @@ function pickChoice(next: ValueChoice | 'list') {
 
 const set = (value: StyleValue) => emit('update:modelValue', value)
 const keywordItems = computed(() => [...(props.spec.keywords ?? []), ...GLOBAL_KEYWORDS])
+
+/** What applies comes from another rule (nothing set here): the fields show it muted until it is changed. */
+const inherited = computed(() => !props.modelValue && !!current.value)
+/** A short list of keywords is buttons side by side (`segmentedKeywords`), each pressed when it is the value. */
+const segmented = computed(() => segmentedKeywords(props.spec, props.icons, props.primary))
+const keyword = computed(() => (current.value?.kind === 'keyword' ? current.value.value : null))
+/** The buttons: the keywords offered, and the one in use when it isn't among them (picked from the menu, `inherit`). */
+const buttons = computed(() => (segmented.value && keyword.value && !segmented.value.includes(keyword.value) ? [...segmented.value, keyword.value] : segmented.value ?? []))
+/** A property whose usual value is a size starts as an empty size field: typing a number sets it. */
+const startsAsLength = computed(() => choices.value[0] === 'length')
+
+/**
+ * The menu beside the field: the kinds of value the property takes, the one shown ticked; then its keywords to pick at
+ * once (`auto`), or for buttons side by side the keywords every property takes (`inherit`…). None for a property
+ * with nothing more to choose.
+ */
+const kindMenu = computed(() => {
+  const kinds = choices.value.length > 1
+    ? choices.value.map(item => ({
+        label: t(`website.styles.kinds.${item}`),
+        icon: item === choice.value && current.value ? 'i-lucide-check' : undefined,
+        disabled: item === 'var' && !offeredVariables.value.length,
+        onSelect: () => pickChoice(item)
+      }))
+    : []
+  const others = segmented.value ? (props.spec.keywords ?? []).filter(item => !segmented.value!.includes(item)) : []
+  const quick = segmented.value ? [...others, ...GLOBAL_KEYWORDS] : !keywordsOnly.value ? (props.spec.keywords ?? []).slice(0, 6) : []
+  const keywords = quick.map(value => ({ label: value, icon: keyword.value === value ? 'i-lucide-check' : undefined, onSelect: () => set({ kind: 'keyword', value }) }))
+  return [kinds, keywords].filter(group => group.length > 0)
+})
 const px = (value: number): LengthValue => ({ kind: 'length', value, unit: 'px' })
 
 // ─── kinds with parts ────────────────────────────────────────────────────────────────────────────
@@ -236,276 +269,301 @@ function commitFonts() {
 </script>
 
 <template>
-  <div class="flex w-full min-w-0 flex-col gap-1.5">
-    <template v-if="!current">
-      <USelect
-        v-if="keywordsOnly"
-        :items="keywordItems"
-        :placeholder="t('website.styles.notSet')"
-        size="sm"
+  <div class="flex w-full min-w-0 items-start gap-1">
+    <!-- What applies from another rule is shown muted (and italic), so a value set here stands out. -->
+    <div class="flex min-w-0 flex-1 flex-col gap-1.5" :class="inherited ? '[&_button]:italic [&_input]:text-muted [&_input]:italic' : ''" :data-inherited="inherited || undefined">
+      <!-- One row of equal buttons (a word that doesn't fit is cut, whole in its tooltip). -->
+      <div
+        v-if="segmented"
+        class="grid w-full rounded-md ring ring-default"
+        :style="{ gridTemplateColumns: `repeat(${buttons.length}, minmax(0, 1fr))` }"
+        role="group"
         :aria-label="label"
-        :disabled="disabled"
-        @update:model-value="(value: string) => set({ kind: 'keyword', value })"
-      />
-      <USelect
-        v-else
-        :items="choiceItems"
-        :placeholder="t('website.styles.notSet')"
-        size="sm"
-        :aria-label="`${label}: ${t('website.styles.kind')}`"
-        :disabled="disabled"
-        @update:model-value="pickChoice"
-      />
-    </template>
-    <USelect
-      v-else-if="choices.length > 1"
-      :model-value="choice"
-      :items="choiceItems"
-      size="xs"
-      variant="soft"
-      :aria-label="`${label}: ${t('website.styles.kind')}`"
-      :disabled="disabled"
-      @update:model-value="pickChoice"
-    />
-    <template v-if="current">
-      <USelect
-        v-if="current.kind === 'keyword'"
-        :model-value="current.value"
-        :items="keywordItems"
-        size="sm"
-        :aria-label="label"
-        :disabled="disabled"
-        @update:model-value="(value: string) => set({ kind: 'keyword', value })"
-      />
-      <StyleLength
-        v-else-if="current.kind === 'length'"
-        :model-value="current"
-        :units="unitsOf(spec)"
-        :label="label"
-        :disabled="disabled"
-        @update:model-value="set"
-      />
-      <StyleNumber
-        v-else-if="current.kind === 'number'"
-        :model-value="current.value"
-        :label="label"
-        :integer="spec.number?.integer"
-        :min="spec.number?.min"
-        :max="spec.number?.max"
-        :disabled="disabled"
-        @update:model-value="(value: number | null) => value !== null && set({ kind: 'number', value })"
-      />
-      <StyleColor
-        v-else-if="current.kind === 'color'"
-        :model-value="current"
-        :variables="[]"
-        :label="label"
-        :disabled="disabled"
-        @update:model-value="set"
-      />
-      <USelect
-        v-else-if="current.kind === 'var'"
-        :model-value="current.name"
-        :items="variableItems"
-        size="sm"
-        :aria-label="label"
-        :disabled="disabled"
-        @update:model-value="(name: string) => set({ kind: 'var', name })"
-      />
-      <div v-else-if="fluid" class="flex flex-col gap-1">
-        <span class="text-xs text-muted">{{ t('website.styles.fluid.smallest') }}</span>
-        <StyleLength :model-value="fluid.min" :units="FLUID_UNITS" :label="`${label}: ${t('website.styles.fluid.smallest')}`" :disabled="disabled" @update:model-value="(min: LengthValue) => set({ ...fluid!, min })" />
-        <span class="text-xs text-muted">{{ t('website.styles.fluid.largest') }}</span>
-        <StyleLength :model-value="fluid.max" :units="FLUID_UNITS" :label="`${label}: ${t('website.styles.fluid.largest')}`" :disabled="disabled" @update:model-value="(max: LengthValue) => set({ ...fluid!, max })" />
-      </div>
-      <div v-else-if="calc" class="flex flex-col gap-1">
-        <StyleLength :model-value="calc.left" :units="unitsOf(spec)" :label="`${label}: ${t('website.styles.calc.first')}`" :disabled="disabled" @update:model-value="(left: LengthValue) => set({ ...calc!, left })" />
-        <USelect
-          :model-value="calc.operator"
-          :items="operatorItems"
+      >
+        <UButton
+          v-for="item in buttons"
+          :key="item"
+          :label="icons?.[item] ? undefined : item"
+          :icon="icons?.[item]"
+          :aria-label="icons?.[item] ? item : undefined"
+          :title="item"
+          :aria-pressed="keyword === item"
+          :color="keyword === item ? 'primary' : 'neutral'"
+          :variant="keyword === item ? (inherited ? 'soft' : 'solid') : 'ghost'"
           size="xs"
-          variant="soft"
-          :aria-label="`${label}: ${t('website.styles.calc.operator')}`"
+          class="min-w-0 justify-center rounded-none px-1 first:rounded-s-md last:rounded-e-md"
+          :ui="{ label: 'truncate' }"
           :disabled="disabled"
-          @update:model-value="(operator: '+' | '-') => set({ ...calc!, operator })"
+          @click="set({ kind: 'keyword', value: item })"
         />
-        <StyleLength :model-value="calc.right" :units="unitsOf(spec)" :label="`${label}: ${t('website.styles.calc.second')}`" :disabled="disabled" @update:model-value="(right: LengthValue) => set({ ...calc!, right })" />
       </div>
-      <UInput
-        v-else-if="current.kind === 'font'"
-        v-model="fontsTyped"
-        size="sm"
-        :placeholder="t('website.styles.fontsHint')"
-        :aria-label="label"
-        :disabled="disabled"
-        @change="commitFonts"
-        @keydown.enter="commitFonts"
-      />
-      <UFieldGroup v-else-if="measure" class="w-full">
-        <StyleNumber
-          :model-value="measure.value"
-          :label="label"
-          :disabled="disabled"
-          @update:model-value="(value: number | null) => value !== null && set({ ...measure!, value })"
-        />
+      <template v-else-if="!current && !startsAsLength">
         <USelect
-          :model-value="measure.unit"
-          :items="measure.kind === 'angle' ? [...ANGLE_UNITS] : [...TIME_UNITS]"
+          v-if="keywordsOnly"
+          :items="keywordItems"
+          :placeholder="t('website.styles.notSet')"
           size="sm"
-          class="w-20"
-          :aria-label="`${label}: ${t('website.styles.unit')}`"
-          :disabled="disabled"
-          @update:model-value="(unit: string) => set({ ...measure!, unit } as StyleValue)"
-        />
-      </UFieldGroup>
-      <div v-else-if="image" class="flex flex-col gap-1">
-        <USelect
-          :model-value="'mediaId' in image ? 'media' : 'path'"
-          :items="[{ label: t('website.styles.image.media'), value: 'media' }, { label: t('website.styles.image.path'), value: 'path' }]"
-          size="xs"
-          variant="soft"
-          :aria-label="`${label}: ${t('website.styles.kind')}`"
-          :disabled="disabled"
-          @update:model-value="(where: string) => where === 'path' && set({ kind: 'image', path: '/' })"
-        />
-        <FieldImage
-          v-if="'mediaId' in image || !disabled"
-          :model-value="'mediaId' in image ? { mediaId: image.mediaId } : null"
-          :field="{ kind: 'image', name: 'image', label }"
-          @update:model-value="(picked: { mediaId: string } | null | undefined) => picked && set({ kind: 'image', mediaId: picked.mediaId })"
-        />
-        <UInput
-          v-if="'path' in image"
-          v-model="textTyped"
-          size="sm"
-          placeholder="/images/hero.webp"
           :aria-label="label"
           :disabled="disabled"
-          @change="set({ kind: 'image', path: textTyped.trim() })"
+          @update:model-value="(value: string) => set({ kind: 'keyword', value })"
         />
-      </div>
-      <div v-else-if="gradient" class="flex flex-col gap-1.5">
-        <UFormField v-if="linear" :label="t('website.styles.gradient.angle')" size="xs">
-          <StyleNumber :model-value="linear.angle" :label="t('website.styles.gradient.angle')" :min="-360" :max="360" :disabled="disabled" @update:model-value="(angle: number | null) => angle !== null && set({ ...linear!, angle })" />
-        </UFormField>
-        <div v-if="radial" class="grid grid-cols-2 gap-1">
-          <UFormField :label="t('website.styles.gradient.shape')" size="xs">
-            <USelect :model-value="radial.shape ?? 'ellipse'" :items="shapeItems" size="sm" :aria-label="t('website.styles.gradient.shape')" :disabled="disabled" @update:model-value="(shape: typeof RADIAL_SHAPES[number]) => set({ ...radial!, shape })" />
-          </UFormField>
-          <UFormField :label="t('website.styles.gradient.size')" size="xs">
-            <USelect :model-value="radial.size ?? 'farthest-corner'" :items="sizeItems" size="sm" :aria-label="t('website.styles.gradient.size')" :disabled="disabled" @update:model-value="(size: typeof RADIAL_SIZES[number]) => set({ ...radial!, size })" />
-          </UFormField>
-          <UFormField :label="t('website.styles.gradient.x')" size="xs">
-            <StyleNumber :model-value="radial.position?.x ?? 50" optional :min="0" :max="100" :label="t('website.styles.gradient.x')" :disabled="disabled" @update:model-value="(x: number | null) => withCentre(radial!, 'x', x)" />
-          </UFormField>
-          <UFormField :label="t('website.styles.gradient.y')" size="xs">
-            <StyleNumber :model-value="radial.position?.y ?? 50" optional :min="0" :max="100" :label="t('website.styles.gradient.y')" :disabled="disabled" @update:model-value="(y: number | null) => withCentre(radial!, 'y', y)" />
-          </UFormField>
-        </div>
-        <UCheckbox :model-value="!!gradient.repeating" :label="t('website.styles.gradient.repeating')" :disabled="disabled" @update:model-value="(repeating: boolean | 'indeterminate') => withRepeating(gradient!, repeating === true)" />
-        <div v-for="(stop, index) in gradient.stops" :key="index" class="flex items-start gap-1">
-          <StyleColor :model-value="stop.color" :variables="colourVariables" :label="t('website.styles.gradient.stop', { number: Number(index) + 1 })" :disabled="disabled" @update:model-value="(color: ColorLike) => withStop(gradient!, index, { color })" />
-          <UFieldGroup class="w-36 shrink-0">
-            <StyleNumber :model-value="placeNumber(stop.at)" optional :min="0" :max="placeUnit(stop.at) === '%' ? 100 : 10000" :label="t('website.styles.gradient.at', { number: Number(index) + 1 })" :disabled="disabled" @update:model-value="(at: number | null) => withPlace(gradient!, index, at, placeUnit(stop.at))" />
-            <USelect
-              :model-value="placeUnit(stop.at)"
-              :items="[...STOP_PLACE_UNITS]"
-              size="sm"
-              class="w-16"
-              :aria-label="t('website.styles.gradient.unit', { number: Number(index) + 1 })"
-              :disabled="disabled"
-              @update:model-value="(unit: StopPlaceUnit) => withPlaceUnit(gradient!, index, unit)"
-            />
-          </UFieldGroup>
-          <UButton v-if="gradient.stops.length > 2" icon="i-lucide-x" color="neutral" variant="ghost" size="xs" :aria-label="t('website.styles.remove')" :disabled="disabled" @click="withStop(gradient!, index, null)" />
-        </div>
-        <UButton v-if="gradient.stops.length < LIMITS.gradientStops" icon="i-lucide-plus" :label="t('website.styles.gradient.add')" color="neutral" variant="ghost" size="xs" :disabled="disabled" @click="set({ ...gradient!, stops: [...gradient!.stops, { color: { kind: 'color', hex: '#ffffff' } }] })" />
-      </div>
-      <div v-else-if="shadow" class="flex flex-col gap-2">
-        <div v-for="(layer, index) in shadow.layers" :key="index" class="flex flex-col gap-1 rounded-md border border-default p-2">
-          <div class="grid grid-cols-2 gap-1">
-            <StyleLength v-for="part in shadowParts" :key="part" :model-value="layer[part] ?? px(0)" :units="ABSOLUTE_UNITS" :label="t(`website.styles.shadow.${part}`)" :disabled="disabled" @update:model-value="(length: LengthValue) => withLayer(shadow!, index, { [part]: length })" />
-          </div>
-          <StyleColor :model-value="layer.color" :variables="colourVariables" :label="t('website.styles.shadow.color')" :disabled="disabled" @update:model-value="(color: ColorLike) => withLayer(shadow!, index, { color })" />
-          <div class="flex items-center justify-between">
-            <UCheckbox v-if="!textShadow" :model-value="!!layer.inset" :label="t('website.styles.shadow.inset')" :disabled="disabled" @update:model-value="(inset: boolean | 'indeterminate') => withLayer(shadow!, index, { inset: inset === true })" />
-            <UButton v-if="shadow.layers.length > 1" icon="i-lucide-x" color="neutral" variant="ghost" size="xs" :aria-label="t('website.styles.remove')" :disabled="disabled" @click="withLayer(shadow!, index, null)" />
-          </div>
-        </div>
-        <UButton v-if="shadow.layers.length < LIMITS.shadowLayers" icon="i-lucide-plus" :label="t('website.styles.shadow.add')" color="neutral" variant="ghost" size="xs" :disabled="disabled" @click="set({ ...shadow!, layers: [...shadow!.layers, newLayer()] })" />
-      </div>
-      <div v-else-if="tracks" class="flex flex-col gap-1.5">
-        <USelect :model-value="tracks.repeat === undefined ? 'once' : String(tracks.repeat)" :items="repeatItems" size="sm" :aria-label="t('website.styles.tracks.repeat')" :disabled="disabled" @update:model-value="(picked: string) => setRepeat(tracks!, picked)" />
-        <div v-for="(track, index) in tracks.tracks" :key="index" class="flex flex-col gap-1 rounded-md border border-default p-2">
-          <div class="flex items-center gap-1">
-            <USelect :model-value="track.kind" :items="trackChoiceItems" size="xs" variant="soft" class="flex-1" :aria-label="t('website.styles.tracks.track', { number: Number(index) + 1 })" :disabled="disabled" @update:model-value="(picked: TrackChoice) => withTrack(tracks!, index, trackOf(picked))" />
-            <UButton v-if="tracks.tracks.length > 1" icon="i-lucide-x" color="neutral" variant="ghost" size="xs" :aria-label="t('website.styles.remove')" :disabled="disabled" @click="withTrack(tracks!, index, null)" />
-          </div>
-          <StyleLength v-if="track.kind === 'length'" :model-value="track" :units="TRACK_UNITS" :label="t('website.styles.tracks.track', { number: Number(index) + 1 })" :disabled="disabled" @update:model-value="(length: LengthValue) => withTrack(tracks!, index, length)" />
-          <USelect v-else-if="track.kind === 'keyword'" :model-value="track.value" :items="TRACK_KEYWORDS" size="sm" :aria-label="t('website.styles.tracks.track', { number: Number(index) + 1 })" :disabled="disabled" @update:model-value="(value: string) => withTrack(tracks!, index, { kind: 'keyword', value })" />
-          <template v-else-if="track.kind === 'minmax' && track.min.kind === 'length' && track.max.kind === 'length'">
-            <StyleLength :model-value="track.min" :units="MINIMUM_UNITS" :label="t('website.styles.tracks.min')" :disabled="disabled" @update:model-value="(length: LengthValue) => withEnd(tracks!, index, 'min', length)" />
-            <StyleLength :model-value="track.max" :units="TRACK_UNITS" :label="t('website.styles.tracks.max')" :disabled="disabled" @update:model-value="(length: LengthValue) => withEnd(tracks!, index, 'max', length)" />
-          </template>
-        </div>
-        <UButton v-if="tracks.tracks.length < LIMITS.tracks" icon="i-lucide-plus" :label="t('website.styles.tracks.add')" color="neutral" variant="ghost" size="xs" :disabled="disabled" @click="set({ ...tracks!, tracks: [...tracks!.tracks, trackOf('length')] })" />
-      </div>
-      <div v-else-if="placement" class="grid grid-cols-3 gap-1">
-        <UFormField v-for="part in PLACEMENT_PARTS" :key="part" :label="t(`website.styles.placement.${part}`)" size="xs">
-          <StyleNumber
-            :model-value="placement[part]"
-            optional
-            integer
-            :min="part === 'span' ? 1 : -100"
-            :max="100"
-            :label="t(`website.styles.placement.${part}`)"
-            :disabled="disabled"
-            @update:model-value="(line: number | null) => withLine(placement!, part, line)"
-          />
-        </UFormField>
-      </div>
-      <UFieldGroup v-else-if="ratio" class="w-full">
-        <StyleNumber :model-value="ratio.width" :min="0.01" :label="t('website.styles.ratio.width')" :disabled="disabled" @update:model-value="(width: number | null) => width !== null && set({ ...ratio!, width })" />
-        <StyleNumber :model-value="ratio.height" :min="0.01" :label="t('website.styles.ratio.height')" :disabled="disabled" @update:model-value="(height: number | null) => height !== null && set({ ...ratio!, height })" />
-      </UFieldGroup>
-      <StyleAreas v-else-if="current.kind === 'areas'" :model-value="current" :label="label" :disabled="disabled" @update:model-value="set" />
-      <UInput
-        v-else-if="current.kind === 'area'"
-        v-model="textTyped"
-        size="sm"
-        placeholder="main"
-        :aria-label="label"
+        <p v-else class="py-1 text-sm text-muted">
+          {{ t('website.styles.notSet') }}
+        </p>
+      </template>
+      <!-- One field for a size, empty or set: typing into the empty one keeps it (and its focus). -->
+      <StyleLength
+        v-if="!segmented && (current ? current.kind === 'length' : startsAsLength)"
+        :model-value="current?.kind === 'length' ? current : null"
+        :units="unitsOf(spec)"
+        :label="label"
+        placeholder="–"
         :disabled="disabled"
-        @change="commitArea"
-        @keydown.enter="commitArea"
+        @update:model-value="set"
       />
-      <StyleFilter v-else-if="current.kind === 'filter'" :model-value="current" :colour-variables="colourVariables" :label="label" :disabled="disabled" @update:model-value="set" />
-      <StyleClip v-else-if="current.kind === 'clip'" :model-value="current" :label="label" :disabled="disabled" @update:model-value="set" />
-      <UInput
-        v-else-if="current.kind === 'string'"
-        v-model="textTyped"
-        size="sm"
-        :maxlength="LIMITS.contentLength"
-        :aria-label="label"
-        :disabled="disabled"
-        @change="set({ kind: 'string', value: textTyped })"
-      />
-      <div v-else-if="list" class="flex flex-col gap-1.5">
-        <div v-for="(item, index) in list.items" :key="index" class="flex items-start gap-1">
-          <StyleValueInput :model-value="item" :spec="itemSpec" :variables="variables" :label="t('website.styles.item', { label, number: Number(index) + 1 })" :disabled="disabled" @update:model-value="(next: StyleValue) => withItem(list!, index, next)" />
-          <UButton v-if="list.items.length > 1" icon="i-lucide-x" color="neutral" variant="ghost" size="xs" :aria-label="t('website.styles.remove')" :disabled="disabled" @click="withItem(list!, index, null)" />
-        </div>
-        <UButton
-          v-if="list.items.length < (spec.list?.max ?? 1)"
-          icon="i-lucide-plus"
-          :label="t('website.styles.addItem')"
-          color="neutral"
-          variant="ghost"
-          size="xs"
+      <template v-if="current && !segmented">
+        <USelect
+          v-if="current.kind === 'keyword'"
+          :model-value="current.value"
+          :items="keywordItems"
+          size="sm"
+          :aria-label="label"
           :disabled="disabled"
-          @click="set({ ...list!, items: [...list!.items, list!.items.at(-1)!] })"
+          @update:model-value="(value: string) => set({ kind: 'keyword', value })"
         />
-      </div>
-    </template>
+        <StyleNumber
+          v-else-if="current.kind === 'number'"
+          :model-value="current.value"
+          :label="label"
+          :integer="spec.number?.integer"
+          :min="spec.number?.min"
+          :max="spec.number?.max"
+          :disabled="disabled"
+          @update:model-value="(value: number | null) => value !== null && set({ kind: 'number', value })"
+        />
+        <StyleColor
+          v-else-if="current.kind === 'color'"
+          :model-value="current"
+          :variables="[]"
+          :label="label"
+          :disabled="disabled"
+          @update:model-value="set"
+        />
+        <USelect
+          v-else-if="current.kind === 'var'"
+          :model-value="current.name"
+          :items="variableItems"
+          size="sm"
+          :aria-label="label"
+          :disabled="disabled"
+          @update:model-value="(name: string) => set({ kind: 'var', name })"
+        />
+        <div v-else-if="fluid" class="flex flex-col gap-1">
+          <span class="text-xs text-muted">{{ t('website.styles.fluid.smallest') }}</span>
+          <StyleLength :model-value="fluid.min" :units="FLUID_UNITS" :label="`${label}: ${t('website.styles.fluid.smallest')}`" :disabled="disabled" @update:model-value="(min: LengthValue) => set({ ...fluid!, min })" />
+          <span class="text-xs text-muted">{{ t('website.styles.fluid.largest') }}</span>
+          <StyleLength :model-value="fluid.max" :units="FLUID_UNITS" :label="`${label}: ${t('website.styles.fluid.largest')}`" :disabled="disabled" @update:model-value="(max: LengthValue) => set({ ...fluid!, max })" />
+        </div>
+        <div v-else-if="calc" class="flex flex-col gap-1">
+          <StyleLength :model-value="calc.left" :units="unitsOf(spec)" :label="`${label}: ${t('website.styles.calc.first')}`" :disabled="disabled" @update:model-value="(left: LengthValue) => set({ ...calc!, left })" />
+          <USelect
+            :model-value="calc.operator"
+            :items="operatorItems"
+            size="xs"
+            variant="soft"
+            :aria-label="`${label}: ${t('website.styles.calc.operator')}`"
+            :disabled="disabled"
+            @update:model-value="(operator: '+' | '-') => set({ ...calc!, operator })"
+          />
+          <StyleLength :model-value="calc.right" :units="unitsOf(spec)" :label="`${label}: ${t('website.styles.calc.second')}`" :disabled="disabled" @update:model-value="(right: LengthValue) => set({ ...calc!, right })" />
+        </div>
+        <UInput
+          v-else-if="current.kind === 'font'"
+          v-model="fontsTyped"
+          size="sm"
+          :placeholder="t('website.styles.fontsHint')"
+          :aria-label="label"
+          :disabled="disabled"
+          @change="commitFonts"
+          @keydown.enter="commitFonts"
+        />
+        <UFieldGroup v-else-if="measure" class="w-full">
+          <StyleNumber
+            :model-value="measure.value"
+            :label="label"
+            :disabled="disabled"
+            @update:model-value="(value: number | null) => value !== null && set({ ...measure!, value })"
+          />
+          <USelect
+            :model-value="measure.unit"
+            :items="measure.kind === 'angle' ? [...ANGLE_UNITS] : [...TIME_UNITS]"
+            size="sm"
+            class="w-20"
+            :aria-label="`${label}: ${t('website.styles.unit')}`"
+            :disabled="disabled"
+            @update:model-value="(unit: string) => set({ ...measure!, unit } as StyleValue)"
+          />
+        </UFieldGroup>
+        <div v-else-if="image" class="flex flex-col gap-1">
+          <USelect
+            :model-value="'mediaId' in image ? 'media' : 'path'"
+            :items="[{ label: t('website.styles.image.media'), value: 'media' }, { label: t('website.styles.image.path'), value: 'path' }]"
+            size="xs"
+            variant="soft"
+            :aria-label="`${label}: ${t('website.styles.kind')}`"
+            :disabled="disabled"
+            @update:model-value="(where: string) => where === 'path' && set({ kind: 'image', path: '/' })"
+          />
+          <FieldImage
+            v-if="'mediaId' in image || !disabled"
+            :model-value="'mediaId' in image ? { mediaId: image.mediaId } : null"
+            :field="{ kind: 'image', name: 'image', label }"
+            @update:model-value="(picked: { mediaId: string } | null | undefined) => picked && set({ kind: 'image', mediaId: picked.mediaId })"
+          />
+          <UInput
+            v-if="'path' in image"
+            v-model="textTyped"
+            size="sm"
+            placeholder="/images/hero.webp"
+            :aria-label="label"
+            :disabled="disabled"
+            @change="set({ kind: 'image', path: textTyped.trim() })"
+          />
+        </div>
+        <div v-else-if="gradient" class="flex flex-col gap-1.5">
+          <UFormField v-if="linear" :label="t('website.styles.gradient.angle')" size="xs">
+            <StyleNumber :model-value="linear.angle" :label="t('website.styles.gradient.angle')" :min="-360" :max="360" :disabled="disabled" @update:model-value="(angle: number | null) => angle !== null && set({ ...linear!, angle })" />
+          </UFormField>
+          <div v-if="radial" class="grid grid-cols-2 gap-1">
+            <UFormField :label="t('website.styles.gradient.shape')" size="xs">
+              <USelect :model-value="radial.shape ?? 'ellipse'" :items="shapeItems" size="sm" :aria-label="t('website.styles.gradient.shape')" :disabled="disabled" @update:model-value="(shape: typeof RADIAL_SHAPES[number]) => set({ ...radial!, shape })" />
+            </UFormField>
+            <UFormField :label="t('website.styles.gradient.size')" size="xs">
+              <USelect :model-value="radial.size ?? 'farthest-corner'" :items="sizeItems" size="sm" :aria-label="t('website.styles.gradient.size')" :disabled="disabled" @update:model-value="(size: typeof RADIAL_SIZES[number]) => set({ ...radial!, size })" />
+            </UFormField>
+            <UFormField :label="t('website.styles.gradient.x')" size="xs">
+              <StyleNumber :model-value="radial.position?.x ?? 50" optional :min="0" :max="100" :label="t('website.styles.gradient.x')" :disabled="disabled" @update:model-value="(x: number | null) => withCentre(radial!, 'x', x)" />
+            </UFormField>
+            <UFormField :label="t('website.styles.gradient.y')" size="xs">
+              <StyleNumber :model-value="radial.position?.y ?? 50" optional :min="0" :max="100" :label="t('website.styles.gradient.y')" :disabled="disabled" @update:model-value="(y: number | null) => withCentre(radial!, 'y', y)" />
+            </UFormField>
+          </div>
+          <UCheckbox :model-value="!!gradient.repeating" :label="t('website.styles.gradient.repeating')" :disabled="disabled" @update:model-value="(repeating: boolean | 'indeterminate') => withRepeating(gradient!, repeating === true)" />
+          <div v-for="(stop, index) in gradient.stops" :key="index" class="flex items-start gap-1">
+            <StyleColor :model-value="stop.color" :variables="colourVariables" :label="t('website.styles.gradient.stop', { number: Number(index) + 1 })" :disabled="disabled" @update:model-value="(color: ColorLike) => withStop(gradient!, index, { color })" />
+            <UFieldGroup class="w-36 shrink-0">
+              <StyleNumber :model-value="placeNumber(stop.at)" optional :min="0" :max="placeUnit(stop.at) === '%' ? 100 : 10000" :label="t('website.styles.gradient.at', { number: Number(index) + 1 })" :disabled="disabled" @update:model-value="(at: number | null) => withPlace(gradient!, index, at, placeUnit(stop.at))" />
+              <USelect
+                :model-value="placeUnit(stop.at)"
+                :items="[...STOP_PLACE_UNITS]"
+                size="sm"
+                class="w-16"
+                :aria-label="t('website.styles.gradient.unit', { number: Number(index) + 1 })"
+                :disabled="disabled"
+                @update:model-value="(unit: StopPlaceUnit) => withPlaceUnit(gradient!, index, unit)"
+              />
+            </UFieldGroup>
+            <UButton v-if="gradient.stops.length > 2" icon="i-lucide-x" color="neutral" variant="ghost" size="xs" :aria-label="t('website.styles.remove')" :disabled="disabled" @click="withStop(gradient!, index, null)" />
+          </div>
+          <UButton v-if="gradient.stops.length < LIMITS.gradientStops" icon="i-lucide-plus" :label="t('website.styles.gradient.add')" color="neutral" variant="ghost" size="xs" :disabled="disabled" @click="set({ ...gradient!, stops: [...gradient!.stops, { color: { kind: 'color', hex: '#ffffff' } }] })" />
+        </div>
+        <div v-else-if="shadow" class="flex flex-col gap-2">
+          <div v-for="(layer, index) in shadow.layers" :key="index" class="flex flex-col gap-1 rounded-md border border-default p-2">
+            <div class="grid grid-cols-2 gap-1">
+              <StyleLength v-for="part in shadowParts" :key="part" :model-value="layer[part] ?? px(0)" :units="ABSOLUTE_UNITS" :label="t(`website.styles.shadow.${part}`)" :disabled="disabled" @update:model-value="(length: LengthValue) => withLayer(shadow!, index, { [part]: length })" />
+            </div>
+            <StyleColor :model-value="layer.color" :variables="colourVariables" :label="t('website.styles.shadow.color')" :disabled="disabled" @update:model-value="(color: ColorLike) => withLayer(shadow!, index, { color })" />
+            <div class="flex items-center justify-between">
+              <UCheckbox v-if="!textShadow" :model-value="!!layer.inset" :label="t('website.styles.shadow.inset')" :disabled="disabled" @update:model-value="(inset: boolean | 'indeterminate') => withLayer(shadow!, index, { inset: inset === true })" />
+              <UButton v-if="shadow.layers.length > 1" icon="i-lucide-x" color="neutral" variant="ghost" size="xs" :aria-label="t('website.styles.remove')" :disabled="disabled" @click="withLayer(shadow!, index, null)" />
+            </div>
+          </div>
+          <UButton v-if="shadow.layers.length < LIMITS.shadowLayers" icon="i-lucide-plus" :label="t('website.styles.shadow.add')" color="neutral" variant="ghost" size="xs" :disabled="disabled" @click="set({ ...shadow!, layers: [...shadow!.layers, newLayer()] })" />
+        </div>
+        <div v-else-if="tracks" class="flex flex-col gap-1.5">
+          <USelect :model-value="tracks.repeat === undefined ? 'once' : String(tracks.repeat)" :items="repeatItems" size="sm" :aria-label="t('website.styles.tracks.repeat')" :disabled="disabled" @update:model-value="(picked: string) => setRepeat(tracks!, picked)" />
+          <div v-for="(track, index) in tracks.tracks" :key="index" class="flex flex-col gap-1 rounded-md border border-default p-2">
+            <div class="flex items-center gap-1">
+              <USelect :model-value="track.kind" :items="trackChoiceItems" size="xs" variant="soft" class="flex-1" :aria-label="t('website.styles.tracks.track', { number: Number(index) + 1 })" :disabled="disabled" @update:model-value="(picked: TrackChoice) => withTrack(tracks!, index, trackOf(picked))" />
+              <UButton v-if="tracks.tracks.length > 1" icon="i-lucide-x" color="neutral" variant="ghost" size="xs" :aria-label="t('website.styles.remove')" :disabled="disabled" @click="withTrack(tracks!, index, null)" />
+            </div>
+            <StyleLength v-if="track.kind === 'length'" :model-value="track" :units="TRACK_UNITS" :label="t('website.styles.tracks.track', { number: Number(index) + 1 })" :disabled="disabled" @update:model-value="(length: LengthValue) => withTrack(tracks!, index, length)" />
+            <USelect v-else-if="track.kind === 'keyword'" :model-value="track.value" :items="TRACK_KEYWORDS" size="sm" :aria-label="t('website.styles.tracks.track', { number: Number(index) + 1 })" :disabled="disabled" @update:model-value="(value: string) => withTrack(tracks!, index, { kind: 'keyword', value })" />
+            <template v-else-if="track.kind === 'minmax' && track.min.kind === 'length' && track.max.kind === 'length'">
+              <StyleLength :model-value="track.min" :units="MINIMUM_UNITS" :label="t('website.styles.tracks.min')" :disabled="disabled" @update:model-value="(length: LengthValue) => withEnd(tracks!, index, 'min', length)" />
+              <StyleLength :model-value="track.max" :units="TRACK_UNITS" :label="t('website.styles.tracks.max')" :disabled="disabled" @update:model-value="(length: LengthValue) => withEnd(tracks!, index, 'max', length)" />
+            </template>
+          </div>
+          <UButton v-if="tracks.tracks.length < LIMITS.tracks" icon="i-lucide-plus" :label="t('website.styles.tracks.add')" color="neutral" variant="ghost" size="xs" :disabled="disabled" @click="set({ ...tracks!, tracks: [...tracks!.tracks, trackOf('length')] })" />
+        </div>
+        <div v-else-if="placement" class="grid grid-cols-3 gap-1">
+          <UFormField v-for="part in PLACEMENT_PARTS" :key="part" :label="t(`website.styles.placement.${part}`)" size="xs">
+            <StyleNumber
+              :model-value="placement[part]"
+              optional
+              integer
+              :min="part === 'span' ? 1 : -100"
+              :max="100"
+              :label="t(`website.styles.placement.${part}`)"
+              :disabled="disabled"
+              @update:model-value="(line: number | null) => withLine(placement!, part, line)"
+            />
+          </UFormField>
+        </div>
+        <UFieldGroup v-else-if="ratio" class="w-full">
+          <StyleNumber :model-value="ratio.width" :min="0.01" :label="t('website.styles.ratio.width')" :disabled="disabled" @update:model-value="(width: number | null) => width !== null && set({ ...ratio!, width })" />
+          <StyleNumber :model-value="ratio.height" :min="0.01" :label="t('website.styles.ratio.height')" :disabled="disabled" @update:model-value="(height: number | null) => height !== null && set({ ...ratio!, height })" />
+        </UFieldGroup>
+        <StyleAreas v-else-if="current.kind === 'areas'" :model-value="current" :label="label" :disabled="disabled" @update:model-value="set" />
+        <UInput
+          v-else-if="current.kind === 'area'"
+          v-model="textTyped"
+          size="sm"
+          placeholder="main"
+          :aria-label="label"
+          :disabled="disabled"
+          @change="commitArea"
+          @keydown.enter="commitArea"
+        />
+        <StyleFilter v-else-if="current.kind === 'filter'" :model-value="current" :colour-variables="colourVariables" :label="label" :disabled="disabled" @update:model-value="set" />
+        <StyleClip v-else-if="current.kind === 'clip'" :model-value="current" :label="label" :disabled="disabled" @update:model-value="set" />
+        <UInput
+          v-else-if="current.kind === 'string'"
+          v-model="textTyped"
+          size="sm"
+          :maxlength="LIMITS.contentLength"
+          :aria-label="label"
+          :disabled="disabled"
+          @change="set({ kind: 'string', value: textTyped })"
+        />
+        <div v-else-if="list" class="flex flex-col gap-1.5">
+          <div v-for="(item, index) in list.items" :key="index" class="flex items-start gap-1">
+            <StyleValueInput :model-value="item" :spec="itemSpec" :variables="variables" :label="t('website.styles.item', { label, number: Number(index) + 1 })" :disabled="disabled" @update:model-value="(next: StyleValue) => withItem(list!, index, next)" />
+            <UButton v-if="list.items.length > 1" icon="i-lucide-x" color="neutral" variant="ghost" size="xs" :aria-label="t('website.styles.remove')" :disabled="disabled" @click="withItem(list!, index, null)" />
+          </div>
+          <UButton
+            v-if="list.items.length < (spec.list?.max ?? 1)"
+            icon="i-lucide-plus"
+            :label="t('website.styles.addItem')"
+            color="neutral"
+            variant="ghost"
+            size="xs"
+            :disabled="disabled"
+            @click="set({ ...list!, items: [...list!.items, list!.items.at(-1)!] })"
+          />
+        </div>
+      </template>
+    </div>
+    <UDropdownMenu v-if="kindMenu.length" :items="kindMenu" :content="{ align: 'end' }" :disabled="disabled">
+      <UButton
+        icon="i-lucide-ellipsis-vertical"
+        color="neutral"
+        variant="ghost"
+        size="xs"
+        class="shrink-0"
+        :aria-label="`${label}: ${t('website.styles.kind')}`"
+        :disabled="disabled"
+      />
+    </UDropdownMenu>
   </div>
 </template>

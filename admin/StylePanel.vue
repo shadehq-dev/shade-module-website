@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { originsOf, propertySpec, PSEUDO_ELEMENTS, STATES, type Breakpoint, type ContainerQuery, type Contribution, type Origin, type PropertyGroup, type PseudoElement, type State, type StyleClass, type StyleSheet, type StyleSource, type StyleValue } from '@shadestack/styles'
 import StyleValueInput from './StyleValueInput.vue'
-import { describeValue, GROUPS, propertiesIn, ruleFor, variableChoices, withClassName, withContainer, withDeclaration, withNewClass, type RuleContext } from './styles'
+import { describeValue, GROUPS, KEYWORD_ICONS, PRIMARY_KEYWORDS, propertiesIn, ruleFor, variableChoices, withClassName, withContainer, withDeclaration, withNewClass, type RuleContext } from './styles'
 
 /**
  * The style panel (editor plan C3, decision 0015): how the selected element looks. It styles one source at a time:
@@ -85,21 +85,25 @@ function whereSet(from: Contribution): string {
   return parts.join(' · ')
 }
 
-/** The origin's indicator: its colour, and what it says. */
-function indicator(origin: Origin | undefined): { dot: string, text: string } | null {
+/**
+ * The origin's indicator: its colour, what it says in full, and (for its chip) the class or styles it comes from in
+ * a word or two.
+ */
+function indicator(origin: Origin | undefined): { dot: string, color: 'info' | 'warning', text: string, short: string } | null {
   if (!origin) return null
   const value = origin.value ? describeValue(origin.value) : ''
   const from = origin.from ? whereSet(origin.from) : ''
+  const short = origin.from?.source.kind === 'class' ? className(origin.from.source.id) : t('website.styles.origin.ownShort')
   switch (origin.kind) {
     case 'here':
-      return { dot: 'bg-primary', text: '' }
+      return { dot: 'bg-primary', color: 'info', text: '', short: '' }
     case 'breakpoint':
     case 'container':
     case 'state':
-      return { dot: 'bg-info', text: t('website.styles.origin.inherited', { value, from }) }
+      return { dot: 'bg-info', color: 'info', text: t('website.styles.origin.inherited', { value, from }), short }
     case 'class':
     case 'local':
-      return { dot: 'bg-warning', text: t(origin.overridden ? 'website.styles.origin.overridden' : 'website.styles.origin.elsewhere', { value, from }) }
+      return { dot: 'bg-warning', color: 'warning', text: t(origin.overridden ? 'website.styles.origin.overridden' : 'website.styles.origin.elsewhere', { value, from }), short }
     case 'none':
       return null
   }
@@ -297,22 +301,36 @@ function toggle(group: PropertyGroup, open: boolean) {
               <span class="size-2 shrink-0 rounded-full" :class="indicator(origins.get(property))?.dot ?? 'bg-transparent ring ring-default'" aria-hidden="true" />
               <span class="truncate">{{ label(property) }}</span>
             </span>
-            <UButton
-              v-if="editable && here(property)"
-              icon="i-lucide-eraser"
-              color="neutral"
-              variant="ghost"
-              size="xs"
-              :aria-label="t('website.styles.clear', { property: label(property) })"
-              @click="setValue(property, null)"
-            />
+            <span class="flex min-w-0 items-center gap-1">
+              <!-- Where the value comes from, in a word (the class); the tooltip and screen readers get the whole sentence. -->
+              <UTooltip v-if="indicator(origins.get(property))?.text" :text="indicator(origins.get(property))!.text">
+                <UBadge
+                  :color="indicator(origins.get(property))!.color"
+                  variant="subtle"
+                  size="sm"
+                  class="max-w-32 min-w-0"
+                  :data-testid="`website-style-origin-${property}`"
+                >
+                  <span class="truncate" aria-hidden="true">{{ indicator(origins.get(property))!.short }}</span>
+                  <span class="sr-only">{{ indicator(origins.get(property))!.text }}</span>
+                </UBadge>
+              </UTooltip>
+              <UButton
+                v-if="editable && here(property)"
+                icon="i-lucide-eraser"
+                color="neutral"
+                variant="ghost"
+                size="xs"
+                :aria-label="t('website.styles.clear', { property: label(property) })"
+                @click="setValue(property, null)"
+              />
+            </span>
           </div>
-          <p v-if="indicator(origins.get(property))?.text" class="text-xs text-muted" :data-testid="`website-style-origin-${property}`">
-            {{ indicator(origins.get(property))!.text }}
-          </p>
           <StyleValueInput
             :model-value="here(property)"
             :shown="origins.get(property)?.value ?? null"
+            :icons="KEYWORD_ICONS[property]"
+            :primary="PRIMARY_KEYWORDS[property]"
             :spec="propertySpec(property)!"
             :variables="variables"
             :label="label(property)"
