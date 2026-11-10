@@ -858,7 +858,8 @@
         "description": "Vanaf welke schermen stijlen beginnen: breekpunten wijzigen ze voor kleinere schermen (desktop eerst) of voor grotere (mobiel eerst).",
         "desktop-first": "Desktop eerst",
         "mobile-first": "Mobiel eerst",
-        "locked": "Er zijn stijlen ingesteld bij breekpunten, dus het uitgangspunt kan niet meer worden gewisseld: dat zou omkeren wat elk breekpunt betekent. Wis die stijlen eerst om te wisselen."
+        "locked": "Er zijn stijlen ingesteld bij breekpunten, dus het uitgangspunt kan niet meer worden gewisseld: dat zou omkeren wat elk breekpunt betekent. Wis die stijlen eerst om te wisselen.",
+        "lockedShort": "Vergrendeld: er zijn stijlen per breakpoint"
       },
       "breakpoints": {
         "title": "Breekpunten",
@@ -878,7 +879,8 @@
         "minWidth": "Vanaf breedte (px)",
         "maxWidth": "Tot breedte (px)",
         "add": "Containerquery toevoegen",
-        "none": "Nog geen klasse is een container. Maak er een in de visuele editor: selecteer een element, kies zijn klasse in Stijl en kies \"Container voor containerquery's\"."
+        "none": "Nog geen klasse is een container. Maak er een in de visuele editor: selecteer een element, kies zijn klasse in Stijl en kies \"Container voor containerquery's\".",
+        "openEditor": "Open de visuele editor"
       },
       "theme": {
         "title": "Thema",

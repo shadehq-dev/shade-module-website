@@ -3,9 +3,10 @@ import { stepped } from './styles'
 
 /**
  * A number in the style panel (editor plan C3), made a change when the field is left. With `optional`, an empty field
- * gives null (a grid line left out); otherwise what isn't a number is put back. Whole numbers with `integer`.
+ * gives null (a grid line left out); otherwise what isn't a number is put back. Whole numbers with `integer`; `suffix`
+ * (a unit, `px`) shows inside the field, after the number.
  */
-const props = defineProps<{ modelValue: number | null | undefined, label: string, optional?: boolean, integer?: boolean, min?: number, max?: number, disabled?: boolean }>()
+const props = defineProps<{ modelValue: number | null | undefined, label: string, optional?: boolean, integer?: boolean, min?: number, max?: number, disabled?: boolean, suffix?: string }>()
 const emit = defineEmits<{ 'update:modelValue': [value: number | null] }>()
 
 const typed = ref<string | number>(props.modelValue === null || props.modelValue === undefined ? '' : String(props.modelValue))
@@ -55,5 +56,9 @@ function step(event: KeyboardEvent, direction: 1 | -1) {
     @keydown.enter="commit"
     @keydown.up="step($event, 1)"
     @keydown.down="step($event, -1)"
-  />
+  >
+    <template v-if="suffix" #trailing>
+      <span class="text-xs text-muted">{{ suffix }}</span>
+    </template>
+  </UInput>
 </template>
