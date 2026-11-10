@@ -228,7 +228,10 @@
         "empty": "This page is empty. Add an element to start, such as a section.",
         "fold": "Hide what is inside",
         "unfold": "Show what is inside",
-        "keys": "Drag an element to move it, or use Alt with the arrow keys. Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste; Ctrl+D duplicates; Delete removes; Ctrl+Z undoes; Ctrl+S saves."
+        "keys": "Drag an element to move it, or use Alt with the arrow keys. Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste; Ctrl+D duplicates; Delete removes; Ctrl+Z undoes; Ctrl+S saves.",
+        "unfoldAll": "Show everything",
+        "foldAll": "Fold everything",
+        "help": "Keyboard and mouse"
       },
       "noPlace": "There is no place for that here. Select an element that may hold it, or one it may follow.",
       "language": "Language of the text",
@@ -413,7 +416,20 @@
       "closePanel": "Close",
       "backParts": "Header and footer",
       "resizeStructure": "Width of the elements list",
-      "resizeSettings": "Width of the settings panel"
+      "resizeSettings": "Width of the settings panel",
+      "menu": {
+        "open": "Actions for {name}",
+        "duplicate": "Duplicate",
+        "copy": "Copy",
+        "cut": "Cut",
+        "paste": "Paste",
+        "moveUp": "Move up",
+        "moveDown": "Move down",
+        "moveOut": "Move out",
+        "moveIn": "Move in",
+        "delete": "Delete",
+        "more": "More"
+      }
     },
     "styles": {
       "tab": "Style",

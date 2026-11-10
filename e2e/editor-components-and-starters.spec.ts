@@ -68,8 +68,9 @@ test('builds components: made on the Components screen, used on a page with its 
     await settingsPanel.getByTestId('website-instance-prop-title').press('Tab')
 
     // The intro paragraph becomes a component of its own, used in its place.
-    await row('intro').click()
-    await page.getByTestId('website-make-component').click()
+    // From the element menu: a right-click on its row.
+    await row('intro').click({ button: 'right' })
+    await page.getByRole('menuitem', { name: 'Make a component' }).click()
     await page.getByTestId('website-make-label').fill(`Intro ${stamp}`)
     await page.getByRole('dialog').getByRole('button', { name: 'Make a component' }).click()
     await expect(page.getByText(`Made the component Intro ${stamp}`).first()).toBeVisible()

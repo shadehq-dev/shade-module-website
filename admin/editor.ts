@@ -569,3 +569,48 @@ export function attributesOf(tag: string): [string, AttributeSpec][] {
   const global = (['id', 'title', 'aria-label', 'aria-current'] as const).map(name => [name, GLOBAL_ATTRIBUTES[name]!] as [string, AttributeSpec])
   return [...own, ...global]
 }
+
+/** Icons by an element's tag, for the structure's rows; one for a whole family of tags (h1–h6). */
+const TAG_ICONS: Readonly<Record<string, string>> = {
+  section: 'i-lucide-rectangle-horizontal', div: 'i-lucide-square', main: 'i-lucide-layout-template', header: 'i-lucide-panel-top',
+  footer: 'i-lucide-panel-bottom', nav: 'i-lucide-menu', article: 'i-lucide-file-text', aside: 'i-lucide-panel-right',
+  p: 'i-lucide-pilcrow', a: 'i-lucide-link', img: 'i-lucide-image', picture: 'i-lucide-image', video: 'i-lucide-video', audio: 'i-lucide-music',
+  ul: 'i-lucide-list', ol: 'i-lucide-list', li: 'i-lucide-dot', blockquote: 'i-lucide-quote', code: 'i-lucide-code', pre: 'i-lucide-code',
+  strong: 'i-lucide-bold', b: 'i-lucide-bold', em: 'i-lucide-italic', i: 'i-lucide-italic', table: 'i-lucide-table', hr: 'i-lucide-minus',
+  button: 'i-lucide-mouse-pointer-click', form: 'i-lucide-form-input', input: 'i-lucide-text-cursor-input', textarea: 'i-lucide-text-cursor-input',
+  select: 'i-lucide-text-cursor-input', label: 'i-lucide-type'
+}
+/** Icons by a node's type, for what isn't an element. */
+const TYPE_ICONS: Readonly<Record<string, string>> = {
+  text: 'i-lucide-type', if: 'i-lucide-git-branch', each: 'i-lucide-repeat', island: 'i-lucide-sparkles', embed: 'i-lucide-code-xml',
+  component: 'i-lucide-component', slot: 'i-lucide-square-dashed', list: 'i-lucide-corner-down-right'
+}
+
+/** The icon of a structure row by its type (`OutlineRow.type`: an element's tag, else the node's type, `list` for a list). */
+export function rowIcon(type: string): string {
+  if (/^h[1-6]$/.test(type)) return 'i-lucide-heading'
+  return TYPE_ICONS[type] ?? TAG_ICONS[type] ?? 'i-lucide-square'
+}
+
+/**
+ * The few words after a structure row's name, to tell rows apart without repeating what the rows below say: a text's
+ * words; an element's classes (by `className`); a folded element's text, since its text rows are hidden; nothing for
+ * an unfolded element (its text rows show it) nor for an If, an Each or an island.
+ */
+export function rowSummary(node: TreeNode, folded: boolean, locale: string, className: (id: string) => string): string {
+  if (node.type === 'text') return textOf(node, locale)
+  if (node.type === 'if' || node.type === 'each' || node.type === 'island') return ''
+  if (node.type === 'element' && node.classes?.length) return node.classes.map(className).join(' ')
+  return folded ? textOf(node, locale) : ''
+}
+
+/** An item of the element menu, as the admin's dropdown and context menus take it. */
+export interface MenuItem {
+  label: string
+  icon?: string
+  /** Its keyboard shortcut, as keys (`meta` is Ctrl, or ⌘ on a Mac). */
+  kbds?: string[]
+  disabled?: boolean
+  color?: 'error'
+  onSelect: () => void
+}
