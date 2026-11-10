@@ -5,7 +5,10 @@ import type { PreviewLink } from '@shadestack/plugin-sdk/shared'
 import type { NodeTree } from '@shadestack/tree'
 import { CANVAS_PROTOCOL_VERSION, CanvasToEditorMessage, type BridgePayload, type EditorToCanvasMessage } from '@shadestack/tree/canvas'
 import { compileStyles, emptyStyleSheet, fontFacesCss, themeToCss, themeVariables, type StyleSheet } from '@shadestack/styles'
+import SegmentedButtons from './SegmentedButtons.vue'
+import StyleNumber from './StyleNumber.vue'
 import { THEME_COLLECTION } from './site-styles'
+import { CONTRAST_PAIRS, contrastOf, startingDarkColors } from './theme-colors'
 import { GoogleFontInput } from '../shared/google-fonts'
 import { DEFAULT_THEME, ThemeTokens } from '../shared/theme'
 
@@ -37,19 +40,6 @@ const colorFields = computed<{ key: keyof ThemeTokens['colors'], label: string }
   ['primary', 'primaryContrast', 'secondary', 'accent', 'background', 'surface', 'text', 'muted', 'border'] as const
 ).map(key => ({ key, label: t(`website.theme.colors.${key}`) })))
 
-/**
- * The dark colours a site starts with when dark mode is switched on: the light ones' primary and accent, on a dark
- * ground, to be changed to the site's own.
- */
-const startingDarkColors = (colors: ThemeTokens['colors']): NonNullable<ThemeTokens['darkColors']> => ({
-  ...colors,
-  secondary: '#e2e8f0',
-  background: '#0f172a',
-  surface: '#1e293b',
-  text: '#f8fafc',
-  muted: '#94a3b8',
-  border: '#334155'
-})
 /** Whether the site has dark colours: switching it on starts them, off removes them. */
 const darkMode = computed({
   get: () => state.value.darkColors !== null,
@@ -57,6 +47,10 @@ const darkMode = computed({
     state.value.darkColors = on ? startingDarkColors(state.value.colors) : null
   }
 })
+
+/** The pairs of colours checked for contrast, in the light colours or the dark ones. */
+const contrasts = (colors: ThemeTokens['colors']) => CONTRAST_PAIRS.map(pair => ({ key: pair.key, label: t(`website.theme.contrast.${pair.key}`), result: contrastOf(colors[pair.foreground], colors[pair.background]) }))
+const contrastColor = (level: string | undefined) => (level === 'AAA' || level === 'AA' ? 'success' : 'warning')
 
 const { busy: saving, run: onSubmit } = useApiAction(async (event: { data: ThemeTokens }) => {
   await $fetch('/api/plugins/website/theme', { method: 'PUT', body: event.data })
@@ -116,6 +110,13 @@ const styleItems = computed(() => (['normal', 'italic'] as const).map(value => (
 
 // ─── live preview ────────────────────────────────────────────────────────────────────────────────
 
+/** Which colours the preview shows when the theme has dark ones. */
+const previewMode = ref<'light' | 'dark'>('light')
+const previewModeItems = computed(() => [{ label: t('website.theme.preview.light'), value: 'light' }, { label: t('website.theme.preview.dark'), value: 'dark' }])
+watch(() => state.value.darkColors, (dark) => {
+  if (!dark) previewMode.value = 'light'
+})
+
 const frame = useTemplateRef<HTMLIFrameElement>('frame')
 const link = ref<(PreviewLink & { pageId: string }) | null>(null)
 const previewError = ref<string | null>(null)
@@ -167,7 +168,13 @@ function sendAll() {
   if (!tree.value) return
   send({ type: 'tree', tree: tree.value, revision: 0 })
   sendTheme()
+  sendMode()
 }
+/** The preview's colour mode: the dark colours only when the theme has them and Dark is picked. */
+function sendMode() {
+  send({ type: 'mode', mode: state.value.darkColors && previewMode.value === 'dark' ? 'dark' : 'light' })
+}
+watch(previewMode, sendMode)
 
 /** Runs `run` once things settle: `wait` ms after the last change. */
 function debounced(run: () => void, wait: number): () => void {
@@ -197,6 +204,7 @@ useEventListener(window, 'message', (event: MessageEvent) => {
           <UDashboardSidebarCollapse />
         </template>
         <template #right>
+          <UBadge v-if="dirty" :label="t('website.theme.unsaved')" color="warning" variant="subtle" data-testid="website-theme-unsaved" />
           <UButton
             v-if="!readonly"
             color="neutral"
@@ -209,6 +217,7 @@ useEventListener(window, 'message', (event: MessageEvent) => {
             form="website-theme-form"
             type="submit"
             :label="t('website.common.save')"
+            :variant="dirty ? 'solid' : 'outline'"
             :disabled="!dirty"
             :loading="saving"
           />
@@ -249,7 +258,7 @@ useEventListener(window, 'message', (event: MessageEvent) => {
                     <UPopover :disabled="readonly">
                       <button
                         type="button"
-                        class="block size-4 rounded-sm ring ring-default"
+                        class="block size-5 rounded-sm shadow-inner ring ring-accented"
                         :style="{ background: state.colors[color.key] }"
                         :aria-label="t('website.theme.colors.pick', { name: color.label.toLowerCase() })"
                       />
@@ -261,6 +270,16 @@ useEventListener(window, 'message', (event: MessageEvent) => {
                 </UInput>
               </UFormField>
             </div>
+            <ul class="flex flex-wrap gap-1.5" data-testid="website-theme-contrast">
+              <li v-for="check in contrasts(state.colors)" :key="check.key">
+                <UBadge
+                  :color="contrastColor(check.result?.level)"
+                  variant="subtle"
+                  :icon="check.result?.level === 'low' ? 'i-lucide-triangle-alert' : 'i-lucide-check'"
+                  :label="check.result ? `${check.label} ${check.result.ratio}:1 · ${t(`website.theme.contrast.levels.${check.result.level}`)}` : check.label"
+                />
+              </li>
+            </ul>
           </UPageCard>
 
           <UPageCard :title="t('website.theme.dark.title')" :description="t('website.theme.dark.description')" variant="subtle">
@@ -277,7 +296,7 @@ useEventListener(window, 'message', (event: MessageEvent) => {
                     <UPopover :disabled="readonly">
                       <button
                         type="button"
-                        class="block size-4 rounded-sm ring ring-default"
+                        class="block size-5 rounded-sm shadow-inner ring ring-accented"
                         :style="{ background: state.darkColors[color.key] }"
                         :aria-label="t('website.theme.dark.pick', { name: color.label.toLowerCase() })"
                       />
@@ -289,6 +308,16 @@ useEventListener(window, 'message', (event: MessageEvent) => {
                 </UInput>
               </UFormField>
             </div>
+            <ul v-if="state.darkColors" class="flex flex-wrap gap-1.5" data-testid="website-theme-dark-contrast">
+              <li v-for="check in contrasts(state.darkColors)" :key="check.key">
+                <UBadge
+                  :color="contrastColor(check.result?.level)"
+                  variant="subtle"
+                  :icon="check.result?.level === 'low' ? 'i-lucide-triangle-alert' : 'i-lucide-check'"
+                  :label="check.result ? `${check.label} ${check.result.ratio}:1 · ${t(`website.theme.contrast.levels.${check.result.level}`)}` : check.label"
+                />
+              </li>
+            </ul>
           </UPageCard>
 
           <UPageCard :title="t('website.theme.fonts.title')" :description="t('website.theme.fonts.description')" variant="subtle">
@@ -309,34 +338,28 @@ useEventListener(window, 'message', (event: MessageEvent) => {
             variant="subtle"
             data-testid="web-fonts"
           >
-            <div v-for="(font, index) in state.webFonts" :key="font.mediaId + index" class="flex flex-wrap items-end gap-2">
-              <UFormField :label="t('website.theme.webFonts.family')" :name="`webFonts.${index}.family`" class="min-w-48 flex-1">
-                <UInput v-model="font.family" class="w-full" />
-              </UFormField>
-              <UFormField :label="t('website.theme.webFonts.weight')">
-                <USelect
-                  v-model="font.weight"
-                  :items="weightItems"
-                  value-key="value"
-                  class="w-36"
+            <!-- One row per font file: its family, weight and style, the file, remove. -->
+            <div v-if="state.webFonts.length" class="grid grid-cols-[minmax(8rem,1fr)_8rem_6.5rem_auto] items-center gap-x-2 gap-y-1.5">
+              <span class="text-xs font-medium text-muted">{{ t('website.theme.webFonts.family') }}</span>
+              <span class="text-xs font-medium text-muted">{{ t('website.theme.webFonts.weight') }}</span>
+              <span class="text-xs font-medium text-muted">{{ t('website.theme.webFonts.style') }}</span>
+              <span />
+              <template v-for="(font, index) in state.webFonts" :key="font.mediaId + index">
+                <UFormField :name="`webFonts.${index}.family`" :help="fontFiles[font.mediaId]?.filename" :ui="{ help: 'mt-0.5 truncate text-xs' }">
+                  <UInput v-model="font.family" size="sm" class="w-full" :aria-label="t('website.theme.webFonts.family')" />
+                </UFormField>
+                <USelect v-model="font.weight" :items="weightItems" value-key="value" size="sm" class="self-start" :aria-label="t('website.theme.webFonts.weight')" />
+                <USelect v-model="font.style" :items="styleItems" value-key="value" size="sm" class="self-start" :aria-label="t('website.theme.webFonts.style')" />
+                <UButton
+                  icon="i-lucide-x"
+                  color="neutral"
+                  variant="ghost"
+                  size="sm"
+                  class="self-start"
+                  :aria-label="t('website.theme.webFonts.remove', { family: font.family })"
+                  @click="state.webFonts.splice(index, 1)"
                 />
-              </UFormField>
-              <UFormField :label="t('website.theme.webFonts.style')">
-                <USelect
-                  v-model="font.style"
-                  :items="styleItems"
-                  value-key="value"
-                  class="w-28"
-                />
-              </UFormField>
-              <span class="pb-2 text-xs text-muted">{{ fontFiles[font.mediaId]?.filename }}</span>
-              <UButton
-                icon="i-lucide-x"
-                color="neutral"
-                variant="ghost"
-                :aria-label="t('website.theme.webFonts.remove', { family: font.family })"
-                @click="state.webFonts.splice(index, 1)"
-              />
+              </template>
             </div>
             <FieldFile v-if="!readonly && state.webFonts.length < 12" v-model="newFont" :field="fontField" />
             <div v-if="!readonly && state.webFonts.length < 12" class="flex flex-wrap items-end gap-2" data-testid="google-fonts">
@@ -347,8 +370,8 @@ useEventListener(window, 'message', (event: MessageEvent) => {
                   class="w-full"
                   @keydown.enter.prevent="importGoogleFont()"
                 />
+                <UCheckbox v-model="googleFont.italic" :label="t('website.theme.webFonts.google.italic')" class="mt-2" />
               </UFormField>
-              <UCheckbox v-model="googleFont.italic" :label="t('website.theme.webFonts.google.italic')" class="pb-2" />
               <UButton
                 type="button"
                 icon="i-lucide-download"
@@ -363,29 +386,19 @@ useEventListener(window, 'message', (event: MessageEvent) => {
           <UPageCard :title="t('website.theme.sizing.title')" variant="subtle">
             <div class="grid gap-4 sm:grid-cols-2">
               <UFormField :label="t('website.theme.sizing.baseFontSize')" name="typeScale.base">
-                <UInputNumber v-model="state.typeScale.base" :min="12" :max="24" />
+                <StyleNumber v-model="state.typeScale.base" integer :min="12" :max="24" suffix="px" :label="t('website.theme.sizing.baseFontSize')" />
               </UFormField>
               <UFormField :label="t('website.theme.sizing.typeScaleRatio')" name="typeScale.ratio">
-                <UInputNumber
-                  v-model="state.typeScale.ratio"
-                  :min="1.05"
-                  :max="1.618"
-                  :step="0.005"
-                />
+                <StyleNumber v-model="state.typeScale.ratio" :min="1.05" :max="1.618" :label="t('website.theme.sizing.typeScaleRatio')" />
               </UFormField>
               <UFormField :label="t('website.theme.sizing.spacingUnit')" name="spacingUnit">
-                <UInputNumber v-model="state.spacingUnit" :min="2" :max="16" />
+                <StyleNumber v-model="state.spacingUnit" integer :min="2" :max="16" suffix="px" :label="t('website.theme.sizing.spacingUnit')" />
               </UFormField>
               <UFormField :label="t('website.theme.sizing.radius')" name="radius">
-                <UInputNumber v-model="state.radius" :min="0" :max="48" />
+                <StyleNumber v-model="state.radius" integer :min="0" :max="48" suffix="px" :label="t('website.theme.sizing.radius')" />
               </UFormField>
               <UFormField :label="t('website.theme.sizing.containerWidth')" name="containerWidth">
-                <UInputNumber
-                  v-model="state.containerWidth"
-                  :min="640"
-                  :max="1920"
-                  :step="10"
-                />
+                <StyleNumber v-model="state.containerWidth" integer :min="640" :max="1920" suffix="px" :label="t('website.theme.sizing.containerWidth')" />
               </UFormField>
             </div>
           </UPageCard>
@@ -399,7 +412,12 @@ useEventListener(window, 'message', (event: MessageEvent) => {
             :description="previewError"
             class="h-full"
           />
-          <div v-else class="flex flex-1 justify-center overflow-auto bg-muted p-4">
+          <div v-if="!previewError && state.darkColors" class="flex justify-center border-b border-default bg-muted px-4 pt-3">
+            <div class="w-48">
+              <SegmentedButtons v-model="previewMode" :items="previewModeItems" :label="t('website.theme.preview.mode')" />
+            </div>
+          </div>
+          <div v-if="!previewError" class="flex flex-1 justify-center overflow-auto bg-muted p-4">
             <iframe
               v-if="link"
               ref="frame"

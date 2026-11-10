@@ -85,16 +85,19 @@
       },
       "sizing": {
         "title": "Sizing",
-        "baseFontSize": "Base font size (px)",
+        "baseFontSize": "Base font size",
         "typeScaleRatio": "Type scale ratio",
-        "spacingUnit": "Spacing unit (px)",
-        "radius": "Corner radius (px)",
-        "containerWidth": "Container width (px)"
+        "spacingUnit": "Spacing unit",
+        "radius": "Corner radius",
+        "containerWidth": "Container width"
       },
       "preview": {
         "unavailable": "No preview",
         "expired": "The preview link expired: open the screen again to see changes.",
-        "failed": "The site could not show the page."
+        "failed": "The site could not show the page.",
+        "light": "Light",
+        "dark": "Dark",
+        "mode": "Preview colours"
       },
       "webFonts": {
         "title": "Web fonts",
@@ -105,7 +108,7 @@
         "add": "Add a web font",
         "remove": "Remove {family}",
         "weights": {
-          "variable": "Every weight (variable)",
+          "variable": "All weights",
           "normal": "Regular",
           "bold": "Bold"
         },
@@ -123,7 +126,18 @@
           "failed": "The font could not be imported"
         }
       },
-      "narrow": "The live preview of the theme appears from 1024 pixels wide, for example a tablet held sideways."
+      "narrow": "The live preview of the theme appears from 1024 pixels wide, for example a tablet held sideways.",
+      "unsaved": "Unsaved changes",
+      "contrast": {
+        "text": "Text",
+        "primary": "Text on primary",
+        "muted": "Muted text",
+        "levels": {
+          "AAA": "AAA",
+          "AA": "AA",
+          "low": "too low"
+        }
+      }
     },
     "redirects": {
       "title": "Redirects",
