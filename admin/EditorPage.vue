@@ -5,7 +5,7 @@ import { emptyStyleSheet, type StyleSheet } from '@shadestack/styles'
 import { PAGES, PARTS } from '../shared/collections'
 import { ComponentKey, type LibraryEntry } from '../shared/components'
 import type { EditorData } from '../shared/data'
-import { componentKind, componentSelection, embedKind, freeSlotName, insertOperation, listOfRow, outline, rangeOf, slotKind, textOf, topSelected, updateOperation, widgetEntries, type ElementKind, type KindContext, type MoveDirection } from './editor'
+import { componentKind, componentSelection, embedKind, freeSlotName, insertOperation, listOfRow, outline, rangeOf, rowSummary, slotKind, topSelected, updateOperation, widgetEntries, type ElementKind, type KindContext, type MenuItem, type MoveDirection } from './editor'
 import ComponentPanel, { type ComponentMeta } from './ComponentPanel.vue'
 import DataPanel from './DataPanel.vue'
 import { canvasListener, useCanvas, type ColourMode } from './editor/useCanvas'
@@ -199,6 +199,8 @@ const viewports = computed(() => viewportsOf(sheet.value).map(item => ({
   label: item.breakpoint ? `${item.label ?? item.breakpoint} · ${item.width}px` : item.width ? t('website.editor.smallest', { width: item.width }) : t('website.editor.fullWidth')
 })))
 const viewport = ref(viewports.value[0]!.id)
+/** A screen's icon in the top bar, by its width: full width a monitor, then a laptop, a tablet, a phone. */
+const viewportIcon = (width: number | null | undefined) => (!width ? 'i-lucide-monitor' : width >= 992 ? 'i-lucide-laptop' : width >= 768 ? 'i-lucide-tablet' : 'i-lucide-smartphone')
 const frameWidth = computed(() => viewports.value.find(item => item.id === viewport.value)?.width ?? null)
 /** The breakpoint whose rules the style panel changes: the one of the screen previewed. */
 const editingBreakpoint = computed(() => viewports.value.find(item => item.id === viewport.value)?.breakpoint ?? null)
@@ -258,9 +260,10 @@ function rowLabel(row: { id: string, type: string, list: ListName }): string {
 }
 
 // Every node's name, folded or not: the path, the settings' title and the canvas's badge name nodes the panel hides.
+const className = (id: string) => sheet.value.classes.find(item => item.id === id)?.name ?? id
 const labels = computed(() => Object.fromEntries(outline(draft.value, new Set(), slotsOf).map((row) => {
   const node = row.type === 'list' ? null : findNode(draft.value, row.id)?.node
-  const summary = node && node.type !== 'if' && node.type !== 'each' && node.type !== 'island' ? textOf(node, locale.value) : ''
+  const summary = node ? rowSummary(node, collapsed.value.has(node.id), locale.value, className) : ''
   return [row.id, { label: rowLabel(row), ...(summary ? { summary } : {}), ...(node?.locks ? { locked: true } : {}) }]
 })))
 
@@ -346,6 +349,11 @@ function onSelect(rowId: string, how: 'only' | 'toggle' | 'range') {
     return
   }
   select([rowId])
+}
+
+/** Folds every element that holds others (`true`), or unfolds them all. */
+function foldAll(folded: boolean) {
+  collapsed.value = folded ? new Set(outline(draft.value, new Set(), slotsOf).filter(row => row.hasChildren && row.type !== 'list').map(row => row.id)) : new Set()
 }
 
 function fold(rowId: string) {
@@ -502,6 +510,33 @@ const { copy, cut, paste } = useClipboard({ draft, selected, remove, insertAll, 
 // ─── adding elements ─────────────────────────────────────────────────────────────────────────────
 
 const pickerOpen = ref(false)
+
+/**
+ * The element menu (the structure's right-click and each row's ⋮): what the keyboard shortcuts do, each with its keys,
+ * acting on the selection. Nothing while the editor is read-only; adding not for a content editor, as the top bar.
+ */
+const elementMenu = computed<MenuItem[][]>(() => {
+  if (!editable.value) return []
+  const none = !selected.value.size
+  const item = (key: string, icon: string, kbds: string[], onSelect: () => unknown, disabled = none) => ({ label: t(`website.editor.menu.${key}`), icon, kbds, disabled, onSelect: () => void onSelect() })
+  return [
+    role.value === 'content' ? [] : [{ label: t('website.editor.add'), icon: 'i-lucide-plus', onSelect: () => { pickerOpen.value = true } }],
+    [
+      item('duplicate', 'i-lucide-copy-plus', ['meta', 'd'], duplicate),
+      item('copy', 'i-lucide-copy', ['meta', 'c'], copy),
+      item('cut', 'i-lucide-scissors', ['meta', 'x'], cut),
+      item('paste', 'i-lucide-clipboard-paste', ['meta', 'v'], paste, false)
+    ],
+    [
+      item('moveUp', 'i-lucide-arrow-up', ['alt', 'arrowup'], () => moveSelected('up')),
+      item('moveDown', 'i-lucide-arrow-down', ['alt', 'arrowdown'], () => moveSelected('down')),
+      item('moveOut', 'i-lucide-arrow-left', ['alt', 'arrowleft'], () => moveSelected('out')),
+      item('moveIn', 'i-lucide-arrow-right', ['alt', 'arrowright'], () => moveSelected('in'))
+    ],
+    canMakeComponent.value ? [{ label: t('website.editor.makeComponent'), icon: 'i-lucide-component', onSelect: openMake }] : [],
+    [{ ...item('delete', 'i-lucide-trash-2', ['delete'], remove), color: 'error' as const }]
+  ].filter(group => group.length > 0)
+})
 /** What a new Each loops over: the first data source, each item shown by its title (or its first text field). */
 const kindContext = computed<KindContext>(() => {
   const first = editorData.value?.sources[0]
@@ -594,83 +629,92 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
 <template>
   <!-- The whole window (a full-screen page, without the admin's sidebar): a header with the way back, then the editor. -->
   <div id="website-editor" class="flex min-h-0 flex-1 flex-col bg-default">
-    <header class="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-default px-3 py-2" data-testid="website-editor-header">
-      <UButton
-        icon="i-lucide-arrow-left"
-        color="neutral"
-        variant="ghost"
-        size="sm"
-        :label="isComponent ? t('website.editor.backComponents') : isPart ? t('website.editor.backParts') : t('website.editor.back')"
-        :to="isComponent ? '/plugins/website/components' : isPart ? '/plugins/website/parts' : `/collections/${PAGES}`"
-        data-testid="website-editor-back"
-      />
-      <div class="flex min-w-0 items-center gap-2">
-        <h1 class="truncate text-sm font-semibold">
+    <!-- One row, in three groups: what is edited; building it (add, undo, the screen widths); the page (language,
+         colour mode, history, accessibility, the form, saving and publishing). Narrow, the widths keep only their icons. -->
+    <header class="flex items-center gap-3 border-b border-default px-3 py-2" data-testid="website-editor-header">
+      <div class="flex min-w-0 flex-1 items-center gap-2">
+        <UButton
+          icon="i-lucide-arrow-left"
+          color="neutral"
+          variant="ghost"
+          size="sm"
+          :label="isComponent ? t('website.editor.backComponents') : isPart ? t('website.editor.backParts') : t('website.editor.back')"
+          :to="isComponent ? '/plugins/website/components' : isPart ? '/plugins/website/parts' : `/collections/${PAGES}`"
+          data-testid="website-editor-back"
+        />
+        <h1 class="min-w-0 truncate text-sm font-semibold" :title="subjectTitle">
           {{ subjectTitle }}
         </h1>
-        <UBadge v-if="dirty" :label="t('website.editor.unsaved')" color="warning" variant="subtle" size="sm" />
-      </div>
-      <USeparator orientation="vertical" class="h-6" />
-      <UBadge
-        v-if="editable && !isComponent && role !== 'design'"
-        :label="t(`website.locks.role.${role}`)"
-        color="neutral"
-        variant="subtle"
-        icon="i-lucide-user-cog"
-        data-testid="website-editor-role"
-      />
-      <div v-if="editable" class="flex items-center gap-1">
-        <UButton v-if="role !== 'content'" icon="i-lucide-plus" :label="t('website.editor.add')" size="sm" @click="pickerOpen = true" />
-        <UButton icon="i-lucide-undo-2" color="neutral" variant="ghost" size="sm" :aria-label="t('website.editor.undo')" :disabled="!canUndo" @click="undo" />
-        <UButton icon="i-lucide-redo-2" color="neutral" variant="ghost" size="sm" :aria-label="t('website.editor.redo')" :disabled="!canRedo" @click="redo" />
-        <UButton v-if="isComponent" icon="i-lucide-sliders-horizontal" color="neutral" variant="outline" size="sm" :label="t('website.editor.componentSettings')" data-testid="website-component-settings" @click="select([])" />
-        <UButton v-if="canMakeComponent" icon="i-lucide-component" color="neutral" variant="outline" size="sm" :label="t('website.editor.makeComponent')" data-testid="website-make-component" @click="openMake" />
-      </div>
-      <UFieldGroup :aria-label="t('website.editor.width')">
-        <UButton
-          v-for="item in viewports"
-          :key="item.id"
-          :label="item.label"
-          :color="viewport === item.id ? 'primary' : 'neutral'"
-          :variant="viewport === item.id ? 'solid' : 'outline'"
-          :aria-pressed="viewport === item.id"
-          size="sm"
-          @click="viewport = item.id"
+        <UBadge v-if="dirty" :label="t('website.editor.unsaved')" color="warning" variant="subtle" size="sm" class="shrink-0" />
+        <UBadge
+          v-if="editable && !isComponent && role !== 'design'"
+          :label="t(`website.locks.role.${role}`)"
+          color="neutral"
+          variant="subtle"
+          icon="i-lucide-user-cog"
+          class="max-w-56 min-w-0 truncate"
+          data-testid="website-editor-role"
         />
-      </UFieldGroup>
-      <div class="ms-auto flex items-center gap-2">
+      </div>
+      <div class="flex shrink-0 items-center gap-1">
+        <template v-if="editable">
+          <UButton v-if="role !== 'content'" icon="i-lucide-plus" :label="t('website.editor.add')" size="sm" @click="pickerOpen = true" />
+          <UButton icon="i-lucide-undo-2" color="neutral" variant="ghost" size="sm" :aria-label="t('website.editor.undo')" :title="t('website.editor.undo')" :disabled="!canUndo" @click="undo" />
+          <UButton icon="i-lucide-redo-2" color="neutral" variant="ghost" size="sm" :aria-label="t('website.editor.redo')" :title="t('website.editor.redo')" :disabled="!canRedo" @click="redo" />
+          <UButton v-if="isComponent" icon="i-lucide-sliders-horizontal" color="neutral" variant="outline" size="sm" :label="t('website.editor.componentSettings')" data-testid="website-component-settings" @click="select([])" />
+          <USeparator orientation="vertical" class="mx-1 h-6" />
+        </template>
+        <UFieldGroup :aria-label="t('website.editor.width')">
+          <UButton
+            v-for="item in viewports"
+            :key="item.id"
+            :icon="viewportIcon(item.width)"
+            :aria-label="item.label"
+            :title="item.label"
+            :color="viewport === item.id ? 'primary' : 'neutral'"
+            :variant="viewport === item.id ? 'solid' : 'outline'"
+            :aria-pressed="viewport === item.id"
+            size="sm"
+            @click="viewport = item.id"
+          >
+            <span class="hidden 2xl:inline">{{ item.label }}</span>
+          </UButton>
+        </UFieldGroup>
+      </div>
+      <div class="flex min-w-0 flex-1 items-center justify-end gap-1">
         <USelect
           v-if="localeItems.length > 1"
           v-model="locale"
           :items="localeItems"
           :aria-label="t('website.editor.language')"
+          :title="localeItems.find(item => item.value === locale)?.label"
+          icon="i-lucide-languages"
           size="sm"
-          class="w-40"
-        />
+          class="w-24"
+          :ui="{ content: 'min-w-fit' }"
+        >
+          <template #default>
+            {{ String(locale).toUpperCase() }}
+          </template>
+        </USelect>
         <USelect
           v-if="hasDark"
           v-model="mode"
           :items="modeItems"
           :aria-label="t('website.editor.mode')"
           size="sm"
-          class="w-40"
-        />
-        <UButton
-          v-if="!isComponent && !isPart"
-          color="neutral"
-          variant="ghost"
-          icon="i-lucide-file-pen"
-          size="sm"
-          :label="t('website.editor.openForm')"
-          :to="`/collections/${PAGES}/${id}`"
+          class="w-32"
+          :ui="{ content: 'min-w-fit' }"
         />
         <UButton
           v-if="!isComponent && entry"
           icon="i-lucide-history"
           color="neutral"
-          variant="ghost"
+          :variant="sheetOpen === 'history' ? 'soft' : 'ghost'"
           size="sm"
-          :label="t('website.history.title')"
+          :aria-label="t('website.history.title')"
+          :title="t('website.history.title')"
+          :aria-pressed="sheetOpen === 'history'"
           data-testid="website-editor-history"
           @click="sheetOpen = sheetOpen === 'history' ? null : 'history'"
         />
@@ -678,12 +722,17 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
           v-if="!isComponent && entry"
           icon="i-lucide-accessibility"
           color="neutral"
-          variant="ghost"
+          :variant="sheetOpen === 'a11y' ? 'soft' : 'ghost'"
           size="sm"
-          :label="t('website.a11y.title')"
+          :aria-label="t('website.a11y.title')"
+          :title="t('website.a11y.title')"
+          :aria-pressed="sheetOpen === 'a11y'"
           data-testid="website-editor-a11y"
           @click="sheetOpen = sheetOpen === 'a11y' ? null : 'a11y'"
         />
+        <UDropdownMenu v-if="!isComponent && !isPart" :items="[[{ label: t('website.editor.openForm'), icon: 'i-lucide-file-pen', to: `/collections/${PAGES}/${id}` }]]" :content="{ align: 'end' }">
+          <UButton icon="i-lucide-ellipsis-vertical" color="neutral" variant="ghost" size="sm" :aria-label="t('website.editor.menu.more')" data-testid="website-editor-more" />
+        </UDropdownMenu>
         <UButton
           v-if="editable"
           :label="t('website.common.save')"
@@ -756,21 +805,33 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
                 :fallback="structureWidth.fallback"
                 @resize="structureWidth.resize"
               />
-              <div class="h-full overflow-y-auto">
-                <StructurePanel
-                  :rows="rows"
-                  :labels="labels"
-                  :selected="selected"
-                  :collapsed="collapsed"
-                  :editable="editable"
-                  :allowed="allowed"
-                  @select="onSelect"
-                  @fold="fold"
-                  @drop="onDrop"
-                />
-                <p v-if="editable" class="border-t border-default p-4 text-xs text-muted">
-                  {{ t('website.editor.structure.keys') }}
-                </p>
+              <div class="flex h-full flex-col">
+                <div class="flex items-center gap-1 border-b border-default px-2 py-1">
+                  <UButton icon="i-lucide-chevrons-up-down" color="neutral" variant="ghost" size="xs" :aria-label="t('website.editor.structure.unfoldAll')" :title="t('website.editor.structure.unfoldAll')" data-testid="website-structure-unfold-all" @click="foldAll(false)" />
+                  <UButton icon="i-lucide-chevrons-down-up" color="neutral" variant="ghost" size="xs" :aria-label="t('website.editor.structure.foldAll')" :title="t('website.editor.structure.foldAll')" data-testid="website-structure-fold-all" @click="foldAll(true)" />
+                  <UPopover v-if="editable">
+                    <UButton icon="i-lucide-circle-help" color="neutral" variant="ghost" size="xs" class="ms-auto" :aria-label="t('website.editor.structure.help')" />
+                    <template #content>
+                      <p class="max-w-72 p-3 text-xs">
+                        {{ t('website.editor.structure.keys') }}
+                      </p>
+                    </template>
+                  </UPopover>
+                </div>
+                <div class="min-h-0 flex-1 overflow-y-auto">
+                  <StructurePanel
+                    :rows="rows"
+                    :labels="labels"
+                    :selected="selected"
+                    :collapsed="collapsed"
+                    :editable="editable"
+                    :allowed="allowed"
+                    :menu="elementMenu"
+                    @select="onSelect"
+                    @fold="fold"
+                    @drop="onDrop"
+                  />
+                </div>
               </div>
             </aside>
             <!-- At a breakpoint's width the canvas keeps it, scrolling sideways when the screen is narrower. -->

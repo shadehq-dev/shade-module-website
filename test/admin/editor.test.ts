@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createExpressionChecker, findNode, insertNode, SCHEMA_VERSION, updateNode, validateTree, WIDGETS, type NodeTree, type TreeNode, type WidgetName } from '@shadestack/tree'
-import { attributesOf, clipboardText, ELEMENT_KINDS, History, insertOperation, listOfRow, moveOperation, moveTarget, nodesFromClipboard, outline, rangeOf, tagChoices, textOf, topSelected, updateOperation, widgetEntries, withNewIds } from '../../admin/editor.ts'
+import { attributesOf, clipboardText, ELEMENT_KINDS, History, insertOperation, listOfRow, moveOperation, moveTarget, nodesFromClipboard, outline, rangeOf, rowIcon, rowSummary, tagChoices, textOf, topSelected, updateOperation, widgetEntries, withNewIds } from '../../admin/editor.ts'
 import en from '../../admin/locales/en.json'
 import nl from '../../admin/locales/nl.json'
 
@@ -234,5 +234,27 @@ describe('the element picker and the settings', () => {
     expect(video.src).toEqual({ kind: 'media', accept: ['video/*'] })
     expect(video.poster).toEqual({ kind: 'image' })
     expect(Object.fromEntries(attributesOf('track')).src).toEqual({ kind: 'media', accept: ['text/vtt'] })
+  })
+})
+
+describe('the structure rows\' icons and words', () => {
+  it('gives each kind of row an icon, one for all headings, and a plain one for the rest', () => {
+    expect(rowIcon('h1')).toBe(rowIcon('h6'))
+    expect(rowIcon('h2')).toBe('i-lucide-heading')
+    expect(rowIcon('text')).toBe('i-lucide-type')
+    expect(rowIcon('list')).toBe('i-lucide-corner-down-right')
+    expect(rowIcon('a')).toBe('i-lucide-link')
+    expect(rowIcon('details')).toBe('i-lucide-square')
+  })
+
+  it('names a text by its words, an element by its classes, a folded element by its text, and nothing else', () => {
+    const text: TreeNode = { id: 't', type: 'text', value: { kind: 'literal', value: { nl: 'Welkom' } } }
+    const heading: TreeNode = { id: 'h', type: 'element', tag: 'h1', children: [text] }
+    const name = (id: string) => ({ 'big-title': 'Big title' })[id] ?? id
+    expect(rowSummary(text, false, 'nl', name)).toBe('Welkom')
+    // Unfolded, its text row says it already; folded, the row says it.
+    expect(rowSummary(heading, false, 'nl', name)).toBe('')
+    expect(rowSummary(heading, true, 'nl', name)).toBe('Welkom')
+    expect(rowSummary({ ...heading, classes: ['big-title'] }, false, 'nl', name)).toBe('Big title')
   })
 })

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { OutlineRow } from './editor'
+import { rowIcon, type MenuItem, type OutlineRow } from './editor'
 
 /**
  * The website editor's structure panel (editor plan C2, C3, C4): the page's elements and texts as a tree, in page order,
@@ -20,6 +20,8 @@ const props = defineProps<{
   editable: boolean
   /** Whether node `id` may be dropped `zone` of row `target`. */
   allowed: (id: string, target: string, zone: DropZone) => boolean
+  /** The element menu (the editor's `elementMenu`), for a right-click and each row's ⋮; none while read-only. */
+  menu: MenuItem[][]
 }>()
 
 const emit = defineEmits<{
@@ -32,6 +34,27 @@ const { t } = useI18n()
 
 const dragged = ref<string | null>(null)
 const over = ref<{ id: string, zone: DropZone } | null>(null)
+
+/** A menu acts on the selection: a row opened from that isn't selected becomes the selection first. */
+function onContextMenu(row: OutlineRow) {
+  if (row.type !== 'list' && !props.selected.has(row.id)) emit('select', row.id, 'only')
+}
+
+/** 0.75rem per level, with a thin line down each level so deep rows stay readable. */
+const INDENT = 0.75
+function indent(depth: number) {
+  return {
+    paddingInlineStart: `${0.5 + depth * INDENT}rem`,
+    ...(depth
+      ? {
+          backgroundImage: `repeating-linear-gradient(to right, transparent 0 ${INDENT / 2}rem, var(--ui-border) ${INDENT / 2}rem calc(${INDENT / 2}rem + 1px), transparent calc(${INDENT / 2}rem + 1px) ${INDENT}rem)`,
+          backgroundSize: `${depth * INDENT}rem 100%`,
+          backgroundPosition: '0.5rem 0',
+          backgroundRepeat: 'no-repeat'
+        }
+      : {})
+  }
+}
 
 function onClick(event: MouseEvent, id: string) {
   emit('select', id, event.shiftKey ? 'range' : event.ctrlKey || event.metaKey ? 'toggle' : 'only')
@@ -85,50 +108,70 @@ watch(() => [...props.selected][0], async (id) => {
     <p v-if="!rows.length" class="p-4 text-sm text-muted">
       {{ t('website.editor.structure.empty') }}
     </p>
-    <ul v-else role="tree" :aria-label="t('website.editor.structure.title')" :aria-multiselectable="true" class="flex flex-col py-2 text-sm">
-      <li
-        v-for="row in rows"
-        :key="row.id"
-        ref="row"
-        role="treeitem"
-        :data-id="row.id"
-        :aria-level="row.depth + 1"
-        :aria-selected="selected.has(row.id)"
-        :aria-expanded="row.hasChildren ? !collapsed.has(row.id) : undefined"
-        :tabindex="selected.has(row.id) || (!selected.size && row === rows[0]) ? 0 : -1"
-        :draggable="editable && row.type !== 'list'"
-        class="group flex cursor-pointer items-center gap-1 border-y-2 border-transparent py-1 pe-2 outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset"
-        :class="[
-          selected.has(row.id) ? 'bg-primary/10 text-highlighted' : 'hover:bg-elevated',
-          over?.id === row.id && over.zone === 'before' ? 'border-t-primary' : '',
-          over?.id === row.id && over.zone === 'after' ? 'border-b-primary' : '',
-          over?.id === row.id && over.zone === 'inside' ? 'ring-2 ring-primary ring-inset' : '',
-          dragged === row.id ? 'opacity-50' : ''
-        ]"
-        :style="{ paddingInlineStart: `${0.5 + row.depth * 1.25}rem` }"
-        @click="onClick($event, row.id)"
-        @dragstart="onDragStart($event, row.id)"
-        @dragover="onDragOver($event, row)"
-        @dragleave="over = over?.id === row.id ? null : over"
-        @drop="onDrop($event, row)"
-        @dragend="onDragEnd"
-      >
-        <UButton
-          v-if="row.hasChildren"
-          :icon="collapsed.has(row.id) ? 'i-lucide-chevron-right' : 'i-lucide-chevron-down'"
-          color="neutral"
-          variant="ghost"
-          size="xs"
-          :aria-label="collapsed.has(row.id) ? t('website.editor.structure.unfold') : t('website.editor.structure.fold')"
-          tabindex="-1"
-          @click.stop="emit('fold', row.id)"
-        />
-        <span v-else class="inline-block w-6 shrink-0" />
-        <UIcon v-if="editable && row.type !== 'list'" name="i-lucide-grip-vertical" class="size-4 shrink-0 text-dimmed opacity-0 group-hover:opacity-100" />
-        <span class="max-w-3/5 shrink-0 truncate" :class="row.type === 'list' ? 'text-xs text-muted italic' : 'font-medium'">{{ labels[row.id]?.label ?? row.type }}</span>
-        <span v-if="labels[row.id]?.summary" class="min-w-0 truncate text-muted">{{ labels[row.id]!.summary }}</span>
-        <UIcon v-if="labels[row.id]?.locked" name="i-lucide-lock" class="ms-auto size-3.5 shrink-0 text-muted" :aria-label="t('website.locks.locked')" />
-      </li>
-    </ul>
+    <!-- Right-click a row: it is selected (unless it already is), and the element menu opens for the selection. -->
+    <UContextMenu v-else :items="menu" :disabled="!menu.length">
+      <ul role="tree" :aria-label="t('website.editor.structure.title')" :aria-multiselectable="true" class="flex flex-col py-2 text-sm">
+        <li
+          v-for="row in rows"
+          :key="row.id"
+          ref="row"
+          role="treeitem"
+          :data-id="row.id"
+          :aria-level="row.depth + 1"
+          :aria-selected="selected.has(row.id)"
+          :aria-expanded="row.hasChildren ? !collapsed.has(row.id) : undefined"
+          :tabindex="selected.has(row.id) || (!selected.size && row === rows[0]) ? 0 : -1"
+          :draggable="editable && row.type !== 'list'"
+          class="group flex cursor-pointer items-center gap-1 border-y-2 border-transparent py-1 pe-2 outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset"
+          :class="[
+            selected.has(row.id) ? 'bg-primary/10 text-highlighted' : 'hover:bg-elevated',
+            over?.id === row.id && over.zone === 'before' ? 'border-t-primary' : '',
+            over?.id === row.id && over.zone === 'after' ? 'border-b-primary' : '',
+            over?.id === row.id && over.zone === 'inside' ? 'ring-2 ring-primary ring-inset' : '',
+            dragged === row.id ? 'opacity-50' : ''
+          ]"
+          :style="indent(row.depth)"
+          @click="onClick($event, row.id)"
+          @contextmenu="onContextMenu(row)"
+          @dragstart="onDragStart($event, row.id)"
+          @dragover="onDragOver($event, row)"
+          @dragleave="over = over?.id === row.id ? null : over"
+          @drop="onDrop($event, row)"
+          @dragend="onDragEnd"
+        >
+          <UIcon :name="rowIcon(row.type)" class="size-3.5 shrink-0 text-muted" aria-hidden="true" />
+          <span class="max-w-3/5 shrink-0 truncate" :class="row.type === 'list' ? 'text-xs text-muted' : 'font-medium'">{{ labels[row.id]?.label ?? row.type }}</span>
+          <span v-if="labels[row.id]?.summary" class="min-w-0 truncate text-xs text-muted">{{ labels[row.id]!.summary }}</span>
+          <UIcon v-if="labels[row.id]?.locked" name="i-lucide-lock" class="size-3.5 shrink-0 text-muted" :aria-label="t('website.locks.locked')" />
+          <!-- The row's own menu (the same as a right-click), shown on hover or when selected; then its fold arrow. -->
+          <UDropdownMenu v-if="menu.length && row.type !== 'list'" :items="menu" :content="{ align: 'end' }">
+            <UButton
+              icon="i-lucide-ellipsis"
+              color="neutral"
+              variant="ghost"
+              size="xs"
+              class="ms-auto opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+              :class="selected.has(row.id) ? 'opacity-100' : ''"
+              :aria-label="t('website.editor.menu.open', { name: labels[row.id]?.label ?? row.type })"
+              tabindex="-1"
+              @pointerdown="onContextMenu(row)"
+              @click.stop
+            />
+          </UDropdownMenu>
+          <span v-else class="ms-auto" />
+          <UButton
+            v-if="row.hasChildren"
+            :icon="collapsed.has(row.id) ? 'i-lucide-chevron-right' : 'i-lucide-chevron-down'"
+            color="neutral"
+            variant="ghost"
+            size="xs"
+            :aria-label="collapsed.has(row.id) ? t('website.editor.structure.unfold') : t('website.editor.structure.fold')"
+            tabindex="-1"
+            @click.stop="emit('fold', row.id)"
+          />
+          <span v-else class="inline-block w-6 shrink-0" />
+        </li>
+      </ul>
+    </UContextMenu>
   </div>
 </template>

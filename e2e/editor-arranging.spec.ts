@@ -57,7 +57,8 @@ test('arranges a page\'s elements: add, move by keyboard and by dragging, copy a
     await page.getByRole('button', { name: 'Add element' }).click()
     await page.getByRole('dialog').getByPlaceholder(/search/i).fill('Paragraph')
     await page.keyboard.press('Enter')
-    await expect(row('sec').getByText('Text')).toBeVisible()
+    // A new row: the paragraph (its text row under it; the section's own row no longer repeats the words).
+    await expect(page.getByTestId('website-structure').getByRole('treeitem').filter({ hasText: 'Paragraph' })).toHaveCount(1)
     await expect.poll(async () => (await order()).length).toBe(8)
 
     // Saved, the page's draft holds the tree as arranged; the canvas gets what the server stored.
@@ -79,6 +80,37 @@ test('arranges a page\'s elements: add, move by keyboard and by dragging, copy a
     await expect(page.getByTestId('website-editor-conflict')).toBeVisible()
     expect((await (await page.request.get(`/api/collections/website-pages/${id}`)).json() as { data: { title: string } }).data.title).toBe('Theirs')
 
+    await expectAccessible(page)
+  } finally {
+    await settings(page.request, { previewUrl: 'http://localhost:4321' })
+    server.close()
+  }
+})
+
+test('acts on elements from the element menu (a row\'s ⋮ and a right-click), and folds and unfolds everything', async ({ page }) => {
+  const { site, server } = await standIn()
+  try {
+    const { order, row } = await openEditor(page, site, `Menu ${Date.now()}`, linesTree())
+    await expect.poll(order).toEqual(['sec', 'gap', 's1', 's2'])
+
+    // The row's ⋮ selects it and opens the menu, each item with its keys.
+    await row('s2').hover()
+    await row('s2').getByRole('button', { name: /^Actions for / }).click()
+    await expect(row('s2')).toHaveAttribute('aria-selected', 'true')
+    await page.getByRole('menuitem', { name: /Move up/ }).click()
+    await expect.poll(order).toEqual(['sec', 'gap', 's2', 's1'])
+
+    // A right-click on another row selects that one, and the menu acts on it.
+    await row('s1').click({ button: 'right' })
+    await expect(row('s1')).toHaveAttribute('aria-selected', 'true')
+    await page.getByRole('menuitem', { name: /Duplicate/ }).click()
+    await expect.poll(async () => (await order()).length).toBe(5)
+
+    // Fold everything: only the top level shows; then show everything again.
+    await page.getByTestId('website-structure-fold-all').click()
+    await expect(row('gap')).toHaveCount(0)
+    await page.getByTestId('website-structure-unfold-all').click()
+    await expect(row('gap')).toBeVisible()
     await expectAccessible(page)
   } finally {
     await settings(page.request, { previewUrl: 'http://localhost:4321' })
