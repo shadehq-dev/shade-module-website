@@ -119,6 +119,11 @@ function withAttribute(name: string, value: unknown): NodePatch {
   return { attributes: current } as NodePatch
 }
 
+/** The attributes that come from data (or are being given a formula), each shown with its formula bar. */
+const boundAttributes = computed(() => bindable.value.filter(([name]) => attributeMode(name) === 'data'))
+/** The others, offered by **Add a value from data**. */
+const attributeChoices = computed(() => [bindable.value.filter(([name]) => attributeMode(name) !== 'data').map(([name]) => ({ label: attributeName(name), onSelect: () => setAttributeMode(name, 'data') }))])
+
 function setAttributeMode(name: string, mode: string) {
   if (mode === 'data') choosingData.value = new Set([...choosingData.value, name])
   else {
@@ -145,6 +150,9 @@ function withProp(name: string, value: unknown): NodePatch {
   else current[name] = value as never
   return { props: current } as NodePatch
 }
+
+const boundProps = computed(() => bindableProps.value.filter(([name]) => propMode(name) === 'data'))
+const propChoices = computed(() => [bindableProps.value.filter(([name]) => propMode(name) !== 'data').map(([name, property]) => ({ label: property.label, onSelect: () => setPropMode(name, 'data') }))])
 
 function setPropMode(name: string, mode: string) {
   if (mode === 'data') choosingData.value = new Set([...choosingData.value, name])
@@ -211,12 +219,16 @@ function commitItemName() {
       <p v-if="!bindable.length" class="text-sm text-muted">
         {{ t('website.data.nothingToBind') }}
       </p>
-      <div v-for="[name, spec] in bindable" :key="name" class="flex flex-col gap-2" :data-testid="`website-data-attribute-${name}`">
-        <UFormField :label="attributeName(name)">
-          <URadioGroup :model-value="attributeMode(name)" :items="modeItems" orientation="horizontal" :disabled="!editable" @update:model-value="(mode: string) => setAttributeMode(name, mode)" />
-        </UFormField>
+      <p v-else-if="!boundAttributes.length" class="text-sm text-muted">
+        {{ t('website.data.noneBound') }}
+      </p>
+      <!-- Only what comes from data, each with its formula; the rest is fixed, in the settings. -->
+      <div v-for="[name, spec] in boundAttributes" :key="name" class="flex flex-col gap-1" :data-testid="`website-data-attribute-${name}`">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-sm font-medium">{{ attributeName(name) }}</span>
+          <UButton v-if="editable" icon="i-lucide-x" color="neutral" variant="ghost" size="xs" :aria-label="t('website.data.unbind', { name: attributeName(name) })" @click="setAttributeMode(name, 'fixed')" />
+        </div>
         <FormulaBar
-          v-if="attributeMode(name) === 'data'"
           :ref="remember(name)"
           :expression="boundExpression(attributeValue(name))"
           :place="attributePlace(spec)"
@@ -230,6 +242,9 @@ function commitItemName() {
           @commit="(expression: Expression) => emit('change', withAttribute(name, binding(expression)))"
         />
       </div>
+      <UDropdownMenu v-if="editable && attributeChoices[0]!.length" :items="attributeChoices">
+        <UButton icon="i-lucide-plus" :label="t('website.data.addBinding')" color="neutral" variant="outline" size="sm" class="self-start" data-testid="website-data-add" />
+      </UDropdownMenu>
     </template>
 
     <!-- A component used here: its properties from data. -->
@@ -237,12 +252,15 @@ function commitItemName() {
       <p v-if="!bindableProps.length" class="text-sm text-muted">
         {{ t('website.data.nothingToBind') }}
       </p>
-      <div v-for="[name, property] in bindableProps" :key="name" class="flex flex-col gap-2" :data-testid="`website-data-prop-${name}`">
-        <UFormField :label="property.label">
-          <URadioGroup :model-value="propMode(name)" :items="modeItems" orientation="horizontal" :disabled="!editable" @update:model-value="(mode: string) => setPropMode(name, mode)" />
-        </UFormField>
+      <p v-else-if="!boundProps.length" class="text-sm text-muted">
+        {{ t('website.data.noneBound') }}
+      </p>
+      <div v-for="[name, property] in boundProps" :key="name" class="flex flex-col gap-1" :data-testid="`website-data-prop-${name}`">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-sm font-medium">{{ property.label }}</span>
+          <UButton v-if="editable" icon="i-lucide-x" color="neutral" variant="ghost" size="xs" :aria-label="t('website.data.unbind', { name: property.label })" @click="setPropMode(name, 'fixed')" />
+        </div>
         <FormulaBar
-          v-if="propMode(name) === 'data'"
           :ref="remember(name)"
           :expression="boundExpression(propValue(name))"
           :place="{ expected: PROPERTY_PLACES[property.type]!, scope }"
@@ -256,6 +274,9 @@ function commitItemName() {
           @commit="(expression: Expression) => emit('change', withProp(name, binding(expression)))"
         />
       </div>
+      <UDropdownMenu v-if="editable && propChoices[0]!.length" :items="propChoices">
+        <UButton icon="i-lucide-plus" :label="t('website.data.addBinding')" color="neutral" variant="outline" size="sm" class="self-start" data-testid="website-data-add" />
+      </UDropdownMenu>
     </template>
 
     <!-- An island: per visitor, or responding in the browser with the values it keeps. -->

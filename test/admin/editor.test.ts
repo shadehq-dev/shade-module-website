@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createExpressionChecker, findNode, insertNode, SCHEMA_VERSION, updateNode, validateTree, WIDGETS, type NodeTree, type TreeNode, type WidgetName } from '@shadestack/tree'
-import { attributesOf, clipboardText, ELEMENT_KINDS, History, insertOperation, listOfRow, moveOperation, moveTarget, nodesFromClipboard, outline, rangeOf, rowIcon, rowSummary, tagChoices, textOf, topSelected, updateOperation, widgetEntries, withNewIds } from '../../admin/editor.ts'
+import { attributesOf, clipboardText, ELEMENT_KINDS, History, insertOperation, listOfRow, moveOperation, moveTarget, nodesFromClipboard, outline, rangeOf, rowIcon, rowSummary, settingSection, tagChoices, textOf, topSelected, updateOperation, widgetEntries, withNewIds } from '../../admin/editor.ts'
 import en from '../../admin/locales/en.json'
 import nl from '../../admin/locales/nl.json'
 
@@ -256,5 +256,18 @@ describe('the structure rows\' icons and words', () => {
     expect(rowSummary(heading, false, 'nl', name)).toBe('')
     expect(rowSummary(heading, true, 'nl', name)).toBe('Welkom')
     expect(rowSummary({ ...heading, classes: ['big-title'] }, false, 'nl', name)).toBe('Big title')
+  })
+})
+
+describe('the settings\' sections', () => {
+  it('keeps the usual attributes in the main list and the rare ones in Accessibility and Advanced', () => {
+    expect(settingSection('href')).toBe('main')
+    expect(settingSection('alt')).toBe('main')
+    expect(settingSection('aria-label')).toBe('accessibility')
+    expect(settingSection('aria-current')).toBe('accessibility')
+    expect(settingSection('id')).toBe('advanced')
+    expect(settingSection('hreflang')).toBe('advanced')
+    // Every attribute a link takes has a place, and its address stays first in sight.
+    expect(attributesOf('a').map(([name]) => settingSection(name))).toContain('main')
   })
 })

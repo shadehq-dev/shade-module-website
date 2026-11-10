@@ -2,8 +2,9 @@
 import { isBinding, type Binding, type Expression, type NodePatch, type TreeNode, type Value } from '@shadestack/tree'
 import type { AttributeSpec } from '@shadestack/tree/html'
 import { attributeType, formulaOf } from './bindings'
-import { attributesOf, tagChoices } from './editor'
+import { attributesOf, settingSection, tagChoices } from './editor'
 import { mediaFileField } from './media-files'
+import SegmentedButtons from './SegmentedButtons.vue'
 import { attributeItems, fromSelect, toSelect } from './select-none'
 
 /**
@@ -30,6 +31,19 @@ const off = (field: string) => !props.editable || !!props.locked?.(field)
 
 const element = computed(() => (props.node.type === 'element' ? props.node : null))
 const attributes = computed(() => (element.value ? attributesOf(element.value.tag) : []))
+/**
+ * The attributes in their sections (`settingSection`): the main list, then Accessibility and Advanced, each closed
+ * unless one of its attributes is set; a section with nothing for this tag is left out.
+ */
+const sections = computed(() => (['main', 'accessibility', 'advanced'] as const)
+  .map(key => ({ key, attributes: attributes.value.filter(([name]) => settingSection(name) === key) }))
+  .filter(section => section.attributes.length))
+const anySet = (list: readonly [string, AttributeSpec][]) => list.some(([name]) => element.value?.attributes?.[name] !== undefined)
+/** An attribute's choices: none, then its values, each by its name in the editor when it has one (`_blank`: New tab). */
+const choiceItems = (name: string, spec: AttributeSpec) => attributeItems(spec, t('website.editor.settings.none'))
+  .map(item => (te(`website.editor.values.${name}.${item.value}`) ? { ...item, label: t(`website.editor.values.${name}.${item.value}`) } : item))
+/** A choice of at most this many (with None) is buttons side by side; more stay a menu. */
+const BUTTONS_MAX = 5
 const tagItems = computed(() => (element.value ? tagChoices(element.value.tag).map(tag => ({ label: `<${tag}>`, value: tag })) : []))
 /** An attribute's name in the editor: the tag's own (`video_src`) when it has one, else the attribute's. */
 const label = (name: string) => {
@@ -126,126 +140,114 @@ function withLink(name: string, link: Link | null): NodePatch {
           @update:model-value="(tag: string) => tag !== element!.tag && emit('change', { tag } as NodePatch)"
         />
       </UFormField>
-      <template v-for="[name, spec] in attributes" :key="name">
-        <UFormField v-if="formulaFor(element.attributes?.[name])" :label="label(name)">
-          <div class="flex items-center gap-2">
-            <code class="min-w-0 flex-1 truncate rounded-sm bg-elevated px-2 py-1 text-xs">= {{ formulaFor(element.attributes?.[name]) }}</code>
-            <UButton :label="t('website.data.change')" icon="i-lucide-variable" color="neutral" variant="outline" size="xs" @click="emit('bind', name)" />
-          </div>
-        </UFormField>
-        <UFormField v-else-if="spec.kind === 'image' && !off(`attributes.${name}`)" :label="label(name)">
-          <FieldImage
-            :model-value="imageOf(name)"
-            :field="imageField(name)"
-            @update:model-value="(image: { mediaId: string } | null | undefined) => emit('change', withAttribute(name, image ?? undefined))"
-          />
-        </UFormField>
-        <UFormField v-else-if="spec.kind === 'media' && !off(`attributes.${name}`)" :label="label(name)">
-          <div class="flex flex-col gap-2" :data-testid="`website-media-${name}`">
-            <div class="flex items-center gap-1">
-              <FieldFile
-                class="min-w-0 flex-1"
+      <!-- The main settings, then Accessibility and Advanced, closed unless one of theirs is set. -->
+      <component
+        :is="section.key === 'main' ? 'div' : 'details'"
+        v-for="section in sections"
+        :key="section.key"
+        :open="section.key !== 'main' && anySet(section.attributes) ? true : undefined"
+        :class="section.key === 'main' ? 'contents' : 'rounded-md border border-default'"
+        :data-testid="`website-settings-${section.key}`"
+      >
+        <summary v-if="section.key !== 'main'" class="cursor-pointer px-3 py-2 text-sm font-medium">
+          {{ t(`website.editor.settings.${section.key}`) }}
+        </summary>
+        <div :class="section.key === 'main' ? 'contents' : 'flex flex-col gap-4 px-3 pb-3'">
+          <template v-for="[name, spec] in section.attributes" :key="name">
+            <UFormField v-if="formulaFor(element.attributes?.[name])" :label="label(name)">
+              <div class="flex items-center gap-2">
+                <code class="min-w-0 flex-1 truncate rounded-sm bg-elevated px-2 py-1 text-xs">= {{ formulaFor(element.attributes?.[name]) }}</code>
+                <UButton :label="t('website.data.change')" icon="i-lucide-variable" color="neutral" variant="outline" size="xs" @click="emit('bind', name)" />
+              </div>
+            </UFormField>
+            <UFormField v-else-if="spec.kind === 'image' && !off(`attributes.${name}`)" :label="label(name)">
+              <FieldImage
                 :model-value="imageOf(name)"
-                :field="fileField(name, spec)"
-                @update:model-value="(file: { mediaId: string } | null | undefined) => emit('change', withAttribute(name, file ?? undefined))"
+                :field="imageField(name)"
+                @update:model-value="(image: { mediaId: string } | null | undefined) => emit('change', withAttribute(name, image ?? undefined))"
               />
-              <UButton
-                v-if="attributeType(spec)"
-                icon="i-lucide-variable"
-                color="neutral"
-                variant="ghost"
-                size="sm"
-                :aria-label="t('website.data.bind', { name: label(name) })"
-                :data-testid="`website-bind-${name}`"
-                @click="emit('bind', name)"
+            </UFormField>
+            <UFormField v-else-if="spec.kind === 'media' && !off(`attributes.${name}`)" :label="label(name)">
+              <!-- From data: the button beside the field's name, here and below, instead of one beside each field. -->
+              <template v-if="attributeType(spec)" #hint>
+                <UButton icon="i-lucide-variable" color="neutral" variant="ghost" size="xs" :aria-label="t('website.data.bind', { name: label(name) })" :title="t('website.data.bind', { name: label(name) })" :data-testid="`website-bind-${name}`" @click="emit('bind', name)" />
+              </template>
+              <div class="flex flex-col gap-2" :data-testid="`website-media-${name}`">
+                <FieldFile
+                  :model-value="imageOf(name)"
+                  :field="fileField(name, spec)"
+                  @update:model-value="(file: { mediaId: string } | null | undefined) => emit('change', withAttribute(name, file ?? undefined))"
+                />
+                <!-- Or an address: another host's video (over https), or a file on the site. -->
+                <UInput
+                  v-if="!imageOf(name)"
+                  v-model="values[name]"
+                  type="url"
+                  :placeholder="t('website.editor.settings.orAddress')"
+                  :aria-label="t('website.editor.settings.address', { name: label(name) })"
+                  class="w-full"
+                  @change="commitAttribute(name, spec)"
+                />
+              </div>
+            </UFormField>
+            <UFormField v-else-if="spec.kind === 'boolean'" :label="label(name)">
+              <USwitch
+                :model-value="literalOf(element.attributes?.[name]) === true"
+                :disabled="off(`attributes.${name}`)"
+                @update:model-value="(on: boolean) => emit('change', withAttribute(name, on || undefined))"
               />
-            </div>
-            <!-- Or an address: another host's video (over https), or a file on the site. -->
-            <UInput
-              v-if="!imageOf(name)"
-              v-model="values[name]"
-              type="url"
-              :placeholder="t('website.editor.settings.orAddress')"
-              :aria-label="t('website.editor.settings.address', { name: label(name) })"
-              class="w-full"
-              @change="commitAttribute(name, spec)"
-            />
-          </div>
-        </UFormField>
-        <UFormField v-else-if="spec.kind === 'boolean'" :label="label(name)">
-          <USwitch
-            :model-value="literalOf(element.attributes?.[name]) === true"
-            :disabled="off(`attributes.${name}`)"
-            @update:model-value="(on: boolean) => emit('change', withAttribute(name, on || undefined))"
-          />
-        </UFormField>
-        <UFormField v-else-if="spec.kind === 'url' && spec.entries && !off(`attributes.${name}`)" :label="label(name)">
-          <div class="flex items-center gap-1" :data-testid="`website-link-${name}`">
-            <FieldLink
-              class="min-w-0 flex-1"
-              :model-value="linkOf(name)"
-              :field="linkField(name)"
-              @update:model-value="(link: Link | null | undefined) => emit('change', withLink(name, link ?? null))"
-            />
-            <UButton
-              v-if="attributeType(spec)"
-              icon="i-lucide-variable"
-              color="neutral"
-              variant="ghost"
-              size="sm"
-              :aria-label="t('website.data.bind', { name: label(name) })"
-              :data-testid="`website-bind-${name}`"
-              @click="emit('bind', name)"
-            />
-          </div>
-        </UFormField>
-        <UFormField v-else-if="spec.kind === 'enum'" :label="label(name)">
-          <div class="flex items-center gap-1">
-            <USelect
-              :model-value="toSelect(String(literalOf(element.attributes?.[name]) ?? ''))"
-              :items="attributeItems(spec, t('website.editor.settings.none'))"
-              :disabled="off(`attributes.${name}`)"
-              class="w-full"
-              @update:model-value="(value: string) => emit('change', withAttribute(name, fromSelect(value) || undefined))"
-            />
-            <UButton
-              v-if="editable && attributeType(spec)"
-              icon="i-lucide-variable"
-              color="neutral"
-              variant="ghost"
-              size="sm"
-              :aria-label="t('website.data.bind', { name: label(name) })"
-              :data-testid="`website-bind-${name}`"
-              @click="emit('bind', name)"
-            />
-          </div>
-        </UFormField>
-        <UFormField
-          v-else
-          :label="label(name)"
-          :hint="spec.kind === 'text' ? locale : undefined"
-        >
-          <div class="flex items-center gap-1">
-            <UInput
-              v-model="values[name]"
-              :type="spec.kind === 'number' ? 'number' : 'text'"
-              :disabled="off(`attributes.${name}`)"
-              class="w-full"
-              @change="commitAttribute(name, spec)"
-            />
-            <UButton
-              v-if="editable && attributeType(spec)"
-              icon="i-lucide-variable"
-              color="neutral"
-              variant="ghost"
-              size="sm"
-              :aria-label="t('website.data.bind', { name: label(name) })"
-              :data-testid="`website-bind-${name}`"
-              @click="emit('bind', name)"
-            />
-          </div>
-        </UFormField>
-      </template>
+            </UFormField>
+            <UFormField v-else-if="spec.kind === 'url' && spec.entries && !off(`attributes.${name}`)" :label="label(name)">
+              <template v-if="attributeType(spec)" #hint>
+                <UButton icon="i-lucide-variable" color="neutral" variant="ghost" size="xs" :aria-label="t('website.data.bind', { name: label(name) })" :title="t('website.data.bind', { name: label(name) })" :data-testid="`website-bind-${name}`" @click="emit('bind', name)" />
+              </template>
+              <div :data-testid="`website-link-${name}`">
+                <FieldLink
+                  :model-value="linkOf(name)"
+                  :field="linkField(name)"
+                  @update:model-value="(link: Link | null | undefined) => emit('change', withLink(name, link ?? null))"
+                />
+              </div>
+            </UFormField>
+            <UFormField v-else-if="spec.kind === 'enum'" :label="label(name)">
+              <template v-if="editable && attributeType(spec)" #hint>
+                <UButton icon="i-lucide-variable" color="neutral" variant="ghost" size="xs" :aria-label="t('website.data.bind', { name: label(name) })" :title="t('website.data.bind', { name: label(name) })" :data-testid="`website-bind-${name}`" @click="emit('bind', name)" />
+              </template>
+              <SegmentedButtons
+                v-if="choiceItems(name, spec).length <= BUTTONS_MAX"
+                :model-value="toSelect(String(literalOf(element.attributes?.[name]) ?? ''))"
+                :items="choiceItems(name, spec)"
+                :label="label(name)"
+                :disabled="off(`attributes.${name}`)"
+                @update:model-value="(value: string) => emit('change', withAttribute(name, fromSelect(value) || undefined))"
+              />
+              <USelect
+                v-else
+                :model-value="toSelect(String(literalOf(element.attributes?.[name]) ?? ''))"
+                :items="choiceItems(name, spec)"
+                :disabled="off(`attributes.${name}`)"
+                class="w-full"
+                @update:model-value="(value: string) => emit('change', withAttribute(name, fromSelect(value) || undefined))"
+              />
+            </UFormField>
+            <UFormField v-else :label="label(name)">
+              <template #hint>
+                <span class="flex items-center gap-1">
+                  <UBadge v-if="spec.kind === 'text'" :label="locale" color="neutral" variant="subtle" size="sm" icon="i-lucide-languages" :title="t('website.editor.settings.translated')" />
+                  <UButton v-if="editable && attributeType(spec)" icon="i-lucide-variable" color="neutral" variant="ghost" size="xs" :aria-label="t('website.data.bind', { name: label(name) })" :title="t('website.data.bind', { name: label(name) })" :data-testid="`website-bind-${name}`" @click="emit('bind', name)" />
+                </span>
+              </template>
+              <UInput
+                v-model="values[name]"
+                :type="spec.kind === 'number' ? 'number' : 'text'"
+                :disabled="off(`attributes.${name}`)"
+                class="w-full"
+                @change="commitAttribute(name, spec)"
+              />
+            </UFormField>
+          </template>
+        </div>
+      </component>
     </template>
     <UFormField v-else-if="node.type === 'text' && formulaFor(node.value)" :label="t('website.editor.settings.text')">
       <div class="flex items-center gap-2">
