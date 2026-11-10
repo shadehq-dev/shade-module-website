@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { asFlag, binary, call, el, lit, not, path, show, when, words, introHead, labelledField, outcomes, routeCall, stateIs, themeBorder, themeButton, themeControl, themeHeading, themeIntroStyles } from '../../sdk'
+import { asFlag, binary, call, el, lit, not, path, show, when, words, introHead, labelledField, outcomes, routeCall, stateIs, themeBorder, themeButton, themeControl, themeHeading, themeIntroStyles } from '../../sdk/index.ts'
 
 /*
  * The starter helpers (`@shadestack/plugin-website/sdk`) make what the shop's and the booking plugin's starters wrote

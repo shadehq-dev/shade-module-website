@@ -1,5 +1,5 @@
 import { getPluginSettings, type ServiceContext } from '@shadestack/plugin-sdk/server'
-import type { WebsiteSettingValues } from '../shared/settings'
+import type { WebsiteSettingValues } from '../shared/settings.ts'
 
 /** The plugin's settings that say where the site is built and previewed. */
 export interface SiteAddresses {

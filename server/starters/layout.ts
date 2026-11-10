@@ -1,7 +1,7 @@
-import { bound, columns, el, fit, formula, kw, literal, num, px, radius, rem, row, show, sides, stack, style, tree, v, when, words, themeBorder, themeHeading } from '../../sdk'
+import { bound, columns, el, fit, formula, kw, literal, num, px, radius, rem, row, show, sides, stack, style, tree, v, when, words, themeBorder, themeHeading } from '../../sdk/index.ts'
 import type { LocalStyle } from '@shadestack/styles'
 import type { NodeTree, Translated, TreeNode } from '@shadestack/tree'
-import { type Words, button, text } from './helpers'
+import { type Words, button, text } from './helpers.ts'
 
 // ─── the site's starting header and footer ──────────────────────────────────────────────────────────────────────
 

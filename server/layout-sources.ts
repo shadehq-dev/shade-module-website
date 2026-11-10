@@ -1,7 +1,7 @@
 import { actAsPlugin, languagesOf, readSiteSettings, type DataItem, type DataSource, type ServiceContext } from '@shadestack/plugin-sdk/server'
-import { getPublishedLayout } from './layout'
-import { pathIndex } from './paths'
-import { linksIn } from './read'
+import { getPublishedLayout } from './layout.ts'
+import { pathIndex } from './paths.ts'
+import { linksIn } from './read.ts'
 
 /*
  * What the site's headers and footers show of the Navigation and Footer collections (Dimitri, 30 October 2026: the

@@ -1,8 +1,8 @@
 import type { PublishedForm } from '@shadestack/plugin-sdk/server'
-import { bound, columns, el, kw, num, radius, show, sides, style, themeBorder, v, when, words } from '../../sdk'
+import { bound, columns, el, kw, num, radius, show, sides, style, themeBorder, v, when, words } from '../../sdk/index.ts'
 import type { Declarations, LocalStyle, StyleClass, StyleRule, StyleSheet } from '@shadestack/styles'
 import type { JsonValue, Translated, TreeNode } from '@shadestack/tree'
-import type { ComponentInput } from '../../shared/components'
+import type { ComponentInput } from '../../shared/components.ts'
 
 /** Words in the two languages SHADE's admin speaks; a site's other languages take the English. */
 export interface Words { en: string, nl: string }

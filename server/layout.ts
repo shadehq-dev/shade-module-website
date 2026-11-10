@@ -1,7 +1,7 @@
 import { getEntry, getEntryVersion, isShadeError, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import type * as z from 'zod'
-import { FOOTER, NAVIGATION } from '../shared/collections'
-import { FooterContent, NavigationContent } from '../shared/layout'
+import { FOOTER, NAVIGATION } from '../shared/collections.ts'
+import { FooterContent, NavigationContent } from '../shared/layout.ts'
 
 /*
  * The site layout: header navigation and footer, stored as the plugin's singleton collections `website-navigation`

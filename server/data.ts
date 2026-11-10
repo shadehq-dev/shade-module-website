@@ -9,9 +9,9 @@ import {
   visitorRouteList,
   type ServiceContext
 } from '@shadestack/plugin-sdk/server'
-import { fieldsExpressionType, SITE_EXPRESSION_TYPE, sourceItemType, VISITOR_EXPRESSION_TYPE } from '../shared/bindings'
-import { PAGES, pages } from '../shared/collections'
-import { SAMPLE_ITEMS, type EditorData } from '../shared/data'
+import { fieldsExpressionType, SITE_EXPRESSION_TYPE, sourceItemType, VISITOR_EXPRESSION_TYPE } from '../shared/bindings.ts'
+import { PAGES, pages } from '../shared/collections.ts'
+import { SAMPLE_ITEMS, type EditorData } from '../shared/data.ts'
 import { sourceItemValue } from '@shadestack/render/published'
 
 /*

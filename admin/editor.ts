@@ -1,7 +1,7 @@
 import { childLists, childrenIn, createNodeId, findNode, isBinding, listNames, SCHEMA_VERSION, WIDGETS, type Expression, type ListName, type NodeTree, type TreeNode, type WidgetName } from '@shadestack/tree'
 import { GLOBAL_ATTRIBUTES, tagSpec, type AttributeSpec } from '@shadestack/tree/html'
 import type { CanvasOperation } from '@shadestack/tree/canvas'
-import type { LibraryEntry } from '../shared/components'
+import type { LibraryEntry } from '../shared/components.ts'
 
 /*
  * The website editor's structure (editor plan C2, C3), without Vue or the DOM: the rows of the structure panel, the
@@ -184,7 +184,11 @@ export function updateOperation(tree: NodeTree, id: string): CanvasOperation {
 export class History<T = NodeTree> {
   private past: T[] = []
   private future: T[] = []
-  constructor(private readonly limit = 100) {}
+  private readonly limit: number
+
+  constructor(limit = 100) {
+    this.limit = limit
+  }
 
   /** Keeps `before`, the tree a change replaced. */
   record(before: T): void {

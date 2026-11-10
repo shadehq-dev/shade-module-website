@@ -1,6 +1,6 @@
-import { el, show, slot, tree, use, v, words } from '../../sdk'
+import { el, show, slot, tree, use, v, words } from '../../sdk/index.ts'
 import { describe, expect, it } from 'vitest'
-import { checkComponent } from '../../sdk/testing'
+import { checkComponent } from '../../sdk/testing.ts'
 
 const card = { name: 'card', component: { tree: tree(el('root', 'article', [slot('body', 'body', [words('empty', { en: 'Nothing', nl: 'Niets' })])])), props: {}, slots: { body: {} } } }
 

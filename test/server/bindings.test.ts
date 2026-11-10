@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createEntry, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
 import { findVisitorRoute, publishEntry, type FieldDescriptor } from '@shadestack/plugin-sdk/server'
-import { sourceItemType } from '../../shared/bindings'
+import { sourceItemType } from '../../shared/bindings.ts'
 import { createExpressionChecker, validateTree, type NodeTree, type TreeNode } from '@shadestack/tree'
-import { posts } from '../../shared/collections'
-import { eachSourceIssues, treeFormLookup, treeTypes } from '../../server/bindings'
-import { websiteTest, type WebsiteTest } from '../testing/test-support'
+import { posts } from '../../shared/collections.ts'
+import { eachSourceIssues, treeFormLookup, treeTypes } from '../../server/bindings.ts'
+import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
 import { sourceItemValue } from '@shadestack/render/published'
 
 /*

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { SCHEMA_VERSION, type NodeTree, type TreeNode } from '@shadestack/tree'
-import type { EditorData } from '../../shared/data'
-import { actionScope, attributeType, checkerFor, checkFormula, clientIslandOf, completions, dataTree, firstState, formsOf, formulaOf, liveValue, replaceWord, scopeAt, type LiveValues } from '../../admin/bindings'
+import type { EditorData } from '../../shared/data.ts'
+import { actionScope, attributeType, checkerFor, checkFormula, clientIslandOf, completions, dataTree, firstState, formsOf, formulaOf, liveValue, replaceWord, scopeAt, type LiveValues } from '../../admin/bindings.ts'
 
 /*
  * The website editor's bindings (editor plan C4) without Vue: the scope where a node stands, the data picker's tree

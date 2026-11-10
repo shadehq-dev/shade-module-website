@@ -8,12 +8,12 @@ import {
 } from '@shadestack/plugin-sdk/server'
 import { insertNode, moveNode, removeNode, TreeOperationError, updateNode, type NodePatch, type NodeTree, type Position, type TreeNode } from '@shadestack/tree'
 import * as z from 'zod'
-import { CreatePageInput, PageStatus } from '../shared/pages'
-import { listComponents } from './components'
-import { getTreeInteractions, saveTreeInteractions } from './interactions'
-import { getPublishedLayout } from './layout'
-import { createPage, getPage, listPages, saveDraft, translatePageTexts, untranslatedTexts } from './pages'
-import { getStyles, saveStyles } from './styles'
+import { CreatePageInput, PageStatus } from '../shared/pages.ts'
+import { listComponents } from './components.ts'
+import { getTreeInteractions, saveTreeInteractions } from './interactions.ts'
+import { getPublishedLayout } from './layout.ts'
+import { createPage, getPage, listPages, saveDraft, translatePageTexts, untranslatedTexts } from './pages.ts'
+import { getStyles, saveStyles } from './styles.ts'
 
 /*
  * The website's MCP tools (decision 0013), registered through core's `mcp` manifest part: the AI reads pages and the layout,

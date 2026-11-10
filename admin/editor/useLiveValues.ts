@@ -1,7 +1,7 @@
-import type { Readable, Writable } from './context'
+import type { Readable, Writable } from './context.ts'
 import { propertyTypes, walkNodes, type NodeTree } from '@shadestack/tree'
-import type { EditorData } from '../../shared/data'
-import type { LiveValues } from '../bindings'
+import type { EditorData } from '../../shared/data.ts'
+import type { LiveValues } from '../bindings.ts'
 import type { ComponentMeta } from '../ComponentPanel.vue'
 
 export interface LiveValuesOptions {

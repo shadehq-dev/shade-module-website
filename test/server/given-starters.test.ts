@@ -2,10 +2,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import * as z from 'zod'
 import { definePlugin, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import { setPluginSwitch, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
-import { getComponent } from '../../server/components'
-import { addStarter, listStarters } from '../../server/starters'
-import { getStyles } from '../../server/styles'
-import { websiteTest, type WebsiteTest } from '../testing/test-support'
+import { getComponent } from '../../server/components.ts'
+import { addStarter, listStarters } from '../../server/starters/index.ts'
+import { getStyles } from '../../server/styles.ts'
+import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
 
 /*
  * Starters other plugins give the editor (SHADE decision 0009): listed beside the website's own with the plugin's name,

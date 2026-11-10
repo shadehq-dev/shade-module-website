@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { listAudit, stubPluginNetwork, tables, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
-import { findGoogleFontFiles, googleFontFilename, googleFontsCssUrls, importGoogleFont, parseGoogleFontsCss, type FontFetch } from '../../server/google-fonts'
-import { updateTheme } from '../../server/theme'
-import { websiteTest, type WebsiteTest } from '../testing/test-support'
-import { DEFAULT_THEME } from '../../shared/theme'
+import { findGoogleFontFiles, googleFontFilename, googleFontsCssUrls, importGoogleFont, parseGoogleFontsCss, type FontFetch } from '../../server/google-fonts.ts'
+import { updateTheme } from '../../server/theme.ts'
+import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
+import { DEFAULT_THEME } from '../../shared/theme.ts'
 
 /*
  * Importing a Google font: the family's CSS is read, its latin WOFF2 files are stored in the media library once, and

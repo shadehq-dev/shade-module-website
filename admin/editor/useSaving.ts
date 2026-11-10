@@ -2,10 +2,10 @@ import type { Interaction } from '@shadestack/interactions'
 import type { CanvasOperation } from '@shadestack/tree/canvas'
 import type { StyleSheet } from '@shadestack/styles'
 import type { NodeTree } from '@shadestack/tree'
-import type { LibraryEntry } from '../../shared/components'
+import type { LibraryEntry } from '../../shared/components.ts'
 import type { ComponentMeta } from '../ComponentPanel.vue'
 import type DraftAccessibility from '../DraftAccessibility.vue'
-import type { Readable, ShownVersion, Toaster, Translate, Writable } from './context'
+import type { Readable, ShownVersion, Toaster, Translate, Writable } from './context.ts'
 
 export interface PageEntry { id: string, data: Record<string, unknown> & { title?: string, content?: NodeTree }, meta: { latestVersionId: string | null } }
 

@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { listAudit, stubPluginNetwork, tables, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
 import { SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/plugin-sdk/server'
-import { listBuilds, reportBuild, rebuildNow, siteRebuild } from '../../server/builds'
-import { websiteTest, type WebsiteTest } from '../testing/test-support'
-import { websiteBuilds } from '../../server/website.sql'
+import { listBuilds, reportBuild, rebuildNow, siteRebuild } from '../../server/builds.ts'
+import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
+import { websiteBuilds } from '../../server/website.sql.ts'
 
 /*
  * The site's builds (decision 0013): the plugin's part of every rebuild calls the site's build hook (a secret

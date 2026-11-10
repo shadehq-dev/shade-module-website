@@ -3,12 +3,12 @@ import { and, eq } from 'drizzle-orm'
 import { createEntry, publishEntry, tables, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
 import { getEntry, saveEntry, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import { emptyStyleSheet } from '@shadestack/styles'
-import { PAGES } from '../../shared/collections'
-import { accessibilityPrecheck, accessibilityPublishCheck, accessibilityWarnings, checkDraftAccessibility } from '../../server/accessibility'
-import { saveStyles } from '../../server/styles'
-import { websiteTest, type WebsiteTest } from '../testing/test-support'
-import { websiteAccessibility, websiteLocalStyles } from '../../server/website.sql'
-import { websitePagesVersions } from '../../server/collections.generated.sql'
+import { PAGES } from '../../shared/collections.ts'
+import { accessibilityPrecheck, accessibilityPublishCheck, accessibilityWarnings, checkDraftAccessibility } from '../../server/accessibility.ts'
+import { saveStyles } from '../../server/styles.ts'
+import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
+import { websiteAccessibility, websiteLocalStyles } from '../../server/website.sql.ts'
+import { websitePagesVersions } from '../../server/collections.generated.sql.ts'
 
 /*
  * The accessibility check on publish (decisions 0013, 0016): the page, built from elements (editor plan C3), checked

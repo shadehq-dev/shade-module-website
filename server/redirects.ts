@@ -22,9 +22,9 @@ import {
   type ServiceContext
 } from '@shadestack/plugin-sdk/server'
 import type * as z from 'zod'
-import { PAGES } from '../shared/collections'
-import { CreateRedirectInput, RedirectListQuery, RedirectPath, type Redirect } from '../shared/redirects'
-import { websiteRedirects } from './website.sql'
+import { PAGES } from '../shared/collections.ts'
+import { CreateRedirectInput, RedirectListQuery, RedirectPath, type Redirect } from '../shared/redirects.ts'
+import { websiteRedirects } from './website.sql.ts'
 
 /*
  * Redirects (decision 0013). Paths are normalised (no trailing slash). There are no chains: whenever a path gets

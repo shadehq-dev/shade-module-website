@@ -2,8 +2,8 @@ import type { Interaction } from '@shadestack/interactions'
 import type { CanvasOperation } from '@shadestack/tree/canvas'
 import { validateStyles, type StyleSheet } from '@shadestack/styles'
 import { editProblems, findNode, type EditorRole, type NodeTree } from '@shadestack/tree'
-import { History } from '../editor'
-import type { Readable, Toaster, Translate, Writable } from './context'
+import { History } from '../editor.ts'
+import type { Readable, Toaster, Translate, Writable } from './context.ts'
 
 /** What one step of the history holds: the tree and the styles, so undo takes back either. */
 interface EditorState { tree: NodeTree, sheet: StyleSheet, interactions: readonly Interaction[] }

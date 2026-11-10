@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { expectAccessible } from '@shadestack/e2e/a11y'
-import { settings, openEditor, standIn } from './editor-helpers'
+import { settings, openEditor, standIn } from './editor-helpers.ts'
 
 /*
  * The site's headers and footers, built in the editor on their own screen.

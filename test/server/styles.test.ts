@@ -3,10 +3,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createEntry, publishEntry, tables, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
 import { deleteEntry, getEntry, saveEntry, SYSTEM_ACTOR_ID } from '@shadestack/plugin-sdk/server'
 import { emptyStyleSheet, type StyleSheet } from '@shadestack/styles'
-import { PAGES } from '../../shared/collections'
-import { compileStylesPublishCheck, getStyles, saveStyles } from '../../server/styles'
-import { websiteTest, type WebsiteTest } from '../testing/test-support'
-import { websiteLocalStyles, websiteStyles } from '../../server/website.sql'
+import { PAGES } from '../../shared/collections.ts'
+import { compileStylesPublishCheck, getStyles, saveStyles } from '../../server/styles.ts'
+import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
+import { websiteLocalStyles, websiteStyles } from '../../server/website.sql.ts'
 
 /*
  * The site's styles beside its trees (decisions 0013, 0015): validated on save, local styles keyed by tree id (the

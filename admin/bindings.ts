@@ -1,7 +1,7 @@
 import { createRuntime, describeType, evaluate, FUNCTIONS, parseFormula, printFormula, type ExpressionType, type Span } from '@shadestack/expressions'
 import { BINDABLE_ATTRIBUTES, type AttributeSpec } from '@shadestack/tree/html'
 import { createExpressionChecker, EVENT_TYPE, findNode, stateType, type EachNode, type Expression, type ExpressionChecker, type ExpressionPlace, type IslandNode, type NodeTree, type Scope, type ScopeRoot, type ScopeState, type StateDeclaration, type TreeNode, type ValueType } from '@shadestack/tree'
-import type { EditorData } from '../shared/data'
+import type { EditorData } from '../shared/data.ts'
 
 /*
  * The website editor's bindings (editor plan C4), without Vue: what a node may read where it stands, the data picker's

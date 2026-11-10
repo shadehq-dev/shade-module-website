@@ -21,9 +21,9 @@ import {
   type SiteInteractions
 } from '@shadestack/interactions'
 import { emptyTree, NodeTree, type InteractionInfo } from '@shadestack/tree'
-import { websitePages, websiteParts } from './collections.generated.sql'
-import { componentsForTree } from './components'
-import { partShownIds, PART_TREE, readStyleSheet, shownNodeIds } from './styles'
+import { websitePages, websiteParts } from './collections.generated.sql.ts'
+import { componentsForTree } from './components.ts'
+import { partShownIds, PART_TREE, readStyleSheet, shownNodeIds } from './styles.ts'
 import {
   websiteComponentInteractions,
   websiteComponents,
@@ -31,7 +31,7 @@ import {
   websitePartInteractions,
   websitePublishedInteractions,
   websitePublishedPartInteractions
-} from './website.sql'
+} from './website.sql.ts'
 
 /*
  * The site's interactions (decision 0015, editor plan C7), kept beside the trees as their local styles are: a page's by

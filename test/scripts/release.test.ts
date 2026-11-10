@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { changelogHas, importsOf, inCaret, manifestProblems, packedProblems, publishedRange, releaseOptions, stagedManifest, type Manifest } from '../../scripts/release'
+import { changelogHas, importsOf, inCaret, manifestProblems, packedProblems, publishedRange, releaseOptions, stagedManifest, type Manifest } from '../../scripts/release.ts'
 
 const manifest: Manifest = {
   name: '@shadestack/plugin-website',

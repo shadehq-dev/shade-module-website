@@ -1,8 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { TAGS } from '@shadestack/tree/html'
 import { describe, expect, it } from 'vitest'
-import { attributesOf } from '../../admin/editor'
-import { attributeItems, fromSelect, NONE, toSelect, withNone } from '../../admin/select-none'
+import { attributesOf } from '../../admin/editor.ts'
+import { attributeItems, fromSelect, NONE, toSelect, withNone } from '../../admin/select-none.ts'
 
 // Nuxt UI's select throws when an item's value is '' (it keeps '' for clearing to the placeholder).
 describe('the "none" choice of a select', () => {

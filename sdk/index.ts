@@ -20,7 +20,7 @@ export * from '@shadestack/tree/build'
 export * from '@shadestack/styles/build'
 /** A node tree, as this plugin keeps one in a json field (SHADE decision 0014), and one of its nodes. */
 export type { NodeTree, TreeNode } from '@shadestack/tree'
-export { bindableValues, fieldExpressionType, fieldsExpressionType, SITE_EXPRESSION_TYPE, sourceItemType, VISITOR_EXPRESSION_TYPE } from '../shared/bindings'
+export { bindableValues, fieldExpressionType, fieldsExpressionType, SITE_EXPRESSION_TYPE, sourceItemType, VISITOR_EXPRESSION_TYPE } from '../shared/bindings.ts'
 
 /** A text in the two languages SHADE's admin speaks. */
 export type StarterWords = { en: string, nl: string }

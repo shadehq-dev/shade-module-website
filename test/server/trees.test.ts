@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createEntry, setCustomRoles, tables, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
 import { getEntry, getPublicEntry, publishEntry, saveEntry, SYSTEM_ACTOR_ID, type ServiceContext, type ShadeError } from '@shadestack/plugin-sdk/server'
-import { PAGES, PARTS } from '../../shared/collections'
-import { createComponent } from '../../server/components'
-import type { ComponentInput } from '../../shared/components'
-import { websiteTest, type WebsiteTest } from '../testing/test-support'
+import { PAGES, PARTS } from '../../shared/collections.ts'
+import { createComponent } from '../../server/components.ts'
+import type { ComponentInput } from '../../shared/components.ts'
+import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
 
 /*
  * The content check (`website:tree`, server/trees.ts; moved from core's tree field on 7 November 2026): what a page's

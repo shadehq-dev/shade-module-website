@@ -3,8 +3,8 @@ import { check, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uui
 import { createdAt, id, teamMemberReference } from '@shadestack/plugin-sdk/server'
 import type { StyleSheet } from '@shadestack/styles'
 import type { ComponentInterface, NodeTree } from '@shadestack/tree'
-import { websitePages, websiteParts } from './collections.generated.sql'
-import type { ThemeTokens } from '../shared/theme'
+import { websitePages, websiteParts } from './collections.generated.sql.ts'
+import type { ThemeTokens } from '../shared/theme.ts'
 
 /*
  * The website plugin's own tables (decision 0013), beside its collections' generated ones: the theme, the site's

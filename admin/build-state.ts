@@ -1,4 +1,4 @@
-import type { Build } from '../shared/builds'
+import type { Build } from '../shared/builds.ts'
 
 /** A build's state: its webhook call, then the builder's report of the build (when the builder reports). */
 export function stateOf(build: Build): 'pending' | 'failed' | 'sent' | 'built' | 'buildFailed' {

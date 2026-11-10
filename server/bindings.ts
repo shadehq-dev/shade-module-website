@@ -6,7 +6,7 @@ import {
   type FieldCheckResult,
   type FieldDescriptor
 } from '@shadestack/plugin-sdk/server'
-import { fieldsExpressionType, SITE_EXPRESSION_TYPE, sourceItemType, VISITOR_EXPRESSION_TYPE } from '../shared/bindings'
+import { fieldsExpressionType, SITE_EXPRESSION_TYPE, sourceItemType, VISITOR_EXPRESSION_TYPE } from '../shared/bindings.ts'
 import { PAGE_TYPE, SourceLiteral, walkNodes, type FormInfo, type NodeTree, type TypeEnvironment } from '@shadestack/tree'
 
 /*

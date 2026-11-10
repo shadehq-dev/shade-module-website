@@ -1,6 +1,6 @@
-import type { Readable, Writable } from './context'
+import type { Readable, Writable } from './context.ts'
 import { childrenIn, findNode, moveNode, type ListName, type NodeTree, type TreeNode, type TreeRules } from '@shadestack/tree'
-import { outline, type NodePosition } from '../editor'
+import { outline, type NodePosition } from '../editor.ts'
 import type { DropZone } from '../StructurePanel.vue'
 
 export interface DragAndDropOptions {

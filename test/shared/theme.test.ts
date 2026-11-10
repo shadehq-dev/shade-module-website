@@ -1,6 +1,6 @@
 import { themeWarnings } from '@shadestack/styles'
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_THEME, ThemeTokens } from '../../shared/theme'
+import { DEFAULT_THEME, ThemeTokens } from '../../shared/theme.ts'
 
 describe('the theme schema', () => {
   it('starts a new site with a theme the styles take without a warning', () => {

@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createEntry, publishEntry, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
 import type { ServiceContext } from '@shadestack/plugin-sdk/server'
-import { PAGES, POSTS } from '../../shared/collections'
-import { editorData, sampleItems } from '../../server/data'
-import { websiteTest, type WebsiteTest } from '../testing/test-support'
+import { PAGES, POSTS } from '../../shared/collections.ts'
+import { editorData, sampleItems } from '../../server/data.ts'
+import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
 import type { PublishedPage } from '@shadestack/render/published'
 
 /*

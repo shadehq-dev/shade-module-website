@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { expectAccessible } from '@shadestack/e2e/a11y'
-import { settings, openEditor, standIn } from './editor-helpers'
+import { settings, openEditor, standIn } from './editor-helpers.ts'
 
 /*
  * Components in the editor (editor plan C5, C5b, C5c): made on the Components screen or from a selection, starters

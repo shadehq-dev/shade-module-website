@@ -30,12 +30,12 @@ import {
   WIDGETS,
   type WidgetName
 } from '@shadestack/tree'
-import { pages } from '../shared/collections'
+import { pages } from '../shared/collections.ts'
 import { INTERACTIONS_VERSION, interactionReferences, type Interaction } from '@shadestack/interactions'
-import { ComponentInput, ComponentKey, type ComponentUse, type LibraryEntry } from '../shared/components'
-import { websitePages, websitePagesVersions } from './collections.generated.sql'
-import { websiteComponentInteractions, websiteComponents, websiteComponentStyles, type ComponentLabels } from './website.sql'
-import { treeFormLookup, treeTypes } from './bindings'
+import { ComponentInput, ComponentKey, type ComponentUse, type LibraryEntry } from '../shared/components.ts'
+import { websitePages, websitePagesVersions } from './collections.generated.sql.ts'
+import { websiteComponentInteractions, websiteComponents, websiteComponentStyles, type ComponentLabels } from './website.sql.ts'
+import { treeFormLookup, treeTypes } from './bindings.ts'
 import type { PublishedComponent } from '@shadestack/render/published'
 
 /*

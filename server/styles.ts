@@ -18,10 +18,10 @@ import {
 import { INTERACTIONS_VERSION, missingStyles, type Interaction, type SiteInteractions } from '@shadestack/interactions'
 import { compileStyles, consentContrastIssues, emptyStyleSheet, styleReferences, themeVariables, validateStyles, type LocalStyle, type StyleSheet } from '@shadestack/styles'
 import { asNodeTree, idsIn, walkNodes, type NodeTree } from '@shadestack/tree'
-import { PAGES } from '../shared/collections'
-import { websitePages, websitePagesVersions, websiteParts, websitePartsVersions } from './collections.generated.sql'
-import { readThemeTokens } from './theme'
-import { websiteComponentInteractions, websiteComponents, websiteComponentStyles, websiteLocalStyles, websitePageInteractions, websitePartStyles, websiteStyles } from './website.sql'
+import { PAGES } from '../shared/collections.ts'
+import { websitePages, websitePagesVersions, websiteParts, websitePartsVersions } from './collections.generated.sql.ts'
+import { readThemeTokens } from './theme.ts'
+import { websiteComponentInteractions, websiteComponents, websiteComponentStyles, websiteLocalStyles, websitePageInteractions, websitePartStyles, websiteStyles } from './website.sql.ts'
 
 /** The tree id a component's own nodes' local styles are kept under (editor plan C5): `component-<name>`. */
 const COMPONENT_TREE = 'component-'
