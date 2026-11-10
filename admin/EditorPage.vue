@@ -731,7 +731,7 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
           @click="sheetOpen = sheetOpen === 'a11y' ? null : 'a11y'"
         />
         <UDropdownMenu v-if="!isComponent && !isPart" :items="[[{ label: t('website.editor.openForm'), icon: 'i-lucide-file-pen', to: `/collections/${PAGES}/${id}` }]]" :content="{ align: 'end' }">
-          <UButton icon="i-lucide-ellipsis-vertical" color="neutral" variant="ghost" size="sm" :aria-label="t('website.editor.menu.more')" data-testid="website-editor-more" />
+          <UButton icon="i-lucide-ellipsis-vertical" color="neutral" variant="ghost" size="sm" :aria-label="t('website.editor.menu.more')" :title="t('website.editor.menu.more')" data-testid="website-editor-more" />
         </UDropdownMenu>
         <UButton
           v-if="editable"
@@ -810,7 +810,7 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
                   <UButton icon="i-lucide-chevrons-up-down" color="neutral" variant="ghost" size="xs" :aria-label="t('website.editor.structure.unfoldAll')" :title="t('website.editor.structure.unfoldAll')" data-testid="website-structure-unfold-all" @click="foldAll(false)" />
                   <UButton icon="i-lucide-chevrons-down-up" color="neutral" variant="ghost" size="xs" :aria-label="t('website.editor.structure.foldAll')" :title="t('website.editor.structure.foldAll')" data-testid="website-structure-fold-all" @click="foldAll(true)" />
                   <UPopover v-if="editable">
-                    <UButton icon="i-lucide-circle-help" color="neutral" variant="ghost" size="xs" class="ms-auto" :aria-label="t('website.editor.structure.help')" />
+                    <UButton icon="i-lucide-circle-help" color="neutral" variant="ghost" size="xs" class="ms-auto" :aria-label="t('website.editor.structure.help')" :title="t('website.editor.structure.help')" />
                     <template #content>
                       <p class="max-w-72 p-3 text-xs">
                         {{ t('website.editor.structure.keys') }}
@@ -868,7 +868,7 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
                   <h2 class="text-sm font-medium">
                     {{ sheetOpen === 'history' ? t('website.history.title') : t('website.a11y.title') }}
                   </h2>
-                  <UButton icon="i-lucide-x" color="neutral" variant="ghost" size="sm" :aria-label="t('website.editor.closePanel')" @click="sheetOpen = null" />
+                  <UButton icon="i-lucide-x" color="neutral" variant="ghost" size="sm" :aria-label="t('website.editor.closePanel')" :title="t('website.editor.closePanel')" @click="sheetOpen = null" />
                 </div>
                 <HistoryPanel
                   v-if="sheetOpen === 'history'"

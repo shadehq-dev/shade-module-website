@@ -562,6 +562,7 @@ function commitFonts() {
         size="xs"
         class="shrink-0"
         :aria-label="`${label}: ${t('website.styles.kind')}`"
+        :title="`${label}: ${t('website.styles.kind')}`"
         :disabled="disabled"
       />
     </UDropdownMenu>

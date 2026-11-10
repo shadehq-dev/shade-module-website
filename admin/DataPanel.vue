@@ -226,7 +226,7 @@ function commitItemName() {
       <div v-for="[name, spec] in boundAttributes" :key="name" class="flex flex-col gap-1" :data-testid="`website-data-attribute-${name}`">
         <div class="flex items-center justify-between gap-2">
           <span class="text-sm font-medium">{{ attributeName(name) }}</span>
-          <UButton v-if="editable" icon="i-lucide-x" color="neutral" variant="ghost" size="xs" :aria-label="t('website.data.unbind', { name: attributeName(name) })" @click="setAttributeMode(name, 'fixed')" />
+          <UButton v-if="editable" icon="i-lucide-x" color="neutral" variant="ghost" size="xs" :aria-label="t('website.data.unbind', { name: attributeName(name) })" :title="t('website.data.unbind', { name: attributeName(name) })" @click="setAttributeMode(name, 'fixed')" />
         </div>
         <FormulaBar
           :ref="remember(name)"
@@ -258,7 +258,7 @@ function commitItemName() {
       <div v-for="[name, property] in boundProps" :key="name" class="flex flex-col gap-1" :data-testid="`website-data-prop-${name}`">
         <div class="flex items-center justify-between gap-2">
           <span class="text-sm font-medium">{{ property.label }}</span>
-          <UButton v-if="editable" icon="i-lucide-x" color="neutral" variant="ghost" size="xs" :aria-label="t('website.data.unbind', { name: property.label })" @click="setPropMode(name, 'fixed')" />
+          <UButton v-if="editable" icon="i-lucide-x" color="neutral" variant="ghost" size="xs" :aria-label="t('website.data.unbind', { name: property.label })" :title="t('website.data.unbind', { name: property.label })" @click="setPropMode(name, 'fixed')" />
         </div>
         <FormulaBar
           :ref="remember(name)"

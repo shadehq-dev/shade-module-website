@@ -54,6 +54,7 @@ const sideLabel = (property: string) => t(`website.styles.sides.${props.set.side
           variant="ghost"
           size="xs"
           :aria-label="t('website.styles.clear', { property: label })"
+          :title="t('website.styles.clear', { property: label })"
           @click="emit('set', [...properties], null)"
         />
       </span>

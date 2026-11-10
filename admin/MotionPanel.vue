@@ -151,8 +151,8 @@ const removeTarget = (interaction: Interaction, id: string) => update(interactio
           class="min-w-0 flex-1"
           @change="(event: Event) => update(interaction, { label: (event.target as HTMLInputElement).value.trim() || undefined })"
         />
-        <UButton icon="i-lucide-play" color="neutral" variant="ghost" size="sm" :aria-label="t('website.motion.preview')" data-testid="website-motion-preview" @click="emit('preview', interaction)" />
-        <UButton v-if="editable" icon="i-lucide-trash-2" color="neutral" variant="ghost" size="sm" :aria-label="t('website.motion.remove')" @click="remove(interaction)" />
+        <UButton icon="i-lucide-play" color="neutral" variant="ghost" size="sm" :aria-label="t('website.motion.preview')" :title="t('website.motion.preview')" data-testid="website-motion-preview" @click="emit('preview', interaction)" />
+        <UButton v-if="editable" icon="i-lucide-trash-2" color="neutral" variant="ghost" size="sm" :aria-label="t('website.motion.remove')" :title="t('website.motion.remove')" @click="remove(interaction)" />
       </div>
       <UAlert v-for="message in issuesOf(interaction)" :key="message" color="warning" variant="subtle" :title="message" />
 
@@ -227,7 +227,7 @@ const removeTarget = (interaction: Interaction, id: string) => update(interactio
                 @change="(event: Event) => setPart(interaction, which, part, event)"
               />
             </template>
-            <UButton icon="i-lucide-x" color="neutral" variant="ghost" size="xs" :aria-label="t('website.motion.removePart', { part: t(`website.motion.parts.${part}`) })" :disabled="!editable" @click="removePart(interaction, part)" />
+            <UButton icon="i-lucide-x" color="neutral" variant="ghost" size="xs" :aria-label="t('website.motion.removePart', { part: t(`website.motion.parts.${part}`) })" :title="t('website.motion.removePart', { part: t(`website.motion.parts.${part}`) })" :disabled="!editable" @click="removePart(interaction, part)" />
           </template>
         </div>
         <UDropdownMenu v-if="editable && partChoices(interaction)[0]!.length" :items="partChoices(interaction)">

@@ -357,6 +357,7 @@ useEventListener(window, 'message', (event: MessageEvent) => {
                   size="sm"
                   class="self-start"
                   :aria-label="t('website.theme.webFonts.remove', { family: font.family })"
+                  :title="t('website.theme.webFonts.remove', { family: font.family })"
                   @click="state.webFonts.splice(index, 1)"
                 />
               </template>
