@@ -74,7 +74,7 @@ const columns = computed(() => [
       </p>
       <UTable :data="data.items" :columns="columns" data-testid="build-log">
         <template #empty>
-          <UEmpty icon="i-lucide-rocket" :title="t('website.buildState.empty')" />
+          <UEmpty icon="i-lucide-rocket" :title="t('website.buildState.empty')" :description="t('website.buildState.emptyHelp')" variant="naked" :actions="[{ label: t('website.buildState.openPlugins'), to: '/plugins', color: 'neutral', variant: 'outline' }]" />
         </template>
       </UTable>
       <UPagination
