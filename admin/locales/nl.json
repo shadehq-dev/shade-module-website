@@ -179,7 +179,9 @@
       "fromPlaceholder": "/oude-pagina",
       "toPlaceholder": "/nieuwe-pagina",
       "removed": "Doorverwijzing van {from} verwijderd",
-      "removeDescription": "Bezoekers van dit adres krijgen de niet-gevonden-pagina zodra de site is bijgewerkt, tenzij er een pagina staat."
+      "removeDescription": "Bezoekers van dit adres krijgen de niet-gevonden-pagina zodra de site is bijgewerkt, tenzij er een pagina staat.",
+      "noMatches": "Niets gevonden voor “{query}”",
+      "clearSearch": "Zoekopdracht wissen"
     },
     "buildState": {
       "pending": "Site wordt bijgewerkt…",
@@ -192,7 +194,9 @@
       "log": "Recente updates van de site",
       "empty": "De site is nog niet bijgewerkt.",
       "built": "Site is bijgewerkt",
-      "buildFailed": "Bouwen mislukt"
+      "buildFailed": "Bouwen mislukt",
+      "emptyHelp": "Een build begint als een pagina gepubliceerd wordt, zodra de Build-hook-URL van de plugin is ingesteld (Plugins → Website → Instellingen).",
+      "openPlugins": "Open de plugin-instellingen"
     },
     "siteWillRebuild": "De site wordt opnieuw opgebouwd.",
     "common": {

@@ -147,7 +147,12 @@ const columns = computed(() => [
       <UAlert v-if="error" color="error" variant="subtle" :description="apiErrorMessage(error)" />
       <UTable v-else :data="data.items" :columns="columns">
         <template #empty>
-          <UEmpty icon="i-lucide-signpost" :title="t('website.redirects.empty')" />
+          <UEmpty
+            icon="i-lucide-signpost"
+            :title="search ? t('website.redirects.noMatches', { query: search }) : t('website.redirects.empty')"
+            variant="naked"
+            :actions="search ? [{ label: t('website.redirects.clearSearch'), color: 'neutral', variant: 'outline', onClick: () => { search = '' } }] : undefined"
+          />
         </template>
       </UTable>
       <UPagination

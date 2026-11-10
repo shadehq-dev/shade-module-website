@@ -179,7 +179,9 @@
       "fromPlaceholder": "/old-page",
       "toPlaceholder": "/new-page",
       "removed": "Redirect of {from} removed",
-      "removeDescription": "Visitors of this address get the not-found page once the site has rebuilt, unless a page lives there."
+      "removeDescription": "Visitors of this address get the not-found page once the site has rebuilt, unless a page lives there.",
+      "noMatches": "Nothing matches “{query}”",
+      "clearSearch": "Clear the search"
     },
     "buildState": {
       "pending": "Building…",
@@ -192,7 +194,9 @@
       "log": "Recent builds",
       "empty": "No builds yet.",
       "built": "Site up to date",
-      "buildFailed": "Build failed"
+      "buildFailed": "Build failed",
+      "emptyHelp": "A build starts when a page is published, once the plugin’s Build hook URL is set (Plugins → Website → Settings).",
+      "openPlugins": "Open the plugin settings"
     },
     "siteWillRebuild": "The site will rebuild.",
     "common": {
