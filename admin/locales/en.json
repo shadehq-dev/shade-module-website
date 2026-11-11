@@ -1398,7 +1398,9 @@
       "submit": "Submit for review",
       "published": "Page published",
       "submitted": "Sent for review",
-      "failed": "The page couldn't be published"
+      "failed": "The page couldn't be published",
+      "publishChanges": "Publish changes",
+      "upToDate": "Published"
     },
     "parts": {
       "title": "Header and footer",

@@ -578,6 +578,13 @@ const { allowed, onDrop } = useDragAndDrop({ editable, draft, rules, slotsOf, fi
 
 const mayPublish = computed(() => !isComponent.value && can(`collections.${collection.value}.publish`))
 const mayReview = computed(() => !isComponent.value && !mayPublish.value && can(`collections.${collection.value}.update`))
+/**
+ * Where the page stands, as SHADE's entry editor says it (UI review 5d): Publish (a draft), Publish changes (live, with
+ * newer changes saved or typed), or Published (live and up to date: nothing to publish).
+ */
+const live = computed(() => entry.value?.meta.status === 'published')
+const upToDate = computed(() => live.value && !dirty.value && !entry.value?.meta.hasUnpublishedChanges)
+const publishLabel = computed(() => (!mayPublish.value ? t('website.publish.submit') : upToDate.value ? t('website.publish.upToDate') : live.value ? t('website.publish.publishChanges') : t('website.publish.publish')))
 const { saving, conflict, publishing, sheetOpen, refusal, published, checks, save, publish, showVersion, restored, reload } = useSaving({
   id, componentName, isComponent, isPart, collection, editable, entry, component, refreshEntry, refreshLibrary, treeId,
   saved, draft, savedSheet, sheet, savedInteractions, interactions, savedMeta, meta, metaOf,
@@ -745,9 +752,10 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
         />
         <UButton
           v-if="(mayPublish || mayReview) && !showing"
-          :label="mayPublish ? t('website.publish.publish') : t('website.publish.submit')"
-          :icon="mayPublish ? 'i-lucide-globe' : 'i-lucide-send'"
+          :label="publishLabel"
+          :icon="!mayPublish ? 'i-lucide-send' : upToDate ? 'i-lucide-check' : 'i-lucide-globe'"
           :loading="publishing"
+          :disabled="mayPublish && upToDate"
           size="sm"
           data-testid="website-editor-publish"
           @click="publish"
