@@ -365,7 +365,7 @@ function fold(rowId: string) {
 
 // ─── changes, undo and redo ──────────────────────────────────────────────────────────────────────
 
-const { change, undo, redo, canUndo, canRedo } = useHistory({ editable, role, draft, saved, sheet, interactions, selected, select, sendChange, t, toast })
+const { change, undo, redo, canUndo, canRedo, reset: resetHistory } = useHistory({ editable, role, draft, saved, sheet, interactions, selected, select, sendChange, t, toast })
 
 /** A change from the Motion tab to the tree's interactions alone (C7). */
 function changeInteractions(next: readonly Interaction[]) {
@@ -581,7 +581,7 @@ const mayReview = computed(() => !isComponent.value && !mayPublish.value && can(
 const { saving, conflict, publishing, sheetOpen, refusal, published, checks, save, publish, showVersion, restored, reload } = useSaving({
   id, componentName, isComponent, isPart, collection, editable, entry, component, refreshEntry, refreshLibrary, treeId,
   saved, draft, savedSheet, sheet, savedInteractions, interactions, savedMeta, meta, metaOf,
-  treeDirty, stylesDirty, interactionsDirty, metaDirty, dirty, placedSlots, mayPublish, showing, selected, sendChange,
+  treeDirty, stylesDirty, interactionsDirty, metaDirty, dirty, placedSlots, mayPublish, showing, selected, sendChange, resetHistory,
   t, toast, confirm, apiErrorOf, errorMessage: apiErrorMessage
 })
 

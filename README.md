@@ -212,7 +212,8 @@ manifest parts of SHADE it fills, its API and read models, and its tests. Paths 
   the selected node's path; editor plan C2 and C3: the page's elements and texts, changed with `@shadestack/tree`'s
   operations and sent to the canvas as patches, the styles compiled with `compileStyles` and sent as `styles`, one
   undo history over both, the clipboard, the shortcuts, the language text is written in, saving the page with its
-  `baseVersionId` and then the styles), `StructurePanel.vue` (the nodes as a tree, selection, folding, drag and drop
+  `baseVersionId` and then the styles; what is typed while a save is on its way stays as unsaved changes, a page in
+  conflict saves nothing until Reload, and Reload or a restored version starts the undo history over), `StructurePanel.vue` (the nodes as a tree, selection, folding, drag and drop
   where the nesting rules allow), `ElementPicker.vue` (the elements that fit where the new one goes),
   `ElementSettings.vue` (the selected element's tag, its tag's attributes from `@shadestack/tree/html`, a text's words
   per language, a bound value's formula; a link's `href` through core's link picker, `FieldLink`: a page by id

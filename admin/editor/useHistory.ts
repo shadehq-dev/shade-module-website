@@ -103,5 +103,11 @@ export function useHistory(options: HistoryOptions) {
     if (next) restore(next)
   }
 
-  return { change, undo, redo, canUndo, canRedo }
+  /** Starts the history over (the page read again, a version restored). */
+  function reset() {
+    history.clear()
+    steps.value++
+  }
+
+  return { change, undo, redo, canUndo, canRedo, reset }
 }
