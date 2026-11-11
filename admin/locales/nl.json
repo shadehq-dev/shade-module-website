@@ -1552,6 +1552,13 @@
         "props": {
           "label": "Knoptekst"
         }
+      },
+      "code": {
+        "label": "Codevoorbeeld",
+        "props": {
+          "code": "Code",
+          "language": "Taal"
+        }
       }
     },
     "errors": {

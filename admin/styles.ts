@@ -106,6 +106,28 @@ export function classIdFor(sheet: StyleSheet, name: string): string {
   return id
 }
 
+/**
+ * The class a link added in the editor takes (UI review 6c): a site has no rules for every `a` (decision 0015 point 4,
+ * no free selectors), so links look like links through this class: the theme's colour, underlined, thicker on hover.
+ * Added to the site's styles the first time a link is added, then the site's to change like any other class.
+ */
+export const LINK_CLASS = 'link'
+
+/** The sheet with the Link class, added if it has none yet. */
+export function withLinkClass(sheet: StyleSheet): StyleSheet {
+  if (sheet.classes.some(item => item.id === LINK_CLASS)) return sheet
+  // The theme's colour when the site's styles have it (a site's always do), else the text's own.
+  const primary = sheet.variables.some(collection => collection.variables.some(variable => variable.name === 'color-primary'))
+  return { ...sheet, classes: [...sheet.classes, { id: LINK_CLASS, name: 'Link', rules: [
+    { declarations: {
+      ...(primary ? { color: { kind: 'var', name: 'color-primary' } } : {}),
+      'text-decoration-line': { kind: 'keyword', value: 'underline' },
+      'text-underline-offset': { kind: 'length', value: 0.15, unit: 'em' }
+    } },
+    { state: 'hover', declarations: { 'text-decoration-thickness': { kind: 'length', value: 2, unit: 'px' } } }
+  ] }] }
+}
+
 /** The sheet with a new class named `name`, last in the cascade, and its id. */
 export function withNewClass(sheet: StyleSheet, name: string): { sheet: StyleSheet, id: string } {
   const id = classIdFor(sheet, name)

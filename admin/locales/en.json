@@ -1552,6 +1552,13 @@
         "props": {
           "label": "Button text"
         }
+      },
+      "code": {
+        "label": "Code sample",
+        "props": {
+          "code": "Code",
+          "language": "Language"
+        }
       }
     },
     "errors": {
