@@ -13,9 +13,9 @@ export const WEBSITE_ACTIONS = [
   'website.pages.design',
   /** Place, move and remove components on a page, and fill their slots (C6). */
   'website.pages.build',
-  /** See the theme and its custom CSS. */
+  /** See the theme. */
   'website.theme.read',
-  /** Change the theme and the custom CSS (decision 0013): admins by default, as before. */
+  /** Change the theme (decision 0013): admins by default, as before. */
   'website.theme.update',
   /** See the site's styles (classes, variables, breakpoints; decision 0015). */
   'website.styles.read',

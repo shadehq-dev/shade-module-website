@@ -818,7 +818,11 @@
         "filter": "Filter",
         "backdrop-filter": "Filter op de achtergrond",
         "mix-blend-mode": "Mengen",
-        "clip-path": "Bijsnijden tot een vorm"
+        "clip-path": "Bijsnijden tot een vorm",
+        "scroll-margin-top": "Ankerafstand boven",
+        "scroll-margin-right": "Ankerafstand rechts",
+        "scroll-margin-bottom": "Ankerafstand onder",
+        "scroll-margin-left": "Ankerafstand links"
       },
       "notSet": "Niet ingesteld",
       "classSearch": "Zoek een klasse, of typ een nieuwe naam",
@@ -854,7 +858,8 @@
         "border-style": "Randstijl",
         "border-color": "Randkleur",
         "radius": "Hoekafronding",
-        "gap": "Tussenruimte"
+        "gap": "Tussenruimte",
+        "scroll-margin": "Ankerafstand"
       }
     },
     "siteStyles": {

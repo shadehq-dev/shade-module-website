@@ -638,8 +638,9 @@ const INTERACTIVE_STARTERS: readonly Starter[] = [
             type: 'if',
             condition: bound('language.current'),
             // The page's own language as text, the others as links to the page in them, each named in its own language.
-            then: [el('languages-current', 'span', [show('languages-current-text', 'language.name')], { lang: bound('language.code') })],
-            else: [el('languages-link', 'a', [show('languages-link-text', 'language.name')], { href: bound('language.url'), hreflang: bound('language.code'), lang: bound('language.code') })]
+            // Codes in capitals (UI review 6a); the language's own name is the description, shown on hover and read after the code.
+            then: [el('languages-current', 'span', [show('languages-current-text', 'upper(language.code)')], { lang: bound('language.code'), title: bound('language.name') })],
+            else: [el('languages-link', 'a', [show('languages-link-text', 'upper(language.code)')], { href: bound('language.url'), hreflang: bound('language.code'), lang: bound('language.code'), title: bound('language.name') })]
           } as TreeNode])]
         } as TreeNode])], { 'aria-label': bound('props.label') })])),
         props: { label: text(label({ en: 'Name for screen readers', nl: 'Naam voor schermlezers' }), { required: true }) },

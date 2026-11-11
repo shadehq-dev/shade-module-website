@@ -65,6 +65,17 @@ describe.skipIf(!TEST_DATABASE_URL)('the starter components', () => {
     await expect(addStarter(admin(), 'nope', {})).rejects.toMatchObject({ code: 'NOT_FOUND' })
   })
 
+  it('name the languages by their code in capitals, with their own name as the description (UI review 6a)', async () => {
+    const switcher = await addStarter(admin(), 'language-switcher', { locale: 'en' })
+    const tree = JSON.stringify(switcher.tree)
+    // The text of the current language and of each link: upper(language.code).
+    const code = JSON.stringify({ args: [{ keys: ['code'], root: 'language', type: 'path' }], name: 'upper', type: 'call' })
+    expect(tree.split(code)).toHaveLength(3)
+    // Both carry the name as their title.
+    const name = JSON.stringify({ kind: 'binding', expression: { keys: ['name'], root: 'language', type: 'path' } })
+    expect(tree.split(`"title":${name}`)).toHaveLength(3)
+  })
+
   it('become ordinary components, with their own styles and their variants\' classes, in the admin\'s language', async () => {
     const hero = await addStarter(admin(), 'hero', { locale: 'nl' })
     expect(hero).toMatchObject({ name: 'hero', label: 'Opening', defaultVariant: 'centered', variants: { split: { label: 'Tekst links, afbeelding rechts', classes: ['hero-split'] } } })
