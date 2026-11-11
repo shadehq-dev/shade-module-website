@@ -1569,6 +1569,38 @@
         "state": "values"
       },
       "note": "Styles and animations are kept with the site, not in versions: publishing puts their latest state live."
+    },
+    "actions": {
+      "pages": {
+        "design": "Design pages (elements, styles, logic, locks)",
+        "build": "Build pages from components"
+      },
+      "theme": {
+        "read": "View the theme",
+        "update": "Edit the theme"
+      },
+      "styles": {
+        "read": "View styles",
+        "update": "Edit styles"
+      },
+      "redirects": {
+        "read": "View redirects",
+        "manage": "Manage redirects"
+      },
+      "builds": {
+        "read": "View builds",
+        "trigger": "Rebuild now"
+      },
+      "components": {
+        "read": "View components",
+        "manage": "Manage components",
+        "create": "Create a component",
+        "update": "Edit a component",
+        "delete": "Delete a component"
+      },
+      "embeds": {
+        "manage": "Manage embeds"
+      }
     }
   }
 }

@@ -1569,6 +1569,38 @@
         "state": "waarden"
       },
       "note": "Stijlen en animaties horen bij de site, niet bij versies: publiceren zet hun laatste stand live."
+    },
+    "actions": {
+      "pages": {
+        "design": "Pagina’s ontwerpen (elementen, stijlen, logica, sloten)",
+        "build": "Pagina’s bouwen met componenten"
+      },
+      "theme": {
+        "read": "Thema bekijken",
+        "update": "Thema bewerken"
+      },
+      "styles": {
+        "read": "Stijlen bekijken",
+        "update": "Stijlen bewerken"
+      },
+      "redirects": {
+        "read": "Doorverwijzingen bekijken",
+        "manage": "Doorverwijzingen beheren"
+      },
+      "builds": {
+        "read": "Builds bekijken",
+        "trigger": "Nu opnieuw bouwen"
+      },
+      "components": {
+        "read": "Componenten bekijken",
+        "manage": "Componenten beheren",
+        "create": "Component aanmaken",
+        "update": "Component bewerken",
+        "delete": "Component verwijderen"
+      },
+      "embeds": {
+        "manage": "Embeds beheren"
+      }
     }
   }
 }
