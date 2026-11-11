@@ -15,6 +15,7 @@ export const settings = (request: APIRequestContext, values: Record<string, unkn
  */
 export const STAND_IN = `<!doctype html><html lang="en"><title>Canvas</title><main><p>The page</p></main><script>
 const send = message => parent.postMessage({ source: 'shade', v: 2, ...message }, '*')
+window.send = send
 window.received = []
 addEventListener('message', (event) => {
   window.received.push(event.data)

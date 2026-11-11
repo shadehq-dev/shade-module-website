@@ -106,6 +106,18 @@ test('acts on elements from the element menu (a row\'s ⋮ and a right-click), a
     await page.getByRole('menuitem', { name: /Duplicate/ }).click()
     await expect.poll(async () => (await order()).length).toBe(5)
 
+    // A right-click on the canvas (its message, as the frontend's canvas sends it) selects that element and opens the
+    // same menu at that point; Escape closes it.
+    const canvas = page.frames().find(frame => frame.url().startsWith(site))!
+    await canvas.evaluate(() => (window as unknown as { send: (message: unknown) => void }).send({ type: 'contextmenu', id: 'gap', x: 40, y: 30 }))
+    await expect(row('gap')).toHaveAttribute('aria-selected', 'true')
+    await expect(page.getByRole('menuitem', { name: /Duplicate/ })).toBeVisible()
+    const frame = (await page.getByTestId('website-canvas').boundingBox())!
+    const menu = (await page.getByRole('menu').boundingBox())!
+    expect(Math.abs(menu.x - (frame.x + 40))).toBeLessThan(24)
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('menu')).toHaveCount(0)
+
     // Fold everything: only the top level shows; then show everything again.
     await page.getByTestId('website-structure-fold-all').click()
     await expect(row('gap')).toHaveCount(0)

@@ -594,7 +594,22 @@ const { saving, conflict, publishing, sheetOpen, refusal, published, checks, sav
 
 // ─── the canvas's messages ───────────────────────────────────────────────────────────────────────
 
-useEventListener(window, 'message', canvasListener(canvas, { draft, showing, selected, labels, select, t }))
+/**
+ * A right-click on the canvas (UI review): the element there is selected, unless it is part of the selection already (as
+ * in the structure panel), and the same element menu opens at that point. The menu opens from a right-click sent to a
+ * hidden anchor, so it places and closes itself as the structure panel's does.
+ */
+const canvasMenu = ref<HTMLElement | null>(null)
+function openMenu(id: string, x: number, y: number) {
+  if (!selected.value.has(id)) select([id])
+  void nextTick(() => {
+    const box = frame.value?.getBoundingClientRect()
+    if (!box || !canvasMenu.value || !elementMenu.value.length) return
+    canvasMenu.value.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: box.left + x, clientY: box.top + y }))
+  })
+}
+
+useEventListener(window, 'message', canvasListener(canvas, { draft, showing, selected, labels, select, openMenu, t }))
 
 // ─── keyboard shortcuts ──────────────────────────────────────────────────────────────────────────
 
@@ -855,6 +870,9 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
                 :class="frameWidth ? '' : 'w-full'"
                 data-testid="website-canvas"
               />
+              <UContextMenu :items="elementMenu" :disabled="!elementMenu.length">
+                <div ref="canvasMenu" class="pointer-events-none fixed top-0 left-0 size-0" aria-hidden="true" data-testid="website-canvas-menu" />
+              </UContextMenu>
             </div>
             <aside
               v-if="sheetOpen && entry"
