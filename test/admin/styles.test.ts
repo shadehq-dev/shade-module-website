@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { emptyStyleSheet, PROPERTIES, propertySpec, STATES, validateStyles, type StyleSheet, type StyleSource, type StyleValue } from '@shadestack/styles'
 import en from '../../admin/locales/en.json'
 import nl from '../../admin/locales/nl.json'
-import { applies, areaNameOf, classIdFor, describeValue, entriesOf, GROUPS, KEYWORD_ICONS, propertiesIn, ruleFor, segmentedKeywords, SIDE_SETS, startingValue, stepped, unitGroups, valueChoices, variablesFor, viewportsOf, withClassName, withContainer, withDeclaration, withNewClass, type RuleContext } from '../../admin/styles.ts'
+import { applies, areaNameOf, classIdFor, describeValue, entriesOf, GROUPS, KEYWORD_ICONS, propertiesIn, ruleFor, segmentedKeywords, SIDE_SETS, startingValue, stepped, unitGroups, valueChoices, variablesFor, viewportsOf, withClassName, withContainer, withDeclaration, withLinkClass, withNewClass, LINK_CLASS, type RuleContext } from '../../admin/styles.ts'
 
 const base: RuleContext = { breakpoint: null, container: null, state: null, pseudo: null }
 const local: StyleSource = { kind: 'local', treeId: 'page-1', nodeId: 'title' }
@@ -200,5 +200,20 @@ describe('sides and what applies', () => {
     // An item's own flex properties, and anything not listed, always apply.
     expect(applies('flex-grow', block)).toBe(true)
     expect(applies('opacity', block)).toBe(true)
+  })
+})
+
+describe('the Link class (UI review 6c)', () => {
+  it('is added once, valid, with the theme\'s colour, an underline and a thicker one on hover', () => {
+    const sheet = withLinkClass(emptyStyleSheet())
+    const link = sheet.classes.find(item => item.id === LINK_CLASS)!
+    expect(link.name).toBe('Link')
+    expect(link.rules.map(rule => rule.state ?? 'base')).toEqual(['base', 'hover'])
+    expect(validateStyles(sheet).ok).toBe(true)
+    expect(withLinkClass(sheet)).toBe(sheet)
+    // With the theme's variables, in its colour.
+    const themed = withLinkClass({ ...emptyStyleSheet(), variables: [{ id: 'theme', modes: ['light'], variables: [{ name: 'color-primary', type: 'color', values: { light: { kind: 'color', hex: '#1d4ed8' } } }] }] } as StyleSheet)
+    expect(themed.classes[0]!.rules[0]!.declarations.color).toEqual({ kind: 'var', name: 'color-primary' })
+    expect(validateStyles(themed)).toMatchObject({ ok: true })
   })
 })

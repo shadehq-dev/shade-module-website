@@ -28,7 +28,7 @@ import StructurePanel from './StructurePanel.vue'
 import PanelResize from './PanelResize.vue'
 import { usePanelWidth } from './editor/usePanelWidth'
 import StylePanel from './StylePanel.vue'
-import { viewportsOf } from './styles'
+import { LINK_CLASS, viewportsOf, withLinkClass } from './styles'
 
 /**
  * The website editor (editor plan C1 to C3, decision 0021), in the whole window (a full-screen page, with its own header
@@ -567,6 +567,8 @@ function pickable(kind: ElementKind): boolean {
 }
 
 function onPick(kind: ElementKind) {
+  // A link brings the site's Link class with it: added to the styles first, if the site has none yet (UI review 6c).
+  if (kind.kind === 'link' && !sheet.value.classes.some(item => item.id === LINK_CLASS)) changeStyles(withLinkClass(sheet.value))
   insertAll([created(kind)])
 }
 

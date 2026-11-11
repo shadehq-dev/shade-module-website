@@ -2,6 +2,7 @@ import { childLists, childrenIn, createNodeId, findNode, isBinding, listNames, S
 import { GLOBAL_ATTRIBUTES, tagSpec, type AttributeSpec } from '@shadestack/tree/html'
 import type { CanvasOperation } from '@shadestack/tree/canvas'
 import type { LibraryEntry } from '../shared/components.ts'
+import { LINK_CLASS } from './styles.ts'
 
 /*
  * The website editor's structure (editor plan C2, C3), without Vue or the DOM: the rows of the structure panel, the
@@ -534,7 +535,8 @@ export const ELEMENT_KINDS: readonly ElementKind[] = [
   { kind: 'listItem', group: 'text', create: (locale, word) => element('li', [text(word, locale)]) },
   { kind: 'bold', group: 'text', create: (locale, word) => element('strong', [text(word, locale)]) },
   { kind: 'code', group: 'text', create: (locale, word) => element('code', [text(word, locale)]) },
-  { kind: 'codeBlock', group: 'text', create: (locale, word) => element('pre', [element('code', [text(word, locale)])]) },
+  // A code sample, highlighted for its language when the page renders (UI review 6c).
+  { kind: 'codeBlock', group: 'text', create: (locale, word) => widget('shade:code', { code: { [locale]: word }, language: 'plain' }) },
   { kind: 'descriptionList', group: 'text', create: (locale, word) => element('dl', [element('dt', [text(word, locale)]), element('dd', [text(word, locale)])]) },
   { kind: 'table', group: 'text', create: (locale, word) => element('table', [
     element('thead', [element('tr', [element('th', [text(word, locale)], { scope: 'col' }), element('th', [text(word, locale)], { scope: 'col' })])]),
@@ -544,7 +546,8 @@ export const ELEMENT_KINDS: readonly ElementKind[] = [
   { kind: 'figure', group: 'media', create: (locale, word) => element('figure', [element('img', [], { alt: { [locale]: '' } }), element('figcaption', [text(word, locale)])]) },
   { kind: 'video', group: 'media', create: () => element('video', [], { controls: true, preload: 'metadata' }) },
   { kind: 'icon', group: 'media', create: () => widget('shade:icon', { name: 'star' }) },
-  { kind: 'link', group: 'actions', create: (locale, word) => element('a', [text(word, locale)], { href: '/' }) },
+  // With the site's Link class (UI review 6c), which the editor adds to the styles the first time.
+  { kind: 'link', group: 'actions', create: (locale, word) => ({ ...element('a', [text(word, locale)], { href: '/' }), classes: [LINK_CLASS] }) as TreeNode },
   { kind: 'button', group: 'actions', create: (locale, word) => element('button', [text(word, locale)], { type: 'button' }) },
   { kind: 'disclosure', group: 'widgets', create: disclosure },
   { kind: 'accordion', group: 'widgets', create: (locale, word) => widget('shade:accordion', {}, { items: [disclosure(locale, word), disclosure(locale, word)] }) },
