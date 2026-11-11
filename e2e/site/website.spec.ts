@@ -58,12 +58,14 @@ test('builds a page with a starter component and embedded HTML (editor plan C5b)
 
 test('sends a form built from elements to SHADE, and links the page in its other language (editor plan C5c)', async ({ page }) => {
   await page.goto('/over-ons')
-  // The language switcher: this page in English, named in English; Dutch, the page's own, as text.
+  // The language switcher: this page in English by its code, named in English on hover; Dutch, the page's own, as text.
   const languages = page.getByRole('navigation', { name: 'Taal' })
-  await expect(languages.getByRole('link', { name: 'English' })).toHaveAttribute('href', '/en/about-us')
-  await expect(languages.getByRole('link', { name: 'English' })).toHaveAttribute('hreflang', 'en')
-  await expect(languages.getByText('Nederlands')).toBeVisible()
-  await expect(languages.getByRole('link', { name: 'Nederlands' })).toHaveCount(0)
+  const english = languages.getByRole('link', { name: 'EN', exact: true })
+  await expect(english).toHaveAttribute('href', '/en/about-us')
+  await expect(english).toHaveAttribute('hreflang', 'en')
+  await expect(english).toHaveAttribute('title', 'English')
+  await expect(languages.getByText('NL', { exact: true })).toHaveAttribute('title', 'Nederlands')
+  await expect(languages.getByRole('link', { name: 'NL', exact: true })).toHaveCount(0)
 
   // The contact form, from the form builder's fields; sent after the time a person takes to fill it in.
   await expect(page.getByRole('heading', { level: 2, name: 'Stel je vraag' })).toBeVisible()
@@ -80,7 +82,7 @@ test('sends a form built from elements to SHADE, and links the page in its other
   await expect(page.getByRole('textbox', { name: 'Naam' })).toHaveValue('')
 
   await page.goto('/en/about-us')
-  await expect(page.getByRole('navigation', { name: 'Language' }).getByRole('link', { name: 'Nederlands' })).toHaveAttribute('href', '/over-ons')
+  await expect(page.getByRole('navigation', { name: 'Language' }).getByRole('link', { name: 'NL', exact: true })).toHaveAttribute('href', '/over-ons')
 })
 
 test('searches the built site from a search box built from elements (editor plan C5c)', async ({ page }) => {

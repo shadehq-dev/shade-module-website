@@ -111,12 +111,14 @@ export interface CanvasListenerOptions {
   selected: Writable<Set<string>>
   labels: Readable<Record<string, { label: string }>>
   select: (ids: string[]) => void
+  /** A right-click on node `id` at `x`, `y` in the canvas's viewport: the element menu there. */
+  openMenu: (id: string, x: number, y: number) => void
   t: Translate
 }
 
 /** The handler of the canvas's `message` events: only its own origin and window, only messages that parse. */
 export function canvasListener(canvas: Canvas, options: CanvasListenerOptions): (event: MessageEvent) => void {
-  const { draft, showing, selected, labels, select, t } = options
+  const { draft, showing, selected, labels, select, openMenu, t } = options
   const { frame, siteOrigin, renderError, revision, send, sendMode, sendStyles } = canvas
   return (event) => {
     if (!siteOrigin.value || event.origin !== siteOrigin.value || event.source !== frame.value?.contentWindow) return
@@ -137,6 +139,9 @@ export function canvasListener(canvas: Canvas, options: CanvasListenerOptions): 
         break
       case 'select':
         select([message.id])
+        break
+      case 'contextmenu':
+        openMenu(message.id, message.x, message.y)
         break
       case 'rendered':
         renderError.value = null
