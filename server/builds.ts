@@ -1,4 +1,4 @@
-import { and, count, desc, eq, isNull, lte } from 'drizzle-orm'
+import { and, count, desc, eq, inArray, isNull, lt, lte } from 'drizzle-orm'
 import {
   assertCan,
   buildHookRedirectMessage,
@@ -18,7 +18,7 @@ import {
   type ServiceContext
 } from '@shadestack/plugin-sdk/server'
 import type * as z from 'zod'
-import { ReportBuildInput, type Build } from '../shared/builds.ts'
+import { ReportBuildInput, type Build, type BuildHookStatus } from '../shared/builds.ts'
 import { siteAddresses } from './settings.ts'
 import { websiteBuilds } from './website.sql.ts'
 
@@ -30,9 +30,25 @@ import { websiteBuilds } from './website.sql.ts'
 
 /**
  * A webhook call takes at most 10 seconds; a build still `pending` a minute after it started was cut off (SHADE
- * stopped during the call). It is shown as failed, so the admin stops waiting for it.
+ * stopped during the call). `sweepInterruptedBuilds` settles it as failed, so the admin stops waiting for it.
  */
 const INTERRUPTED_AFTER_MS = 60_000
+
+const INTERRUPTED_ERROR = 'Interrupted: SHADE stopped during the webhook call'
+
+/**
+ * The statuses a build may move to, with the statuses it may move from. Every write of `status` is a conditional
+ * update on these sources, so a late write never overwrites a status that moved further. The builder's report
+ * (`buildStatus`) does not change `status`; it is accepted from `pending` too (`REPORTABLE`), because a fast
+ * builder may report before the hook call's answer is written.
+ */
+export const BUILD_TRANSITIONS = {
+  sent: ['pending'],
+  failed: ['pending']
+} as const satisfies Partial<Record<BuildHookStatus, readonly BuildHookStatus[]>>
+
+/** The statuses a build may be in to be given the builder's report. */
+const REPORTABLE: readonly BuildHookStatus[] = ['pending', 'sent']
 
 /** How a call of the site's build hook went: the answer's status only, never the other side's text. */
 export interface BuildHookResult {
@@ -67,7 +83,7 @@ export async function callBuildHook(ctx: ServiceContext, url: string): Promise<B
 /**
  * The plugin's part of a rebuild (the manifest's `rebuild`): without the site's webhook there is nothing of the site to
  * rebuild (no row). Otherwise a `pending` row with the burst's reasons, the webhook POSTed (`callBuildHook`), then
- * `sent` with the answer's status or `failed` with SHADE's own words. Throws after logging a failure, so core reports
+ * `sent` with the answer's status or `failed` with SHADE's own words, only while the row is still `pending`. Throws after logging a failure, so core reports
  * it.
  */
 export function siteRebuild(): RebuildTarget {
@@ -78,12 +94,12 @@ export function siteRebuild(): RebuildTarget {
     const result = await callBuildHook(ctx, url)
     await ctx.db.update(websiteBuilds)
       .set({ ...(result.ok ? { status: 'sent' as const } : { status: 'failed' as const, error: result.error }), responseStatus: result.status, finishedAt: new Date() })
-      .where(eq(websiteBuilds.id, row!.id))
+      .where(and(eq(websiteBuilds.id, row!.id), inArray(websiteBuilds.status, [...BUILD_TRANSITIONS[result.ok ? 'sent' : 'failed']])))
     if (!result.ok) throw new Error(result.error ?? 'Build hook failed')
   }
 }
 
-/** The site's builds, newest first; an interrupted build reads as failed. Permission: `website.builds.read`. */
+/** The site's builds, newest first. Permission: `website.builds.read`. */
 export async function listBuilds(ctx: ServiceContext, query: z.input<typeof ListQuery>): Promise<Paginated<Build>> {
   assertCan(ctx.actor, 'website.builds.read')
   const parsed = parseInput(ListQuery, query)
@@ -92,14 +108,13 @@ export async function listBuilds(ctx: ServiceContext, query: z.input<typeof List
     ctx.db.select().from(websiteBuilds).orderBy(desc(websiteBuilds.createdAt)).limit(limit).offset(offset),
     ctx.db.select({ value: count() }).from(websiteBuilds)
   ])
-  const interrupted = (row: typeof rows[number]) => row.status === 'pending' && Date.now() - row.createdAt.getTime() > INTERRUPTED_AFTER_MS
   return {
     items: rows.map(row => ({
       id: row.id,
-      status: interrupted(row) ? 'failed' : row.status,
+      status: row.status,
       reasons: row.reasons,
       responseStatus: row.responseStatus,
-      error: interrupted(row) ? 'Interrupted: SHADE stopped during the webhook call' : row.error,
+      error: row.error,
       requestedById: row.requestedById,
       createdAt: toIso(row.createdAt),
       finishedAt: toIsoOrNull(row.finishedAt),
@@ -114,8 +129,9 @@ export async function listBuilds(ctx: ServiceContext, query: z.input<typeof List
 }
 
 /**
- * The builder reports how a build went (the site runner, with the site's build token): every sent build from before
- * the build started, not yet reported, gets the outcome. That is what "Site up to date" in the admin waits for.
+ * The builder reports how a build went (the site runner, with the site's build token): every pending or sent build
+ * from before the build started, not yet reported, gets the outcome (pending too: a fast builder reports before the
+ * hook call's answer is written). That is what "Site up to date" in the admin waits for.
  * - Permission: `build.report`, which only a build token gets: not a read token, not a signed-in user.
  * - Audit `build.report` with the outcome and how many builds it settled.
  */
@@ -126,7 +142,7 @@ export async function reportBuild(ctx: ServiceContext, input: z.input<typeof Rep
   return ctx.db.transaction(async (tx) => {
     const rows = await tx.update(websiteBuilds)
       .set({ buildStatus: ok ? 'succeeded' : 'failed', buildError, builtAt: new Date() })
-      .where(and(eq(websiteBuilds.status, 'sent'), isNull(websiteBuilds.buildStatus), lte(websiteBuilds.createdAt, new Date(startedAt))))
+      .where(and(inArray(websiteBuilds.status, [...REPORTABLE]), isNull(websiteBuilds.buildStatus), lte(websiteBuilds.createdAt, new Date(startedAt))))
       .returning({ id: websiteBuilds.id })
     const settled = `${rows.length} build${rows.length === 1 ? '' : 's'}`
     await recordAudit(tx, ctx, {
@@ -137,6 +153,18 @@ export async function reportBuild(ctx: ServiceContext, input: z.input<typeof Rep
     })
     return { builds: rows.length }
   })
+}
+
+/**
+ * The schedule's sweep: a build still `pending` after the webhook call's time was cut off (SHADE stopped during the
+ * call, nothing will ever settle it). It becomes `failed`, saying so. Returns how many.
+ */
+export async function sweepInterruptedBuilds(ctx: ServiceContext, now = new Date()): Promise<number> {
+  const rows = await ctx.db.update(websiteBuilds)
+    .set({ status: 'failed', error: INTERRUPTED_ERROR, finishedAt: now })
+    .where(and(inArray(websiteBuilds.status, [...BUILD_TRANSITIONS.failed]), lt(websiteBuilds.createdAt, new Date(now.getTime() - INTERRUPTED_AFTER_MS))))
+    .returning({ id: websiteBuilds.id })
+  return rows.length
 }
 
 /**
