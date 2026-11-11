@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { publishEntry, tables, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
+import { indexSearch, publishEntry, tables, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
 import type { ServiceContext } from '@shadestack/plugin-sdk/server'
 import type { NodeTree } from '@shadestack/tree'
 import { findNode, type TreeNode } from '@shadestack/tree'
@@ -72,6 +72,8 @@ describe.skipIf(!TEST_DATABASE_URL)('the website\'s MCP tools', () => {
   async function pageWithHeadings() {
     const page = await createPage(admin(), { title: 'About', slug: 'about', content: { version: 2, nodes: [heading('one', 'Een'), heading('two', 'Twee')] } as never })
     await publishEntry(admin(), PAGES, page.id, {})
+    // The search index is filled by a queued job in an instance; the test fills it now.
+    await indexSearch(admin(), PAGES)
     return getPage(admin(), page.id)
   }
 
