@@ -189,7 +189,7 @@ export default definePlugin({
       ]
     },
     widgets: [
-      { id: 'pages', label: 'website.widgets.pages', file: 'admin/PagesWidget.vue', requires: `collections.${PAGES}.read`, size: 'large' },
+      { id: 'pages', label: 'website.widgets.pages', file: 'admin/PagesWidget.vue', requires: `collections.${PAGES}.read`, size: 'wide' },
       { id: 'builds', label: 'website.widgets.builds', file: 'admin/BuildsWidget.vue', requires: 'website.builds.read' }
     ],
     panels: [
