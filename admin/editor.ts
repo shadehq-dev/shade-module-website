@@ -220,6 +220,12 @@ export class History<T = NodeTree> {
   get canRedo(): boolean {
     return this.future.length > 0
   }
+
+  /** Forgets every step: the page was read again, and its older states are not to be undone into. */
+  clear(): void {
+    this.past = []
+    this.future = []
+  }
 }
 
 /** What the clipboard holds of copied nodes: plain JSON text, so another tab or page can paste it. */

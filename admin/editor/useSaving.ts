@@ -51,6 +51,8 @@ export interface SavingOptions {
   showing: Writable<ShownVersion | null>
   selected: Writable<Set<string>>
   sendChange: (operations: CanvasOperation[] | null) => void
+  /** Forgets the undo history: after the page is read again or a version restored, older states are no longer this page's. */
+  resetHistory: () => void
   t: Translate
   toast: Toaster
   confirm: (props: { title: string, description?: string, confirmLabel?: string, danger?: boolean }) => Promise<boolean>
@@ -67,7 +69,7 @@ export function useSaving(options: SavingOptions) {
   const {
     id, componentName, isComponent, isPart, collection, editable, entry, component, refreshEntry, refreshLibrary, treeId,
     saved, draft, savedSheet, sheet, savedInteractions, interactions, savedMeta, meta, metaOf,
-    treeDirty, stylesDirty, interactionsDirty, metaDirty, dirty, placedSlots, mayPublish, showing, selected, sendChange,
+    treeDirty, stylesDirty, interactionsDirty, metaDirty, dirty, placedSlots, mayPublish, showing, selected, sendChange, resetHistory,
     t, toast, confirm, apiErrorOf, errorMessage
   } = options
   const saving = ref(false)
@@ -77,8 +79,20 @@ export function useSaving(options: SavingOptions) {
    * Saves the page, then the styles: in that order, since the styles keep local styles only of nodes a saved version of
    * the page has. When someone saved the page meanwhile, neither is saved.
    */
+  /**
+   * What the server stored is the saved tree. The draft becomes it only when nothing was typed while the save was on its
+   * way (then the canvas shows it); what was typed meanwhile stays, unsaved, as the styles and interactions do.
+   */
+  function storedTree(sent: NodeTree, stored: NodeTree) {
+    saved.value = stored
+    if (draft.value !== sent) return
+    draft.value = stored
+    sendChange(null)
+  }
+
   async function save() {
-    if (!editable.value || !dirty.value || saving.value || (!entry.value && !isComponent.value)) return
+    // In conflict nothing is sent: Reload first (someone else saved the page).
+    if (!editable.value || !dirty.value || saving.value || conflict.value || (!entry.value && !isComponent.value)) return
     saving.value = true
     try {
       // The interactions first, against the draft tree: the page's islands may play one this save adds (C7).
@@ -92,22 +106,21 @@ export function useSaving(options: SavingOptions) {
         // The component: its tree and settings in one, its slots as its tree places them.
         const { slotLabels, ...settings } = meta.value
         const slots = Object.fromEntries(placedSlots.value.map(slot => [slot, { label: slotLabels[slot] ?? slot }]))
-        const result = await $fetch<LibraryEntry>(`/api/plugins/website/components/${componentName.value}`, { method: 'PUT', body: { ...settings, slots, tree: draft.value } })
+        const sent = draft.value
+        const result = await $fetch<LibraryEntry>(`/api/plugins/website/components/${componentName.value}`, { method: 'PUT', body: { ...settings, slots, tree: sent } })
         component.value = result
         savedMeta.value = meta.value = metaOf(result)
-        saved.value = draft.value = result.tree
-        sendChange(null)
+        storedTree(sent, result.tree)
         await refreshLibrary()
       }
       if (!isComponent.value && treeDirty.value && entry.value) {
+        const sent = draft.value
         const result = await $fetch<PageEntry>(`/api/collections/${collection.value}/${id.value}`, {
           method: 'PUT',
-          body: { data: { ...entry.value.data, content: draft.value }, baseVersionId: entry.value.meta.latestVersionId }
+          body: { data: { ...entry.value.data, content: sent }, baseVersionId: entry.value.meta.latestVersionId }
         })
         entry.value = result
-        // What the server stored is the saved tree; the canvas shows it.
-        saved.value = draft.value = result.data.content ?? EMPTY
-        sendChange(null)
+        storedTree(sent, result.data.content ?? EMPTY)
       }
       if (stylesDirty.value) {
         const sent = sheet.value
@@ -204,6 +217,7 @@ export function useSaving(options: SavingOptions) {
     await refreshEntry()
     saved.value = draft.value = entry.value?.data.content ?? EMPTY
     selected.value = new Set()
+    resetHistory()
     sendChange(null)
   }
 
@@ -214,6 +228,7 @@ export function useSaving(options: SavingOptions) {
     saved.value = draft.value = entry.value?.data.content ?? EMPTY
     conflict.value = false
     selected.value = new Set()
+    resetHistory()
     sendChange(null)
   }
 

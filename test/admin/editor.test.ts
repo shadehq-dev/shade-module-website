@@ -158,6 +158,14 @@ describe('undo and redo', () => {
     expect(history.undo(step('c'))!.nodes[0]!.id).toBe('b')
     expect(history.undo(step('b'))).toBeNull()
   })
+
+  it('forgets every step when cleared: the page read again is not undone into its older states', () => {
+    const history = new History()
+    history.record(step('a'))
+    history.undo(step('b'))
+    history.clear()
+    expect([history.canUndo, history.canRedo]).toEqual([false, false])
+  })
 })
 
 describe('the clipboard', () => {
