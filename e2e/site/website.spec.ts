@@ -123,8 +123,27 @@ test('builds parts per visitor and parts that respond in the browser (editor pla
   await expect(page.locator('main')).not.toContainText('Elke maand een nieuw fietsenrek.')
   await more.click()
   await expect(page.getByText('Elke maand een nieuw fietsenrek.')).toBeVisible()
+  // Its icon, written by the browser from the server's SVG, as SVG (UI review 6b).
+  const icon = page.locator('p', { hasText: 'Elke maand een nieuw fietsenrek.' }).locator('shade-icon svg')
+  await expect(icon).toHaveCount(1)
+  expect(await icon.evaluate(svg => [svg.namespaceURI, svg.querySelectorAll('path, circle').length > 0, svg.getAttribute('aria-hidden')])).toEqual(['http://www.w3.org/2000/svg', true, 'true'])
   await more.click()
   await expect(page.getByText('Elke maand een nieuw fietsenrek.')).toBeHidden()
+})
+
+test('switches between light and dark with a button that says which mode shows (UI review 6b)', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' })
+  await page.goto('/nieuws')
+  const light = page.getByRole('button', { name: 'Kleurmodus: Licht' })
+  await expect(light).toBeVisible()
+  await expect(light).toHaveText('Licht', { useInnerText: true })
+  await expect(light).not.toHaveAttribute('aria-pressed')
+  await light.click()
+  await expect(page.locator('html')).toHaveAttribute('data-shade-mode', 'dark')
+  await expect(page.getByRole('button', { name: 'Kleurmodus: Donker' })).toHaveText('Donker', { useInnerText: true })
+  await page.getByRole('button', { name: 'Kleurmodus: Donker' }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-shade-mode', 'light')
+  await expect(page.getByRole('button', { name: 'Kleurmodus: Licht' })).toBeVisible()
 })
 
 test('plays a page\'s animations: one as it opens, one an island\'s button asks for, and its footer\'s (editor plan C7)', async ({ page }) => {
