@@ -188,6 +188,8 @@ export async function seedSite(seed: ServiceContext): Promise<void> {
   // Its title, the site's name (when it has one) and the newest posts, from data (editor plan C4).
   const news = await createEntry(ctx, PAGES, { data: { title: 'Nieuws', slug: 'nieuws', layout: { footer: quietFooter.id }, content: tree(
     element('news-title', 'h1', [bound('news-title-text', 'entry', 'title')]),
+    // The colour-mode switch (UI review 6b): shows the mode the page is in, its words in Dutch.
+    { id: 'news-mode', type: 'component', component: 'shade:mode-switch', props: {}, slots: {} },
     {
       id: 'news-named',
       type: 'if',
@@ -231,7 +233,8 @@ export async function seedSite(seed: ServiceContext): Promise<void> {
           id: 'news-more-shown',
           type: 'if',
           condition: { kind: 'binding', expression: { type: 'path', root: 'state', keys: ['open'] } },
-          then: [element('news-more-text', 'p', [text('news-more-text-text', 'Elke maand een nieuw fietsenrek.')])]
+          // An icon in the part the browser shows (UI review 6b): its SVG comes from the server, the browser writes it.
+          then: [element('news-more-text', 'p', [{ id: 'news-more-icon', type: 'component', component: 'shade:icon', props: { name: { kind: 'literal', value: 'bike' } }, slots: {} }, text('news-more-text-text', 'Elke maand een nieuw fietsenrek.')])]
         }
       ]
     }

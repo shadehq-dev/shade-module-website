@@ -108,6 +108,8 @@ async function inputOf(db: DbOrTx, collection: string, id: string, data: Record<
   return {
     page,
     layout: { before, after, main: true },
+    // The frontends' layouts put the page in `<main id="content">`, their skip link's target (UI review 6b).
+    reservedIds: ['content'],
     components: components as never,
     styles: stylesFor(await readStyleSheet(db), [...trees.map(part => part.id), ...Object.keys(components).map(name => `component-${name}`)]),
     languages: { default: languages.default, others: languages.others.map(other => other.code) }

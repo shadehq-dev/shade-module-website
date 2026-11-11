@@ -1542,7 +1542,9 @@
       "mode-switch": {
         "label": "Licht- en donkerknop",
         "props": {
-          "label": "Knoptekst"
+          "label": "Naam voor schermlezers (voor de modus)",
+          "light": "Licht",
+          "dark": "Donker"
         }
       },
       "pause-motion": {

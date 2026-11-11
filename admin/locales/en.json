@@ -1542,7 +1542,9 @@
       "mode-switch": {
         "label": "Light and dark switch",
         "props": {
-          "label": "Button text"
+          "label": "Name for screen readers (before the mode)",
+          "light": "Light",
+          "dark": "Dark"
         }
       },
       "pause-motion": {
