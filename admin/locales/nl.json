@@ -1398,7 +1398,9 @@
       "submit": "Ter beoordeling sturen",
       "published": "Pagina gepubliceerd",
       "submitted": "Ter beoordeling gestuurd",
-      "failed": "De pagina kon niet worden gepubliceerd"
+      "failed": "De pagina kon niet worden gepubliceerd",
+      "publishChanges": "Wijzigingen publiceren",
+      "upToDate": "Gepubliceerd"
     },
     "parts": {
       "title": "Koptekst en voettekst",

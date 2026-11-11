@@ -7,7 +7,12 @@ import type { ComponentMeta } from '../ComponentPanel.vue'
 import type DraftAccessibility from '../DraftAccessibility.vue'
 import type { Readable, ShownVersion, Toaster, Translate, Writable } from './context.ts'
 
-export interface PageEntry { id: string, data: Record<string, unknown> & { title?: string, content?: NodeTree }, meta: { latestVersionId: string | null } }
+export interface PageEntry {
+  id: string
+  data: Record<string, unknown> & { title?: string, content?: NodeTree }
+  /** As SHADE's collections API gives it: the latest version, and whether the page is live with newer changes. */
+  meta: { latestVersionId: string | null, status?: 'draft' | 'published', hasUnpublishedChanges?: boolean }
+}
 
 /** One problem the accessibility check found: its element (on the page) when it has one. */
 export interface AccessibilityIssue { rule: string, message: string, nodeId?: string }

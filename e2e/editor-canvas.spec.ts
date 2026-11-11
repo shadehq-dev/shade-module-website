@@ -118,6 +118,9 @@ test('compares, shows and restores versions in History, and publishes from the e
     await page.getByTestId('website-editor-publish').click()
     await expect(page.getByText('Page published').first()).toBeVisible()
     expect((await stored()).meta.status).toBe('published')
+    // Live and up to date: the button says so, with nothing to publish (UI review 5d).
+    await expect(page.getByTestId('website-editor-publish')).toHaveText('Published')
+    await expect(page.getByTestId('website-editor-publish')).toBeDisabled()
     // Its form's panel says when it was checked.
     await page.goto(`/collections/website-pages/${id}`)
     await expect(page.getByTestId('website-accessibility')).toContainText('Checked')
