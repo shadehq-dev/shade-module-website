@@ -47,7 +47,7 @@ pages, headers, footers and components are trees of HTML elements and components
 - **Redirects** (`/plugins/website/redirects`): kept by hand, and made when a published page or item moves (SHADE's
   `onAddressesMoved`) or a plugin with item pages is switched off (`onPluginSwitch`); never chains or loops.
 - **Builds** (`/plugins/website/builds`): every rebuild calls the site's build hook (a secret setting) and is
-  logged; the site's builder reports back with its build token (`POST /api/plugins/website/builds/report`).
+  logged; the site's builder reports back with its build token (`POST /api/plugins/website/builds/report`). A build still pending a minute later (SHADE stopped during the call) is settled as failed by the plugin's `sweep-builds` schedule. Tests: `test/server/builds.test.ts`.
 - **The read API**, under the plugin's prefix `/api/v1/content/website`: `/pages`, `/pages/by-slug`, `/preview`,
   `/canvas`, `/layout`, `/redirects`, `/theme.css`, `/styles.css` (`/api/v1/content/website/pages` …; no aliases at
   the old unprefixed addresses, as nothing was released), and the site data's `theme`, `fontFaces`, `navigation`,

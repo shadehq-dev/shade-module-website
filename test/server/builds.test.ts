@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { listAudit, stubPluginNetwork, tables, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
 import { SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/plugin-sdk/server'
-import { listBuilds, reportBuild, rebuildNow, siteRebuild } from '../../server/builds.ts'
+import { eq } from 'drizzle-orm'
+import { listBuilds, reportBuild, rebuildNow, siteRebuild, sweepInterruptedBuilds } from '../../server/builds.ts'
 import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
 import { websiteBuilds } from '../../server/website.sql.ts'
 
@@ -158,14 +159,50 @@ describe.skipIf(!TEST_DATABASE_URL)('the site\'s builds', () => {
     expect(audit.map(entry => entry.summary).sort()).toEqual(['Build failed: astro build exited with 1 (1 build)', 'Build succeeded (1 build)'])
   })
 
-  it('reads a build cut off during its webhook call as failed', async () => {
+  it('keeps a report that arrives before the build is marked sent, and marks sent only a build still pending', async () => {
+    const builder = site.ctx('editor', { actor: { id: SYSTEM_ACTOR_ID, role: 'editor', name: 'Site build', readOnly: true as const, build: true as const }, via: 'api' })
+    await webhook('https://deploy.example/hook')
+    restore()
+    // A fast builder: it reports while the hook call is still unanswered.
+    restore = stubPluginNetwork({
+      resolve: async () => addresses,
+      send: async () => {
+        expect(await reportBuild(builder, { ok: true, startedAt: new Date(Date.now() + 1000).toISOString() })).toEqual({ builds: 1 })
+        return new Response(null, { status: 200 })
+      }
+    })
+    await siteRebuild()(site.ctx(), { reasons: ['fast builder'], requestedById: null })
+    const [row] = await site.test.db.select().from(websiteBuilds)
+    expect(row).toMatchObject({ status: 'sent', buildStatus: 'succeeded', responseStatus: 200 })
+
+    // A build the sweep already settled is not marked sent by a late answer.
+    restore()
+    restore = stubPluginNetwork({
+      resolve: async () => addresses,
+      send: async () => {
+        await site.test.db.update(websiteBuilds).set({ createdAt: new Date(Date.now() - 5 * 60_000) }).where(eq(websiteBuilds.reasons, ['slow answer']))
+        expect(await sweepInterruptedBuilds(site.ctx())).toBe(1)
+        return new Response(null, { status: 200 })
+      }
+    })
+    await siteRebuild()(site.ctx(), { reasons: ['slow answer'], requestedById: null })
+    expect((await site.test.db.select().from(websiteBuilds)).find(build => build.reasons[0] === 'slow answer')).toMatchObject({ status: 'failed', error: 'Interrupted: SHADE stopped during the webhook call' })
+  })
+
+  it('sweeps only the builds cut off during their webhook call', async () => {
     await site.test.db.insert(websiteBuilds).values([
       { status: 'pending', reasons: ['before a restart'], createdAt: new Date(Date.now() - 5 * 60_000) },
-      { status: 'pending', reasons: ['under way'], createdAt: new Date() }
+      { status: 'pending', reasons: ['under way'], createdAt: new Date() },
+      { status: 'sent', reasons: ['old, sent'], createdAt: new Date(Date.now() - 5 * 60_000) },
+      { status: 'failed', reasons: ['old, failed'], error: 'The webhook answered 500', createdAt: new Date(Date.now() - 5 * 60_000) }
     ])
+    expect(await sweepInterruptedBuilds(site.ctx())).toBe(1)
+    expect(await sweepInterruptedBuilds(site.ctx())).toBe(0)
     const items = (await listBuilds(site.ctx('editor'), { page: 1, perPage: 5 })).items
     expect(items.map(item => [item.reasons[0], item.status, item.error])).toEqual([
       ['under way', 'pending', null],
+      ['old, failed', 'failed', 'The webhook answered 500'],
+      ['old, sent', 'sent', null],
       ['before a restart', 'failed', 'Interrupted: SHADE stopped during the webhook call']
     ])
   })

@@ -8,7 +8,7 @@ import { ContributedStarters } from './shared/starters.ts'
 import { accessibilityPrecheck, accessibilityPublishCheck, accessibilityTask, partAccessibilityPrecheck, partAccessibilityPublishCheck } from './server/accessibility.ts'
 import { interactionsPublishCheck, interactionsSaveCheck, partInteractionsPublishCheck, partInteractionsSaveCheck } from './server/interactions.ts'
 import { collectionTables } from './server/collections.generated.sql.ts'
-import { siteRebuild } from './server/builds.ts'
+import { siteRebuild, sweepInterruptedBuilds } from './server/builds.ts'
 import { websiteTools } from './server/mcp.ts'
 import { pageSaveCheck, templatePublishCheck } from './server/pages.ts'
 import { itemAddresses, itemPaths, pageAddresses } from './server/paths.ts'
@@ -59,6 +59,7 @@ export default definePlugin({
     http: {},
     content: {},
     rebuild: {},
+    schedule: {},
     network: { hosts: ['fonts.googleapis.com', 'fonts.gstatic.com'], fromSettings: ['buildHookUrl'] },
     allowedSources: {},
     adminPlaces: {}
@@ -149,6 +150,10 @@ export default definePlugin({
 
   // The site's own build hook, with each rebuild, each call kept as one of its builds.
   rebuild: siteRebuild(),
+  // Builds cut off during the hook call are settled as failed.
+  schedules: [
+    { name: 'sweep-builds', intervalMs: 60_000, run: async (ctx) => { await sweepInterruptedBuilds(ctx) } }
+  ],
   mediaUsers: themeMediaUses,
   adminFrames: previewOrigins,
 
