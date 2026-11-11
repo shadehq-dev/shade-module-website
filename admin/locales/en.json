@@ -818,7 +818,11 @@
         "filter": "Filter",
         "backdrop-filter": "Backdrop filter",
         "mix-blend-mode": "Blend",
-        "clip-path": "Clip to a shape"
+        "clip-path": "Clip to a shape",
+        "scroll-margin-top": "Anchor offset top",
+        "scroll-margin-right": "Anchor offset right",
+        "scroll-margin-bottom": "Anchor offset bottom",
+        "scroll-margin-left": "Anchor offset left"
       },
       "notSet": "Not set",
       "classSearch": "Find a class, or type a new name",
@@ -854,7 +858,8 @@
         "border-style": "Border style",
         "border-color": "Border colour",
         "radius": "Corner radius",
-        "gap": "Gap"
+        "gap": "Gap",
+        "scroll-margin": "Anchor offset"
       }
     },
     "siteStyles": {

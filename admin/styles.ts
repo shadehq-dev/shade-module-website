@@ -360,6 +360,7 @@ export const SIDE_SETS: readonly SideSet[] = [
   { id: 'padding', properties: FOUR.map(side => `padding-${side}`), sides: FOUR },
   { id: 'inset', properties: FOUR, sides: FOUR },
   { id: 'scroll-padding', properties: FOUR.map(side => `scroll-padding-${side}`), sides: FOUR },
+  { id: 'scroll-margin', properties: FOUR.map(side => `scroll-margin-${side}`), sides: FOUR },
   { id: 'border-width', properties: FOUR.map(side => `border-${side}-width`), sides: FOUR },
   { id: 'border-style', properties: FOUR.map(side => `border-${side}-style`), sides: FOUR },
   { id: 'border-color', properties: FOUR.map(side => `border-${side}-color`), sides: FOUR },
