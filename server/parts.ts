@@ -130,7 +130,11 @@ export const pageLayoutSaveCheck: SaveCheck = async (tx, { data }) => {
   return issues
 }
 
-/** One default of each kind: saving a second default is refused, naming the one there is. */
+/**
+ * One default of each kind: saving a second default is refused, naming the one there is. The database holds the rule
+ * (the partial unique index `website_parts_kind_when_default_unique`, from the collection's `indexes`); this check
+ * only gives the better answer first.
+ */
 export const partSaveCheck: SaveCheck = async (tx, { id, data }) => {
   if (data.default !== true) return []
   const kind = data.kind === 'footer' ? 'footer' : 'header'

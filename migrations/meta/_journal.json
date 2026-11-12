@@ -22,6 +22,13 @@
       "when": 1794440908610,
       "tag": "0002_collections_published_version_check",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1794442561260,
+      "tag": "0003_parts_one_default_per_kind",
+      "breakpoints": true
     }
   ]
 }

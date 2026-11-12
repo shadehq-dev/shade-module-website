@@ -472,6 +472,7 @@ export const websiteParts = pgTable('website_parts', {
   ...auditColumns()
 }, t => [
   publishedVersionCheck('website_parts', t.status, t.publishedVersionId),
+  uniqueIndex('website_parts_kind_when_default_unique').on(t.kind).where(sql`${t.default} = true`),
   index('website_parts_status_idx').on(t.status),
   index('website_parts_updated_at_idx').on(t.updatedAt),
   check('website_parts_kind_check', sql`${t.kind} in ('header', 'footer')`)

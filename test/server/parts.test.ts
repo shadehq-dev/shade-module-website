@@ -1,9 +1,11 @@
+import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createEntry, publishEntry, resolveDataSource, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
 import { deleteEntry, getEntry, saveEntry, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import { PAGES, PARTS } from '../../shared/collections.ts'
 import { checkDraftAccessibility } from '../../server/accessibility.ts'
 import { getTreeInteractions, saveTreeInteractions } from '../../server/interactions.ts'
+import { websiteParts } from '../../server/collections.generated.sql.ts'
 import { createStartingParts, makeDefaultPart } from '../../server/parts.ts'
 import { createPartCanvasLink } from '../../server/preview.ts'
 import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
@@ -174,8 +176,16 @@ describe.skipIf(!TEST_DATABASE_URL)('headers and footers', () => {
   })
 
   it('have one default of each kind', async () => {
-    await part('Top', 'header', 'Bovenkant', { default: true })
+    const top = await part('Top', 'header', 'Bovenkant', { default: true })
     await expect(createEntry(admin(), PARTS, { data: { title: 'Other', kind: 'header', default: true, content: tree() } })).rejects.toMatchObject({ code: 'VALIDATION' })
+    // The database holds it too, whatever skips the save check (two saves at once): a partial unique index.
+    const second = await part('Second', 'header', 'Tweede')
+    await expect(admin().db.update(websiteParts).set({ default: true }).where(eq(websiteParts.id, second.id)))
+      .rejects.toMatchObject({ cause: { constraint_name: 'website_parts_kind_when_default_unique' } })
+    await admin().db.update(websiteParts).set({ default: false }).where(eq(websiteParts.id, top.id))
+    await admin().db.update(websiteParts).set({ default: true }).where(eq(websiteParts.id, second.id))
+    await admin().db.update(websiteParts).set({ default: false }).where(eq(websiteParts.id, second.id))
+    await admin().db.update(websiteParts).set({ default: true }).where(eq(websiteParts.id, top.id))
     // A footer may be the default beside it.
     await part('Bottom', 'footer', 'Onderkant', { default: true })
     // Another header becomes the default in its place, at once on the pages that pick no other.
