@@ -89,6 +89,8 @@ export const parts = defineCollection({
     { kind: 'toggle', name: 'default', label: 'Default', help: 'Shown on every page that picks no other.' },
     content
   ],
+  // One default header and one default footer, held by the database (partSaveCheck says which one it is first).
+  indexes: [{ fields: ['kind'], unique: true, where: { default: true } }],
   // Their own screen (Header and footer), not the generic collection list.
   admin: { group: 'Website', icon: 'i-lucide-panels-top-left', hidden: true },
   ai: false,
