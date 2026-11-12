@@ -26,6 +26,8 @@ const emit = defineEmits<{ 'update:modelValue': [value: FilterValue] }>()
 const { t } = useI18n()
 
 type FilterName = FilterFunction['name']
+/** Named here: the template reads an imported value as a ref, so `typeof` fails there. */
+type AngleUnit = typeof ANGLE_UNITS[number]
 const NAMES: readonly FilterName[] = ['blur', ...FILTER_AMOUNTS, 'hue-rotate', 'drop-shadow']
 /** The amounts that go up to 1 (100%); the others up to `MAX_FILTER_AMOUNT`. */
 const UNIT_AMOUNTS: readonly FilterName[] = ['grayscale', 'invert', 'opacity', 'sepia']
@@ -91,7 +93,7 @@ const SHADOW_PARTS = ['x', 'y', 'blur'] as const
           class="w-20"
           :aria-label="`${t('website.styles.filter.names.hue-rotate')}: ${t('website.styles.unit')}`"
           :disabled="disabled"
-          @update:model-value="(unit: typeof ANGLE_UNITS[number]) => withFunction(index, { ...item, angle: { ...item.angle, unit } })"
+          @update:model-value="(unit: AngleUnit) => withFunction(index, { ...item, angle: { ...item.angle, unit } })"
         />
       </UFieldGroup>
       <template v-else-if="item.name === 'drop-shadow'">

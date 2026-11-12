@@ -164,6 +164,9 @@ function withStop(value: Of<'gradient' | 'radial-gradient'>, index: number, patc
 /** Where a stop sits: a percentage of the gradient line, or a length (a dot one pixel wide). */
 const STOP_PLACE_UNITS = ['%', ...STOP_UNITS] as const
 type StopPlaceUnit = typeof STOP_PLACE_UNITS[number]
+/** Named here: the template reads an imported value as a ref, so `typeof` fails there. */
+type RadialShape = typeof RADIAL_SHAPES[number]
+type RadialSize = typeof RADIAL_SIZES[number]
 const placeUnit = (at: GradientStop['at']): StopPlaceUnit => (at === undefined || typeof at === 'number' ? '%' : at.unit as StopPlaceUnit)
 const placeNumber = (at: GradientStop['at']): number | null => (at === undefined ? null : typeof at === 'number' ? at : at.value)
 /** A stop's place changed: its number (null: none, so CSS spreads it) in `unit`. */
@@ -436,10 +439,10 @@ function commitFonts() {
           </UFormField>
           <div v-if="radial" class="grid grid-cols-2 gap-1">
             <UFormField :label="t('website.styles.gradient.shape')" size="xs">
-              <USelect :model-value="radial.shape ?? 'ellipse'" :items="shapeItems" size="sm" :aria-label="t('website.styles.gradient.shape')" :disabled="disabled" @update:model-value="(shape: typeof RADIAL_SHAPES[number]) => set({ ...radial!, shape })" />
+              <USelect :model-value="radial.shape ?? 'ellipse'" :items="shapeItems" size="sm" :aria-label="t('website.styles.gradient.shape')" :disabled="disabled" @update:model-value="(shape: RadialShape) => set({ ...radial!, shape })" />
             </UFormField>
             <UFormField :label="t('website.styles.gradient.size')" size="xs">
-              <USelect :model-value="radial.size ?? 'farthest-corner'" :items="sizeItems" size="sm" :aria-label="t('website.styles.gradient.size')" :disabled="disabled" @update:model-value="(size: typeof RADIAL_SIZES[number]) => set({ ...radial!, size })" />
+              <USelect :model-value="radial.size ?? 'farthest-corner'" :items="sizeItems" size="sm" :aria-label="t('website.styles.gradient.size')" :disabled="disabled" @update:model-value="(size: RadialSize) => set({ ...radial!, size })" />
             </UFormField>
             <UFormField :label="t('website.styles.gradient.x')" size="xs">
               <StyleNumber :model-value="radial.position?.x ?? 50" optional :min="0" :max="100" :label="t('website.styles.gradient.x')" :disabled="disabled" @update:model-value="(x: number | null) => withCentre(radial!, 'x', x)" />
