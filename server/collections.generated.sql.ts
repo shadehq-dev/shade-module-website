@@ -13,6 +13,7 @@ import {
   entryId,
   linkKindCheck,
   localeColumns,
+  publishedVersionCheck,
   publishingColumns,
   singletonCheck,
   singletonId,
@@ -44,6 +45,7 @@ export const websitePages = pgTable('website_pages', {
   ...publishingColumns((): AnyPgColumn => websitePagesVersions.id),
   ...auditColumns()
 }, t => [
+  publishedVersionCheck('website_pages', t.status, t.publishedVersionId),
   index('website_pages_title_idx').on(t.title),
   index('website_pages_status_idx').on(t.status),
   index('website_pages_updated_at_idx').on(t.updatedAt)
@@ -112,6 +114,7 @@ export const websiteNavigation = pgTable('website_navigation', {
   ...auditColumns()
 }, t => [
   singletonCheck('website_navigation', t.id),
+  publishedVersionCheck('website_navigation', t.status, t.publishedVersionId),
   linkKindCheck('website_navigation_cta_link_kind_check', t.ctaLinkKind)
 ])
 
@@ -253,7 +256,8 @@ export const websiteFooter = pgTable('website_footer', {
   ...publishingColumns((): AnyPgColumn => websiteFooterVersions.id),
   ...auditColumns()
 }, t => [
-  singletonCheck('website_footer', t.id)
+  singletonCheck('website_footer', t.id),
+  publishedVersionCheck('website_footer', t.status, t.publishedVersionId)
 ])
 
 export const websiteFooterLocales = pgTable('website_footer_locales', {
@@ -404,6 +408,7 @@ export const websitePosts = pgTable('website_posts', {
   ...publishingColumns((): AnyPgColumn => websitePostsVersions.id),
   ...auditColumns()
 }, t => [
+  publishedVersionCheck('website_posts', t.status, t.publishedVersionId),
   index('website_posts_title_idx').on(t.title),
   index('website_posts_date_idx').on(t.date),
   index('website_posts_status_idx').on(t.status),
@@ -466,6 +471,7 @@ export const websiteParts = pgTable('website_parts', {
   ...publishingColumns((): AnyPgColumn => websitePartsVersions.id),
   ...auditColumns()
 }, t => [
+  publishedVersionCheck('website_parts', t.status, t.publishedVersionId),
   index('website_parts_status_idx').on(t.status),
   index('website_parts_updated_at_idx').on(t.updatedAt),
   check('website_parts_kind_check', sql`${t.kind} in ('header', 'footer')`)

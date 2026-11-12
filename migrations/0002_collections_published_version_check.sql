@@ -1,0 +1,5 @@
+ALTER TABLE "website_footer" ADD CONSTRAINT "website_footer_published_version" CHECK ("website_footer"."status" <> 'published' or "website_footer"."published_version_id" is not null);--> statement-breakpoint
+ALTER TABLE "website_navigation" ADD CONSTRAINT "website_navigation_published_version" CHECK ("website_navigation"."status" <> 'published' or "website_navigation"."published_version_id" is not null);--> statement-breakpoint
+ALTER TABLE "website_pages" ADD CONSTRAINT "website_pages_published_version" CHECK ("website_pages"."status" <> 'published' or "website_pages"."published_version_id" is not null);--> statement-breakpoint
+ALTER TABLE "website_parts" ADD CONSTRAINT "website_parts_published_version" CHECK ("website_parts"."status" <> 'published' or "website_parts"."published_version_id" is not null);--> statement-breakpoint
+ALTER TABLE "website_posts" ADD CONSTRAINT "website_posts_published_version" CHECK ("website_posts"."status" <> 'published' or "website_posts"."published_version_id" is not null);

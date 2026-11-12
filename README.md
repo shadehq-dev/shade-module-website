@@ -102,8 +102,9 @@ manifest parts of SHADE it fills, its API and read models, and its tests. Paths 
   `website_styles`, `website_local_styles` with a foreign key to its page, `website_components` (with labels, variants
   and a default variant) and `website_component_styles` (a component's own local styles, removed with it),
   `website_redirects`, `website_builds`, `website_accessibility`), `migrations/` (the baseline, `0000_website.sql`,
-  with every table above, and `0001_content_json.sql`: the content columns nullable, as a json field's are), tracked in
-  `__drizzle_migrations_website`.
+  with every table above, `0001_content_json.sql`: the content columns nullable, as a json field's are, and
+  `0002_collections_published_version_check.sql`: a published entry always has its published version, SHADE's
+  `publishedVersionCheck`), tracked in `__drizzle_migrations_website`.
 - `server/trees.ts`: the content check, `website:tree` (the manifest's `fieldChecks.tree`, SHADE decisions 0005 and
   0014): the pages' and the headers' and footers' `content` is a json field (`jsonValueType<NodeTree>`) that core runs
   it on at every create, save, restore and publish. `readTree` (an older schema version migrated) with the site's

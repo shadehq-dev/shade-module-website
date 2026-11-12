@@ -15,6 +15,13 @@
       "when": 1794072116030,
       "tag": "0001_content_json",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1794440908610,
+      "tag": "0002_collections_published_version_check",
+      "breakpoints": true
     }
   ]
 }
