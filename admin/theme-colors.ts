@@ -1,5 +1,5 @@
 import { contrastRatio, meetsContrast, parseHex, type Rgba } from '@shadestack/styles'
-import type { ThemeTokens } from '../shared/theme'
+import type { ThemeTokens } from '../shared/theme.ts'
 
 /*
  * The Theme screen's colour logic, apart from the screen so it can be tested: how well the theme's colours read on each
