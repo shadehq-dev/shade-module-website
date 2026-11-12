@@ -56,8 +56,11 @@ function remove(interaction: Interaction) {
   emit('change', props.interactions.filter(item => item.id !== interaction.id))
 }
 
+/** A trigger the Trigger menu offers (named here: the template reads an imported value as a ref, so `typeof` fails there). */
+type TriggerChoice = typeof TRIGGER_CHOICES[number]
+
 /** The trigger, keeping its node and options where the new one takes them. */
-function setTrigger(interaction: Interaction, on: typeof TRIGGER_CHOICES[number]) {
+function setTrigger(interaction: Interaction, on: TriggerChoice) {
   const node = 'node' in interaction.trigger && interaction.trigger.node ? interaction.trigger.node : props.node.id
   emit('change', changed(props.interactions, interaction.id, item => withTrigger(item, on, node)))
 }
@@ -157,7 +160,7 @@ const removeTarget = (interaction: Interaction, id: string) => update(interactio
       <UAlert v-for="message in issuesOf(interaction)" :key="message" color="warning" variant="subtle" :title="message" />
 
       <UFormField :label="t('website.motion.trigger')">
-        <USelect :model-value="interaction.trigger.on" :items="triggerItems" :disabled="!editable" class="w-full" @update:model-value="(on: typeof TRIGGER_CHOICES[number]) => setTrigger(interaction, on)" />
+        <USelect :model-value="interaction.trigger.on" :items="triggerItems" :disabled="!editable" class="w-full" @update:model-value="(on: TriggerChoice) => setTrigger(interaction, on)" />
       </UFormField>
       <template v-if="interaction.trigger.on === 'inView'">
         <UFormField :label="t('website.motion.threshold')">
