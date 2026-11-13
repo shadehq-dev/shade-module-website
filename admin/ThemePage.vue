@@ -34,7 +34,7 @@ const { data: saved, refresh } = await useFetch<ThemeTokens>('/api/plugins/websi
 /** A plain copy of the tokens (the compiled package has no Vue `toRaw`). */
 const copy = (value: ThemeTokens): ThemeTokens => JSON.parse(JSON.stringify(value)) as ThemeTokens
 // The draft, and the question before leaving with changes that are not saved.
-const { state, dirty } = useSettingsForm(saved)
+const { state, dirty, markSaved } = useSettingsForm(saved)
 
 const colorFields = computed<{ key: keyof ThemeTokens['colors'], label: string }[]>(() => (
   ['primary', 'primaryContrast', 'secondary', 'accent', 'background', 'surface', 'text', 'muted', 'border'] as const
@@ -53,7 +53,10 @@ const contrasts = (colors: ThemeTokens['colors']) => CONTRAST_PAIRS.map(pair => 
 const contrastColor = (level: string | undefined) => (level === 'AAA' || level === 'AA' ? 'success' : 'warning')
 
 const { busy: saving, run: onSubmit } = useApiAction(async (event: { data: ThemeTokens }) => {
-  await $fetch('/api/plugins/website/theme', { method: 'PUT', body: event.data })
+  // A copy: what is typed while the save runs is not what was sent.
+  const sent = copy(event.data)
+  await $fetch('/api/plugins/website/theme', { method: 'PUT', body: sent })
+  markSaved(sent)
   await refresh()
   toast.add({ title: t('website.theme.saved'), description: t('website.siteWillRebuild'), color: 'success' })
 }, { failed: 'website.theme.saveFailed', form })

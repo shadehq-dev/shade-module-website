@@ -8,7 +8,7 @@ import { ContributedStarters } from './shared/starters.ts'
 import { accessibilityPrecheck, accessibilityPublishCheck, accessibilityTask, partAccessibilityPrecheck, partAccessibilityPublishCheck } from './server/accessibility.ts'
 import { interactionsPublishCheck, interactionsSaveCheck, partInteractionsPublishCheck, partInteractionsSaveCheck } from './server/interactions.ts'
 import { collectionTables } from './server/collections.generated.sql.ts'
-import { siteRebuild, sweepInterruptedBuilds } from './server/builds.ts'
+import { purgeBuilds, siteRebuild, sweepInterruptedBuilds } from './server/builds.ts'
 import { websiteTools } from './server/mcp.ts'
 import { pageSaveCheck, templatePublishCheck } from './server/pages.ts'
 import { itemAddresses, itemPaths, pageAddresses } from './server/paths.ts'
@@ -153,6 +153,17 @@ export default definePlugin({
   // Builds cut off during the hook call are settled as failed.
   schedules: [
     { name: 'sweep-builds', intervalMs: 60_000, run: async (ctx) => { await sweepInterruptedBuilds(ctx) } }
+  ],
+  // The builds log: kept 90 days by default (an admin sets it under Settings, Data retention), the newest always.
+  retention: [
+    {
+      key: 'builds',
+      label: 'website.retention.builds',
+      help: 'website.retention.buildsHelp',
+      defaultDays: 90,
+      minDays: 7,
+      purge: (db, before) => purgeBuilds(db, before)
+    }
   ],
   mediaUsers: themeMediaUses,
   adminFrames: previewOrigins,

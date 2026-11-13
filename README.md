@@ -47,7 +47,7 @@ pages, headers, footers and components are trees of HTML elements and components
 - **Redirects** (`/plugins/website/redirects`): kept by hand, and made when a published page or item moves (SHADE's
   `onAddressesMoved`) or a plugin with item pages is switched off (`onPluginSwitch`); never chains or loops.
 - **Builds** (`/plugins/website/builds`): every rebuild calls the site's build hook (a secret setting) and is
-  logged; the site's builder reports back with its build token (`POST /api/plugins/website/builds/report`). A build still pending a minute later (SHADE stopped during the call) is settled as failed by the plugin's `sweep-builds` schedule. Tests: `test/server/builds.test.ts`.
+  logged; the site's builder reports back with its build token (`POST /api/plugins/website/builds/report`). A build still pending a minute later (SHADE stopped during the call) is settled as failed by the plugin's `sweep-builds` schedule. Builds older than the retention kind `website.builds` (90 days by default, at least 7; `purgeBuilds`) are deleted by SHADE's hourly retention job, the newest always kept. Tests: `test/server/builds.test.ts`.
 - **The read API**, under the plugin's prefix `/api/v1/content/website`: `/pages`, `/pages/by-slug`, `/preview`,
   `/canvas`, `/layout`, `/redirects`, `/theme.css`, `/styles.css` (`/api/v1/content/website/pages` …; no aliases at
   the old unprefixed addresses, as nothing was released), and the site data's `theme`, `fontFaces`, `navigation`,
@@ -104,7 +104,8 @@ manifest parts of SHADE it fills, its API and read models, and its tests. Paths 
   `website_redirects`, `website_builds`, `website_accessibility`), `migrations/` (the baseline, `0000_website.sql`,
   with every table above, `0001_content_json.sql`: the content columns nullable, as a json field's are;
   `0002_collections_published_version_check.sql`: a published entry always has its published version, SHADE's
-  `publishedVersionCheck`; `0003_parts_one_default_per_kind.sql`: one default header and footer), tracked in
+  `publishedVersionCheck`; `0003_parts_one_default_per_kind.sql`: one default header and footer; `0004_builds_status_index.sql`: the builds
+  by state and time, for the sweep and the build report), tracked in
   `__drizzle_migrations_website`.
 - `server/trees.ts`: the content check, `website:tree` (the manifest's `fieldChecks.tree`, SHADE decisions 0005 and
   0014): the pages' and the headers' and footers' `content` is a json field (`jsonValueType<NodeTree>`) that core runs
@@ -367,7 +368,7 @@ build token, `POST /builds/report`. Its pages, navigation, footer and posts use 
 - `test/server/builds.test.ts`: the webhook per rebuild through `pluginFetch` (the network stubbed with
   `stubPluginNetwork`), internal addresses and http only for the site runner's `/rebuild`, a redirect (301, 302 or
   307) failing with `buildHookRedirectMessage`'s words (scheme and host only; none or an unreadable `Location` says "a
-  redirect"), Rebuild now, build reports.
+  redirect"), Rebuild now, build reports, the retention kind `website.builds` (90 days by default, the newest kept).
 - `test/server/theme.test.ts`: the theme for admins, web fonts, the default variables.
 - `test/server/google-fonts.test.ts`: the Google Fonts CSS addresses asked in order, the latin WOFF2 files read from
   the answer (variable, regular, bold; only on fonts.gstatic.com), an unknown family refused, and the import through

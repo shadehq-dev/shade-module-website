@@ -42,6 +42,10 @@
       "editorHelp": "Bekijk de pagina zoals de site hem toont, op elke schermbreedte, en bouw hem op uit elementen: koppen, tekst, afbeeldingen, links en de secties eromheen toevoegen, ordenen en aanpassen.",
       "openEditor": "Openen in de visuele editor"
     },
+    "retention": {
+      "builds": "Website: het logboek van de builds",
+      "buildsHelp": "Elke nieuwe build van de site, met hoe die ging (het scherm Builds). De nieuwste build blijft altijd bewaard."
+    },
     "builds": {
       "title": "Builds",
       "intro": "Elke nieuwe build van de site, nieuwste eerst: waarom erom gevraagd is, en wat de bouwer terugmeldde.",

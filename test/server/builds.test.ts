@@ -3,6 +3,7 @@ import { listAudit, stubPluginNetwork, tables, TEST_DATABASE_URL } from '@shades
 import { SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import { eq } from 'drizzle-orm'
 import { listBuilds, reportBuild, rebuildNow, siteRebuild, sweepInterruptedBuilds } from '../../server/builds.ts'
+import website from '../../plugin.ts'
 import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
 import { websiteBuilds } from '../../server/website.sql.ts'
 
@@ -191,9 +192,10 @@ describe.skipIf(!TEST_DATABASE_URL)('the site\'s builds', () => {
 
   it('sweeps only the builds cut off during their webhook call', async () => {
     await site.test.db.insert(websiteBuilds).values([
-      { status: 'pending', reasons: ['before a restart'], createdAt: new Date(Date.now() - 5 * 60_000) },
+      // A second apart, so the newest-first list has one order.
+      { status: 'pending', reasons: ['before a restart'], createdAt: new Date(Date.now() - 5 * 60_000 - 2000) },
       { status: 'pending', reasons: ['under way'], createdAt: new Date() },
-      { status: 'sent', reasons: ['old, sent'], createdAt: new Date(Date.now() - 5 * 60_000) },
+      { status: 'sent', reasons: ['old, sent'], createdAt: new Date(Date.now() - 5 * 60_000 - 1000) },
       { status: 'failed', reasons: ['old, failed'], error: 'The webhook answered 500', createdAt: new Date(Date.now() - 5 * 60_000) }
     ])
     expect(await sweepInterruptedBuilds(site.ctx())).toBe(1)
@@ -205,5 +207,21 @@ describe.skipIf(!TEST_DATABASE_URL)('the site\'s builds', () => {
       ['old, sent', 'sent', null],
       ['before a restart', 'failed', 'Interrupted: SHADE stopped during the webhook call']
     ])
+  })
+
+  it('keeps the builds of the retention period, and always the newest one', async () => {
+    const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000)
+    await site.test.db.insert(websiteBuilds).values([
+      { status: 'sent', reasons: ['a year ago'], createdAt: daysAgo(365) },
+      { status: 'failed', reasons: ['four months ago'], error: 'The webhook answered 500', createdAt: daysAgo(120) },
+      { status: 'sent', reasons: ['last month'], createdAt: daysAgo(30) }
+    ])
+    const builds = website.retention!.find(rule => rule.key === 'builds')!
+    expect(builds).toMatchObject({ defaultDays: 90, minDays: 7 })
+    expect(await builds.purge!(site.test.db, daysAgo(90), new Date())).toBe(2)
+    expect((await site.test.db.select().from(websiteBuilds)).map(row => row.reasons[0])).toEqual(['last month'])
+    // A site not rebuilt for longer than the period still shows its last build.
+    expect(await builds.purge!(site.test.db, new Date(), new Date())).toBe(0)
+    expect(await site.test.db.$count(websiteBuilds)).toBe(1)
   })
 })

@@ -1,0 +1,1 @@
+CREATE INDEX "website_builds_status_created_at_idx" ON "website_builds" USING btree ("status","created_at");
