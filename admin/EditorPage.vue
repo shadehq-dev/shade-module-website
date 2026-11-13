@@ -6,7 +6,7 @@ import { PAGES, PARTS } from '../shared/collections'
 import { ComponentKey, type LibraryEntry } from '../shared/components'
 import type { EditorData } from '../shared/data'
 import { splitRevision, type SavedStyleSheet } from '../shared/styles'
-import { componentKind, componentSelection, embedKind, freeSlotName, insertOperation, listOfRow, outline, rangeOf, rowSummary, slotKind, topSelected, updateOperation, widgetEntries, type ElementKind, type KindContext, type MenuItem, type MoveDirection } from './editor'
+import { componentKind, componentSelection, embedKind, freeSlotName, insertOperation, listOfRow, outline, rangeOf, rowSummary, slotKind, topSelected, updateOperation, widgetEntries, type ElementKind, type KindContext, type MenuItem, type MoveDirection, type OutlineRow } from './editor'
 import ComponentPanel, { type ComponentMeta } from './ComponentPanel.vue'
 import DataPanel from './DataPanel.vue'
 import { canvasListener, useCanvas, type ColourMode } from './editor/useCanvas'
@@ -630,21 +630,67 @@ function typing(event: KeyboardEvent): boolean {
   return !!target && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || !!target.closest('[role="dialog"]'))
 }
 
+/**
+ * Where the arrows and Delete act on the elements: in the structure tree, on the canvas, or with the focus nowhere in
+ * particular (the page itself). On a button, a menu or a list of their own, those keys are theirs.
+ */
+const canvasRegion = useTemplateRef<HTMLElement>('canvasRegion')
+const inTree = (event: KeyboardEvent) => !!(event.target as HTMLElement | null)?.closest?.('[role="tree"]')
+function onElements(event: KeyboardEvent): boolean {
+  const target = event.target as HTMLElement | null
+  return !target || target === document.body || target === canvasRegion.value || inTree(event)
+}
+
+/**
+ * The structure tree's own keys on its focused row (the WAI-ARIA tree pattern): Right unfolds the row, then goes to its
+ * first child; Left folds it, then goes to its parent; Home and End go to the first and the last row.
+ */
+function treeKey(event: KeyboardEvent): boolean {
+  const id = (event.target as HTMLElement).closest<HTMLElement>('[role="treeitem"]')?.dataset.id
+  const at = rows.value.findIndex(row => row.id === id)
+  const row = rows.value[at]
+  if (!row) return false
+  const open = row.hasChildren && !collapsed.value.has(row.id)
+  const goTo = (target: OutlineRow | undefined) => target && select([target.id])
+  if (event.key === 'ArrowRight') {
+    if (open) goTo(rows.value[at + 1])
+    else if (row.hasChildren) fold(row.id)
+  } else if (event.key === 'ArrowLeft') {
+    if (open) fold(row.id)
+    else goTo(rows.value.slice(0, at).findLast(other => other.depth < row.depth))
+  } else if (event.key === 'Home') goTo(rows.value[0])
+  else if (event.key === 'End') goTo(rows.value.at(-1))
+  else return false
+  event.preventDefault()
+  return true
+}
+
 useEventListener(window, 'keydown', (event: KeyboardEvent) => {
-  if (typing(event) || pickerOpen.value) return
+  if (pickerOpen.value) return
   const command = event.ctrlKey || event.metaKey
   const key = event.key.toLowerCase()
+  // Ctrl+S saves from a field too (never the browser's "Save page as"): the field is left first, so what it holds is
+  // made a change and saved with the rest, and the focus goes back to it.
+  if (command && key === 's' && !(event.target as HTMLElement | null)?.closest?.('[role="dialog"]')) {
+    event.preventDefault()
+    const field = typing(event) ? event.target as HTMLElement : null
+    field?.blur()
+    void save().finally(() => field?.isConnected && field.focus())
+    return
+  }
+  if (typing(event)) return
   const run = (action: () => unknown) => {
     event.preventDefault()
     void action()
   }
-  if (command && key === 's') return run(save)
   if (command && key === 'z') return run(event.shiftKey ? redo : undo)
   if (command && key === 'y') return run(redo)
   if (command && key === 'c') return selected.value.size ? run(copy) : undefined
   if (command && key === 'x') return selected.value.size ? run(cut) : undefined
   if (command && key === 'v') return run(paste)
   if (command && key === 'd') return selected.value.size ? run(duplicate) : undefined
+  if (event.key === 'Escape') return select([])
+  if (!onElements(event)) return
   if (event.altKey && event.key.startsWith('Arrow')) {
     const directions: Record<string, MoveDirection> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'out', ArrowRight: 'in' }
     return directions[event.key] ? run(() => moveSelected(directions[event.key]!)) : undefined
@@ -655,7 +701,7 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
     const next = rows.value[at < 0 ? 0 : at + (event.key === 'ArrowUp' ? -1 : 1)]
     return next ? run(() => select([next.id])) : undefined
   }
-  if (event.key === 'Escape') select([])
+  if (inTree(event) && !command && !event.altKey && !event.shiftKey) treeKey(event)
 })
 </script>
 
@@ -870,7 +916,7 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
             </aside>
             <!-- At a breakpoint's width the canvas keeps it, scrolling sideways when the screen is narrower. -->
             <!-- Focusable, so a keyboard scrolls it too when a breakpoint is wider than the screen. -->
-            <div class="flex min-w-0 flex-1 flex-col overflow-auto bg-muted p-4" tabindex="0" role="region" :aria-label="t('website.editor.canvas')">
+            <div ref="canvasRegion" class="flex min-w-0 flex-1 flex-col overflow-auto bg-muted p-4" tabindex="0" role="region" :aria-label="t('website.editor.canvas')">
               <iframe
                 v-if="link"
                 ref="frame"

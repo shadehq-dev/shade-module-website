@@ -2,6 +2,7 @@
 /**
  * A page's accessibility (decisions 0013, 0016), beside the page's form: the warnings of its last publish. Errors
  * never get this far: they stop the publish, and the refusal lists them. Read again when the entry changes (a publish).
+ * A request that fails says so, with a retry: not read is not "not checked".
  */
 // What an entry panel gets (the SDK's PluginPanelProps), spelled out: the SFC compiler reads props from this file.
 const props = defineProps<{ collection: string, entry: { readonly id: string, readonly data: Readonly<Record<string, unknown>>, readonly meta: object } }>()
@@ -13,7 +14,7 @@ interface Warning {
   nodeId?: string
 }
 
-const { data, refresh } = await useFetch<{ warnings: Warning[], checkedAt: string | null }>(() => `/api/plugins/website/pages/${props.entry.id}/accessibility`, {
+const { data, refresh, error } = await useFetch<{ warnings: Warning[], checkedAt: string | null }>(() => `/api/plugins/website/pages/${props.entry.id}/accessibility`, {
   default: () => ({ warnings: [], checkedAt: null })
 })
 watch(() => (props.entry.meta as { publishedVersionId?: string | null }).publishedVersionId, () => void refresh())
@@ -24,10 +25,11 @@ const checkedAt = (iso: string) => formatDate(iso)
 
 <template>
   <div class="flex flex-col gap-2 text-sm" data-testid="website-accessibility">
-    <p class="text-muted" :title="data.checkedAt ? checkedAt(data.checkedAt) : undefined">
+    <ListError v-if="error" :error="error" @retry="refresh()" />
+    <p v-else class="text-muted" :title="data.checkedAt ? checkedAt(data.checkedAt) : undefined">
       {{ data.checkedAt ? t('website.panels.checked', { when: checkedWhen(data.checkedAt) }) : t('website.panels.notChecked') }}
     </p>
-    <template v-if="data.checkedAt">
+    <template v-if="!error && data.checkedAt">
       <p v-if="!data.warnings.length" class="text-success">
         {{ t('website.panels.none') }}
       </p>

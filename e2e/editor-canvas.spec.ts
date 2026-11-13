@@ -124,6 +124,12 @@ test('compares, shows and restores versions in History, and publishes from the e
     // Its form's panel says when it was checked.
     await page.goto(`/collections/website-pages/${id}`)
     await expect(page.getByTestId('website-accessibility')).toContainText('Checked')
+    // When that can't be read, the panel says so with a retry, not that the page was never checked.
+    await page.route('**/api/plugins/website/pages/*/accessibility', route => route.fulfill({ status: 500, json: { error: { code: 'INTERNAL', message: 'Down' } } }))
+    await page.reload()
+    await expect(page.getByTestId('website-accessibility').getByRole('alert')).toBeVisible()
+    await expect(page.getByTestId('website-accessibility')).not.toContainText('Checked when the page is published')
+    await page.unroute('**/api/plugins/website/pages/*/accessibility')
 
     // A page with an image without alt text: the publish is refused, Accessibility opens with what it said and the
     // check's errors, and one selects its image.

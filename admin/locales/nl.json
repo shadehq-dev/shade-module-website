@@ -246,7 +246,7 @@
         "empty": "Deze pagina is leeg. Voeg een element toe om te beginnen, zoals een sectie.",
         "fold": "Verberg wat erin staat",
         "unfold": "Toon wat erin staat",
-        "keys": "Sleep een element om het te verplaatsen, of gebruik Alt met de pijltjestoetsen. Ctrl+C, Ctrl+X en Ctrl+V kopiëren, knippen en plakken; Ctrl+D dupliceert; Delete verwijdert; Ctrl+Z maakt ongedaan; Ctrl+S slaat op.",
+        "keys": "Sleep een element om het te verplaatsen, of gebruik Alt met de pijltjestoetsen. In de lijst gaan de pijltjes omhoog en omlaag, Links en Rechts klappen in en uit, Home en End gaan naar de eerste en de laatste. Ctrl+C, Ctrl+X en Ctrl+V kopiëren, knippen en plakken; Ctrl+D dupliceert; Delete verwijdert; Ctrl+Z maakt ongedaan; Ctrl+S slaat op.",
         "unfoldAll": "Alles tonen",
         "foldAll": "Alles inklappen",
         "help": "Toetsenbord en muis"

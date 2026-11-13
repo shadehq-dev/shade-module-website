@@ -294,6 +294,18 @@ export function stepped(value: number, direction: 1 | -1, keys: { shift: boolean
   return Math.round((value + direction * step) * 1000) / 1000
 }
 
+/**
+ * What a number field's text gives (StyleNumber): the number, kept within `min` and `max`; null for an empty field that
+ * may be left empty (`optional`); undefined for what isn't a number (or a whole one, with `integer`), which is put back.
+ */
+export function typedNumber(text: string, options: { optional?: boolean, integer?: boolean, min?: number, max?: number }): number | null | undefined {
+  const trimmed = text.trim()
+  if (trimmed === '') return options.optional ? null : undefined
+  const value = Number(trimmed)
+  if (!Number.isFinite(value) || (options.integer && !Number.isInteger(value))) return undefined
+  return Math.min(options.max ?? Infinity, Math.max(options.min ?? -Infinity, value))
+}
+
 /** At most this many keywords are buttons side by side (as words); more stay a menu. */
 const SEGMENTED_MAX = 5
 /** Icons are narrower: a property with an icon for every keyword may have this many buttons. */

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { stepped } from './styles'
+import { stepped, typedNumber } from './styles'
 
 /**
  * A number in the style panel (editor plan C3), made a change when the field is left. With `optional`, an empty field
@@ -9,25 +9,23 @@ import { stepped } from './styles'
 const props = defineProps<{ modelValue: number | null | undefined, label: string, optional?: boolean, integer?: boolean, min?: number, max?: number, disabled?: boolean, suffix?: string }>()
 const emit = defineEmits<{ 'update:modelValue': [value: number | null] }>()
 
-const typed = ref<string | number>(props.modelValue === null || props.modelValue === undefined ? '' : String(props.modelValue))
-watch(() => props.modelValue, (value) => {
-  typed.value = value === null || value === undefined ? '' : String(value)
+const shown = () => (props.modelValue === null || props.modelValue === undefined ? '' : String(props.modelValue))
+const typed = ref<string | number>(shown())
+watch(() => props.modelValue, () => {
+  typed.value = shown()
 })
 
+/**
+ * Makes the typed number a change (within `min` and `max`); then the field shows what is kept: the number as stored,
+ * or what was there when it isn't a number or the change was refused (the model then stays as it was).
+ */
 function commit() {
   // A number field's model may come back a number.
-  const text = String(typed.value ?? '').trim()
-  const current = props.modelValue ?? null
-  if (text === '' && props.optional) {
-    if (current !== null) emit('update:modelValue', null)
-    return
-  }
-  const value = Number(text)
-  if (text === '' || !Number.isFinite(value) || (props.integer && !Number.isInteger(value))) {
-    typed.value = current === null ? '' : String(current)
-    return
-  }
-  if (value !== current) emit('update:modelValue', value)
+  const value = typedNumber(String(typed.value ?? ''), props)
+  if (value !== undefined && value !== (props.modelValue ?? null)) emit('update:modelValue', value)
+  void nextTick(() => {
+    typed.value = shown()
+  })
 }
 
 /** An arrow key steps the number (Shift by 10, Alt by 0.1 unless whole), kept within `min` and `max`. */

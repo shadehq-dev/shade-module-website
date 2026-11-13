@@ -93,12 +93,15 @@ export function useHistory(options: HistoryOptions) {
     interactions.value = state.interactions
   }
 
+  /** Neither while read-only (a version shown): the draft and the styles stay as they are meanwhile. */
   function undo() {
+    if (!editable.value) return
     const previous = history.undo({ tree: draft.value, sheet: sheet.value, interactions: interactions.value })
     if (previous) restore(previous)
   }
 
   function redo() {
+    if (!editable.value) return
     const next = history.redo({ tree: draft.value, sheet: sheet.value, interactions: interactions.value })
     if (next) restore(next)
   }
