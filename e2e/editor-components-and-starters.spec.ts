@@ -199,3 +199,44 @@ test('adds the Form starter for a published form and the Search starter, and off
     server.close()
   }
 })
+
+test('says a component was changed by someone else meanwhile, stores nothing over it, and reads it again (W2)', async ({ page }) => {
+  const { site, server } = await standIn()
+  const stamp = Date.now()
+  const name = `note-${stamp}`
+  const api = `/api/plugins/website/components/${name}`
+  try {
+    // A page first: the component canvas shows the component on one.
+    await openEditor(page, site, `Component conflict ${stamp}`, { version: 2, nodes: [] })
+    expect((await page.request.post(api, { data: { label: `Note ${stamp}`, tree: { version: 2, nodes: [{ id: 'root', type: 'element', tag: 'section', children: [] }] } } })).ok()).toBe(true)
+    await page.goto(`/plugins/website/components/${name}/edit`)
+    const structure = page.getByTestId('website-structure')
+    await expect(structure.locator('[role="treeitem"][data-id="root"]')).toHaveAttribute('aria-selected', 'true')
+
+    // Someone else changes it meanwhile, against the revision they read.
+    const { name: _name, updatedAt, ...theirs } = await (await page.request.get(api)).json() as Record<string, unknown>
+    expect((await page.request.put(api, { data: { ...theirs, label: 'Theirs', revision: updatedAt } })).ok()).toBe(true)
+
+    // This editor adds a heading and saves: refused, said so, and theirs is kept.
+    await page.getByRole('button', { name: 'Add element' }).click()
+    await page.getByRole('button', { name: 'Heading', exact: true }).click()
+    await expect.poll(() => structure.getByRole('treeitem').count()).toBeGreaterThan(1)
+    await page.getByTestId('website-editor-save').click()
+    const conflict = page.getByTestId('website-editor-conflict')
+    await expect(conflict).toBeVisible()
+    await expect(conflict).toContainText('Someone else saved this component')
+    const stored = await (await page.request.get(api)).json() as { label: string, tree: { nodes: { children?: unknown[] }[] } }
+    expect(stored.label).toBe('Theirs')
+    expect(stored.tree.nodes[0]!.children ?? []).toEqual([])
+    await expectAccessible(page)
+
+    // Reading it again drops the heading and saves again from what is stored.
+    await conflict.getByRole('button', { name: 'Reload the component' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Reload and lose my changes' }).click()
+    await expect(conflict).toBeHidden()
+    await expect(structure.getByRole('treeitem')).toHaveCount(1)
+  } finally {
+    await settings(page.request, { previewUrl: 'http://localhost:4321' })
+    server.close()
+  }
+})

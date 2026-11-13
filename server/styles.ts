@@ -74,6 +74,15 @@ export async function readStyleSheet(db: DbOrTx): Promise<StyleSheet> {
   }
 }
 
+/**
+ * Locks the styles' one row until `tx` ends (concurrency pass W1, W8), before the sheet is read: whatever is built
+ * from the sheet is then written over the sheet it was built from, never over one saved meanwhile. Saving the styles
+ * locks it too. Before the first save there is no row to lock.
+ */
+export async function lockStyleSheet(tx: DbOrTx): Promise<void> {
+  await tx.select({ id: websiteStyles.id }).from(websiteStyles).where(eq(websiteStyles.id, ROW_ID)).for('update')
+}
+
 /** The sheet's revision: when its row was last saved (ISO 8601), or null while nothing was saved yet. */
 const revisionOf = (row: { updatedAt: Date } | undefined): string | null => row?.updatedAt.toISOString() ?? null
 
@@ -115,15 +124,16 @@ export async function saveStyles(ctx: ServiceContext, input: unknown): Promise<S
   const candidate = { ...sent, variables: [theme, ...(Array.isArray(sent.variables) ? sent.variables.filter(collection => collection?.id !== THEME_COLLECTION) : [])] }
   const result = validateStyles(candidate)
   if (!result.ok) throw validation('Invalid styles', result.issues.map(issue => ({ path: issue.path, message: issue.message })))
-  // The consent banner's own variables keep it readable (decision 0018: restyled, never hidden).
-  const unreadable = consentContrastIssues(result.styles)
-  if (unreadable.length) throw validation('Invalid styles', unreadable)
   const { local, ...sheet } = result.styles
   const trees = Object.keys(local ?? {})
   await ctx.db.transaction(async (tx) => {
     // The starting point turns what every breakpoint means around: it changes only while no rule is set at one.
     const [current] = await tx.select({ sheet: websiteStyles.sheet, updatedAt: websiteStyles.updatedAt }).from(websiteStyles).where(eq(websiteStyles.id, ROW_ID)).for('update')
     if (revisionOf(current) !== revision) throw conflict('The styles of the site were changed by someone else since you read them: read them again and redo the change')
+    // The consent banner's own variables keep it readable (decision 0018: restyled, never hidden), against the theme as
+    // it is now: a theme save holds this row (shared) until it commits, so one at the same moment is seen (W7).
+    const unreadable = consentContrastIssues({ variables: [themeVariables(await readThemeTokens(tx)), ...result.styles.variables.filter(collection => collection.id !== THEME_COLLECTION)] })
+    if (unreadable.length) throw validation('Invalid styles', unreadable)
     const before = current?.sheet.base ?? emptyStyleSheet().base
     const atBreakpoints = [...sheet.classes.map(item => item.rules), ...Object.values(local ?? {}).flatMap(nodes => Object.values(nodes).map(style => style.rules))]
       .some(rules => rules.some(rule => rule.breakpoint !== undefined))
@@ -312,10 +322,13 @@ export const partLocalStylesSaveCheck: SaveCheck = async (tx, { id, data }) => {
  * styles of the page's nodes that are in neither the version being published, its working copy nor a version waiting
  * to be published go. Background images
  * resolve to the media library's addresses, read as the plugin (its `uses` has `media.read`), so a publisher who may
- * not read the media library still gets them. It runs last of the page's checks and locks the styles' row only for
- * its own upsert, so a page whose accessibility check takes long never holds up other publishes.
+ * not read the media library still gets them. It locks the styles' row before it reads the sheet (W8), so the CSS
+ * kept is compiled from the sheet as it is, never from one a save replaced while it compiled; it runs last of the
+ * page's checks, after the accessibility check's slow work (its precheck), so publishes wait on each other only for
+ * the compile.
  */
 export const compileStylesPublishCheck: PublishCheck = async (tx, { id, data }, ctx) => {
+  await lockStyleSheet(tx)
   await removeOrphanStyles(tx, id, await shownNodeIds(tx, id, { published: data.content }))
   const sheet = await readStyleSheet(tx)
   const imageIds = new Set<string>()

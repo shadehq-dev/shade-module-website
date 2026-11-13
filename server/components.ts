@@ -337,16 +337,31 @@ export async function createComponent(ctx: ServiceContext, name: string, raw: un
   })
 }
 
+/** The refusal of a change based on a component someone else saved since (W2): the editor offers to read it again. */
+export const componentChanged = () => conflict({ key: 'website.errors.componentChanged' }, 'The component was changed by someone else since you read it: read it again and redo the change')
+
+/** The `revision` a change of a component is based on (its `updatedAt` as read), taken off the body; VALIDATION without one. */
+export function revisionOf(raw: unknown): { revision: string, rest: unknown } {
+  const { revision, ...rest } = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw as { revision?: unknown } : {}
+  if (typeof revision !== 'string') throw validation('Invalid component', [{ path: 'revision', message: 'The revision of the component this change is based on is needed' }])
+  return { revision, rest }
+}
+
 /**
  * Changes a component. Permission `website.components.manage`; NOT_FOUND. CONFLICT, naming where it is used, when it
  * would remove a property, slot or variant, or change a property's type, that a page or another component uses.
+ * The body carries the `revision` it was based on (the `updatedAt` it read), else VALIDATION; when someone changed the
+ * component since, CONFLICT (`website.errors.componentChanged`) and nothing changes, since this replaces it whole (W2).
+ * The row is locked for the check; its animations' saves lock it too, so tidying them never undoes one.
  */
 export async function updateComponent(ctx: ServiceContext, name: string, raw: unknown): Promise<LibraryEntry> {
   assertCan(ctx.actor, 'website.components.manage')
-  const input = parseInput(ComponentInput, raw)
+  const { revision, rest } = revisionOf(raw)
+  const input = parseInput(ComponentInput, rest)
   return ctx.db.transaction(async (tx) => {
     const [current] = await tx.select().from(websiteComponents).where(eq(websiteComponents.name, name)).for('update')
     if (!current) throw notFound('There is no such component')
+    if (current.updatedAt.toISOString() !== revision) throw componentChanged()
     const tree = await checkedTree(tx, name, input, embedRule(ctx, current.tree))
     const uses = await componentUses(tx, name)
     const gone = (kind: 'props' | 'slots' | 'variants', still: (key: string) => boolean) => uses.filter(use => use[kind].some(key => !still(key)))
@@ -364,7 +379,10 @@ export async function updateComponent(ctx: ServiceContext, name: string, raw: un
   })
 }
 
-/** Removes the component's interactions that name nodes its new tree no longer has (editor plan C7), in `tx`. */
+/**
+ * Removes the component's interactions that name nodes its new tree no longer has (editor plan C7), in `tx`, under the
+ * component's row lock, which a save of its interactions takes too.
+ */
 async function tidyInteractions(tx: DbOrTx, name: string, tree: NodeTree): Promise<void> {
   const [row] = await tx.select({ interactions: websiteComponentInteractions.interactions }).from(websiteComponentInteractions).where(eq(websiteComponentInteractions.component, name))
   if (!row) return

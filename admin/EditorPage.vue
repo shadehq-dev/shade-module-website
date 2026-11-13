@@ -860,9 +860,9 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
             color="warning"
             variant="subtle"
             icon="i-lucide-triangle-alert"
-            :title="t('website.editor.conflict.title')"
-            :description="t('website.editor.conflict.description')"
-            :actions="[{ label: t('website.editor.conflict.reload'), color: 'warning', variant: 'solid', onClick: reload }]"
+            :title="t(isComponent ? 'website.editor.componentConflict.title' : 'website.editor.conflict.title')"
+            :description="t(isComponent ? 'website.editor.componentConflict.description' : 'website.editor.conflict.description')"
+            :actions="[{ label: t(isComponent ? 'website.editor.componentConflict.reload' : 'website.editor.conflict.reload'), color: 'warning', variant: 'solid', onClick: reload }]"
             class="rounded-none"
             data-testid="website-editor-conflict"
           />

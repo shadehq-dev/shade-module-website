@@ -55,6 +55,11 @@
       "title": "Thema",
       "saved": "Thema opgeslagen",
       "saveFailed": "Het thema kon niet worden opgeslagen",
+      "conflict": {
+        "title": "Iemand anders heeft het thema intussen gewijzigd",
+        "description": "Je wijzigingen zijn niet opgeslagen, zodat die van de ander niet verloren gaan. Laad opnieuw om het thema te zien zoals het nu is; je wijzigingen hier gaan dan verloren.",
+        "reload": "Thema opnieuw laden"
+      },
       "reset": {
         "button": "Standaardwaarden herstellen",
         "title": "Het thema terugzetten naar de standaardwaarden?",
@@ -239,6 +244,11 @@
         "title": "Iemand anders heeft deze pagina of de sitestijlen intussen opgeslagen",
         "description": "Je wijzigingen zijn niet opgeslagen, zodat die van de ander niet verloren gaan. Laad opnieuw om de pagina en zijn stijlen te zien zoals ze nu zijn; je niet-opgeslagen wijzigingen hier gaan dan verloren.",
         "reload": "Pagina opnieuw laden"
+      },
+      "componentConflict": {
+        "title": "Iemand anders heeft dit component of de sitestijlen intussen opgeslagen",
+        "description": "Je wijzigingen zijn niet opgeslagen, zodat die van de ander niet verloren gaan. Laad opnieuw om het component en zijn stijlen te zien zoals ze nu zijn; je niet-opgeslagen wijzigingen hier gaan dan verloren.",
+        "reload": "Component opnieuw laden"
       },
       "reload": {
         "title": "Pagina opnieuw laden?",
@@ -1575,6 +1585,7 @@
       }
     },
     "errors": {
+      "componentChanged": "Het component is sinds je het las door iemand anders gewijzigd: lees het opnieuw in en doe de wijziging opnieuw",
       "fontFamily": "Alleen letters, cijfers, spaties en streepjes"
     },
     "changes": {

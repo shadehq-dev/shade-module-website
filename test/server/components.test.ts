@@ -1,12 +1,15 @@
+import { sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createEntry, publishEntry, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
-import { saveEntry, type ServiceContext } from '@shadestack/plugin-sdk/server'
+import { getEntry, saveEntry, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import { PAGES, PARTS } from '../../shared/collections.ts'
 import type { ComponentInput } from '../../shared/components.ts'
 import { componentUses, createComponent, deleteComponent, getComponent, listComponents, updateComponent } from '../../server/components.ts'
 import { createComponentCanvasLink } from '../../server/preview.ts'
 import { getStyles, saveStyles } from '../../server/styles.ts'
 import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
+import { updateLatestComponent } from '../testing/components.ts'
+import { hold, outcomeOf, untilWaiting } from '../testing/concurrency.ts'
 import type { PublishedPage } from '@shadestack/render/published'
 
 /*
@@ -98,7 +101,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the component library', () => {
     expect(await componentUses(site.test.db, 'card')).toEqual([{ kind: 'page', id: page.id, label: 'Kaarten', props: ['title'], slots: ['body'], variants: ['raised'] }])
 
     const refused = async (input: ComponentInput) => {
-      const error = await updateComponent(admin(), 'card', input).then(() => null, (caught: unknown) => caught) as { code?: string, message?: string } | null
+      const error = await updateLatestComponent(admin(), 'card', input).then(() => null, (caught: unknown) => caught) as { code?: string, message?: string } | null
       expect(error?.code).toBe('CONFLICT')
       return error!.message
     }
@@ -108,7 +111,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the component library', () => {
     expect(await refused(card({ props: { ...card().props, title: { type: 'choice', label: 'Title', choices: ['a'] } } }))).toContain('Kaarten')
     expect(await refused(card({ variants: {} }))).toContain('Kaarten')
     // A property no page sets goes; a new one comes; the labels change freely.
-    const changed = await updateComponent(admin(), 'card', card({ label: 'Kaart', props: { title: { type: 'text', label: 'Titel', required: true }, tone: { type: 'choice', label: 'Toon', choices: ['plain', 'loud'] } } }))
+    const changed = await updateLatestComponent(admin(), 'card', card({ label: 'Kaart', props: { title: { type: 'text', label: 'Titel', required: true }, tone: { type: 'choice', label: 'Toon', choices: ['plain', 'loud'] } } }))
     expect(Object.keys(changed.props)).toEqual(['title', 'tone'])
     expect(changed.props.title!.label).toBe('Titel')
 
@@ -141,5 +144,38 @@ describe.skipIf(!TEST_DATABASE_URL)('the component library', () => {
     await saveEntry(admin(), PARTS, header.id, { data: { ...header.data, content: { version: 2, nodes: [] } }, baseVersionId: published.meta.latestVersionId })
     expect(await componentUses(site.test.db, 'card')).toEqual([expect.objectContaining({ kind: 'part', id: header.id })])
     await expect(deleteComponent(admin(), 'card')).rejects.toMatchObject({ code: 'CONFLICT' })
+  })
+
+  it('is changed against the revision it was read at: an editor opened before another admin saved gets a CONFLICT (W2)', async () => {
+    const read = await createComponent(admin(), 'card', card())
+    await updateComponent(admin(), 'card', { ...card({ label: 'Kaart' }), revision: read.updatedAt })
+    // The second editor, opened before that save, changes the note's label: refused, and the first change stays.
+    await expect(updateComponent(admin(), 'card', { ...card({ props: { ...card().props, note: { type: 'text', label: 'Opmerking' } } }), revision: read.updatedAt }))
+      .rejects.toMatchObject({ code: 'CONFLICT', key: 'website.errors.componentChanged' })
+    expect((await getComponent(admin(), 'card')).label).toBe('Kaart')
+    // Without a revision it is refused as well.
+    await expect(updateComponent(admin(), 'card', card())).rejects.toMatchObject({ code: 'VALIDATION' })
+  })
+
+  it('is never removed, or changed out from under a page, while a save of that page places it (W4)', async () => {
+    const read = await createComponent(admin(), 'card', card())
+    const page = await createEntry(admin(), PAGES, { data: { title: 'Kaarten', slug: 'kaarten', content: { version: 2, nodes: [] } } })
+    /** Saves the page placing the card, while `change` has written and stops before it commits (at its audit entry). */
+    const placeWhile = async (change: () => Promise<unknown>, props: Record<string, unknown>) => {
+      const release = await hold(site.test.db, sql`lock table audit_log in exclusive mode`)
+      const changing = change()
+      await untilWaiting(site.test.db, 1, changing)
+      const latest = (await getEntry(admin(), PAGES, page.id)).meta.latestVersionId
+      const saving = saveEntry(admin(), PAGES, page.id, { data: { title: 'Kaarten', slug: 'kaarten', content: { version: 2, nodes: [instance(props)] } }, baseVersionId: latest })
+      await untilWaiting(site.test.db, 2, saving)
+      await release()
+      return Promise.all([outcomeOf(changing), outcomeOf(saving)])
+    }
+    // The note is removed while the page sets it: the save waits for the change, and is refused.
+    const { note: _note, ...withoutNote } = card().props
+    expect(await placeWhile(() => updateComponent(admin(), 'card', { ...card({ props: withoutNote }), revision: read.updatedAt }), { title: literal('Touw'), note: literal('Let op') })).toEqual(['ok', 'VALIDATION'])
+    // Removed while the page places it: the same.
+    expect(await placeWhile(() => deleteComponent(admin(), 'card'), { title: literal('Touw') })).toEqual(['ok', 'VALIDATION'])
+    expect((await getEntry(admin(), PAGES, page.id)).data.content).toEqual({ version: 2, nodes: [] })
   })
 })

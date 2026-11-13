@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createEntry, publishEntry, setCustomRoles, tables, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
 import { deleteEntry, getEntry, saveEntry, SYSTEM_ACTOR_ID } from '@shadestack/plugin-sdk/server'
@@ -7,6 +7,7 @@ import { PAGES, PARTS } from '../../shared/collections.ts'
 import { saveTreeInteractions } from '../../server/interactions.ts'
 import { compileStylesPublishCheck, getStyles, saveStyles } from '../../server/styles.ts'
 import { saveLatestStyles } from '../testing/styles.ts'
+import { hold, outcomeOf, untilWaiting } from '../testing/concurrency.ts'
 import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
 import { websiteLocalStyles, websitePartStyles, websiteStyles } from '../../server/website.sql.ts'
 
@@ -251,5 +252,20 @@ describe.skipIf(!TEST_DATABASE_URL)('the site\'s styles', () => {
     expect(await site.test.db.select().from(websitePartStyles).where(eq(websitePartStyles.part, top.id))).toEqual([expect.objectContaining({ nodeId: 'free' })])
     // The designer may.
     await saveLatestStyles(admin(), local('locked'))
+  })
+
+  it('compiles at publish the sheet as it is, never one a save replaced meanwhile (W8)', async () => {
+    const page = await createEntry(admin(), PAGES, { data: { title: 'Welkom', slug: '', content: { version: 2, nodes: [spacer('a')] } } })
+    await saveLatestStyles(admin(), emptyStyleSheet())
+    // A save of the styles has written its sheet and stops before it commits (at its audit entry) while the page is published.
+    const release = await hold(site.test.db, sql`lock table audit_log in exclusive mode`)
+    const saving = saveLatestStyles(admin(), sheet(page.id, []))
+    await untilWaiting(site.test.db, 1, saving)
+    const publishing = publishEntry(admin(), PAGES, page.id, {})
+    await untilWaiting(site.test.db, 2, publishing)
+    await release()
+    expect(await Promise.all([outcomeOf(saving), outcomeOf(publishing)])).toEqual(['ok', 'ok'])
+    // The live CSS is the saved sheet's, with the class the save added.
+    expect(await (await site.read<Response>('/styles.css')).text()).toContain('.note{color:var(--color-primary)}')
   })
 })

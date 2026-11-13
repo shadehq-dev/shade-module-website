@@ -10,7 +10,7 @@ import StyleNumber from './StyleNumber.vue'
 import { THEME_COLLECTION } from './site-styles'
 import { CONTRAST_PAIRS, contrastOf, startingDarkColors } from './theme-colors'
 import { GoogleFontInput } from '../shared/google-fonts'
-import { DEFAULT_THEME, ThemeTokens } from '../shared/theme'
+import { DEFAULT_THEME, ThemeTokens, type SavedTheme } from '../shared/theme'
 
 /**
  * The theme as a full-page editor (decisions 0013, 0015): the tokens on the left, the site's home page on the
@@ -30,11 +30,14 @@ const confirm = useConfirm()
 // Typed by what useApiAction uses: inferred from the template, it would depend on onSubmit, which depends on it.
 const form = useTemplateRef<{ setErrors: (errors: ReturnType<typeof apiFormErrors>) => void }>('form')
 
-const { data: saved, refresh } = await useFetch<ThemeTokens>('/api/plugins/website/theme', { default: () => structuredClone(DEFAULT_THEME) })
+// The tokens with their revision: the draft carries it, and a save is based on it (W7).
+const { data: saved, refresh } = await useFetch<SavedTheme>('/api/plugins/website/theme', { default: () => ({ ...structuredClone(DEFAULT_THEME), revision: null }) })
 /** A plain copy of the tokens (the compiled package has no Vue `toRaw`). */
-const copy = (value: ThemeTokens): ThemeTokens => JSON.parse(JSON.stringify(value)) as ThemeTokens
+const copy = <T extends ThemeTokens>(value: T): T => JSON.parse(JSON.stringify(value)) as T
 // The draft, and the question before leaving with changes that are not saved.
-const { state, dirty, markSaved } = useSettingsForm(saved)
+const { state, dirty, markSaved, reset: readAgain } = useSettingsForm(saved)
+/** Someone else saved the theme since it was read: nothing more is sent until it is read again. */
+const conflict = ref(false)
 
 const colorFields = computed<{ key: keyof ThemeTokens['colors'], label: string }[]>(() => (
   ['primary', 'primaryContrast', 'secondary', 'accent', 'background', 'surface', 'text', 'muted', 'border'] as const
@@ -52,10 +55,20 @@ const darkMode = computed({
 const contrasts = (colors: ThemeTokens['colors']) => CONTRAST_PAIRS.map(pair => ({ key: pair.key, label: t(`website.theme.contrast.${pair.key}`), result: contrastOf(colors[pair.foreground], colors[pair.background]) }))
 const contrastColor = (level: string | undefined) => (level === 'AAA' || level === 'AA' ? 'success' : 'warning')
 
-const { busy: saving, run: onSubmit } = useApiAction(async (event: { data: ThemeTokens }) => {
-  // A copy: what is typed while the save runs is not what was sent.
-  const sent = copy(event.data)
-  await $fetch('/api/plugins/website/theme', { method: 'PUT', body: sent })
+const { busy: saving, run: onSubmit } = useApiAction(async () => {
+  if (conflict.value) return
+  // A copy of the draft with the revision it was read at: what is typed while the save runs is not what was sent.
+  const sent = copy(state.value)
+  try {
+    await $fetch('/api/plugins/website/theme', { method: 'PUT', body: sent })
+  } catch (error) {
+    // Saved by someone else since it was read: the theme is replaced whole, so theirs would be lost.
+    if (apiErrorOf(error)?.code === 'CONFLICT') {
+      conflict.value = true
+      return
+    }
+    throw error
+  }
   markSaved(sent)
   await refresh()
   toast.add({ title: t('website.theme.saved'), description: t('website.siteWillRebuild'), color: 'success' })
@@ -69,7 +82,14 @@ async function reset() {
     confirmLabel: t('website.theme.reset.confirm'),
     danger: true
   })
-  if (ok) state.value = copy(DEFAULT_THEME)
+  if (ok) state.value = { ...copy(DEFAULT_THEME), revision: state.value.revision }
+}
+
+/** Reads the theme again after someone else saved it: the changes made here go. */
+async function reload() {
+  await refresh()
+  readAgain()
+  conflict.value = false
 }
 
 // ─── web fonts ───────────────────────────────────────────────────────────────────────────────────
@@ -221,7 +241,7 @@ useEventListener(window, 'message', (event: MessageEvent) => {
             type="submit"
             :label="t('website.common.save')"
             :variant="dirty ? 'solid' : 'outline'"
-            :disabled="!dirty"
+            :disabled="!dirty || conflict"
             :loading="saving"
           />
         </template>
@@ -240,6 +260,17 @@ useEventListener(window, 'message', (event: MessageEvent) => {
           class="flex w-full shrink-0 flex-col gap-6 overflow-y-auto p-4 sm:p-6 lg:w-[30rem] lg:border-e lg:border-default"
           @submit="onSubmit"
         >
+          <UAlert
+            v-if="conflict"
+            class="shrink-0"
+            color="warning"
+            variant="subtle"
+            icon="i-lucide-triangle-alert"
+            :title="t('website.theme.conflict.title')"
+            :description="t('website.theme.conflict.description')"
+            :actions="[{ label: t('website.theme.conflict.reload'), color: 'warning', variant: 'solid', onClick: reload }]"
+            data-testid="website-theme-conflict"
+          />
           <!-- The live preview is beside the form from lg; narrower, there is no room for it. -->
           <UAlert
             class="shrink-0 lg:hidden"

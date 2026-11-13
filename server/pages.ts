@@ -7,10 +7,12 @@ import {
   getEntry,
   getEntryVersion,
   listEntries,
+  lockKey,
   parseInput,
   readSiteSettings,
   saveEntry,
   validation,
+  withDb,
   type DbOrTx,
   type Entry,
   type Paginated,
@@ -209,11 +211,15 @@ export function itemPathsOverlap(a: string, b: string): boolean {
  * uses itself or start with a language's code (`/en/…` is that language's site), an item path not either, and two
  * item paths may not contain one another (`news` and `news/archive`: the items of one would hide the other's). An item
  * template is for a collection with item pages, and each collection has one template (CONFLICT when another page
- * already is).
+ * already is; the database's unique index holds it too, W5).
+ * A save that the item paths concern (a template's, or a page's whose slug has more than one segment) first takes the
+ * plugin's lock `item-paths` (`lockKey`, W5): two such saves at once wait for each other, so the second sees the first.
  */
-export const pageSaveCheck: SaveCheck = async (tx, { id, data }) => {
+export const pageSaveCheck: SaveCheck = async (tx, { id, data }, ctx) => {
   const issues: { path: string, message: string }[] = []
   const slug = typeof data.slug === 'string' ? segmentsOf(data.slug) : []
+  const isTemplate = typeof data.templateFor === 'string' && !!data.templateFor
+  if (slug.length > 1 || isTemplate) await lockKey(withDb(ctx, tx), 'item-paths')
   if (slug[0] && RESERVED_SLUGS.has(slug[0])) issues.push({ path: 'slug', message: `"${slug[0]}" is used by the site itself` })
   const { languages } = await readSiteSettings(tx)
   const codes = new Set(languages.others.map(other => other.code))
@@ -253,11 +259,14 @@ export const pageSaveCheck: SaveCheck = async (tx, { id, data }) => {
 
 /**
  * And among the live pages: a page that stopped being the template in a draft is still the live one until that draft
- * is published, so another page may not go live as a second template for the same items.
+ * is published, so another page may not go live as a second template for the same items. A template's publish takes
+ * the plugin's lock `item-paths` first, as its save does (W5): two templates going live at once wait for each other,
+ * so the second sees the first.
  */
-export const templatePublishCheck: PublishCheck = async (tx: DbOrTx, { id, data }) => {
+export const templatePublishCheck: PublishCheck = async (tx: DbOrTx, { id, data }, ctx) => {
   const collection = typeof data.templateFor === 'string' && data.templateFor ? data.templateFor : null
   if (!collection) return []
+  await lockKey(withDb(ctx, tx), 'item-paths')
   const [other] = await tx.select({ title: websitePagesVersions.title }).from(websitePages)
     .innerJoin(websitePagesVersions, eq(websitePages.publishedVersionId, websitePagesVersions.id))
     .where(and(eq(websitePagesVersions.templateFor, collection), sql`${websitePages.id} <> ${id}`)).limit(1)

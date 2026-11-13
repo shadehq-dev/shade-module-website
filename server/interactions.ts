@@ -24,7 +24,7 @@ import {
 import { emptyTree, NodeTree, type InteractionInfo } from '@shadestack/tree'
 import { PAGES, PARTS } from '../shared/collections.ts'
 import { websitePages, websiteParts } from './collections.generated.sql.ts'
-import { componentsForTree } from './components.ts'
+import { componentChanged, componentsForTree } from './components.ts'
 import { partShownIds, PART_TREE, readStyleSheet, shownNodeIds } from './styles.ts'
 import {
   websiteComponentInteractions,
@@ -87,30 +87,30 @@ export async function getTreeInteractions(ctx: ServiceContext, treeId: string): 
   return (await readInteractions(ctx.db, [treeId])).trees[treeId] ?? []
 }
 
-/** The tree stored for `treeId`: a page's or part's working copy, a component's tree. NOT_FOUND when there is none. */
-async function storedTree(db: DbOrTx, treeId: string): Promise<NodeTree> {
+/**
+ * The tree stored for `treeId` (a page's or part's working copy, a component's tree) with its revision: the latest
+ * version of a page or part, a component's `updatedAt`. NOT_FOUND when there is none. `lock`: its row is read `FOR
+ * UPDATE`, as a save of the page or part (core's) and a change of the component take it (W2, W3), so the revision is
+ * current and a save running at that moment is waited for.
+ */
+async function storedTree(db: DbOrTx, treeId: string, lock = false): Promise<{ tree: NodeTree, revision: string | null }> {
   const tree = treeOf(treeId)
   if ('part' in tree) {
-    const [row] = isUuid(tree.part) ? await db.select({ content: websiteParts.content }).from(websiteParts).where(eq(websiteParts.id, tree.part)) : []
+    const query = db.select({ content: websiteParts.content, latest: websiteParts.latestVersionId }).from(websiteParts).where(eq(websiteParts.id, tree.part))
+    const [row] = isUuid(tree.part) ? await (lock ? query.for('update') : query) : []
     if (!row) throw notFound('There is no such header or footer')
-    return row.content ?? emptyTree()
+    return { tree: row.content ?? emptyTree(), revision: row.latest }
   }
   if ('page' in tree) {
-    const [row] = isUuid(tree.page) ? await db.select({ content: websitePages.content }).from(websitePages).where(eq(websitePages.id, tree.page)) : []
+    const query = db.select({ content: websitePages.content, latest: websitePages.latestVersionId }).from(websitePages).where(eq(websitePages.id, tree.page))
+    const [row] = isUuid(tree.page) ? await (lock ? query.for('update') : query) : []
     if (!row) throw notFound('There is no such page')
-    return row.content ?? emptyTree()
+    return { tree: row.content ?? emptyTree(), revision: row.latest }
   }
-  const [row] = await db.select({ tree: websiteComponents.tree }).from(websiteComponents).where(eq(websiteComponents.name, tree.component))
+  const query = db.select({ tree: websiteComponents.tree, updatedAt: websiteComponents.updatedAt }).from(websiteComponents).where(eq(websiteComponents.name, tree.component))
+  const [row] = await (lock ? query.for('update') : query)
   if (!row) throw notFound('There is no such component')
-  return row.tree
-}
-
-/** The id of the latest saved version of a page or of a header or footer, or null. */
-async function latestVersionOf(db: DbOrTx, tree: { page: string } | { part: string }): Promise<string | null> {
-  const [row] = 'page' in tree
-    ? await db.select({ latest: websitePages.latestVersionId }).from(websitePages).where(eq(websitePages.id, tree.page))
-    : await db.select({ latest: websiteParts.latestVersionId }).from(websiteParts).where(eq(websiteParts.id, tree.part))
-  return row?.latest ?? null
+  return { tree: row.tree, revision: row.updatedAt.toISOString() }
 }
 
 /**
@@ -119,7 +119,10 @@ async function latestVersionOf(db: DbOrTx, tree: { page: string } | { part: stri
  * Permission: `website.styles.update`, and a page's or part's `website.pages.design` (with the update action of its
  * collection) or a component's `website.components.manage`. VALIDATION with the issues; NOT_FOUND for a tree the site doesn't have. Audited
  * `website.styles.update`. With `input.baseVersionId` (the page's or part's latest version the editor started from;
- * null for none), CONFLICT when someone saved another since, so a save the page's own save would refuse stores nothing.
+ * null for none), CONFLICT when someone saved another since, so a save the page's own save would refuse stores nothing;
+ * with a component's `input.revision` (its `updatedAt` as read), CONFLICT (`website.errors.componentChanged`) when
+ * someone changed the component since. The page's, part's or component's row is locked first (W2, W3): a save of it
+ * running at that moment is waited for and then seen, and its tidying of the animations sees these.
  */
 export async function saveTreeInteractions(ctx: ServiceContext, treeId: string, input: unknown): Promise<Interaction[]> {
   assertCan(ctx.actor, 'website.styles.update')
@@ -128,15 +131,17 @@ export async function saveTreeInteractions(ctx: ServiceContext, treeId: string, 
   // Animations go live with the next publish: whoever may not change the page or part itself may not change them.
   if ('page' in tree) assertCan(ctx.actor, `collections.${PAGES}.update`)
   if ('part' in tree) assertCan(ctx.actor, `collections.${PARTS}.update`)
-  const body = input && typeof input === 'object' && !Array.isArray(input) ? input as { interactions?: unknown, tree?: unknown, baseVersionId?: unknown } : {}
+  const body = input && typeof input === 'object' && !Array.isArray(input) ? input as { interactions?: unknown, tree?: unknown, baseVersionId?: unknown, revision?: unknown } : {}
   if (body.baseVersionId !== undefined && body.baseVersionId !== null && typeof body.baseVersionId !== 'string') {
     throw validation('Invalid interactions', [{ path: 'baseVersionId', message: 'Not a version id' }])
   }
+  if (body.revision !== undefined && typeof body.revision !== 'string') throw validation('Invalid interactions', [{ path: 'revision', message: 'Not a revision' }])
   return ctx.db.transaction(async (tx) => {
-    const stored = await storedTree(tx, treeId)
-    if (body.baseVersionId !== undefined && !('component' in tree) && await latestVersionOf(tx, tree) !== body.baseVersionId) {
+    const { tree: stored, revision } = await storedTree(tx, treeId, true)
+    if (body.baseVersionId !== undefined && !('component' in tree) && revision !== body.baseVersionId) {
       throw conflict('The page was saved by someone else since you opened it: read it again before saving its animations')
     }
+    if (body.revision !== undefined && 'component' in tree && revision !== body.revision) throw componentChanged()
     let against = stored
     if (body.tree !== undefined) {
       const parsed = NodeTree.safeParse(body.tree)
@@ -178,7 +183,8 @@ const keptOf = (list: readonly Interaction[], shown: ReadonlySet<string>) => lis
  */
 export const interactionsSaveCheck: SaveCheck = async (tx, { id, data }) => {
   if (!id) return []
-  const [row] = await tx.select({ interactions: websitePageInteractions.interactions }).from(websitePageInteractions).where(eq(websitePageInteractions.pageId, id))
+  // Locked: an animations' save that started before this one locked the page (W3) is committed by now, and seen.
+  const [row] = await tx.select({ interactions: websitePageInteractions.interactions }).from(websitePageInteractions).where(eq(websitePageInteractions.pageId, id)).for('update')
   if (!row) return []
   const list = row.interactions as Interaction[]
   const kept = keptOf(list, await shownNodeIds(tx, id, { working: data.content }))
@@ -192,7 +198,7 @@ export const interactionsSaveCheck: SaveCheck = async (tx, { id, data }) => {
  */
 export const partInteractionsSaveCheck: SaveCheck = async (tx, { id, data }) => {
   if (!id) return []
-  const [row] = await tx.select({ interactions: websitePartInteractions.interactions }).from(websitePartInteractions).where(eq(websitePartInteractions.part, id))
+  const [row] = await tx.select({ interactions: websitePartInteractions.interactions }).from(websitePartInteractions).where(eq(websitePartInteractions.part, id)).for('update')
   if (!row) return []
   const list = row.interactions as Interaction[]
   const kept = keptOf(list, await partShownIds(tx, id, { working: data.content }))

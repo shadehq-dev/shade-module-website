@@ -63,6 +63,8 @@ export const pages = defineCollection({
   // Entries with an address of their own: links point at them, data tokens never get them (decision 0006).
   linkable: true,
   templates: { collection: 'templateFor', path: 'itemPath' },
+  // One item template per collection, held by the database (W5; pageSaveCheck says which page it is first).
+  indexes: [{ fields: ['templateFor'], unique: true }],
   // AI clients edit pages through the page tools (node by node, server/mcp.ts), not the generic collection tools.
   ai: false,
   // A person publishes; the ai role reads and drafts pages through the page tools.

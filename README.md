@@ -46,6 +46,17 @@ pages, headers, footers and components are trees of HTML elements and components
   imported, never linked: its WOFF2 files are downloaded once into the media library (`server/google-fonts.ts`).
 - **Redirects** (`/plugins/website/redirects`): kept by hand, and made when a published page or item moves (SHADE's
   `onAddressesMoved`) or a plugin with item pages is switched off (`onPluginSwitch`); never chains or loops.
+- **Two changes at once** (concurrency pass, 13 November 2026): what is replaced whole carries the revision it was
+  read at and is a CONFLICT when someone saved since: the styles (`revision`), the theme (`revision`, W7: the Theme
+  page's warning with *Reload the theme*), a component and its animations (`revision`, its `updatedAt`, W2:
+  `website.errors.componentChanged`, the component editor's warning with *Reload the component*), a page's or part's
+  animations (`baseVersionId`). Rules over several rows are held by the database or a lock taken first: one item
+  template per collection by a unique index (migration 0005), item paths and live templates by the plugin's `lockKey(ctx, 'item-paths')` (saves and template publishes),
+  redirects by `lockKey(ctx, 'redirects')` (W5, W6, W10). Rows are locked before they are read for a write: the styles'
+  row by adding a starter (W1) and by the publish that compiles the CSS (W8, `lockStyleSheet`), the styles' row (shared)
+  then the theme's by a theme save, a page's, part's or component's row by a save of its animations (W2, W3), and the
+  components a page or part places by its save (`treeComponentsSaveCheck`, `for key share`, W4). Not locked: a
+  non-designer's styles save reads the pages' style locks unlocked (W9; locking them would deadlock with W8's publish).
 - **Builds** (`/plugins/website/builds`): every rebuild calls the site's build hook (a secret setting) and is
   logged; the site's builder reports back with its build token (`POST /api/plugins/website/builds/report`). A build still pending a minute later (SHADE stopped during the call) is settled as failed by the plugin's `sweep-builds` schedule. Builds older than the retention kind `website.builds` (90 days by default, at least 7; `purgeBuilds`) are deleted by SHADE's hourly retention job, the newest always kept. Tests: `test/server/builds.test.ts`.
 - **The read API**, under the plugin's prefix `/api/v1/content/website`: `/pages`, `/pages/by-slug`, `/preview`,
@@ -325,6 +336,10 @@ build token, `POST /builds/report`. Its pages, navigation, footer and posts use 
 ### Tests
 
 - `test/plugin.test.ts`: the manifest passes SHADE's checks, its texts in both languages.
+- Two writes at once (W1-W8, W10): `test/testing/concurrency.ts` holds a lock (`hold`, a `lock table audit_log`) so one
+  write stops before it commits while another runs (`untilWaiting`), in `starters`, `styles`, `theme`, `components`,
+  `interactions`, `items` and `redirects` tests; `e2e/website.spec.ts` and `e2e/editor-components-and-starters.spec.ts`
+  show the Theme page's and the component editor's CONFLICT and their Reload.
 - `test/admin/editor.test.ts`: the structure panel's rows (an If's and an Each's lists too), the selection, keyboard moves
   (within, out of and into those lists), the canvas's operations, undo and redo, the clipboard and new ids for pasted
   nodes, every element the picker makes a page saves (If and Each with their bindings), tags and their attributes.
