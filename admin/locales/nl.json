@@ -232,8 +232,8 @@
       "saved": "Pagina opgeslagen als nieuw concept. Publiceer hem vanuit het formulier als hij klaar is.",
       "saveFailed": "De pagina kon niet worden opgeslagen",
       "conflict": {
-        "title": "Iemand anders heeft deze pagina intussen opgeslagen",
-        "description": "Je wijzigingen zijn niet opgeslagen, zodat die van de ander niet verloren gaan. Laad opnieuw om de pagina te zien zoals hij nu is; je niet-opgeslagen wijzigingen hier gaan dan verloren.",
+        "title": "Iemand anders heeft deze pagina of de sitestijlen intussen opgeslagen",
+        "description": "Je wijzigingen zijn niet opgeslagen, zodat die van de ander niet verloren gaan. Laad opnieuw om de pagina en zijn stijlen te zien zoals ze nu zijn; je niet-opgeslagen wijzigingen hier gaan dan verloren.",
         "reload": "Pagina opnieuw laden"
       },
       "reload": {
@@ -869,6 +869,11 @@
       "cannot": "Dat kan niet",
       "saved": "Sitestijlen opgeslagen. Ze gaan live wanneer er weer een pagina wordt gepubliceerd.",
       "saveFailed": "De sitestijlen konden niet worden opgeslagen",
+      "conflict": {
+        "title": "Iemand anders heeft de sitestijlen intussen gewijzigd",
+        "description": "Je wijzigingen zijn niet opgeslagen, zodat die van de ander niet verloren gaan. Laad opnieuw om de stijlen te zien zoals ze nu zijn; je wijzigingen hier gaan dan verloren.",
+        "reload": "Stijlen opnieuw laden"
+      },
       "stillUsed": "{what} wordt nog gebruikt en is dus niet verwijderd. Pas eerst dit aan:",
       "remove": "Verwijder {name}",
       "uses": {
@@ -1355,6 +1360,7 @@
       "restore": "Deze versie terugzetten",
       "restoreTitle": "Deze versie terugzetten?",
       "restoreDescription": "Hij wordt het concept van de pagina. Het concept dat je nu hebt blijft in de geschiedenis.",
+      "restoreDescriptionUnsaved": "Hij wordt het concept van de pagina. Je niet-opgeslagen wijzigingen hier gaan verloren en zijn niet terug te halen.",
       "restored": "Versie teruggezet als concept",
       "cannotRestore": "De versie kon niet worden teruggezet",
       "cannotRead": "De versie kon niet worden gelezen",
@@ -1405,7 +1411,9 @@
       "submitted": "Ter beoordeling gestuurd",
       "failed": "De pagina kon niet worden gepubliceerd",
       "publishChanges": "Wijzigingen publiceren",
-      "upToDate": "Gepubliceerd"
+      "upToDate": "Gepubliceerd",
+      "saveFirst": "Sla eerst je laatste wijzigingen op",
+      "inConflict": "Iemand anders heeft intussen opgeslagen: laad de pagina opnieuw voordat je publiceert"
     },
     "parts": {
       "title": "Koptekst en voettekst",

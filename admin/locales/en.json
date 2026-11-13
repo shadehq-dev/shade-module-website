@@ -232,8 +232,8 @@
       "saved": "Page saved as a new draft. Publish it from its form when it is ready.",
       "saveFailed": "The page could not be saved",
       "conflict": {
-        "title": "Someone else saved this page meanwhile",
-        "description": "Your changes are not saved, so theirs are not lost. Reload to see the page as it is now; your unsaved changes here go.",
+        "title": "Someone else saved this page or the site's styles meanwhile",
+        "description": "Your changes are not saved, so theirs are not lost. Reload to see the page and its styles as they are now; your unsaved changes here go.",
         "reload": "Reload the page"
       },
       "reload": {
@@ -869,6 +869,11 @@
       "cannot": "That can't be done",
       "saved": "Site styles saved. They go live when a page is next published.",
       "saveFailed": "The site styles could not be saved",
+      "conflict": {
+        "title": "Someone else changed the site's styles meanwhile",
+        "description": "Your changes are not saved, so theirs are not lost. Reload to see the styles as they are now; your changes here go.",
+        "reload": "Reload the styles"
+      },
       "stillUsed": "{what} is still used, so it was not removed. Change these first:",
       "remove": "Remove {name}",
       "uses": {
@@ -1355,6 +1360,7 @@
       "restore": "Restore this version",
       "restoreTitle": "Restore this version?",
       "restoreDescription": "It becomes the page's draft. The draft you have now stays in the history.",
+      "restoreDescriptionUnsaved": "It becomes the page's draft. Your unsaved changes here go, and they can't be undone.",
       "restored": "Version restored as the draft",
       "cannotRestore": "The version couldn't be restored",
       "cannotRead": "The version couldn't be read",
@@ -1405,7 +1411,9 @@
       "submitted": "Sent for review",
       "failed": "The page couldn't be published",
       "publishChanges": "Publish changes",
-      "upToDate": "Published"
+      "upToDate": "Published",
+      "saveFirst": "Save your latest changes first",
+      "inConflict": "Someone else saved meanwhile: reload the page before publishing"
     },
     "parts": {
       "title": "Header and footer",

@@ -6,7 +6,10 @@ import { PAGES, PARTS } from '../../shared/collections.ts'
 import { checkDraftAccessibility } from '../../server/accessibility.ts'
 import { getTreeInteractions, saveTreeInteractions } from '../../server/interactions.ts'
 import { websiteParts } from '../../server/collections.generated.sql.ts'
+import { websitePartStyles } from '../../server/website.sql.ts'
+import { saveLatestStyles } from '../testing/styles.ts'
 import { createStartingParts, makeDefaultPart } from '../../server/parts.ts'
+import { emptyStyleSheet } from '@shadestack/styles'
 import { createPartCanvasLink } from '../../server/preview.ts'
 import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
 import type { PublishedPage } from '@shadestack/render/published'
@@ -150,6 +153,23 @@ describe.skipIf(!TEST_DATABASE_URL)('headers and footers', () => {
     expect(await getTreeInteractions(admin(), treeId)).toHaveLength(1)
     await publishEntry(admin(), PARTS, top.id, {})
     expect((await header())?.interactions).toBeNull()
+  })
+
+  it('lose the local styles of nodes they no longer show, so a new node with that id gets none', async () => {
+    const top = await part('Top', 'header', 'Bovenkant', { default: true })
+    const red = { rules: [{ declarations: { color: { kind: 'color', hex: '#b91c1c' } } }] }
+    const treeId = `part-${top.id}`
+    const stored = async () => (await site.test.db.select().from(websitePartStyles).where(eq(websitePartStyles.part, top.id))).map(row => row.nodeId).sort()
+    await saveLatestStyles(admin(), { ...emptyStyleSheet(), local: { [treeId]: { 'header-root': red, 'header-text': red } } })
+    expect(await stored()).toEqual(['header-root', 'header-text'])
+    // Saved without the text: it is still in the published version, so its styles stay until that is published without it.
+    const entry = await getEntry(admin(), PARTS, top.id)
+    const without = await saveEntry(admin(), PARTS, top.id, { data: { ...entry.data, content: tree(el('header-root', 'header')) }, baseVersionId: entry.meta.latestVersionId })
+    expect(await stored()).toEqual(['header-root', 'header-text'])
+    await publishEntry(admin(), PARTS, top.id, {})
+    // Saved again, the node is in neither the working copy nor the published version: its styles go.
+    await saveEntry(admin(), PARTS, top.id, { data: { ...without.data, title: 'Top 2' }, baseVersionId: without.meta.latestVersionId })
+    expect(await stored()).toEqual(['header-root'])
   })
 
   it('are checked in the editor as their publish checks them, their own elements named', async () => {

@@ -5,7 +5,7 @@ import { emptyStyleSheet } from '@shadestack/styles'
 import { PAGES } from '../../shared/collections.ts'
 import { createComponent, updateComponent } from '../../server/components.ts'
 import { getTreeInteractions, saveTreeInteractions } from '../../server/interactions.ts'
-import { saveStyles } from '../../server/styles.ts'
+import { saveLatestStyles } from '../testing/styles.ts'
 import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
 import type { PublishedPage } from '@shadestack/render/published'
 
@@ -92,11 +92,24 @@ describe.skipIf(!TEST_DATABASE_URL)('the site\'s interactions', () => {
     expect(await issuesOf(save())).toEqual([])
   })
 
+  it('are refused with CONFLICT when the page was saved by someone else since the editor read it, and then store nothing', async () => {
+    const page = await createEntry(admin(), PAGES, { data: { title: 'Welkom', slug: '', content: tree(heading()) } })
+    const read = page.meta.latestVersionId
+    // Someone else saves the page meanwhile.
+    await saveEntry(admin(), PAGES, page.id, { data: { ...page.data, title: 'Hallo' }, baseVersionId: read })
+    await expect(saveTreeInteractions(admin(), page.id, { interactions: [fade('in')], baseVersionId: read })).rejects.toMatchObject({ code: 'CONFLICT' })
+    expect(await getTreeInteractions(admin(), page.id)).toEqual([])
+    // Based on the page as it is now, they are stored.
+    const now = (await getEntry(admin(), PAGES, page.id)).meta.latestVersionId
+    expect(await saveTreeInteractions(admin(), page.id, { interactions: [fade('in')], baseVersionId: now })).toHaveLength(1)
+    await expect(saveTreeInteractions(admin(), page.id, { interactions: [], baseVersionId: 7 })).rejects.toMatchObject({ code: 'VALIDATION' })
+  })
+
   it('keep the breakpoints and colours they use in the styles, and go with a component\'s nodes', async () => {
     const page = await createEntry(admin(), PAGES, { data: { title: 'Welkom', slug: '', content: tree(heading()) } })
     await saveTreeInteractions(admin(), page.id, { interactions: [fade('in', 'h', { scope: { base: true, breakpoints: ['tablet'] } })] })
     const withoutTablet = { ...emptyStyleSheet(), breakpoints: emptyStyleSheet().breakpoints.filter(breakpoint => breakpoint.id !== 'tablet') }
-    expect(await issuesOf(saveStyles(admin(), withoutTablet))).toEqual(['The breakpoint tablet is used by the animation in'])
+    expect(await issuesOf(saveLatestStyles(admin(), withoutTablet))).toEqual(['The breakpoint tablet is used by the animation in'])
 
     await createComponent(admin(), 'card', { label: 'Card', props: {}, slots: {}, variants: {}, tree: tree(heading('root'), heading('extra')) })
     await saveTreeInteractions(admin(), 'component-card', { interactions: [fade('pop', 'root'), fade('more', 'extra')] })

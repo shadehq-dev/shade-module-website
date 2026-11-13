@@ -223,6 +223,7 @@ export const websiteTools: PluginMcpTool[] = [
       const page = { ...sheet.local?.[input.pageId] }
       if (input.style === null) delete page[input.nodeId]
       else page[input.nodeId] = input.style as never
+      // The revision it read goes back, so a save by someone else meanwhile is a CONFLICT, which is the answer.
       const saved = await saveStyles(ctx, { ...sheet, local: { ...sheet.local, [input.pageId]: page } })
       return { pageId: input.pageId, nodeId: input.nodeId, style: saved.local?.[input.pageId]?.[input.nodeId] ?? null }
     }

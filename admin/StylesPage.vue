@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { emptyStyleSheet, validateStyles, VARIABLE_SPECS, VARIABLE_TYPES, type Mode, type StyleSheet, type StyleValue, type Variable, type VariableCollection, type VariableType } from '@shadestack/styles'
+import { splitRevision, type SavedStyleSheet } from '../shared/styles'
 import SegmentedButtons from './SegmentedButtons.vue'
 import StyleNumber from './StyleNumber.vue'
 import StyleValueInput from './StyleValueInput.vue'
@@ -45,9 +46,14 @@ const editable = computed(() => can('website.styles.update'))
 
 useSeoMeta({ title: () => t('website.siteStyles.title') })
 
-const { data, error } = await useFetch<StyleSheet>('/api/plugins/website/styles', { default: () => emptyStyleSheet() })
+const { data, error } = await useFetch<SavedStyleSheet>('/api/plugins/website/styles', { default: () => ({ ...emptyStyleSheet(), revision: null }) })
+const first = splitRevision(data.value)
 /** The styles as last saved (or read), and the screen's changes to them. */
-const saved = shallowRef<StyleSheet>(data.value)
+const saved = shallowRef<StyleSheet>(first.sheet)
+/** The revision they were read at: saving is based on it, and refused when someone saved since. */
+const revision = shallowRef<string | null>(first.revision)
+/** Someone else saved the styles meanwhile: nothing more is sent until they are read again. */
+const conflict = ref(false)
 const sheet = shallowRef<StyleSheet>(saved.value)
 const dirty = computed(() => sheet.value !== saved.value)
 useUnsavedGuard(dirty)
@@ -163,18 +169,32 @@ function rename(from: string) {
 
 const saving = ref(false)
 async function save() {
-  if (!dirty.value || saving.value || !changeable.value) return
+  if (!dirty.value || saving.value || !changeable.value || conflict.value) return
   saving.value = true
   try {
     const sent = sheet.value
-    const stored = await $fetch<StyleSheet>('/api/plugins/website/styles', { method: 'PUT', body: sent })
-    saved.value = stored
-    if (sheet.value === sent) sheet.value = stored
+    const stored = splitRevision(await $fetch<SavedStyleSheet>('/api/plugins/website/styles', { method: 'PUT', body: { ...sent, revision: revision.value } }))
+    saved.value = stored.sheet
+    revision.value = stored.revision
+    if (sheet.value === sent) sheet.value = stored.sheet
     toast.add({ title: t('website.siteStyles.saved'), color: 'success' })
   } catch (caught) {
-    toast.add({ title: t('website.siteStyles.saveFailed'), description: apiErrorMessage(caught), color: 'error' })
+    if (apiErrorOf(caught)?.code === 'CONFLICT') conflict.value = true
+    else toast.add({ title: t('website.siteStyles.saveFailed'), description: apiErrorMessage(caught), color: 'error' })
   } finally {
     saving.value = false
+  }
+}
+
+/** Reads the styles again after someone else saved them: the changes made here go. */
+async function reload() {
+  try {
+    const read = splitRevision(await $fetch<SavedStyleSheet>('/api/plugins/website/styles'))
+    saved.value = sheet.value = read.sheet
+    revision.value = read.revision
+    conflict.value = false
+  } catch (caught) {
+    toast.add({ title: t('website.siteStyles.unavailable'), description: apiErrorMessage(caught), color: 'error' })
   }
 }
 
@@ -204,6 +224,16 @@ const valueOf = (variable: Variable, mode: Mode): StyleValue => variable.values[
     <template #body>
       <div class="mx-auto flex w-full max-w-4xl flex-col gap-6 p-4 sm:p-6" data-testid="website-site-styles">
         <UAlert v-if="error" color="error" variant="subtle" icon="i-lucide-triangle-alert" :title="t('website.siteStyles.unavailable')" :description="apiErrorMessage(error)" />
+        <UAlert
+          v-if="conflict"
+          color="warning"
+          variant="subtle"
+          icon="i-lucide-triangle-alert"
+          :title="t('website.siteStyles.conflict.title')"
+          :description="t('website.siteStyles.conflict.description')"
+          :actions="[{ label: t('website.siteStyles.conflict.reload'), color: 'warning', variant: 'solid', onClick: reload }]"
+          data-testid="website-styles-conflict"
+        />
         <p class="text-sm text-muted">
           {{ t('website.siteStyles.intro') }}
         </p>

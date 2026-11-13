@@ -3,6 +3,7 @@ import {
   actAsPlugin,
   assertCan,
   can,
+  conflict,
   getPublicMediaById,
   normalizeUuid,
   recordAudit,
@@ -19,9 +20,10 @@ import { INTERACTIONS_VERSION, missingStyles, type Interaction, type SiteInterac
 import { compileStyles, consentContrastIssues, emptyStyleSheet, styleReferences, themeVariables, validateStyles, type LocalStyle, type StyleSheet } from '@shadestack/styles'
 import { asNodeTree, idsIn, walkNodes, type NodeTree } from '@shadestack/tree'
 import { PAGES } from '../shared/collections.ts'
+import type { SavedStyleSheet } from '../shared/styles.ts'
 import { websitePages, websitePagesVersions, websiteParts, websitePartsVersions } from './collections.generated.sql.ts'
 import { readThemeTokens } from './theme.ts'
-import { websiteComponentInteractions, websiteComponents, websiteComponentStyles, websiteLocalStyles, websitePageInteractions, websitePartStyles, websiteStyles } from './website.sql.ts'
+import { websiteComponentInteractions, websiteComponents, websiteComponentStyles, websiteLocalStyles, websitePageInteractions, websitePartInteractions, websitePartStyles, websiteStyles } from './website.sql.ts'
 
 /** The tree id a component's own nodes' local styles are kept under (editor plan C5): `component-<name>`. */
 const COMPONENT_TREE = 'component-'
@@ -42,7 +44,7 @@ export const PART_TREE = 'part-'
  *   page removes all of its own (on delete cascade).
  * - Publishing a page runs `compileStyles` over the whole sheet and keeps the CSS it gives (`website_styles.compiled_css`).
  * - A node's `styles` lock (editor plan C6, decision 0022) keeps its own styles: only a designer
- *   (`website.pages.design`) changes the local styles of a page's node that is locked in its working copy.
+ *   (`website.pages.design`) changes the local styles of a node of a page, header or footer that is locked in its working copy.
  */
 
 const ROW_ID = 1
@@ -72,10 +74,18 @@ export async function readStyleSheet(db: DbOrTx): Promise<StyleSheet> {
   }
 }
 
-/** The site's styles, for the editor. Permission `website.styles.read`. */
-export async function getStyles(ctx: ServiceContext): Promise<StyleSheet> {
+/** The sheet's revision: when its row was last saved (ISO 8601), or null while nothing was saved yet. */
+const revisionOf = (row: { updatedAt: Date } | undefined): string | null => row?.updatedAt.toISOString() ?? null
+
+/**
+ * The site's styles with their revision, for the editor. Permission `website.styles.read`. The revision is read before
+ * the sheet, so a save landing in between makes the revision older than the sheet and the next save a conflict, never a
+ * silent overwrite.
+ */
+export async function getStyles(ctx: ServiceContext): Promise<SavedStyleSheet> {
   assertCan(ctx.actor, 'website.styles.read')
-  return readStyleSheet(ctx.db)
+  const [row] = await ctx.db.select({ updatedAt: websiteStyles.updatedAt }).from(websiteStyles).where(eq(websiteStyles.id, ROW_ID))
+  return { ...await readStyleSheet(ctx.db), revision: revisionOf(row) }
 }
 
 /**
@@ -88,13 +98,20 @@ export async function getStyles(ctx: ServiceContext): Promise<StyleSheet> {
  *   that are gone (a stale sheet) are left out, so they never reattach to a new node given that id.
  * - The starting point (`base`) changes only while no rule is set at a breakpoint (VALIDATION): switching turns what
  *   every breakpoint means around (Dimitri, 28 October 2026).
+ * - The body carries the `revision` of the sheet it was based on (as `getStyles` gave it; null when none was saved
+ *   yet), else VALIDATION. When someone saved the styles since, CONFLICT and nothing changes, since this replaces the
+ *   whole sheet. The row is locked for the check, so two saves never both pass it.
  * - In one transaction: the sheet, and every local style replaced. Audited `website.styles.update`. Nothing goes live
  *   until a page is published, which compiles the styles.
  */
-export async function saveStyles(ctx: ServiceContext, input: unknown): Promise<StyleSheet> {
+export async function saveStyles(ctx: ServiceContext, input: unknown): Promise<SavedStyleSheet> {
   assertCan(ctx.actor, 'website.styles.update')
   const theme = themeVariables(await readThemeTokens(ctx.db))
-  const sent = input && typeof input === 'object' && !Array.isArray(input) ? input as Partial<StyleSheet> : {}
+  const body = input && typeof input === 'object' && !Array.isArray(input) ? input as Partial<StyleSheet> & { revision?: unknown } : {}
+  const { revision, ...sent } = body
+  if (revision === undefined || (revision !== null && typeof revision !== 'string')) {
+    throw validation('Invalid styles', [{ path: 'revision', message: 'The revision of the styles this change is based on is needed (a string, or null when none was saved yet)' }])
+  }
   const candidate = { ...sent, variables: [theme, ...(Array.isArray(sent.variables) ? sent.variables.filter(collection => collection?.id !== THEME_COLLECTION) : [])] }
   const result = validateStyles(candidate)
   if (!result.ok) throw validation('Invalid styles', result.issues.map(issue => ({ path: issue.path, message: issue.message })))
@@ -105,7 +122,8 @@ export async function saveStyles(ctx: ServiceContext, input: unknown): Promise<S
   const trees = Object.keys(local ?? {})
   await ctx.db.transaction(async (tx) => {
     // The starting point turns what every breakpoint means around: it changes only while no rule is set at one.
-    const [current] = await tx.select({ sheet: websiteStyles.sheet }).from(websiteStyles).where(eq(websiteStyles.id, ROW_ID))
+    const [current] = await tx.select({ sheet: websiteStyles.sheet, updatedAt: websiteStyles.updatedAt }).from(websiteStyles).where(eq(websiteStyles.id, ROW_ID)).for('update')
+    if (revisionOf(current) !== revision) throw conflict('The styles of the site were changed by someone else since you read them: read them again and redo the change')
     const before = current?.sheet.base ?? emptyStyleSheet().base
     const atBreakpoints = [...sheet.classes.map(item => item.rules), ...Object.values(local ?? {}).flatMap(nodes => Object.values(nodes).map(style => style.rules))]
       .some(rules => rules.some(rule => rule.breakpoint !== undefined))
@@ -152,7 +170,7 @@ export async function saveStyles(ctx: ServiceContext, input: unknown): Promise<S
     for (let at = 0; at < partRows.length; at += 500) await tx.insert(websitePartStyles).values(partRows.slice(at, at + 500))
     await recordAudit(tx, ctx, { action: 'website.styles.update', targetType: 'styles', summary: 'Changed the site\'s styles', meta: { classes: sheet.classes.length, localStyles: rows.length } })
   })
-  return readStyleSheet(ctx.db)
+  return getStyles(ctx)
 }
 
 /**
@@ -214,16 +232,24 @@ const canonical = (value: unknown): string => JSON.stringify(value, (_key, item:
  * for someone who isn't a designer: `local` is every local style as it will be stored.
  */
 async function assertStyleLocksKept(tx: DbOrTx, local: Record<string, Record<string, unknown>>): Promise<void> {
+  // By tree id: a page's id, or `part-<id>` for a header or footer.
   const locked = new Map<string, string[]>()
-  for (const row of await tx.select({ id: websitePages.id, content: websitePages.content }).from(websitePages)) {
+  const lockedIn = (treeId: string, content: unknown) => {
     const nodes: string[] = []
-    walkNodes(asNodeTree(row.content), (node) => {
+    walkNodes(asNodeTree(content), (node) => {
       if (node.locks?.styles) nodes.push(node.id)
     })
-    if (nodes.length) locked.set(row.id, nodes)
+    if (nodes.length) locked.set(treeId, nodes)
   }
+  for (const row of await tx.select({ id: websitePages.id, content: websitePages.content }).from(websitePages)) lockedIn(row.id, row.content)
+  for (const row of await tx.select({ id: websiteParts.id, content: websiteParts.content }).from(websiteParts)) lockedIn(`${PART_TREE}${row.id}`, row.content)
   if (!locked.size) return
-  const stored = await tx.select().from(websiteLocalStyles).where(inArray(websiteLocalStyles.treeId, [...locked.keys()]))
+  const pageIds = [...locked.keys()].filter(tree => !tree.startsWith(PART_TREE))
+  const partIds = [...locked.keys()].filter(tree => tree.startsWith(PART_TREE)).map(tree => tree.slice(PART_TREE.length))
+  const stored = [
+    ...(pageIds.length ? await tx.select().from(websiteLocalStyles).where(inArray(websiteLocalStyles.treeId, pageIds)) : []),
+    ...(partIds.length ? (await tx.select().from(websitePartStyles).where(inArray(websitePartStyles.part, partIds))).map(row => ({ treeId: `${PART_TREE}${row.part}`, nodeId: row.nodeId, style: row.style })) : [])
+  ]
   const before = new Map(stored.map(row => [`${row.treeId}/${row.nodeId}`, canonical(row.style)]))
   const issues = [...locked].flatMap(([pageId, nodes]) => nodes
     .filter(nodeId => (before.get(`${pageId}/${nodeId}`) ?? null) !== (local[pageId]?.[nodeId] === undefined ? null : canonical(local[pageId]![nodeId])))
@@ -236,6 +262,7 @@ async function allInteractions(db: DbOrTx): Promise<SiteInteractions> {
   const trees: Record<string, Interaction[]> = {}
   for (const row of await db.select().from(websitePageInteractions)) trees[row.pageId] = row.interactions as Interaction[]
   for (const row of await db.select().from(websiteComponentInteractions)) trees[`${COMPONENT_TREE}${row.component}`] = row.interactions as Interaction[]
+  for (const row of await db.select().from(websitePartInteractions)) trees[`${PART_TREE}${row.part}`] = row.interactions as Interaction[]
   return { version: INTERACTIONS_VERSION, trees }
 }
 
@@ -262,6 +289,20 @@ async function removeOrphanStyles(tx: DbOrTx, pageId: string, shown: ReadonlySet
 export const localStylesSaveCheck: SaveCheck = async (tx, { id, data }) => {
   if (!id) return []
   await removeOrphanStyles(tx, id, await shownNodeIds(tx, id, { working: data.content }))
+  return []
+}
+
+/**
+ * Saving a header or footer: the local styles of its nodes that are gone go, in the save's transaction, as a page's do
+ * (`localStylesSaveCheck`): gone means in neither the working copy being saved nor the published version
+ * (`partShownIds`), so a new node given a removed node's id never gets them back.
+ */
+export const partLocalStylesSaveCheck: SaveCheck = async (tx, { id, data }) => {
+  if (!id) return []
+  const shown = await partShownIds(tx, id, { working: data.content })
+  const stored = await tx.select({ nodeId: websitePartStyles.nodeId }).from(websitePartStyles).where(eq(websitePartStyles.part, id))
+  const orphans = orphansOf(`${PART_TREE}${id}`, stored.map(row => row.nodeId), shown)
+  if (orphans.length) await tx.delete(websitePartStyles).where(and(eq(websitePartStyles.part, id), inArray(websitePartStyles.nodeId, orphans)))
   return []
 }
 

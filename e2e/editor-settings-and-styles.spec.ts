@@ -148,7 +148,7 @@ test('styles the selected element: its own styles and a class, at a breakpoint, 
 
     await expectAccessible(page)
   } finally {
-    await page.request.put('/api/plugins/website/styles', { data: before })
+    await page.request.put('/api/plugins/website/styles', { data: { ...before, revision: ((await (await page.request.get('/api/plugins/website/styles')).json()) as { revision: string | null }).revision } })
     await settings(page.request, { previewUrl: 'http://localhost:4321' })
     server.close()
   }
@@ -205,7 +205,7 @@ test('styles a checked state with a radial gradient and a width that subtracts a
     await expect.poll(css).toContain('repeating-radial-gradient(circle,#ffffff 1px,#000000)')
     await expectAccessible(page)
   } finally {
-    await page.request.put('/api/plugins/website/styles', { data: before })
+    await page.request.put('/api/plugins/website/styles', { data: { ...before, revision: ((await (await page.request.get('/api/plugins/website/styles')).json()) as { revision: string | null }).revision } })
     await settings(page.request, { previewUrl: 'http://localhost:4321' })
     server.close()
   }

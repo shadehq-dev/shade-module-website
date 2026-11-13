@@ -41,5 +41,9 @@
   "Google Fonts did not send the font's files: try again later": "Google Fonts stuurde de bestanden van het lettertype niet: probeer het later opnieuw",
   "Letters, digits and spaces only": "Alleen letters, cijfers en spaties",
   "This file is not an image": "Dit bestand is geen afbeelding",
-  "This type of file is not allowed here": "Dit soort bestand is hier niet toegestaan"
+  "This type of file is not allowed here": "Dit soort bestand is hier niet toegestaan",
+  "Not a version id": "Geen versie-id",
+  "The page was saved by someone else since you opened it: read it again before saving its animations": "De pagina is sinds je hem opende door iemand anders opgeslagen: lees hem opnieuw in voordat je zijn animaties opslaat",
+  "The revision of the styles this change is based on is needed (a string, or null when none was saved yet)": "De revisie van de stijlen waarop deze wijziging is gebaseerd is nodig (een tekst, of null als er nog niets is opgeslagen)",
+  "The styles of the site were changed by someone else since you read them: read them again and redo the change": "De stijlen van de site zijn sinds je ze las door iemand anders gewijzigd: lees ze opnieuw in en doe de wijziging opnieuw"
 }

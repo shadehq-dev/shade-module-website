@@ -63,6 +63,6 @@ test('manages the site\'s breakpoints and variables, refusing to remove what is 
     expect(stored.breakpoints).toContainEqual({ id: 'wide', label: 'Wide', width: 1440 })
     expect(stored.variables.find(collection => collection.id === 'brand')).toMatchObject({ modes: ['light', 'dark'], variables: [{ name: 'brand-accent', values: { light: { kind: 'color', hex: '#0b6e4f' } } }] })
   } finally {
-    await page.request.put('/api/plugins/website/styles', { data: before })
+    await page.request.put('/api/plugins/website/styles', { data: { ...before, revision: ((await (await page.request.get('/api/plugins/website/styles')).json()) as { revision: string | null }).revision } })
   }
 })

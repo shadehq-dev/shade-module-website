@@ -1,6 +1,7 @@
 import { eq, inArray } from 'drizzle-orm'
 import {
   assertCan,
+  conflict,
   notFound,
   recordAudit,
   teamMemberIdOf,
@@ -39,7 +40,9 @@ import {
  * `validateTreeInteractions` against the tree it is in and the site's styles before it is stored.
  * - Saving a tree's interactions is a designer's: `website.styles.update`, and for a page or a header or footer
  *   `website.pages.design` (decision 0022), for a component `website.components.manage`. The editor saves them before
- *   the page, against the draft tree it sends, so a page's island may play an interaction the same save adds; the
+ *   the page, against the draft tree it sends, so a page's island may play an interaction the same save adds (the page's
+ *   own check needs it stored); they carry the version the editor started from, so a page saved by someone else
+ *   meanwhile is a CONFLICT before anything is stored; the
  *   page's save then removes those that name nodes no version of the page shows (`interactionsSaveCheck`, and
  *   `partInteractionsSaveCheck` for a header or footer).
  * - Publishing a page keeps what `pageInteractions` makes of its interactions and its components' (those whose nodes
@@ -101,20 +104,35 @@ async function storedTree(db: DbOrTx, treeId: string): Promise<NodeTree> {
   return row.tree
 }
 
+/** The id of the latest saved version of a page or of a header or footer, or null. */
+async function latestVersionOf(db: DbOrTx, tree: { page: string } | { part: string }): Promise<string | null> {
+  const [row] = 'page' in tree
+    ? await db.select({ latest: websitePages.latestVersionId }).from(websitePages).where(eq(websitePages.id, tree.page))
+    : await db.select({ latest: websiteParts.latestVersionId }).from(websiteParts).where(eq(websiteParts.id, tree.part))
+  return row?.latest ?? null
+}
+
 /**
  * Replaces a tree's interactions with `input.interactions`, checked (`validateTreeInteractions`) against the site's
  * styles and the tree: the draft the editor sends (`input.tree`, read with the tree's schema), else the stored one.
  * Permission: `website.styles.update`, and a page's or part's `website.pages.design` or a component's
  * `website.components.manage`. VALIDATION with the issues; NOT_FOUND for a tree the site doesn't have. Audited
- * `website.styles.update`.
+ * `website.styles.update`. With `input.baseVersionId` (the page's or part's latest version the editor started from;
+ * null for none), CONFLICT when someone saved another since, so a save the page's own save would refuse stores nothing.
  */
 export async function saveTreeInteractions(ctx: ServiceContext, treeId: string, input: unknown): Promise<Interaction[]> {
   assertCan(ctx.actor, 'website.styles.update')
   const tree = treeOf(treeId)
   assertCan(ctx.actor, 'component' in tree ? 'website.components.manage' : 'website.pages.design')
-  const body = input && typeof input === 'object' && !Array.isArray(input) ? input as { interactions?: unknown, tree?: unknown } : {}
+  const body = input && typeof input === 'object' && !Array.isArray(input) ? input as { interactions?: unknown, tree?: unknown, baseVersionId?: unknown } : {}
+  if (body.baseVersionId !== undefined && body.baseVersionId !== null && typeof body.baseVersionId !== 'string') {
+    throw validation('Invalid interactions', [{ path: 'baseVersionId', message: 'Not a version id' }])
+  }
   return ctx.db.transaction(async (tx) => {
     const stored = await storedTree(tx, treeId)
+    if (body.baseVersionId !== undefined && !('component' in tree) && await latestVersionOf(tx, tree) !== body.baseVersionId) {
+      throw conflict('The page was saved by someone else since you opened it: read it again before saving its animations')
+    }
     let against = stored
     if (body.tree !== undefined) {
       const parsed = NodeTree.safeParse(body.tree)

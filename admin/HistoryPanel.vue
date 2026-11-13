@@ -18,6 +18,8 @@ interface Props {
   latestVersionId: string | null
   locale: string
   canRestore: boolean
+  /** The editor holds changes that aren't saved: restoring drops them, and their undo history. */
+  unsaved?: boolean
   /** The version shown on the canvas, or null for the draft. */
   showing: string | null
 }
@@ -62,7 +64,7 @@ function toggleShown() {
 
 async function restore() {
   const version = picked.value
-  if (!version || !await confirm({ title: t('website.history.restoreTitle'), description: t('website.history.restoreDescription'), confirmLabel: t('website.history.restore') })) return
+  if (!version || !await confirm({ title: t('website.history.restoreTitle'), description: props.unsaved ? t('website.history.restoreDescriptionUnsaved') : t('website.history.restoreDescription'), confirmLabel: t('website.history.restore'), danger: props.unsaved === true })) return
   try {
     await $fetch(`/api/collections/${props.collection}/${props.pageId}/versions/${version.id}/restore`, { method: 'POST', body: { baseVersionId: props.latestVersionId } })
     toast.add({ title: t('website.history.restored'), color: 'success' })

@@ -5,7 +5,7 @@ import { getEntry, saveEntry, type ServiceContext } from '@shadestack/plugin-sdk
 import { emptyStyleSheet } from '@shadestack/styles'
 import { PAGES } from '../../shared/collections.ts'
 import { accessibilityPrecheck, accessibilityPublishCheck, accessibilityWarnings, checkDraftAccessibility } from '../../server/accessibility.ts'
-import { saveStyles } from '../../server/styles.ts'
+import { saveLatestStyles } from '../testing/styles.ts'
 import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
 import { websiteAccessibility, websiteLocalStyles } from '../../server/website.sql.ts'
 import { websitePagesVersions } from '../../server/collections.generated.sql.ts'
@@ -106,7 +106,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the accessibility check on publish', () => 
     } }
     const first = publishEntry(admin({ threadTasks: slow }), PAGES, a.id, {})
     await begun
-    const others = Promise.all([publishEntry(admin(), PAGES, b.id, {}), saveStyles(admin(), emptyStyleSheet())]).then(() => 'done')
+    const others = Promise.all([publishEntry(admin(), PAGES, b.id, {}), saveLatestStyles(admin(), emptyStyleSheet())]).then(() => 'done')
     const waited = new Promise(resolve => setTimeout(() => resolve('waiting'), 5000))
     const outcome = await Promise.race([others, waited])
     release()
@@ -154,7 +154,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the accessibility check on publish', () => 
     const second = slowCheck()
     const named = outcomeOf(publishEntry(admin({ threadTasks: second.slow }), PAGES, a.id, { versionId: current.meta.latestVersionId! }))
     await second.begun
-    await saveStyles(admin(), { ...emptyStyleSheet(), classes: [{ id: 'note', name: 'Note', rules: [{ declarations: { color: { kind: 'var', name: 'color-primary' } } }] }] } as never)
+    await saveLatestStyles(admin(), { ...emptyStyleSheet(), classes: [{ id: 'note', name: 'Note', rules: [{ declarations: { color: { kind: 'var', name: 'color-primary' } } }] }] } as never)
     second.release()
     expect(await named).toBe('CONFLICT')
     expect(await published(a.id)).toBe('draft')
@@ -207,7 +207,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the accessibility check on publish', () => 
     const red = { rules: [{ declarations: { color: { kind: 'color', hex: '#b91c1c' } } }] }
     const other = await createEntry(admin(), PAGES, { data: { title: 'Ander', slug: 'ander', content: content([{ ...spacer, id: 'x' }, { ...spacer, id: 'n' }]) } })
     const created = await page()
-    await saveStyles(admin(), { ...emptyStyleSheet(), local: { [other.id]: { x: red, n: red }, [created.id]: { gap: red } } } as never)
+    await saveLatestStyles(admin(), { ...emptyStyleSheet(), local: { [other.id]: { x: red, n: red }, [created.id]: { gap: red } } } as never)
     const entry = { id: created.id, data: created.data }
     const prechecked = await accessibilityPrecheck({ ...entry, versionId: created.meta.latestVersionId! }, admin())
     await site.test.db.delete(websiteLocalStyles).where(and(eq(websiteLocalStyles.treeId, other.id), eq(websiteLocalStyles.nodeId, 'n')))
