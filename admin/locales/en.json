@@ -42,6 +42,10 @@
       "editorHelp": "See the page as the site shows it, at each screen width, and build it from elements: add, arrange and change headings, text, images, links and the sections around them.",
       "openEditor": "Open in the visual editor"
     },
+    "retention": {
+      "builds": "Website: the builds log",
+      "buildsHelp": "Each rebuild of the site, with how it went (the Builds screen). The newest build is always kept."
+    },
     "builds": {
       "title": "Builds",
       "intro": "Every rebuild of the site, newest first: why it was asked for, and what the builder reported back.",

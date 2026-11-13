@@ -144,7 +144,9 @@ export const websiteBuilds = pgTable('website_builds', {
   buildError: text('build_error'),
   builtAt: timestamp('built_at', { withTimezone: true })
 }, t => [
-  index('website_builds_created_at_idx').on(t.createdAt)
+  index('website_builds_created_at_idx').on(t.createdAt),
+  // The sweep and the build report look for builds in a state, made before a moment.
+  index('website_builds_status_created_at_idx').on(t.status, t.createdAt)
 ])
 
 /** The accessibility check's last report of each page, from its last publish (decision 0016): its warnings. */

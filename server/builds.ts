@@ -1,4 +1,4 @@
-import { and, count, desc, eq, inArray, isNull, lt, lte } from 'drizzle-orm'
+import { and, count, desc, eq, inArray, isNull, lt, lte, ne } from 'drizzle-orm'
 import {
   assertCan,
   buildHookRedirectMessage,
@@ -13,6 +13,7 @@ import {
   toIso,
   toIsoOrNull,
   validation,
+  type DbOrTx,
   type Paginated,
   type RebuildTarget,
   type ServiceContext
@@ -178,4 +179,15 @@ export async function rebuildNow(ctx: ServiceContext): Promise<void> {
   await recordAudit(ctx.db, ctx, { action: 'website.builds.trigger', targetType: 'build', summary: 'Asked for a rebuild of the site' })
   requestRebuild(ctx, 'manual rebuild')
   await ctx.rebuild.flush()
+}
+
+/**
+ * The retention job's part (retention kind `website.builds`): deletes the builds made before `before`, except the
+ * newest, so a site not rebuilt for longer than the period still shows its last build. How many went.
+ */
+export async function purgeBuilds(db: DbOrTx, before: Date): Promise<number> {
+  const [newest] = await db.select({ id: websiteBuilds.id }).from(websiteBuilds).orderBy(desc(websiteBuilds.createdAt), desc(websiteBuilds.id)).limit(1)
+  if (!newest) return 0
+  const gone = await db.delete(websiteBuilds).where(and(lt(websiteBuilds.createdAt, before), ne(websiteBuilds.id, newest.id))).returning({ id: websiteBuilds.id })
+  return gone.length
 }
