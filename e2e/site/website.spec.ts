@@ -57,6 +57,8 @@ test('builds a page with a starter component and embedded HTML (editor plan C5b)
 })
 
 test('sends a form built from elements to SHADE, and links the page in its other language (editor plan C5c)', async ({ page }) => {
+  // The page's clock, so the time a person takes to fill in the form passes at once.
+  await page.clock.install()
   await page.goto('/over-ons')
   // The language switcher: this page in English by its code, named in English on hover; Dutch, the page's own, as text.
   const languages = page.getByRole('navigation', { name: 'Taal' })
@@ -72,7 +74,7 @@ test('sends a form built from elements to SHADE, and links the page in its other
   await page.getByRole('textbox', { name: 'Naam' }).fill('Ann')
   await page.getByRole('textbox', { name: 'E-mail' }).fill('ann@example.org')
   await page.getByRole('textbox', { name: 'Bericht' }).fill('Hoe laat gaat de brug open?')
-  await page.waitForTimeout(3100)
+  await page.clock.fastForward(3100)
   // Not ticking the consent box: the browser keeps it from being sent.
   await page.getByRole('button', { name: 'Verstuur' }).click()
   await expect(page.getByText('Bedankt, we antwoorden snel.')).toBeHidden()
