@@ -17,7 +17,7 @@ import { getCanvasPage, getPreviewPage, getPublicLayout, getPublicPage, listPubl
 import { followMoves, followPluginSwitch } from './server/redirects.ts'
 import { routes } from './server/routes.ts'
 import { LAYOUT_SOURCES } from './server/layout-sources.ts'
-import { compileStylesPublishCheck, localStylesSaveCheck } from './server/styles.ts'
+import { compileStylesPublishCheck, localStylesSaveCheck, partLocalStylesSaveCheck } from './server/styles.ts'
 import { themeMediaUses } from './server/theme.ts'
 import { treeCheck } from './server/trees.ts'
 import { websiteTables } from './server/website.sql.ts'
@@ -93,7 +93,7 @@ export default definePlugin({
   onEnable: async (ctx) => {
     await createStartingParts(ctx)
   },
-  saveChecks: { [PAGES]: allSaveChecks(pageSaveCheck, pageLayoutSaveCheck, localStylesSaveCheck, interactionsSaveCheck), [PARTS]: allSaveChecks(partSaveCheck, partInteractionsSaveCheck) },
+  saveChecks: { [PAGES]: allSaveChecks(pageSaveCheck, pageLayoutSaveCheck, localStylesSaveCheck, interactionsSaveCheck), [PARTS]: allSaveChecks(partSaveCheck, partLocalStylesSaveCheck, partInteractionsSaveCheck) },
   // A page's and a header's or footer's content (the json field `website:tree`, server/trees.ts): a node tree of the
   // component library's components (editor plan C5), raw HTML embeds only from whoever may manage them (rule 1), what
   // each editor role may change (C6, decision 0022), the entry's own interactions (C7) and media of the right types.

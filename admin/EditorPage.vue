@@ -5,6 +5,7 @@ import { emptyStyleSheet, type StyleSheet } from '@shadestack/styles'
 import { PAGES, PARTS } from '../shared/collections'
 import { ComponentKey, type LibraryEntry } from '../shared/components'
 import type { EditorData } from '../shared/data'
+import { splitRevision, type SavedStyleSheet } from '../shared/styles'
 import { componentKind, componentSelection, embedKind, freeSlotName, insertOperation, listOfRow, outline, rangeOf, rowSummary, slotKind, topSelected, updateOperation, widgetEntries, type ElementKind, type KindContext, type MenuItem, type MoveDirection } from './editor'
 import ComponentPanel, { type ComponentMeta } from './ComponentPanel.vue'
 import DataPanel from './DataPanel.vue'
@@ -130,9 +131,12 @@ const rules = computed<TreeRules>(() => ({
     } as ComponentInterface
   }
 }))
-const { data: styles, error: stylesError } = await useFetch<StyleSheet>('/api/plugins/website/styles', { default: () => emptyStyleSheet() })
-/** Styles may be changed only once they were read: saving an empty stand-in would replace the site's. */
-const stylesEditable = computed(() => editable.value && !stylesError.value && (role.value === 'design' || !current.value?.locks?.styles))
+const { data: styles, error: stylesError } = await useFetch<SavedStyleSheet>('/api/plugins/website/styles', { default: () => ({ ...emptyStyleSheet(), revision: null }) })
+/**
+ * Styles may be changed only once they were read (saving an empty stand-in would replace the site's), and only by those
+ * who may save them: the server refuses the rest, which would keep Save and Publish from ever finishing.
+ */
+const stylesEditable = computed(() => editable.value && !stylesError.value && can('website.styles.update') && (role.value === 'design' || !current.value?.locks?.styles))
 
 /** What the header and the tab call it: the page's title, or the component's name. */
 const subjectTitle = computed(() => (isComponent.value ? component.value?.label ?? componentName.value ?? '' : entry.value?.data.title || t('website.editor.untitled')))
@@ -145,8 +149,11 @@ const { data: editorData } = await useFetch<EditorData>('/api/plugins/website/da
 const saved = shallowRef<NodeTree>((isComponent.value ? component.value?.tree : entry.value?.data.content) ?? EMPTY)
 const draft = shallowRef<NodeTree>(saved.value)
 /** The site's styles as last saved (or read), and the editor's draft of them. */
-const savedSheet = shallowRef<StyleSheet>(styles.value)
+const initialStyles = splitRevision(styles.value)
+const savedSheet = shallowRef<StyleSheet>(initialStyles.sheet)
 const sheet = shallowRef<StyleSheet>(savedSheet.value)
+/** The revision the styles were read at: what saving them is based on. */
+const styleRevision = shallowRef<string | null>(initialStyles.revision)
 const treeDirty = computed(() => draft.value !== saved.value)
 const stylesDirty = computed(() => sheet.value !== savedSheet.value)
 /** The tree's interactions as last saved (or read), and the editor's draft of them (C7). */
@@ -387,6 +394,7 @@ const { placeFor, firstList, insertAll, remove, duplicate, move, moveSelected } 
 
 /** A change from the style panel to the styles alone. */
 function changeStyles(next: StyleSheet) {
+  if (!stylesEditable.value) return
   change(tree => ({ tree, operations: null, sheet: next }))
 }
 
@@ -567,8 +575,9 @@ function pickable(kind: ElementKind): boolean {
 }
 
 function onPick(kind: ElementKind) {
-  // A link brings the site's Link class with it: added to the styles first, if the site has none yet (UI review 6c).
-  if (kind.kind === 'link' && !sheet.value.classes.some(item => item.id === LINK_CLASS)) changeStyles(withLinkClass(sheet.value))
+  // A link brings the site's Link class with it: added to the styles first, if the site has none yet (UI review 6c), and
+  // if the person may change the styles; without, the link is inserted without it.
+  if (kind.kind === 'link' && stylesEditable.value && !sheet.value.classes.some(item => item.id === LINK_CLASS)) changeStyles(withLinkClass(sheet.value))
   insertAll([created(kind)])
 }
 
@@ -589,7 +598,7 @@ const upToDate = computed(() => live.value && !dirty.value && !entry.value?.meta
 const publishLabel = computed(() => (!mayPublish.value ? t('website.publish.submit') : upToDate.value ? t('website.publish.upToDate') : live.value ? t('website.publish.publishChanges') : t('website.publish.publish')))
 const { saving, conflict, publishing, sheetOpen, refusal, published, checks, save, publish, showVersion, restored, reload } = useSaving({
   id, componentName, isComponent, isPart, collection, editable, entry, component, refreshEntry, refreshLibrary, treeId,
-  saved, draft, savedSheet, sheet, savedInteractions, interactions, savedMeta, meta, metaOf,
+  saved, draft, savedSheet, sheet, styleRevision, savedInteractions, interactions, savedMeta, meta, metaOf,
   treeDirty, stylesDirty, interactionsDirty, metaDirty, dirty, placedSlots, mayPublish, showing, selected, sendChange, resetHistory,
   t, toast, confirm, apiErrorOf, errorMessage: apiErrorMessage
 })
@@ -905,6 +914,7 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
                   :current="saved"
                   :latest-version-id="entry.meta.latestVersionId"
                   :locale="locale"
+                  :unsaved="dirty"
                   :can-restore="can(`collections.${collection}.update`) && role === 'design'"
                   :showing="showing?.id ?? null"
                   @show="showVersion"

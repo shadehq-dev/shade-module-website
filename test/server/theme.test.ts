@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { tables, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
 import { emptyStyleSheet } from '@shadestack/styles'
-import { saveStyles } from '../../server/styles.ts'
+import { saveLatestStyles } from '../testing/styles.ts'
 import { getTheme, themeDefaultVariables, themeMediaUses, updateTheme } from '../../server/theme.ts'
 import { publicSite, websiteTest, type WebsiteTest } from '../testing/test-support.ts'
 import { websiteTheme } from '../../server/website.sql.ts'
@@ -34,8 +34,8 @@ describe.skipIf(!TEST_DATABASE_URL)('the theme', () => {
     const admin = site.ctx('admin')
     const banner = (hex: string) => ({ ...emptyStyleSheet(), variables: [{ id: 'consent', modes: ['light'], variables: [{ name: 'consent-background', type: 'color', values: { light: { kind: 'color', hex } } }] }] })
     // A dark banner behind the theme's dark text is refused; a light one is fine.
-    await expect(saveStyles(admin, banner('#1f2937'))).rejects.toMatchObject({ code: 'VALIDATION', issues: expect.arrayContaining([expect.objectContaining({ message: expect.stringContaining('consent banner') })]) })
-    await saveStyles(admin, banner('#f8fafc'))
+    await expect(saveLatestStyles(admin, banner('#1f2937'))).rejects.toMatchObject({ code: 'VALIDATION', issues: expect.arrayContaining([expect.objectContaining({ message: expect.stringContaining('consent banner') })]) })
+    await saveLatestStyles(admin, banner('#f8fafc'))
     // The banner's text is the theme's: a theme whose text is as light as the banner is refused.
     await expect(updateTheme(admin, { ...DEFAULT_THEME, colors: { ...DEFAULT_THEME.colors, text: '#f1f5f9' } })).rejects.toMatchObject({ code: 'VALIDATION' })
     await updateTheme(admin, { ...DEFAULT_THEME, colors: { ...DEFAULT_THEME.colors, text: '#020617' } })

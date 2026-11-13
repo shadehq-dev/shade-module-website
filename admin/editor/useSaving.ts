@@ -3,6 +3,7 @@ import type { CanvasOperation } from '@shadestack/tree/canvas'
 import type { StyleSheet } from '@shadestack/styles'
 import type { NodeTree } from '@shadestack/tree'
 import type { LibraryEntry } from '../../shared/components.ts'
+import { splitRevision, type SavedStyleSheet } from '../../shared/styles.ts'
 import type { ComponentMeta } from '../ComponentPanel.vue'
 import type DraftAccessibility from '../DraftAccessibility.vue'
 import type { Readable, ShownVersion, Toaster, Translate, Writable } from './context.ts'
@@ -40,6 +41,8 @@ export interface SavingOptions {
   draft: Writable<NodeTree>
   savedSheet: Writable<StyleSheet>
   sheet: Writable<StyleSheet>
+  /** The revision of the styles as last read or saved: what the next save of them is based on. */
+  styleRevision: Writable<string | null>
   savedInteractions: Writable<readonly Interaction[]>
   interactions: Writable<readonly Interaction[]>
   savedMeta: Writable<ComponentMeta | null>
@@ -66,14 +69,16 @@ export interface SavingOptions {
 }
 
 /**
- * Saving, publishing and History (C8). Save keeps the interactions, the page or component and the styles, in that order;
+ * Saving, publishing and History (C8). Save keeps the interactions, the page or component and the styles, in that order
+ * (the interactions first, as the page's check wants the interactions its islands play stored; they carry the version
+ * the page was read at, so a page saved by someone else meanwhile stores nothing);
  * Publish saves first and publishes the draft, or sends it for review; History shows a version on the canvas and
  * restores one.
  */
 export function useSaving(options: SavingOptions) {
   const {
     id, componentName, isComponent, isPart, collection, editable, entry, component, refreshEntry, refreshLibrary, treeId,
-    saved, draft, savedSheet, sheet, savedInteractions, interactions, savedMeta, meta, metaOf,
+    saved, draft, savedSheet, sheet, styleRevision, savedInteractions, interactions, savedMeta, meta, metaOf,
     treeDirty, stylesDirty, interactionsDirty, metaDirty, dirty, placedSlots, mayPublish, showing, selected, sendChange, resetHistory,
     t, toast, confirm, apiErrorOf, errorMessage
   } = options
@@ -95,18 +100,33 @@ export function useSaving(options: SavingOptions) {
     sendChange(null)
   }
 
-  async function save() {
-    // In conflict nothing is sent: Reload first (someone else saved the page).
+  /** The save running, so Publish can wait for it; and whether the last one failed (its toast said why). */
+  let running: Promise<void> | null = null
+  let failed = false
+
+  function save(): Promise<void> {
+    if (saving.value && running) return running
+    running = send()
+    return running
+  }
+
+  async function send() {
+    // In conflict nothing is sent: Reload first (someone else saved the page or the styles).
     if (!editable.value || !dirty.value || saving.value || conflict.value || (!entry.value && !isComponent.value)) return
     saving.value = true
+    failed = false
+    let step: 'interactions' | 'tree' | 'styles' = 'interactions'
     try {
-      // The interactions first, against the draft tree: the page's islands may play one this save adds (C7).
+      // The interactions first, against the draft tree: the page's islands may play one this save adds (C7). They name the
+      // version the page was read at, so a page someone else saved meanwhile is refused here and nothing is stored.
       if (interactionsDirty.value) {
         const sent = interactions.value
-        const stored = await $fetch<Interaction[]>(`/api/plugins/website/interactions/${treeId.value}`, { method: 'PUT', body: { interactions: sent, tree: draft.value } })
+        const base = !isComponent.value && entry.value ? { baseVersionId: entry.value.meta.latestVersionId } : {}
+        const stored = await $fetch<Interaction[]>(`/api/plugins/website/interactions/${treeId.value}`, { method: 'PUT', body: { interactions: sent, tree: draft.value, ...base } })
         savedInteractions.value = stored
         if (interactions.value === sent) interactions.value = stored
       }
+      step = 'tree'
       if (isComponent.value && (treeDirty.value || metaDirty.value) && meta.value) {
         // The component: its tree and settings in one, its slots as its tree places them.
         const { slotLabels, ...settings } = meta.value
@@ -127,18 +147,25 @@ export function useSaving(options: SavingOptions) {
         entry.value = result
         storedTree(sent, result.data.content ?? EMPTY)
       }
+      step = 'styles'
       if (stylesDirty.value) {
         const sent = sheet.value
-        const stored = await $fetch<StyleSheet>('/api/plugins/website/styles', { method: 'PUT', body: sent })
+        // The styles are replaced whole, so the save names the revision they were read at: someone else's save since is a CONFLICT.
+        const { sheet: stored, revision } = splitRevision(await $fetch<SavedStyleSheet>('/api/plugins/website/styles', { method: 'PUT', body: { ...sent, revision: styleRevision.value } }))
         // What the server stored is the saved styles; changes made while saving stay unsaved.
         savedSheet.value = stored
+        styleRevision.value = revision
         if (sheet.value === sent) sheet.value = stored
       }
       toast.add({ title: isComponent.value ? t('website.editor.componentSaved') : t('website.editor.saved'), color: 'success' })
     } catch (error) {
-      // A page saved by someone else meanwhile; a component's refusal says why (what pages still use).
-      if (!isComponent.value && apiErrorOf(error)?.code === 'CONFLICT') conflict.value = true
-      else toast.add({ title: t('website.editor.saveFailed'), description: errorMessage(error), color: 'error' })
+      // A page or the styles saved by someone else meanwhile; a component's refusal says why (what pages still use).
+      if (apiErrorOf(error)?.code === 'CONFLICT' && (!isComponent.value || step === 'styles')) {
+        conflict.value = true
+      } else {
+        failed = true
+        toast.add({ title: t('website.editor.saveFailed'), description: errorMessage(error), color: 'error' })
+      }
     } finally {
       saving.value = false
     }
@@ -160,8 +187,17 @@ export function useSaving(options: SavingOptions) {
    */
   async function publish() {
     if (publishing.value || !entry.value) return
+    // A save already running is waited for; what is still unsaved after it (typed meanwhile, or refused) says why.
+    if (saving.value && running) await running
     if (dirty.value) await save()
-    if (dirty.value || conflict.value) return
+    if (conflict.value) {
+      toast.add({ title: t('website.publish.inConflict'), color: 'warning' })
+      return
+    }
+    if (dirty.value) {
+      if (!failed) toast.add({ title: t('website.publish.saveFirst'), color: 'warning' })
+      return
+    }
     publishing.value = true
     refusal.value = []
     published.value = null
@@ -216,21 +252,50 @@ export function useSaving(options: SavingOptions) {
     if (open !== 'a11y') published.value = null
   })
 
+  /**
+   * The site's styles and the tree's interactions as stored now, saved and draft alike. One that can't be read (no
+   * permission) is left as it was, as the editor opened it.
+   */
+  async function readStyling() {
+    const [styles, stored] = await Promise.all([
+      $fetch<SavedStyleSheet>('/api/plugins/website/styles').catch(() => null),
+      $fetch<Interaction[]>(`/api/plugins/website/interactions/${treeId.value}`).catch(() => null)
+    ])
+    if (styles) {
+      const read = splitRevision(styles)
+      savedSheet.value = sheet.value = read.sheet
+      styleRevision.value = read.revision
+    }
+    if (stored) savedInteractions.value = interactions.value = stored
+  }
+
   /** After History restored a version: the page as it is now is the draft. */
   async function restored() {
     showing.value = null
     await refreshEntry()
+    await readStyling()
     saved.value = draft.value = entry.value?.data.content ?? EMPTY
+    conflict.value = false
     selected.value = new Set()
     resetHistory()
     sendChange(null)
   }
 
-  /** Reads the page again after someone else saved it: this editor's unsaved changes go. */
+  /** Reads the page, the styles and the interactions again after someone else saved: this editor's unsaved changes go. */
   async function reload() {
     if (dirty.value && !await confirm({ title: t('website.editor.reload.title'), description: t('website.editor.reload.description'), confirmLabel: t('website.editor.reload.confirm'), danger: true })) return
-    await refreshEntry()
-    saved.value = draft.value = entry.value?.data.content ?? EMPTY
+    if (isComponent.value) {
+      // A component has no entry: its tree and settings are read again (only its styles can be in conflict).
+      const result = await $fetch<LibraryEntry>(`/api/plugins/website/components/${componentName.value}`)
+      component.value = result
+      savedMeta.value = meta.value = metaOf(result)
+      await readStyling()
+      saved.value = draft.value = result.tree
+    } else {
+      await refreshEntry()
+      await readStyling()
+      saved.value = draft.value = entry.value?.data.content ?? EMPTY
+    }
     conflict.value = false
     selected.value = new Set()
     resetHistory()
