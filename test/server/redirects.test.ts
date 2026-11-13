@@ -5,7 +5,7 @@ import { deleteEntry, getEntry, isSitePath, saveEntry, unpublishEntry, type Serv
 import { PAGES, POSTS } from '../../shared/collections.ts'
 import { createRedirect, deleteRedirect, followPluginSwitch, listPublicRedirects, listRedirects } from '../../server/redirects.ts'
 import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
-import { hold, outcomeOf, untilWaiting } from '../testing/concurrency.ts'
+import { holdLock, outcomeOf, untilWaiting } from '@shadestack/plugin-sdk/testing'
 import { websiteRedirects } from '../../server/website.sql.ts'
 
 /*
@@ -180,7 +180,7 @@ describe.skipIf(!TEST_DATABASE_URL)('redirects', () => {
 
   it('never makes a loop from two redirects added at once (W6)', async () => {
     // The first has written and stops before it commits (at its audit entry) while the second is added.
-    const release = await hold(site.test.db, sql`lock table audit_log in exclusive mode`)
+    const release = await holdLock(site.test.db, sql`lock table audit_log in exclusive mode`)
     const first = createRedirect(context(), { from: '/a', to: '/b' })
     await untilWaiting(site.test.db, 1, first)
     const second = createRedirect(context(), { from: '/b', to: '/a' })

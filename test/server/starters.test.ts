@@ -8,7 +8,7 @@ import { addStarter, listStarters } from '../../server/starters/index.ts'
 import { getStyles, saveStyles } from '../../server/styles.ts'
 import { emptyStyleSheet } from '@shadestack/styles'
 import { sql } from 'drizzle-orm'
-import { hold, outcomeOf, untilWaiting } from '../testing/concurrency.ts'
+import { holdLock, outcomeOf, untilWaiting } from '@shadestack/plugin-sdk/testing'
 import { saveLatestStyles } from '../testing/styles.ts'
 import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
 import type { PublishedPage } from '@shadestack/render/published'
@@ -190,7 +190,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the starter components', () => {
     await saveLatestStyles(admin(), emptyStyleSheet())
     const read = await getStyles(admin())
     // The styles' save has written its sheet and stops before it commits (at its audit entry) while a starter is added.
-    const release = await hold(site.test.db, sql`lock table audit_log in exclusive mode`)
+    const release = await holdLock(site.test.db, sql`lock table audit_log in exclusive mode`)
     const saving = saveStyles(admin(), { ...read, classes: [...read.classes, { id: 'note', name: 'Note', rules: [{ declarations: { color: { kind: 'var', name: 'color-primary' } } }] }] })
     await untilWaiting(site.test.db, 1, saving)
     const adding = addStarter(admin(), 'hero', { locale: 'nl' })

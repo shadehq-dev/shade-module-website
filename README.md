@@ -336,7 +336,7 @@ build token, `POST /builds/report`. Its pages, navigation, footer and posts use 
 ### Tests
 
 - `test/plugin.test.ts`: the manifest passes SHADE's checks, its texts in both languages.
-- Two writes at once (W1-W8, W10): `test/testing/concurrency.ts` holds a lock (`hold`, a `lock table audit_log`) so one
+- Two writes at once (W1-W8, W10): the SDK testing entry's `holdLock` holds a lock (a `lock table audit_log`) so one
   write stops before it commits while another runs (`untilWaiting`), in `starters`, `styles`, `theme`, `components`,
   `interactions`, `items` and `redirects` tests; `e2e/website.spec.ts` and `e2e/editor-components-and-starters.spec.ts`
   show the Theme page's and the component editor's CONFLICT and their Reload.

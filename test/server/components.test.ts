@@ -9,7 +9,7 @@ import { createComponentCanvasLink } from '../../server/preview.ts'
 import { getStyles, saveStyles } from '../../server/styles.ts'
 import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
 import { updateLatestComponent } from '../testing/components.ts'
-import { hold, outcomeOf, untilWaiting } from '../testing/concurrency.ts'
+import { holdLock, outcomeOf, untilWaiting } from '@shadestack/plugin-sdk/testing'
 import type { PublishedPage } from '@shadestack/render/published'
 
 /*
@@ -162,7 +162,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the component library', () => {
     const page = await createEntry(admin(), PAGES, { data: { title: 'Kaarten', slug: 'kaarten', content: { version: 2, nodes: [] } } })
     /** Saves the page placing the card, while `change` has written and stops before it commits (at its audit entry). */
     const placeWhile = async (change: () => Promise<unknown>, props: Record<string, unknown>) => {
-      const release = await hold(site.test.db, sql`lock table audit_log in exclusive mode`)
+      const release = await holdLock(site.test.db, sql`lock table audit_log in exclusive mode`)
       const changing = change()
       await untilWaiting(site.test.db, 1, changing)
       const latest = (await getEntry(admin(), PAGES, page.id)).meta.latestVersionId

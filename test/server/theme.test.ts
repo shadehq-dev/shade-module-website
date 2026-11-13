@@ -3,7 +3,7 @@ import { tables, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
 import { emptyStyleSheet } from '@shadestack/styles'
 import { sql } from 'drizzle-orm'
 import { saveLatestStyles } from '../testing/styles.ts'
-import { hold, outcomeOf, untilWaiting } from '../testing/concurrency.ts'
+import { holdLock, outcomeOf, untilWaiting } from '@shadestack/plugin-sdk/testing'
 import { updateLatestTheme } from '../testing/theme.ts'
 import { getTheme, themeDefaultVariables, themeMediaUses, updateTheme } from '../../server/theme.ts'
 import { publicSite, websiteTest, type WebsiteTest } from '../testing/test-support.ts'
@@ -84,7 +84,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the theme', () => {
       const saveBanner = () => saveLatestStyles(admin, banner)
       const saveText = () => updateTheme(admin, { ...lightText, revision: themeRead })
       // The first has written and stops before it commits (at its audit entry) while the second is saved.
-      const release = await hold(site.test.db, sql`lock table audit_log in exclusive mode`)
+      const release = await holdLock(site.test.db, sql`lock table audit_log in exclusive mode`)
       const one = first === 'styles' ? saveBanner() : saveText()
       await untilWaiting(site.test.db, 1, one)
       const two = first === 'styles' ? saveText() : saveBanner()

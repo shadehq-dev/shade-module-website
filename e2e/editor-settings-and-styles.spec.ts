@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { expectAccessible } from '@shadestack/e2e/a11y'
 import { settings, openEditor, standIn } from './editor-helpers.ts'
+import { createTeamMember, signIn } from '@shadestack/e2e/helpers'
 
 /*
  * The editor's settings and style panels (editor plan C3, C6, C7): an element's tag, attributes and texts, its own
@@ -262,14 +263,10 @@ test('locks parts of a page as a designer, and holds a content editor to texts a
     const email = `writer-${stamp}@example.test`
     const password = `a-long-enough-password-${stamp}`
     expect((await page.request.post('/api/roles', { data: { key: `texts-${stamp}`, name: `Texts ${stamp}`, actions: ['content.read', 'media.read', 'collections.website-pages.read', 'collections.website-pages.update', 'website.styles.read', 'website.components.read'] } })).ok()).toBe(true)
-    expect((await page.request.post('/api/team', { data: { email, name: 'Tess Texts', role: 'editor', password, customRole: `texts-${stamp}` } })).ok()).toBe(true)
+    await createTeamMember(page.request, { email, name: 'Tess Texts', role: 'editor', password, customRole: `texts-${stamp}` })
     const context = await browser.newContext({ storageState: { cookies: [], origins: [] }, extraHTTPHeaders: { 'x-forwarded-for': '203.0.113.61' } })
     const tess = await context.newPage()
-    await tess.goto('/login')
-    await tess.getByLabel('Email').fill(email)
-    await tess.getByLabel('Password').fill(password)
-    await tess.getByRole('button', { name: 'Sign in', exact: true }).click()
-    await expect(tess).not.toHaveURL(/\/login/)
+    await signIn(tess, email, password)
 
     // She sees her role, can't add, and finds the locked address read-only.
     await tess.goto(`/plugins/website/pages/${id}/edit`)
