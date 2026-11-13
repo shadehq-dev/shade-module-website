@@ -179,6 +179,9 @@ async function addStarter(starter: StarterInfo, chosen?: string) {
               <ULink v-if="use.kind === 'page'" :to="`/plugins/website/pages/${use.id}/edit`" class="underline">
                 {{ t('website.components.usePage', { page: use.label || use.id }) }}
               </ULink>
+              <ULink v-else-if="use.kind === 'part'" :to="`/plugins/website/parts/${use.id}/edit`" class="underline">
+                {{ t('website.components.usePart', { part: use.label || use.id }) }}
+              </ULink>
               <ULink v-else :to="`/plugins/website/components/${use.id}/edit`" class="underline">
                 {{ t('website.components.useComponent', { component: use.label }) }}
               </ULink>

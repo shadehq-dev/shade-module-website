@@ -1,4 +1,5 @@
 import { asc, eq, inArray, or, sql } from 'drizzle-orm'
+import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import {
   assertCan,
   can,
@@ -11,6 +12,7 @@ import {
   recordAudit,
   teamMemberIdOf,
   validation,
+  versionsAwaitingPublish,
   type DbOrTx,
   type ServiceContext
 } from '@shadestack/plugin-sdk/server'
@@ -30,10 +32,10 @@ import {
   WIDGETS,
   type WidgetName
 } from '@shadestack/tree'
-import { pages } from '../shared/collections.ts'
+import { PAGES, PARTS, pages } from '../shared/collections.ts'
 import { INTERACTIONS_VERSION, interactionReferences, type Interaction } from '@shadestack/interactions'
 import { ComponentInput, ComponentKey, type ComponentUse, type LibraryEntry } from '../shared/components.ts'
-import { websitePages, websitePagesVersions } from './collections.generated.sql.ts'
+import { websitePages, websitePagesVersions, websiteParts, websitePartsVersions } from './collections.generated.sql.ts'
 import { websiteComponentInteractions, websiteComponents, websiteComponentStyles, type ComponentLabels } from './website.sql.ts'
 import { treeFormLookup, treeTypes } from './bindings.ts'
 import type { PublishedComponent } from '@shadestack/render/published'
@@ -185,35 +187,58 @@ function usesIn(nodes: readonly TreeNode[], name: string): Pick<ComponentUse, 'p
 }
 
 /**
- * Where component `name` is used: every page whose working copy, live version or a version waiting to be published
- * holds an instance of it (decision 0012), and every other component whose tree does, with what each sets.
+ * Where component `name` is used: every page and every header or footer whose working copy, live version or a version
+ * waiting to be published holds an instance of it (decision 0012), and every other component whose tree does, with
+ * what each sets.
  */
 export async function componentUses(db: DbOrTx, name: string): Promise<ComponentUse[]> {
   const needle = `%"component": "${name}"%`
   const compact = `%"component":"${name}"%`
-  const holds = (column: typeof websitePages.content | typeof websitePagesVersions.content) => or(sql`${column}::text like ${needle}`, sql`${column}::text like ${compact}`)
-  const [live, versions, components] = await Promise.all([
+  const holds = (column: AnyPgColumn) => or(sql`${column}::text like ${needle}`, sql`${column}::text like ${compact}`)
+  const [livePages, pageVersions, liveParts, partVersions, components] = await Promise.all([
     db.select({ id: websitePages.id, title: websitePages.title, content: websitePages.content }).from(websitePages).where(holds(websitePages.content)),
-    db.select({ id: websitePagesVersions.parentId, versionId: websitePagesVersions.id, title: websitePagesVersions.title, content: websitePagesVersions.content })
+    db.select({ id: websitePagesVersions.parentId, versionId: websitePagesVersions.id, title: websitePagesVersions.title, content: websitePagesVersions.content, current: sql<boolean>`${websitePages.latestVersionId} = ${websitePagesVersions.id} or ${websitePages.publishedVersionId} = ${websitePagesVersions.id}` })
       .from(websitePagesVersions)
-      .innerJoin(websitePages, or(eq(websitePages.latestVersionId, websitePagesVersions.id), eq(websitePages.publishedVersionId, websitePagesVersions.id)))
+      .innerJoin(websitePages, eq(websitePages.id, websitePagesVersions.parentId))
       .where(holds(websitePagesVersions.content)),
+    db.select({ id: websiteParts.id, title: websiteParts.title, content: websiteParts.content }).from(websiteParts).where(holds(websiteParts.content)),
+    db.select({ id: websitePartsVersions.parentId, versionId: websitePartsVersions.id, title: websitePartsVersions.title, content: websitePartsVersions.content, current: sql<boolean>`${websiteParts.latestVersionId} = ${websitePartsVersions.id} or ${websiteParts.publishedVersionId} = ${websitePartsVersions.id}` })
+      .from(websitePartsVersions)
+      .innerJoin(websiteParts, eq(websiteParts.id, websitePartsVersions.parentId))
+      .where(holds(websitePartsVersions.content)),
     db.select().from(websiteComponents).where(holds(websiteComponents.tree as never))
   ])
-  const byPage = new Map<string, ComponentUse>()
-  for (const page of [...live, ...versions]) {
-    const found = usesIn(page.content?.nodes ?? [], name)
-    if (!found) continue
-    const known = byPage.get(page.id)
-    byPage.set(page.id, known
-      ? { ...known, props: [...new Set([...known.props, ...found.props])].sort(), slots: [...new Set([...known.slots, ...found.slots])].sort(), variants: [...new Set([...known.variants, ...found.variants])].sort() }
-      : { kind: 'page', id: page.id, label: page.title ?? '', ...found })
+  // An older version counts only while a release, a schedule or a review holds it to publish.
+  const waitingOf = new Map<string, Promise<string[]>>()
+  const kept = async <T extends { id: string, versionId: string, current: boolean | null }>(collection: string, versions: T[]): Promise<T[]> => {
+    const result: T[] = []
+    for (const version of versions) {
+      if (!version.current) {
+        const key = `${collection}:${version.id}`
+        if (!waitingOf.has(key)) waitingOf.set(key, versionsAwaitingPublish(db, collection, version.id))
+        if (!(await waitingOf.get(key)!).includes(version.versionId.toLowerCase())) continue
+      }
+      result.push(version)
+    }
+    return result
   }
+  const uses = new Map<string, ComponentUse>()
+  const add = (kind: 'page' | 'part', row: { id: string, title: string | null, content: NodeTree | null }) => {
+    const found = usesIn(row.content?.nodes ?? [], name)
+    if (!found) return
+    const key = `${kind}-${row.id}`
+    const known = uses.get(key)
+    uses.set(key, known
+      ? { ...known, props: [...new Set([...known.props, ...found.props])].sort(), slots: [...new Set([...known.slots, ...found.slots])].sort(), variants: [...new Set([...known.variants, ...found.variants])].sort() }
+      : { kind, id: row.id, label: row.title ?? '', ...found })
+  }
+  for (const row of [...livePages, ...await kept(PAGES, pageVersions)]) add('page', row)
+  for (const row of [...liveParts, ...await kept(PARTS, partVersions)]) add('part', row)
   const others = components.filter(row => row.name !== name).flatMap((row) => {
     const found = usesIn(row.tree.nodes, name)
     return found ? [{ kind: 'component' as const, id: row.name, label: row.label || row.name, ...found }] : []
   })
-  return [...byPage.values(), ...others]
+  return [...uses.values(), ...others]
 }
 
 // ─── changing ────────────────────────────────────────────────────────────────────────────────────
@@ -294,7 +319,7 @@ export function columnsOf(input: ComponentInput, tree: NodeTree) {
 
 /** A refusal that names where a component is used. */
 function stillUsed(message: string, uses: readonly ComponentUse[]) {
-  return conflict(`${message}: ${uses.map(use => `${use.kind === 'page' ? 'the page' : 'the component'} ${use.label || use.id}`).join(', ')}`)
+  return conflict(`${message}: ${uses.map(use => `${use.kind === 'page' ? 'the page' : use.kind === 'part' ? 'the header or footer' : 'the component'} ${use.label || use.id}`).join(', ')}`)
 }
 
 /** Makes a component. Permission `website.components.manage`; CONFLICT when the name is taken. */

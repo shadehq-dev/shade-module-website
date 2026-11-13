@@ -47,9 +47,9 @@ export interface LibraryEntry extends Omit<ComponentInput, 'tree'> {
   updatedAt: string
 }
 
-/** Where a component is used: a page (its draft or live version) or another component, and what of it it sets. */
+/** Where a component is used: a page or a header or footer (its draft, live or waiting version) or another component, and what of it it sets. */
 export interface ComponentUse {
-  kind: 'page' | 'component'
+  kind: 'page' | 'part' | 'component'
   id: string
   label: string
   props: string[]

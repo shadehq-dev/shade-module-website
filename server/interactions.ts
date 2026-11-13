@@ -22,6 +22,7 @@ import {
   type SiteInteractions
 } from '@shadestack/interactions'
 import { emptyTree, NodeTree, type InteractionInfo } from '@shadestack/tree'
+import { PAGES, PARTS } from '../shared/collections.ts'
 import { websitePages, websiteParts } from './collections.generated.sql.ts'
 import { componentsForTree } from './components.ts'
 import { partShownIds, PART_TREE, readStyleSheet, shownNodeIds } from './styles.ts'
@@ -115,8 +116,8 @@ async function latestVersionOf(db: DbOrTx, tree: { page: string } | { part: stri
 /**
  * Replaces a tree's interactions with `input.interactions`, checked (`validateTreeInteractions`) against the site's
  * styles and the tree: the draft the editor sends (`input.tree`, read with the tree's schema), else the stored one.
- * Permission: `website.styles.update`, and a page's or part's `website.pages.design` or a component's
- * `website.components.manage`. VALIDATION with the issues; NOT_FOUND for a tree the site doesn't have. Audited
+ * Permission: `website.styles.update`, and a page's or part's `website.pages.design` (with the update action of its
+ * collection) or a component's `website.components.manage`. VALIDATION with the issues; NOT_FOUND for a tree the site doesn't have. Audited
  * `website.styles.update`. With `input.baseVersionId` (the page's or part's latest version the editor started from;
  * null for none), CONFLICT when someone saved another since, so a save the page's own save would refuse stores nothing.
  */
@@ -124,6 +125,9 @@ export async function saveTreeInteractions(ctx: ServiceContext, treeId: string, 
   assertCan(ctx.actor, 'website.styles.update')
   const tree = treeOf(treeId)
   assertCan(ctx.actor, 'component' in tree ? 'website.components.manage' : 'website.pages.design')
+  // Animations go live with the next publish: whoever may not change the page or part itself may not change them.
+  if ('page' in tree) assertCan(ctx.actor, `collections.${PAGES}.update`)
+  if ('part' in tree) assertCan(ctx.actor, `collections.${PARTS}.update`)
   const body = input && typeof input === 'object' && !Array.isArray(input) ? input as { interactions?: unknown, tree?: unknown, baseVersionId?: unknown } : {}
   if (body.baseVersionId !== undefined && body.baseVersionId !== null && typeof body.baseVersionId !== 'string') {
     throw validation('Invalid interactions', [{ path: 'baseVersionId', message: 'Not a version id' }])

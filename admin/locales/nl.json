@@ -1118,6 +1118,7 @@
       "view": "Bekijken",
       "stillUsed": "{component} wordt nog gebruikt en is dus niet verwijderd",
       "usePage": "De pagina {page}",
+      "usePart": "De koptekst of voettekst {part}",
       "useComponent": "Het component {component}",
       "removed": "{component} verwijderd",
       "removeFailed": "Het component kon niet verwijderd worden",

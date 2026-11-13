@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createEntry, publishEntry, resolveDataSource, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
-import { getEntry, saveEntry, type PublishedPageSummary } from '@shadestack/plugin-sdk/server'
+import { getEntry, saveEntry, type PublishedPageSummary, type ShadeError } from '@shadestack/plugin-sdk/server'
 import { PAGES, POSTS } from '../../shared/collections.ts'
 import { createPreviewLink } from '../../server/preview.ts'
 import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
@@ -120,5 +120,16 @@ describe.skipIf(!TEST_DATABASE_URL)('item templates', () => {
     await expect(saveEntry(admin(), PAGES, second.id, { data: { ...second.data, templateFor: PAGES, itemPath: 'x' }, baseVersionId: second.meta.latestVersionId })).rejects.toMatchObject({ code: 'VALIDATION' })
     const current = await getEntry(admin(), PAGES, first.id)
     expect((await saveEntry(admin(), PAGES, first.id, { data: { ...current.data, templateFor: null, itemPath: null }, baseVersionId: current.meta.latestVersionId })).data.templateFor).toBeNull()
+  })
+
+  it('refuses a page whose slug lies under an item path, which would hide the item pages', async () => {
+    const template = await createEntry(admin(), PAGES, { data: { title: 'Bericht', slug: 'bericht', content: { version: 2, nodes: [] } } })
+    await saveEntry(admin(), PAGES, template.id, { data: { ...template.data, templateFor: POSTS, itemPath: 'nieuws' }, baseVersionId: template.meta.latestVersionId })
+    const error = await createEntry(admin(), PAGES, { data: { title: 'Lancering', slug: 'nieuws/lancering', content: { version: 2, nodes: [] } } }).then(() => null, (caught: unknown) => caught) as ShadeError | null
+    expect(error?.code).toBe('VALIDATION')
+    expect(error?.issues?.map(issue => issue.path)).toEqual(['data.slug'])
+    // The overview page at the path itself, and a page elsewhere, are fine.
+    await createEntry(admin(), PAGES, { data: { title: 'Nieuws', slug: 'nieuws', content: { version: 2, nodes: [] } } })
+    await createEntry(admin(), PAGES, { data: { title: 'Over', slug: 'over/ons', content: { version: 2, nodes: [] } } })
   })
 })

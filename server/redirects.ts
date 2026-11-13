@@ -96,7 +96,7 @@ export async function putRedirect(
   const to = onward ? onward.toPath : input.to
   const [row] = await tx.insert(websiteRedirects)
     .values({ fromPath: input.from, toPath: to, status: input.status, source: input.source, note: input.note ?? null, createdBy: teamMemberIdOf(ctx) })
-    .onConflictDoUpdate({ target: websiteRedirects.fromPath, set: { toPath: to, status: input.status, source: input.source, note: input.note ?? null, createdBy: teamMemberIdOf(ctx), createdAt: new Date() } })
+    .onConflictDoUpdate({ target: websiteRedirects.fromPath, set: { toPath: to, status: input.status, source: input.source, note: input.note ?? null, createdBy: teamMemberIdOf(ctx), createdAt: new Date(), ...(input.source === 'plugin' ? {} : { repointedFrom: null }) } })
     .returning()
   // No chains: what pointed at `from` now points where `from` goes. For a plugin being switched off, the old target
   // (its item page) is remembered, so switching it on again can put it back.
@@ -185,8 +185,18 @@ export async function followPluginSwitch(ctx: ServiceContext, event: { plugin: s
     if (!paths.length) return
     await ctx.db.transaction(async (tx) => {
       const redirectIds: string[] = []
-      for (const path of paths) redirectIds.push((await putRedirect(tx, ctx, { from: path, to: to!, status: 302, source: 'plugin', note: pluginRedirectNote(plugin) })).id)
-      await recordAudit(tx, ctx, { action: 'website.redirects.manage', targetType: 'redirect', summary: `Redirected ${paths.length} item page(s) of the ${plugin} plugin to ${to}`, meta: { plugin, redirectIds } })
+      const skipped: string[] = []
+      // The target may redirect to one of the item pages already (an admin's /shop to /shop/featured): that page keeps
+      // no redirect of its own, or the two would loop.
+      const [onward] = await tx.select().from(websiteRedirects).where(eq(websiteRedirects.fromPath, to!))
+      for (const path of paths) {
+        if (onward?.toPath === path) {
+          skipped.push(path)
+          continue
+        }
+        redirectIds.push((await putRedirect(tx, ctx, { from: path, to: to!, status: 302, source: 'plugin', note: pluginRedirectNote(plugin) })).id)
+      }
+      await recordAudit(tx, ctx, { action: 'website.redirects.manage', targetType: 'redirect', summary: `Redirected ${redirectIds.length} item page(s) of the ${plugin} plugin to ${to}`, meta: { plugin, redirectIds, ...(skipped.length ? { skipped } : {}) } })
     })
     requestRebuild(ctx, `Plugin ${plugin} switched off`)
     return

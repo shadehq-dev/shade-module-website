@@ -190,6 +190,24 @@ describe('the clipboard', () => {
     expect(() => insertNode(tree, copy, { parentId: null, index: 3 })).not.toThrow()
     expect(withNewIds('not a node')).toBe('not a node')
   })
+
+  it('renews the ids inside the slots of a component instance and the fallback of a slot', () => {
+    const slotted: NodeTree = {
+      version: SCHEMA_VERSION,
+      nodes: [
+        { id: 'card', type: 'component', component: 'card', slots: { body: [element('inner', 'p', [{ id: 'inner-text', type: 'text', value: { kind: 'literal', value: { nl: 'Tekst' } } }])] } },
+        { id: 'holder', type: 'slot', name: 'body', fallback: [element('spare', 'p')] }
+      ] as TreeNode[]
+    }
+    for (const id of ['card', 'holder']) {
+      const copy = withNewIds(findNode(slotted, id)!.node) as TreeNode
+      const ids = outline({ version: SCHEMA_VERSION, nodes: [copy] }).map(row => row.id)
+      expect(ids.length).toBeGreaterThan(1)
+      expect(ids.filter(one => findNode(slotted, one))).toEqual([])
+      // A slot stands only in a component's own tree, so only the instance is inserted into this one.
+      if (id === 'card') expect(() => insertNode(slotted, copy, { parentId: null, index: 2 })).not.toThrow()
+    }
+  })
 })
 
 describe('the element picker and the settings', () => {

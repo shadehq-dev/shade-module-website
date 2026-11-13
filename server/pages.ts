@@ -218,6 +218,16 @@ export const pageSaveCheck: SaveCheck = async (tx, { id, data }) => {
   const { languages } = await readSiteSettings(tx)
   const codes = new Set(languages.others.map(other => other.code))
   if (slug[0] && codes.has(slug[0])) issues.push({ path: 'slug', message: `"${slug[0]}" is the address of a language of the site` })
+  if (slug.length > 1) {
+    // A page under an item path is found before the item page there, which it would hide.
+    const templates = await tx.select({ itemPath: websitePages.itemPath }).from(websitePages)
+      .where(and(sql`${websitePages.templateFor} IS NOT NULL`, sql`${websitePages.itemPath} IS NOT NULL`, id ? sql`${websitePages.id} <> ${id}` : undefined))
+    const under = templates.find((other) => {
+      const base = segmentsOf(other.itemPath ?? '')
+      return base.length > 0 && base.length < slug.length && base.every((part, index) => slug[index] === part)
+    })
+    if (under) issues.push({ path: 'slug', message: `"${data.slug as string}" is under "${under.itemPath}", where the items have their pages: it would hide an item page` })
+  }
   const collection = typeof data.templateFor === 'string' && data.templateFor ? data.templateFor : null
   const itemPath = collection && typeof data.itemPath === 'string' ? segmentsOf(data.itemPath) : []
   if (itemPath[0]) {

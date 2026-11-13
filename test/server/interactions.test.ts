@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createEntry, publishEntry, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
-import { getEntry, saveEntry, type ShadeError } from '@shadestack/plugin-sdk/server'
+import { createEntry, publishEntry, setCustomRoles, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
+import { getEntry, saveEntry, SYSTEM_ACTOR_ID, type ShadeError } from '@shadestack/plugin-sdk/server'
 import { emptyStyleSheet } from '@shadestack/styles'
-import { PAGES } from '../../shared/collections.ts'
+import { PAGES, PARTS } from '../../shared/collections.ts'
 import { createComponent, updateComponent } from '../../server/components.ts'
 import { getTreeInteractions, saveTreeInteractions } from '../../server/interactions.ts'
 import { saveLatestStyles } from '../testing/styles.ts'
@@ -60,6 +60,16 @@ describe.skipIf(!TEST_DATABASE_URL)('the site\'s interactions', () => {
     expect(await getTreeInteractions(site.ctx('editor'), page.id)).toEqual(saved)
     await expect(saveTreeInteractions(site.ctx('editor'), page.id, { interactions: [] })).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(getTreeInteractions(admin(), '00000000-0000-4000-8000-000000000000')).rejects.toMatchObject({ code: 'NOT_FOUND' })
+  })
+
+  it('need the update action of the collection of the page or header they belong to', async () => {
+    const page = await createEntry(admin(), PAGES, { data: { title: 'Welkom', slug: '', content: tree(heading()) } })
+    const part = await createEntry(admin(), PARTS, { data: { title: 'Kop', kind: 'header', content: tree(heading()) } })
+    setCustomRoles([{ key: 'designer', actions: ['website.styles.update', 'website.pages.design'] }])
+    const designer = site.ctx('editor', { actor: { id: SYSTEM_ACTOR_ID, role: 'editor', name: 'Designer', customRole: 'designer' } })
+    await expect(saveTreeInteractions(designer, page.id, { interactions: [] })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(saveTreeInteractions(designer, `part-${part.id}`, { interactions: [] })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    setCustomRoles([])
   })
 
   it('go when a saved page no longer shows their nodes, and are kept for the site when it is published', async () => {

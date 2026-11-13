@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createEntry, publishEntry, resolveDataSource, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
 import { deleteEntry, getEntry, saveEntry, type ServiceContext } from '@shadestack/plugin-sdk/server'
@@ -217,5 +217,28 @@ describe.skipIf(!TEST_DATABASE_URL)('headers and footers', () => {
     const picked = await part('Picked', 'footer', 'Gekozen')
     await page('gekozen', { footer: picked.id })
     await expect(deleteEntry(admin(), PARTS, picked.id)).rejects.toMatchObject({ code: 'CONFLICT' })
+  })
+
+  it('keeps the old default when the new one cannot be saved', async () => {
+    const old = await part('Old', 'header', 'Oud', { default: true })
+    const next = await part('Next', 'header', 'Nieuw')
+    // The new default's draft is refused (its content is no tree), after the old default was cleared.
+    await site.test.db.update(websiteParts).set({ content: { version: 2, nodes: [{ id: 'x', type: 'bogus' }] } as never }).where(eq(websiteParts.id, next.id))
+    await expect(makeDefaultPart(admin(), next.id)).rejects.toMatchObject({ code: 'VALIDATION' })
+    const [row] = await site.test.db.select({ default: websiteParts.default }).from(websiteParts).where(eq(websiteParts.id, old.id))
+    expect(row?.default).toBe(true)
+  })
+
+  it('starts with both or none: a failure on the footer leaves nothing that blocks a retry', async () => {
+    const db = site.test.db
+    await db.execute(sql`create function website_test_no_footer() returns trigger language plpgsql as $$ begin raise exception 'no footer'; end $$`)
+    await db.execute(sql`create trigger website_test_no_footer before insert on website_parts for each row when (new.kind = 'footer') execute function website_test_no_footer()`)
+    await expect(createStartingParts(admin())).rejects.toThrow()
+    expect(await db.select({ id: websiteParts.id }).from(websiteParts)).toEqual([])
+    await db.execute(sql`drop trigger website_test_no_footer on website_parts`)
+    expect(await createStartingParts(admin())).toEqual({ created: true })
+    const parts = await db.select({ kind: websiteParts.kind, published: websiteParts.publishedVersionId }).from(websiteParts)
+    expect(parts.map(row => row.kind).sort()).toEqual(['footer', 'header'])
+    expect(parts.every(row => row.published)).toBe(true)
   })
 })

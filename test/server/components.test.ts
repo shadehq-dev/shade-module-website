@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createEntry, publishEntry, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
 import { saveEntry, type ServiceContext } from '@shadestack/plugin-sdk/server'
-import { PAGES } from '../../shared/collections.ts'
+import { PAGES, PARTS } from '../../shared/collections.ts'
 import type { ComponentInput } from '../../shared/components.ts'
 import { componentUses, createComponent, deleteComponent, getComponent, listComponents, updateComponent } from '../../server/components.ts'
 import { createComponentCanvasLink } from '../../server/preview.ts'
@@ -129,5 +129,17 @@ describe.skipIf(!TEST_DATABASE_URL)('the component library', () => {
     expect(canvas.tree.nodes[0]).toMatchObject({ id: 'root', tag: 'article' })
     expect(Object.keys(canvas.components)).toEqual(['card'])
     await expect(createComponentCanvasLink(admin(), 'nope')).rejects.toMatchObject({ code: 'NOT_FOUND' })
+  })
+
+  it('counts headers and footers as users, their live version too', async () => {
+    await createComponent(admin(), 'card', card())
+    const header = await createEntry(admin(), PARTS, { data: { title: 'Kop', kind: 'header', content: { version: 2, nodes: [instance()] } } })
+    const published = await publishEntry(admin(), PARTS, header.id, {})
+    expect(await componentUses(site.test.db, 'card')).toEqual([expect.objectContaining({ kind: 'part', id: header.id, label: 'Kop', props: ['title'] })])
+    await expect(deleteComponent(admin(), 'card')).rejects.toMatchObject({ code: 'CONFLICT' })
+    // Only the live version has it once the draft drops it: still used.
+    await saveEntry(admin(), PARTS, header.id, { data: { ...header.data, content: { version: 2, nodes: [] } }, baseVersionId: published.meta.latestVersionId })
+    expect(await componentUses(site.test.db, 'card')).toEqual([expect.objectContaining({ kind: 'part', id: header.id })])
+    await expect(deleteComponent(admin(), 'card')).rejects.toMatchObject({ code: 'CONFLICT' })
   })
 })
