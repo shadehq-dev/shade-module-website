@@ -75,7 +75,7 @@ async function editDraft(ctx: ServiceContext, pageId: string, note: string, edit
 }
 
 /** A tool, safe for the AI: its action is granted to `ai` by the collection's `access.ai` (core checks it at load). */
-function tool<I extends z.ZodObject>(spec: { name: string, description: string, action: string, readOnly: boolean, input: I, handler: (ctx: ServiceContext, input: z.output<I>) => Promise<unknown> }): PluginMcpTool {
+function tool<I extends z.ZodObject>(spec: { name: string, description: string, action: string, readOnly: boolean, destructive?: boolean, input: I, handler: (ctx: ServiceContext, input: z.output<I>) => Promise<unknown> }): PluginMcpTool {
   return { spec: spec as unknown as PluginMcpTool['spec'], exposure: 'safe-for-ai' }
 }
 
@@ -178,6 +178,7 @@ export const websiteTools: PluginMcpTool[] = [
     description: 'Remove a node (and what it holds) from a page draft. The published page is unaffected, and history keeps the old version.',
     action: 'collections.website-pages.update',
     readOnly: false,
+    destructive: true,
     input: z.object({ pageId: Id, nodeId: NodeId, baseVersionId }),
     handler: async (ctx, input) => editDraft(ctx, input.pageId, 'AI removed part of the page', tree => removeNode(tree, input.nodeId), input.baseVersionId)
   }),

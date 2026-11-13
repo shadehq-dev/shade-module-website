@@ -48,6 +48,8 @@ describe('the website\'s MCP tools (static)', () => {
       // Only reading tools are read-only.
       expect(tool.spec.readOnly).toBe(String(tool.spec.action).endsWith('.read'))
     }
+    // Only removing a node is destructive, so the AI client asks first.
+    expect(websiteTools.filter(tool => tool.spec.destructive).map(tool => tool.spec.name)).toEqual(['website_remove_node_from_draft'])
   })
 })
 
