@@ -1118,6 +1118,7 @@
       "view": "View",
       "stillUsed": "{component} is still used, so it is not removed",
       "usePage": "The page {page}",
+      "usePart": "The header or footer {part}",
       "useComponent": "The component {component}",
       "removed": "Removed {component}",
       "removeFailed": "The component could not be removed",

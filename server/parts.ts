@@ -3,6 +3,7 @@ import {
   createEntry,
   getEntry,
   getEntryVersion,
+  inTransaction,
   languagesOf,
   publishEntry,
   readSiteSettings,
@@ -84,17 +85,20 @@ export async function createStartingParts(ctx: ServiceContext): Promise<{ create
   if (existing) return { created: false }
   const languages = languagesOf(await readSiteSettings(ctx.db))
   const codes = [languages.default, ...languages.visible]
-  for (const [kind, title] of [['header', 'Header'], ['footer', 'Footer']] as const) {
-    const { tree, local } = layoutStarter(kind, codes)
-    const entry = await createEntry(ctx, PARTS, { data: { title, kind, default: true, content: tree } })
-    const sheet = await readStyleSheet(ctx.db)
-    const result = validateStyles({ ...sheet, local: { ...sheet.local, [`${PART_TREE}${entry.id}`]: local } })
-    // Written here: styles that don't pass are a bug in the starting trees.
-    if (!result.ok) throw new Error(`Starting ${kind} styles: ${result.issues.map(issue => `${issue.path}: ${issue.message}`).join('; ')}`)
-    const rows = Object.entries(result.styles.local?.[`${PART_TREE}${entry.id}`] ?? {}).map(([nodeId, style]) => ({ part: entry.id, nodeId, style: style as { rules: unknown[] } }))
-    if (rows.length) await ctx.db.insert(websitePartStyles).values(rows)
-    await publishEntry(ctx, PARTS, entry.id, {})
-  }
+  // One transaction: a step that fails leaves no half of a header and footer behind for the guard above to keep.
+  await inTransaction(ctx, async (tx) => {
+    for (const [kind, title] of [['header', 'Header'], ['footer', 'Footer']] as const) {
+      const { tree, local } = layoutStarter(kind, codes)
+      const entry = await createEntry(tx, PARTS, { data: { title, kind, default: true, content: tree } })
+      const sheet = await readStyleSheet(tx.db)
+      const result = validateStyles({ ...sheet, local: { ...sheet.local, [`${PART_TREE}${entry.id}`]: local } })
+      // Written here: styles that don't pass are a bug in the starting trees.
+      if (!result.ok) throw new Error(`Starting ${kind} styles: ${result.issues.map(issue => `${issue.path}: ${issue.message}`).join('; ')}`)
+      const rows = Object.entries(result.styles.local?.[`${PART_TREE}${entry.id}`] ?? {}).map(([nodeId, style]) => ({ part: entry.id, nodeId, style: style as { rules: unknown[] } }))
+      if (rows.length) await tx.db.insert(websitePartStyles).values(rows)
+      await publishEntry(tx, PARTS, entry.id, {})
+    }
+  })
   return { created: true }
 }
 
@@ -108,12 +112,15 @@ export async function makeDefaultPart(ctx: ServiceContext, id: string): Promise<
   const part = await getEntry(ctx, PARTS, id)
   if (part.data.default === true) return
   const kind = part.data.kind === 'footer' ? 'footer' : 'header'
-  const others = await ctx.db.select({ id: websiteParts.id }).from(websiteParts).where(and(eq(websiteParts.kind, kind), eq(websiteParts.default, true), ne(websiteParts.id, id)))
-  for (const other of others) {
-    const entry = await getEntry(ctx, PARTS, other.id)
-    await saveEntry(ctx, PARTS, other.id, { data: { ...entry.data, default: false }, baseVersionId: entry.meta.latestVersionId })
-  }
-  await saveEntry(ctx, PARTS, id, { data: { ...part.data, default: true }, baseVersionId: part.meta.latestVersionId })
+  // One transaction: if the new default cannot be saved, the old one stays.
+  await inTransaction(ctx, async (tx) => {
+    const others = await tx.db.select({ id: websiteParts.id }).from(websiteParts).where(and(eq(websiteParts.kind, kind), eq(websiteParts.default, true), ne(websiteParts.id, id)))
+    for (const other of others) {
+      const entry = await getEntry(tx, PARTS, other.id)
+      await saveEntry(tx, PARTS, other.id, { data: { ...entry.data, default: false }, baseVersionId: entry.meta.latestVersionId })
+    }
+    await saveEntry(tx, PARTS, id, { data: { ...part.data, default: true }, baseVersionId: part.meta.latestVersionId })
+  })
   requestRebuild(ctx, `The default ${kind} changed`)
 }
 

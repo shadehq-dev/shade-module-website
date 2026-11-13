@@ -266,8 +266,9 @@ export function withNewIds(node: unknown): unknown {
   while (stack.length) {
     const next = stack.pop()!
     next.id = createNodeId()
-    for (const list of ['children', 'then', 'else', 'empty'] as const) {
-      const nodes = next[list]
+    // The lists the tree's `childLists` walks: a component instance's slots and a slot's fallback too.
+    const slots = next.slots && typeof next.slots === 'object' ? Object.values(next.slots) : []
+    for (const nodes of [next.children, next.then, next.else, next.empty, next.fallback, ...slots]) {
       if (Array.isArray(nodes)) stack.push(...nodes.filter((child): child is Copy => !!child && typeof child === 'object'))
     }
   }

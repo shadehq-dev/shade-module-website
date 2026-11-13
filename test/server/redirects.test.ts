@@ -161,4 +161,18 @@ describe.skipIf(!TEST_DATABASE_URL)('redirects', () => {
     await followPluginSwitch(context(), { plugin: 'shop', enabled: false, redirectItemsTo: null, itemPaths: ['/winkel/mok'] })
     expect(await sorted()).toEqual(['/oude-mok → /winkel/mok'])
   })
+
+  it('keeps a redirect an admin edited while the plugin was off', async () => {
+    await createRedirect(context(), { from: '/oude-mok', to: '/winkel/mok' })
+    await followPluginSwitch(context(), { plugin: 'shop', enabled: false, redirectItemsTo: '/winkel', itemPaths: ['/winkel/mok'] })
+    await createRedirect(context(), { from: '/oude-mok', to: '/zomer' })
+    await followPluginSwitch(context(), { plugin: 'shop', enabled: true, redirectItemsTo: null, itemPaths: [] })
+    expect(await sorted()).toEqual(['/oude-mok → /zomer'])
+  })
+
+  it('redirects the other item pages when the target already redirects to one of them', async () => {
+    await createRedirect(context(), { from: '/winkel', to: '/winkel/mok' })
+    await followPluginSwitch(context(), { plugin: 'shop', enabled: false, redirectItemsTo: '/winkel', itemPaths: ['/winkel/mok', '/winkel/kan'] })
+    expect(await sorted()).toEqual(['/winkel → /winkel/mok', '/winkel/kan → /winkel/mok'])
+  })
 })
