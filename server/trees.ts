@@ -96,7 +96,7 @@ function embedsOf(tree: NodeTree): Map<string, string> {
   return embeds
 }
 
-/** An issue's translation key, when it has one (SHADE decision 0029). */
+/** An issue's translation key, when it has one (SHADE decision 0004 point 19). */
 const keyOf = (issue: { key?: string }) => (issue.key ? { key: issue.key } : {})
 
 /**
