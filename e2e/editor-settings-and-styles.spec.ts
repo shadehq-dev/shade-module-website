@@ -188,6 +188,20 @@ test('styles a checked state with a radial gradient and a width that subtracts a
     await padding.getByRole('button', { name: 'Padding: the same on every side' }).click()
     await expect(padding.getByRole('spinbutton', { name: 'Padding: Left' })).toHaveValue('8')
 
+    // A number past what the property takes is kept at its limit, and the field shows what was kept.
+    await find.fill('Opacity')
+    const opacityRow = panel.getByTestId('website-style-opacity')
+    await opacityRow.getByRole('button', { name: 'Opacity: Kind of value' }).click()
+    await page.getByRole('menuitem', { name: 'Number' }).click()
+    const opacity = opacityRow.getByRole('spinbutton', { name: 'Opacity' })
+    await opacity.fill('0.5')
+    await opacity.press('Tab')
+    await expect.poll(css).toContain(':sec"]{width:calc(100% - 96px);padding-top:8px;padding-right:8px;padding-bottom:8px;padding-left:8px;opacity:.5}')
+    await opacity.fill('5')
+    await opacity.press('Tab')
+    await expect.poll(css).toContain('padding-left:8px;opacity:1}')
+    await expect(opacity).toHaveValue('1')
+
     // When checked (or holding a checked one): a radial gradient, a dot one pixel wide.
     await page.getByTestId('website-style-state').click()
     await page.getByRole('menuitem', { name: 'Checked, or holding a checked one' }).click()

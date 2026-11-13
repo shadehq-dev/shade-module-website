@@ -7,7 +7,7 @@ import { rowIcon, type MenuItem, type OutlineRow } from './editor'
  * click selects one (Ctrl or Cmd adds or removes one, Shift a range); the chevron folds what an element holds away.
  * They are dragged to a new place: onto the top or bottom of a row (before or after it) or its middle (inside it, at
  * the end), only where the editor says a drop is allowed (`allowed`, the tree's nesting rules). Moving, copying and the rest by
- * keyboard are the editor page's (its shortcuts).
+ * keyboard are the editor page's (its shortcuts), the tree's own keys too (Up, Down, Left, Right, Home, End).
  */
 export type DropZone = 'before' | 'after' | 'inside'
 
@@ -94,12 +94,19 @@ function onDragEnd() {
   over.value = null
 }
 
+const tree = useTemplateRef<HTMLElement>('tree')
 const rowElements = useTemplateRef<HTMLElement[]>('row')
-/** Brings the (first) selected row into view: after a click on the canvas, a keyboard move or an undo. */
-watch(() => [...props.selected][0], async (id) => {
+/**
+ * Brings the (last) selected row into view: after a click on the canvas, a keyboard move or an undo. A move made in the
+ * tree takes the focus along to the row (the WAI-ARIA tree pattern), so a screen reader says it and Tab stays in place.
+ */
+watch(() => [...props.selected].at(-1), async (id) => {
   if (!id) return
+  const focused = !!tree.value?.contains(document.activeElement)
   await nextTick()
-  rowElements.value?.find(element => element.dataset.id === id)?.scrollIntoView({ block: 'nearest' })
+  const element = rowElements.value?.find(item => item.dataset.id === id)
+  element?.scrollIntoView({ block: 'nearest' })
+  if (focused) element?.focus()
 })
 </script>
 
@@ -110,7 +117,7 @@ watch(() => [...props.selected][0], async (id) => {
     </p>
     <!-- Right-click a row: it is selected (unless it already is), and the element menu opens for the selection. -->
     <UContextMenu v-else :items="menu" :disabled="!menu.length">
-      <ul role="tree" :aria-label="t('website.editor.structure.title')" :aria-multiselectable="true" class="flex flex-col py-2 text-sm">
+      <ul ref="tree" role="tree" :aria-label="t('website.editor.structure.title')" :aria-multiselectable="true" class="flex flex-col py-2 text-sm">
         <li
           v-for="row in rows"
           :key="row.id"

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { LengthUnit, LengthValue } from '@shadestack/styles'
-import { stepped, unitGroups } from './styles'
+import { stepped, typedNumber, unitGroups } from './styles'
 
 /**
  * A length in the style panel (editor plan C3): a number with its unit beside it, from those the property takes (the
@@ -21,15 +21,14 @@ const pickedUnit = ref<LengthUnit | null>(null)
 const unit = computed<LengthUnit>(() => props.modelValue?.unit ?? pickedUnit.value ?? props.units[0]!)
 const unitItems = computed(() => unitGroups(props.units))
 
+/** Makes the typed number a change; then the field shows what is kept (the old number when it was refused). */
 function commitNumber() {
   // A number field's model may come back a number.
-  const text = String(typed.value ?? '').trim()
-  const value = Number(text)
-  if (text === '' || !Number.isFinite(value)) {
+  const value = typedNumber(String(typed.value ?? ''), {})
+  if (value !== undefined && value !== null && value !== props.modelValue?.value) emit('update:modelValue', { kind: 'length', value, unit: unit.value })
+  void nextTick(() => {
     typed.value = props.modelValue ? String(props.modelValue.value) : ''
-    return
-  }
-  if (value !== props.modelValue?.value) emit('update:modelValue', { kind: 'length', value, unit: unit.value })
+  })
 }
 
 function step(event: KeyboardEvent, direction: 1 | -1) {

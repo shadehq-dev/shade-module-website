@@ -51,7 +51,13 @@ function commit() {
   open.value = false
   const result = checked.value
   if (!result?.ok) return
-  if (!props.expression || formulaOf(result.expression) !== formulaOf(props.expression)) emit('commit', result.expression)
+  if (props.expression && formulaOf(result.expression) === formulaOf(props.expression)) return
+  emit('commit', result.expression)
+  // A formula the editor refused (its role, a lock) is not shown as kept: the bar goes back to the stored one.
+  void nextTick(() => {
+    const stored = props.expression ? formulaOf(props.expression) : ''
+    if (stored !== formulaOf(result.expression)) text.value = stored
+  })
 }
 
 async function choose(index: number) {

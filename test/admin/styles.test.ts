@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { emptyStyleSheet, PROPERTIES, propertySpec, STATES, validateStyles, type StyleSheet, type StyleSource, type StyleValue } from '@shadestack/styles'
 import en from '../../admin/locales/en.json'
 import nl from '../../admin/locales/nl.json'
-import { applies, areaNameOf, classIdFor, describeValue, entriesOf, GROUPS, KEYWORD_ICONS, propertiesIn, ruleFor, segmentedKeywords, SIDE_SETS, startingValue, stepped, unitGroups, valueChoices, variablesFor, viewportsOf, withClassName, withContainer, withDeclaration, withLinkClass, withNewClass, LINK_CLASS, type RuleContext } from '../../admin/styles.ts'
+import { applies, areaNameOf, classIdFor, describeValue, entriesOf, GROUPS, KEYWORD_ICONS, propertiesIn, ruleFor, segmentedKeywords, SIDE_SETS, startingValue, stepped, typedNumber, unitGroups, valueChoices, variablesFor, viewportsOf, withClassName, withContainer, withDeclaration, withLinkClass, withNewClass, LINK_CLASS, type RuleContext } from '../../admin/styles.ts'
 
 const base: RuleContext = { breakpoint: null, container: null, state: null, pseudo: null }
 const local: StyleSource = { kind: 'local', treeId: 'page-1', nodeId: 'title' }
@@ -151,6 +151,16 @@ describe('the value controls', () => {
     expect(stepped(4, -1, keys(true))).toBe(-6)
     expect(stepped(0.2, 1, keys(false, true))).toBe(0.3)
     expect(stepped(1, 1, keys(false, true), true)).toBe(2)
+  })
+
+  it('takes a typed number within its min and max, null for an optional empty field, and nothing for what is not one', () => {
+    expect(typedNumber(' 4 ', {})).toBe(4)
+    expect(typedNumber('1.5', { min: 0, max: 1 })).toBe(1)
+    expect(typedNumber('-3', { min: 0, max: 1 })).toBe(0)
+    expect(typedNumber('', { optional: true })).toBeNull()
+    expect(typedNumber('', {})).toBeUndefined()
+    expect(typedNumber('abc', {})).toBeUndefined()
+    expect(typedNumber('1.5', { integer: true })).toBeUndefined()
   })
 
   it('shows short keyword lists as buttons, longer ones only when each has an icon, and never mixed kinds or lists', () => {

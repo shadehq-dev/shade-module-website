@@ -246,7 +246,7 @@
         "empty": "This page is empty. Add an element to start, such as a section.",
         "fold": "Hide what is inside",
         "unfold": "Show what is inside",
-        "keys": "Drag an element to move it, or use Alt with the arrow keys. Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste; Ctrl+D duplicates; Delete removes; Ctrl+Z undoes; Ctrl+S saves.",
+        "keys": "Drag an element to move it, or use Alt with the arrow keys. In the list, the arrow keys go up and down, Left and Right fold and unfold, Home and End go to the first and the last. Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste; Ctrl+D duplicates; Delete removes; Ctrl+Z undoes; Ctrl+S saves.",
         "unfoldAll": "Show everything",
         "foldAll": "Fold everything",
         "help": "Keyboard and mouse"

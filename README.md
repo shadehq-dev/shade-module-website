@@ -327,6 +327,7 @@ build token, `POST /builds/report`. Its pages, navigation, footer and posts use 
 - `test/admin/editor.test.ts`: the structure panel's rows (an If's and an Each's lists too), the selection, keyboard moves
   (within, out of and into those lists), the canvas's operations, undo and redo, the clipboard and new ids for pasted
   nodes, every element the picker makes a page saves (If and Each with their bindings), tags and their attributes.
+- `test/admin/editor/useHistory.test.ts`: undo and redo, and neither while a version is shown.
 - `test/admin/bindings.test.ts`: the scope where a node stands (not an Each's item in its "none" list; the visitor in a
   server island, the state in a client island, the event in an action), the data picker's
   tree with live values, formulas checked as the save does with the part to mark, what a formula shows now,
@@ -338,7 +339,8 @@ build token, `POST /builds/report`. Its pages, navigation, footer and posts use 
   container queries changed and removed, the starting point locked by rules at breakpoints, ids from names.
 - `test/admin/styles.test.ts`: a declaration changed in a node's local styles and a class (rules and local styles made and
   removed), class ids from names, renaming and containers, the screens previewed desktop-first and mobile-first, every
-  allowed property in a section and named in both languages, every kind of value it takes starting valid.
+  allowed property in a section and named in both languages, every kind of value it takes starting valid, a typed
+  number kept within its property's limits.
 - `test/server/read.test.ts`: pages per language, a page in a language (SEO, media, links, alternates), the site data's
   parts, previews (only its own, only with a Preview address), the canvas's draft with its node tree, the nodes with
   local styles a page names, addresses kept apart; a link's `href` to a page by id given its address per language,
@@ -401,7 +403,9 @@ build token, `POST /builds/report`. Its pages, navigation, footer and posts use 
   styled node; `e2e/editor-*.spec.ts` (one per editor area: canvas, arranging, settings and styles, data, components and
   starters, parts; their stand-in for the site's edit route is `e2e/editor-helpers.ts`): the visual editor opened from a page's form, without and with a Preview address,
   at each breakpoint, the clicked node's path, axe; arranging elements (a keyboard move sent as a patch, delete, undo,
-  redo, copy and paste, dragging into a section, the element picker, saving, and a save refused after someone else's);
+  redo, copy and paste, dragging into a section, the element picker, saving, and a save refused after someone else's;
+  the tree's keys moving the focus, folding with Left and Right, Home and End, Backspace on a button leaving the page
+  alone, Ctrl+S saving from a field);
   the settings panel (a heading's level, a link's address, a text in two languages); the style panel (the whole
   window without the sidebar, an element's own colour and a new class's size sent to the canvas as CSS, undo and redo,
   the origin indicator at a breakpoint, both saved, axe); the Data tab (a text bound to the page's title through a

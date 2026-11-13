@@ -129,3 +129,53 @@ test('acts on elements from the element menu (a row\'s ⋮ and a right-click), a
     server.close()
   }
 })
+
+test('moves through the structure by keyboard, and its shortcuts leave buttons alone and save from fields', async ({ page }) => {
+  const { site, server } = await standIn()
+  try {
+    const { order, row } = await openEditor(page, site, `Keys ${Date.now()}`, linesTree())
+    await expect.poll(order).toEqual(['sec', 'gap', 's1', 's2'])
+
+    // Up and Down select the row there and move the focus to it (the WAI-ARIA tree pattern).
+    await row('sec').click()
+    await expect(row('sec')).toBeFocused()
+    await page.keyboard.press('ArrowDown')
+    await expect(row('gap')).toHaveAttribute('aria-selected', 'true')
+    await expect(row('gap')).toBeFocused()
+
+    // Left goes to the parent, then folds it; Right unfolds it, then goes to its first child. Home and End: the ends.
+    await page.keyboard.press('ArrowLeft')
+    await expect(row('sec')).toBeFocused()
+    await page.keyboard.press('ArrowLeft')
+    await expect(row('sec')).toHaveAttribute('aria-expanded', 'false')
+    await expect(row('gap')).toHaveCount(0)
+    await page.keyboard.press('ArrowRight')
+    await expect(row('sec')).toHaveAttribute('aria-expanded', 'true')
+    await page.keyboard.press('ArrowRight')
+    await expect(row('gap')).toBeFocused()
+    await page.keyboard.press('End')
+    await expect(row('s2')).toBeFocused()
+    await page.keyboard.press('Home')
+    await expect(row('sec')).toBeFocused()
+
+    // On a focused button, Backspace and the arrows are the button's: nothing is removed, the selection stays.
+    await page.getByRole('button', { name: 'Add element' }).focus()
+    await page.keyboard.press('Backspace')
+    await page.keyboard.press('ArrowDown')
+    await expect.poll(order).toEqual(['sec', 'gap', 's1', 's2'])
+    await expect(row('sec')).toHaveAttribute('aria-selected', 'true')
+
+    // Ctrl+S in a field saves the page (not the browser's "Save page as").
+    await row('s2').click()
+    await page.keyboard.press('Alt+ArrowUp')
+    await expect.poll(order).toEqual(['sec', 'gap', 's2', 's1'])
+    await page.getByRole('tab', { name: 'Style' }).click()
+    await page.getByTestId('website-style-panel').getByRole('textbox', { name: 'Find a property' }).focus()
+    await page.keyboard.press('Control+s')
+    await expect(page.getByText('Page saved as a new draft').first()).toBeVisible()
+    await expectAccessible(page)
+  } finally {
+    await settings(page.request, { previewUrl: 'http://localhost:4321' })
+    server.close()
+  }
+})
