@@ -108,7 +108,7 @@ describe.skipIf(!TEST_DATABASE_URL)('importing a Google font', () => {
     expect(media.map(item => [item.filename, item.mime]).sort()).toEqual([['Lora (Google Fonts).woff2', 'font/woff2'], ['Lora Italic (Google Fonts).woff2', 'font/woff2']])
     expect((await listAudit(site.ctx('admin'), { search: 'Google Fonts' })).items.filter(entry => entry.action === 'media.upload')).toHaveLength(2)
     // The theme takes them as they are.
-    await updateTheme(site.ctx('admin'), { ...DEFAULT_THEME, webFonts: fonts })
+    await updateTheme(site.ctx('admin'), { ...DEFAULT_THEME, webFonts: fonts, revision: null })
 
     // Again: the same media items, no files downloaded twice.
     calls.length = 0

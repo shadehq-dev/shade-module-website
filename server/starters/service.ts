@@ -4,7 +4,7 @@ import { emptyStyleSheet, validateStyles, type StyleSheet } from '@shadestack/st
 import { ComponentInput, type LibraryEntry } from '../../shared/components.ts'
 import { AddStarterInput, type StarterInfo } from '../../shared/starters.ts'
 import { checkedTree, columnsOf, entryOf, type Row } from '../components.ts'
-import { readStyleSheet } from '../styles.ts'
+import { lockStyleSheet, readStyleSheet } from '../styles.ts'
 import { websiteComponents, websiteComponentStyles, websiteStyles } from '../website.sql.ts'
 import type { BuiltStarter, FormShape } from './helpers.ts'
 import { buildGivenStarter, givenStarterInfo, givenStarters, type GivenStarter } from './given.ts'
@@ -32,6 +32,8 @@ async function addGivenStarter(ctx: ServiceContext, given: GivenStarter, locale:
   const options = { locale, languages: [languages.default, ...languages.others.map(other => other.code)] }
   const all = givenStarters().filter(other => other.plugin === given.plugin)
   return ctx.db.transaction(async (tx) => {
+    // The styles are locked first: the starter's classes are added to the sheet as it is now, never over one saved meanwhile (W1).
+    await lockStyleSheet(tx)
     const sheet = await readStyleSheet(tx)
     const taken = new Set((await tx.select({ name: websiteComponents.name }).from(websiteComponents)).map(row => row.name))
     if (taken.has(given.starter.name)) throw conflict(`There is already a component named ${given.starter.name}`)
@@ -92,6 +94,8 @@ export async function addStarter(ctx: ServiceContext, name: string, raw: unknown
     formOf = formShape(read.form, read.translations, codes)
   }
   return ctx.db.transaction(async (tx) => {
+    // The styles are locked first: the starter's classes are added to the sheet as it is now, never over one saved meanwhile (W1).
+    await lockStyleSheet(tx)
     const sheet = await readStyleSheet(tx)
     const options = { locale, languages: codes, sheet, ...(shape ? { source: shape } : {}), ...(formOf ? { form: formOf } : {}) }
     const taken = new Set((await tx.select({ name: websiteComponents.name }).from(websiteComponents)).map(row => row.name))
@@ -125,6 +129,7 @@ async function addStarterStyles(tx: DbOrTx, sheet: StyleSheet, added: readonly B
   // A starter's styles are written here: one that doesn't pass is a bug in it, not the admin's to fix.
   if (!result.ok) throw new Error(`Starter styles: ${result.issues.map(issue => `${issue.path}: ${issue.message}`).join('; ')}`)
   if (classes.length) {
+    // Read under the lock the transaction took first (`lockStyleSheet`).
     const [current] = await tx.select({ sheet: websiteStyles.sheet }).from(websiteStyles).where(eq(websiteStyles.id, 1))
     const stored = current?.sheet ?? emptyStyleSheet()
     const next = { ...stored, classes: [...stored.classes, ...result.styles.classes.filter(item => classes.some(added => added.id === item.id))] }

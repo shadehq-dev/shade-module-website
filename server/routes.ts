@@ -16,7 +16,6 @@ import { getTreeInteractions, saveTreeInteractions } from './interactions.ts'
 import { getStyles, saveStyles } from './styles.ts'
 import { getTheme, updateTheme } from './theme.ts'
 import { importGoogleFont } from './google-fonts.ts'
-import { ThemeTokens } from '../shared/theme.ts'
 
 /** The language of a preview: one of the site's (the service checks which), the default when left out. */
 const PreviewInput = z.object({ versionId: Id.optional(), locale: z.string().max(10).optional() })
@@ -42,7 +41,7 @@ const SampleQuery = z.object({
 export const routes: PluginRoute[] = [
   // ─── the theme (decision 0015) and the site's styles (decision 0015) ───
   { method: 'GET', path: '/theme', handler: ctx => getTheme(ctx) },
-  { method: 'PUT', path: '/theme', handler: (ctx, request) => updateTheme(ctx, parseInput(ThemeTokens, request.body)) },
+  { method: 'PUT', path: '/theme', handler: (ctx, request) => updateTheme(ctx, request.body) },
   // `{ token, url, expiresAt }`: the home page on the site's /preview, for the theme screen's live preview.
   { method: 'POST', path: '/theme/preview', handler: ctx => createThemePreviewLink(ctx) },
   // `{ family, italic }` → `{ fonts }`: a Google Fonts family's files in the media library, as web fonts for the draft.

@@ -2,6 +2,7 @@ import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { fileURLToPath } from 'node:url'
 import { expect, test, type APIRequestContext } from '@playwright/test'
+import { expectAccessible } from '@shadestack/e2e/a11y'
 
 /*
  * The website plugin in the admin (decision 0013), against SHADE's test instance with the plugin installed as a
@@ -117,6 +118,38 @@ test('edits, resets and saves the theme, and keeps editors to reading it', async
   expect(theme.ok()).toBe(true)
   expect((await editor.request.put(`${api}/theme`, { data: await theme.json() })).status()).toBe(403)
   await context.close()
+})
+
+test('says the theme was changed by someone else meanwhile, stores nothing over it, and reads it again (W7)', async ({ page }) => {
+  await page.goto('/plugins/website/theme')
+  const width = page.getByLabel('Container width')
+  await expect(width).toBeVisible()
+  // Someone else saves the theme meanwhile, against the revision they read.
+  const theirs = await (await page.request.get(`${api}/theme`)).json() as { radius: number, containerWidth: number }
+  const radius = theirs.radius === 10 ? 11 : 10
+  expect((await page.request.put(`${api}/theme`, { data: { ...theirs, radius } })).ok()).toBe(true)
+
+  // This form changes the width and saves: refused, said so, and theirs is kept.
+  const typed = theirs.containerWidth === 1150 ? 1160 : 1150
+  await width.fill(String(typed))
+  await width.press('Tab')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  const conflict = page.getByTestId('website-theme-conflict')
+  await expect(conflict).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled()
+  const stored = await (await page.request.get(`${api}/theme`)).json() as { radius: number, containerWidth: number }
+  expect(stored).toMatchObject({ radius, containerWidth: theirs.containerWidth })
+  await expectAccessible(page)
+
+  // Reading it again shows theirs; a change saved from there goes through.
+  await conflict.getByRole('button', { name: 'Reload the theme' }).click()
+  await expect(conflict).toBeHidden()
+  await expect(width).toHaveValue(String(theirs.containerWidth))
+  await width.fill(String(typed))
+  await width.press('Tab')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByText('Theme saved').first()).toBeVisible()
+  expect(await (await page.request.get(`${api}/theme`)).json()).toMatchObject({ radius, containerWidth: typed })
 })
 
 test('adds a self-hosted web font to the theme, which the library then keeps', async ({ page }) => {

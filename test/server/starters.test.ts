@@ -5,7 +5,11 @@ import { PAGES, POSTS } from '../../shared/collections.ts'
 import type { LibraryEntry } from '../../shared/components.ts'
 import { createComponent, getComponent, updateComponent } from '../../server/components.ts'
 import { addStarter, listStarters } from '../../server/starters/index.ts'
-import { getStyles } from '../../server/styles.ts'
+import { getStyles, saveStyles } from '../../server/styles.ts'
+import { emptyStyleSheet } from '@shadestack/styles'
+import { sql } from 'drizzle-orm'
+import { hold, outcomeOf, untilWaiting } from '../testing/concurrency.ts'
+import { saveLatestStyles } from '../testing/styles.ts'
 import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
 import type { PublishedPage } from '@shadestack/render/published'
 
@@ -89,8 +93,8 @@ describe.skipIf(!TEST_DATABASE_URL)('the starter components', () => {
     // Added once: the library's component is left alone.
     await expect(addStarter(admin(), 'hero', {})).rejects.toMatchObject({ code: 'CONFLICT' })
     // Changed like any other.
-    const { name: _name, updatedAt: _updatedAt, ...input } = hero
-    await updateComponent(admin(), 'hero', { ...input, label: 'Banner' })
+    const { name: _name, updatedAt, ...input } = hero
+    await updateComponent(admin(), 'hero', { ...input, label: 'Banner', revision: updatedAt })
     expect((await getComponent(admin(), 'hero')).label).toBe('Banner')
   })
 
@@ -180,5 +184,22 @@ describe.skipIf(!TEST_DATABASE_URL)('the starter components', () => {
     const published = await site.read<PublishedPage>('/pages/by-slug', { slug: 'alles' })
     // The page carries every component it uses, the item components its starters hold too.
     expect(Object.keys(published.components).sort()).toEqual([...names, list.name, cards.name, form.name, 'faq-item', 'feature-item'].sort())
+  })
+
+  it('never put back styles saved while a starter is added (W1): the starter waits for the save and adds to what it stored', async () => {
+    await saveLatestStyles(admin(), emptyStyleSheet())
+    const read = await getStyles(admin())
+    // The styles' save has written its sheet and stops before it commits (at its audit entry) while a starter is added.
+    const release = await hold(site.test.db, sql`lock table audit_log in exclusive mode`)
+    const saving = saveStyles(admin(), { ...read, classes: [...read.classes, { id: 'note', name: 'Note', rules: [{ declarations: { color: { kind: 'var', name: 'color-primary' } } }] }] })
+    await untilWaiting(site.test.db, 1, saving)
+    const adding = addStarter(admin(), 'hero', { locale: 'nl' })
+    await untilWaiting(site.test.db, 2, adding)
+    await release()
+    expect(await Promise.all([outcomeOf(saving), outcomeOf(adding)])).toEqual(['ok', 'ok'])
+    const classes = (await getStyles(admin())).classes.map(item => item.id)
+    // Both are kept: the class the save added and the starter's own.
+    expect(classes).toContain('note')
+    expect(classes.length).toBeGreaterThan(1)
   })
 })

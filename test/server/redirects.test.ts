@@ -1,9 +1,11 @@
+import { sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createEntry, publishEntry, tables, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
 import { deleteEntry, getEntry, isSitePath, saveEntry, unpublishEntry, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import { PAGES, POSTS } from '../../shared/collections.ts'
 import { createRedirect, deleteRedirect, followPluginSwitch, listPublicRedirects, listRedirects } from '../../server/redirects.ts'
 import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
+import { hold, outcomeOf, untilWaiting } from '../testing/concurrency.ts'
 import { websiteRedirects } from '../../server/website.sql.ts'
 
 /*
@@ -174,5 +176,17 @@ describe.skipIf(!TEST_DATABASE_URL)('redirects', () => {
     await createRedirect(context(), { from: '/winkel', to: '/winkel/mok' })
     await followPluginSwitch(context(), { plugin: 'shop', enabled: false, redirectItemsTo: '/winkel', itemPaths: ['/winkel/mok', '/winkel/kan'] })
     expect(await sorted()).toEqual(['/winkel → /winkel/mok', '/winkel/kan → /winkel/mok'])
+  })
+
+  it('never makes a loop from two redirects added at once (W6)', async () => {
+    // The first has written and stops before it commits (at its audit entry) while the second is added.
+    const release = await hold(site.test.db, sql`lock table audit_log in exclusive mode`)
+    const first = createRedirect(context(), { from: '/a', to: '/b' })
+    await untilWaiting(site.test.db, 1, first)
+    const second = createRedirect(context(), { from: '/b', to: '/a' })
+    await untilWaiting(site.test.db, 2, second)
+    await release()
+    expect(await Promise.all([outcomeOf(first), outcomeOf(second)])).toEqual(['ok', 'CONFLICT'])
+    expect(await paths()).toEqual(['/a → /b'])
   })
 })

@@ -36,6 +36,13 @@
       "when": 1794596979784,
       "tag": "0004_builds_status_index",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1794606570162,
+      "tag": "0005_pages_one_template_per_collection",
+      "breakpoints": true
     }
   ]
 }

@@ -1,9 +1,11 @@
+import { sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createEntry, publishEntry, resolveDataSource, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
 import { getEntry, saveEntry, type PublishedPageSummary, type ShadeError } from '@shadestack/plugin-sdk/server'
 import { PAGES, POSTS } from '../../shared/collections.ts'
 import { createPreviewLink } from '../../server/preview.ts'
 import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
+import { hold, outcomeOf, untilWaiting } from '../testing/concurrency.ts'
 import type { PublishedPage } from '@shadestack/render/published'
 
 /*
@@ -131,5 +133,40 @@ describe.skipIf(!TEST_DATABASE_URL)('item templates', () => {
     // The overview page at the path itself, and a page elsewhere, are fine.
     await createEntry(admin(), PAGES, { data: { title: 'Nieuws', slug: 'nieuws', content: { version: 2, nodes: [] } } })
     await createEntry(admin(), PAGES, { data: { title: 'Over', slug: 'over/ons', content: { version: 2, nodes: [] } } })
+  })
+
+  /** Creates `first`, which writes and stops before it commits (at its audit entry), and `second` meanwhile. */
+  async function createAtOnce(first: Record<string, unknown>, second: Record<string, unknown>) {
+    const release = await hold(site.test.db, sql`lock table audit_log in exclusive mode`)
+    const one = createEntry(admin(), PAGES, { data: { content: { version: 2, nodes: [] }, ...first } })
+    await untilWaiting(site.test.db, 1, one)
+    const two = createEntry(admin(), PAGES, { data: { content: { version: 2, nodes: [] }, ...second } })
+    await untilWaiting(site.test.db, 2, two)
+    await release()
+    return Promise.all([outcomeOf(one), outcomeOf(two)])
+  }
+
+  it('keeps one template per collection when two pages become one at once (W5)', async () => {
+    expect(await createAtOnce({ title: 'Bericht', slug: 'bericht', templateFor: POSTS, itemPath: 'nieuws' }, { title: 'Ander', slug: 'ander', templateFor: POSTS, itemPath: 'blog' })).toEqual(['ok', 'CONFLICT'])
+  })
+
+  it('keeps item paths free when a template and a page under its path are saved at once (W5)', async () => {
+    expect(await createAtOnce({ title: 'Bericht', slug: 'bericht', templateFor: POSTS, itemPath: 'nieuws' }, { title: 'Lancering', slug: 'nieuws/lancering' })).toEqual(['ok', 'VALIDATION'])
+  })
+
+  it('keeps one live template per collection when two templates go live at once (W5)', async () => {
+    // A was the template in an earlier version only; B is the template now. Both are published at once: A's old version.
+    const a = await createEntry(admin(), PAGES, { data: { title: 'Oud', slug: 'oud', templateFor: POSTS, itemPath: 'nieuws', content: { version: 2, nodes: [] } } })
+    const old = a.meta.latestVersionId!
+    await saveEntry(admin(), PAGES, a.id, { data: { ...a.data, templateFor: null, itemPath: null }, baseVersionId: old })
+    const b = await createEntry(admin(), PAGES, { data: { title: 'Nieuw', slug: 'nieuw', templateFor: POSTS, itemPath: 'berichten', content: { version: 2, nodes: [] } } })
+    // A's publish has written and stops before it commits (at its audit entry) while B is published.
+    const release = await hold(site.test.db, sql`lock table audit_log in exclusive mode`)
+    const first = publishEntry(admin(), PAGES, a.id, { versionId: old })
+    await untilWaiting(site.test.db, 1, first)
+    const second = publishEntry(admin(), PAGES, b.id, {})
+    await untilWaiting(site.test.db, 2, second)
+    await release()
+    expect(await Promise.all([outcomeOf(first), outcomeOf(second)])).toEqual(['ok', 'VALIDATION'])
   })
 })

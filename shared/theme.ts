@@ -70,6 +70,12 @@ export const ThemeTokens = z.object({
 })
 export type ThemeTokens = z.infer<typeof ThemeTokens>
 
+/**
+ * The theme as the Theme screen reads it (`GET /theme`), with its revision: when it was last saved (ISO 8601), or null
+ * while nothing was saved yet. Saving (`PUT /theme`) sends the revision it was based on (W7, concurrency pass).
+ */
+export type SavedTheme = ThemeTokens & { revision: string | null }
+
 /** The theme a new site starts with: blue on white, system fonts, no dark colours (in `@shadestack/styles` until 7 November 2026). */
 export const DEFAULT_THEME: ThemeTokens = ThemeTokens.parse({
   colors: {

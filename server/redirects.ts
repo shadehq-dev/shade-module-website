@@ -5,6 +5,7 @@ import {
   conflict,
   languagesOf,
   likePattern,
+  lockKey,
   normalizeUuid,
   notFound,
   pageOf,
@@ -16,6 +17,7 @@ import {
   teamMemberIdOf,
   toIso,
   validation,
+  withDb,
   type AddressMove,
   type DbOrTx,
   type Paginated,
@@ -30,8 +32,13 @@ import { websiteRedirects } from './website.sql.ts'
  * Redirects (decision 0013). Paths are normalised (no trailing slash). There are no chains: whenever a path gets
  * a redirect, redirects pointing at it are pointed further, and a path that is an address again loses its redirect.
  * They follow core's moves (`onAddressesMoved`: a page or item page that moved redirects from its old path) and the
- * plugin switch (`onPluginSwitch`: a switched-off plugin's item pages, for as long as it is off).
+ * plugin switch (`onPluginSwitch`: a switched-off plugin's item pages, for as long as it is off). Every transaction
+ * that writes them takes the plugin's lock `redirects` first (`lockRedirects`, W6): "no chains, no loops" spans rows,
+ * so two writes at once would each miss the other's.
  */
+
+/** The plugin's lock over the redirects (`lockKey`), until `tx` ends: taken before they are read for a write. */
+const lockRedirects = (tx: DbOrTx, ctx: ServiceContext) => lockKey(withDb(ctx, tx), 'redirects')
 
 type Row = typeof websiteRedirects.$inferSelect
 
@@ -83,7 +90,8 @@ export async function listPublicRedirects(ctx: ServiceContext): Promise<{ from: 
 
 /**
  * Adds or replaces the redirect of `from`, inside the caller's transaction, keeping the set chain-free: redirects to
- * `from` now go to `to` directly. Refuses loops (`to` redirecting back to `from`).
+ * `from` now go to `to` directly. Refuses loops (`to` redirecting back to `from`). Takes the redirects' lock (again,
+ * which is fine) before it reads them.
  */
 export async function putRedirect(
   tx: DbOrTx,
@@ -91,6 +99,7 @@ export async function putRedirect(
   input: { from: string, to: string, status: 301 | 302, source: Redirect['source'], note?: string | null }
 ): Promise<Row> {
   if (input.from === input.to) throw validation('Invalid input', [{ path: 'to', message: 'A path cannot redirect to itself' }])
+  await lockRedirects(tx, ctx)
   const [onward] = await tx.select().from(websiteRedirects).where(eq(websiteRedirects.fromPath, input.to))
   if (onward?.toPath === input.from) throw conflict(`${input.to} already redirects to ${input.from}`)
   const to = onward ? onward.toPath : input.to
@@ -109,17 +118,20 @@ export async function putRedirect(
 /**
  * Adds a redirect by hand. Permission: `website.redirects.manage`. Replaces an existing one for the same path (that is
  * how the screen edits one). VALIDATION when a published page lives at `from`: the site would ignore the redirect.
+ * That is checked under the redirects' lock (W10), which the redirects following a publish take too: a page published
+ * at that path just before is seen, and one published just after removes the redirect.
  * Audit `website.redirects.manage`; the site rebuilds.
  */
 export async function createRedirect(ctx: ServiceContext, input: z.input<typeof CreateRedirectInput>): Promise<Redirect> {
   assertCan(ctx.actor, 'website.redirects.manage')
   const parsed = parseInput(CreateRedirectInput, input)
-  const live = await livePaths(ctx)
-  if (live.has(parsed.from)) throw validation('Invalid input', [{ path: 'from', message: 'A published page lives at this path: change or unpublish the page first' }])
-  const row = await ctx.db.transaction(async (tx) => {
+  const { row, live } = await ctx.db.transaction(async (tx) => {
+    await lockRedirects(tx, ctx)
+    const live = await livePaths(withDb(ctx, tx))
+    if (live.has(parsed.from)) throw validation('Invalid input', [{ path: 'from', message: 'A published page lives at this path: change or unpublish the page first' }])
     const saved = await putRedirect(tx, ctx, { ...parsed, source: 'manual' })
     await recordAudit(tx, ctx, { action: 'website.redirects.manage', targetType: 'redirect', targetId: saved.id, summary: `Redirected ${saved.fromPath} to ${saved.toPath}` })
-    return saved
+    return { row: saved, live }
   })
   requestRebuild(ctx, `Redirect ${row.fromPath}`)
   return toRedirect(row, live)
@@ -152,6 +164,7 @@ export async function followMoves(ctx: ServiceContext, moves: readonly AddressMo
   const livePathSet = new Set(live)
   let added = 0
   await ctx.db.transaction(async (tx) => {
+    await lockRedirects(tx, system)
     for (const move of moves) {
       await tx.delete(websiteRedirects).where(eq(websiteRedirects.fromPath, move.to))
       if (move.from === null || livePathSet.has(move.from)) continue
@@ -184,6 +197,7 @@ export async function followPluginSwitch(ctx: ServiceContext, event: { plugin: s
     const paths = to ? event.itemPaths.filter(path => path !== to) : []
     if (!paths.length) return
     await ctx.db.transaction(async (tx) => {
+      await lockRedirects(tx, ctx)
       const redirectIds: string[] = []
       const skipped: string[] = []
       // The target may redirect to one of the item pages already (an admin's /shop to /shop/featured): that page keeps
@@ -202,6 +216,7 @@ export async function followPluginSwitch(ctx: ServiceContext, event: { plugin: s
     return
   }
   const changed = await ctx.db.transaction(async (tx) => {
+    await lockRedirects(tx, ctx)
     // Its item pages are back: the redirects made when it was switched off go (decision 0007).
     const removed = await tx.delete(websiteRedirects)
       .where(and(eq(websiteRedirects.source, 'plugin'), eq(websiteRedirects.note, pluginRedirectNote(plugin))))

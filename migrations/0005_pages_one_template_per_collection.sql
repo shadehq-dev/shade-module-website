@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "website_pages_template_for_unique" ON "website_pages" USING btree ("template_for");

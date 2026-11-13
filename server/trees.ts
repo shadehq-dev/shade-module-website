@@ -6,14 +6,17 @@ import {
   readSiteSettings,
   type DbOrTx,
   type FieldCheck,
-  type FieldCheckResult
+  type FieldCheckResult,
+  type SaveCheck
 } from '@shadestack/plugin-sdk/server'
-import { asNodeTree, attributeSpec, createExpressionChecker, editProblems, emptyTree, readTree, walkNodes, type EditorRole, type NodeTree } from '@shadestack/tree'
+import { asc, inArray } from 'drizzle-orm'
+import { asNodeTree, attributeSpec, createExpressionChecker, editProblems, emptyTree, instancesIn, readTree, walkNodes, type EditorRole, type NodeTree, type ValidateTreeOptions } from '@shadestack/tree'
 import { PARTS, pages, parts } from '../shared/collections.ts'
 import { eachSourceIssues, treeFormLookup, treeTypes } from './bindings.ts'
 import { treeChanges } from './changes.ts'
 import { componentLookup } from './components.ts'
 import { pageInteractionLookup, partInteractionLookup } from './interactions.ts'
+import { websiteComponents } from './website.sql.ts'
 
 /*
  * The check of a page's and a header's or footer's content (SHADE decisions 0005 and 0014: the json field's
@@ -99,6 +102,23 @@ function embedsOf(tree: NodeTree): Map<string, string> {
 /** An issue's translation key, when it has one (SHADE decision 0004 point 19). */
 const keyOf = (issue: { key?: string }) => (issue.key ? { key: issue.key } : {})
 
+/** What a page's or a header's or footer's tree is read against (`readTree`): the site as it is in `db`. */
+async function treeRules(db: DbOrTx, value: unknown, { collection, entryId, data }: { collection: string, entryId: string | null, data: Readonly<Record<string, unknown>> }): Promise<ValidateTreeOptions> {
+  const isPart = collection === PARTS
+  // An item template's bindings read the item of the collection it is the template for (SHADE decision 0013).
+  const templateFor = !isPart && typeof data.templateFor === 'string' && data.templateFor ? `collection:${data.templateFor}` : undefined
+  const { languages } = await readSiteSettings(db)
+  return {
+    languages: { default: languages.default, others: languages.others.map(other => other.code) },
+    expressions: createExpressionChecker(isPart ? treeTypes(parts.fields) : treeTypes(pages.fields, templateFor)),
+    visitorRoutes: findVisitorRoute,
+    forms: await treeFormLookup(db, value),
+    components: await componentLookup(db),
+    interactions: await (isPart ? partInteractionLookup : pageInteractionLookup)(db, entryId),
+    embeds: true
+  }
+}
+
 /**
  * The json field check `website:tree` (manifest `fieldChecks.tree`), with what changed between two trees node by node
  * for SHADE's version history, reviews and AI changes (`treeChanges`).
@@ -107,19 +127,7 @@ export const treeCheck: FieldCheck = {
   empty: () => emptyTree(),
   changes: treeChanges,
   check: async (value, { ctx, db, collection, entryId, data, stage }, stored) => {
-    const isPart = collection === PARTS
-    // An item template's bindings read the item of the collection it is the template for (SHADE decision 0013).
-    const templateFor = !isPart && typeof data.templateFor === 'string' && data.templateFor ? `collection:${data.templateFor}` : undefined
-    const { languages } = await readSiteSettings(db)
-    const checked = readTree(value, {
-      languages: { default: languages.default, others: languages.others.map(other => other.code) },
-      expressions: createExpressionChecker(isPart ? treeTypes(parts.fields) : treeTypes(pages.fields, templateFor)),
-      visitorRoutes: findVisitorRoute,
-      forms: await treeFormLookup(db, value),
-      components: await componentLookup(db),
-      interactions: await (isPart ? partInteractionLookup : pageInteractionLookup)(db, entryId),
-      embeds: true
-    })
+    const checked = readTree(value, await treeRules(db, value, { collection, entryId, data }))
     if (!checked.ok) return { value, issues: checked.issues.map(issue => ({ path: issue.path, message: issue.message, ...keyOf(issue) })) }
     const tree = checked.tree
     const issues: FieldCheckResult['issues'] = [...eachSourceIssues(tree, ''), ...await mediaTypeIssues(db, tree)]
@@ -138,4 +146,19 @@ export const treeCheck: FieldCheck = {
     }
     return { value: tree, issues }
   }
+}
+
+/**
+ * The components a page's or a header's or footer's save places (W4), in the save's transaction: core checks the tree
+ * (`treeCheck`) before it, so a component removed or changed at that moment would go unseen. Their rows are locked
+ * (`for key share`, by name): a removal or change of one running now is waited for, and none starts until the save is
+ * over. The tree is then read again against the library as it is; its issues refuse the save. A tree without
+ * components has nothing to wait for.
+ */
+export const treeComponentsSaveCheck = (collection: string): SaveCheck => async (tx, { id, data }) => {
+  const names = [...instancesIn(asNodeTree(data.content).nodes)].filter(name => !name.startsWith('shade:')).sort()
+  if (!names.length) return []
+  await tx.select({ name: websiteComponents.name }).from(websiteComponents).where(inArray(websiteComponents.name, names)).orderBy(asc(websiteComponents.name)).for('key share')
+  const checked = readTree(data.content, await treeRules(tx, data.content, { collection, entryId: id, data }))
+  return checked.ok ? [] : checked.issues.map(issue => ({ path: issue.path ? `content.${issue.path}` : 'content', message: issue.message }))
 }

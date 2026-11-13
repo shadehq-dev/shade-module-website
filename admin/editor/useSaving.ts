@@ -64,7 +64,7 @@ export interface SavingOptions {
   t: Translate
   toast: Toaster
   confirm: (props: { title: string, description?: string, confirmLabel?: string, danger?: boolean }) => Promise<boolean>
-  apiErrorOf: (error: unknown) => { code?: string, issues?: { message: string }[] } | undefined
+  apiErrorOf: (error: unknown) => { code?: string, key?: string, issues?: { message: string }[] } | undefined
   errorMessage: (error: unknown) => string
 }
 
@@ -121,7 +121,8 @@ export function useSaving(options: SavingOptions) {
       // version the page was read at, so a page someone else saved meanwhile is refused here and nothing is stored.
       if (interactionsDirty.value) {
         const sent = interactions.value
-        const base = !isComponent.value && entry.value ? { baseVersionId: entry.value.meta.latestVersionId } : {}
+        // A component's name the revision it was read at (W2): someone else's change of it since is a CONFLICT.
+        const base = !isComponent.value && entry.value ? { baseVersionId: entry.value.meta.latestVersionId } : isComponent.value && component.value ? { revision: component.value.updatedAt } : {}
         const stored = await $fetch<Interaction[]>(`/api/plugins/website/interactions/${treeId.value}`, { method: 'PUT', body: { interactions: sent, tree: draft.value, ...base } })
         savedInteractions.value = stored
         if (interactions.value === sent) interactions.value = stored
@@ -132,7 +133,8 @@ export function useSaving(options: SavingOptions) {
         const { slotLabels, ...settings } = meta.value
         const slots = Object.fromEntries(placedSlots.value.map(slot => [slot, { label: slotLabels[slot] ?? slot }]))
         const sent = draft.value
-        const result = await $fetch<LibraryEntry>(`/api/plugins/website/components/${componentName.value}`, { method: 'PUT', body: { ...settings, slots, tree: sent } })
+        // Replaced whole, so the save names the revision it was read at: someone else's change since is a CONFLICT (W2).
+        const result = await $fetch<LibraryEntry>(`/api/plugins/website/components/${componentName.value}`, { method: 'PUT', body: { ...settings, slots, tree: sent, revision: component.value?.updatedAt } })
         component.value = result
         savedMeta.value = meta.value = metaOf(result)
         storedTree(sent, result.tree)
@@ -159,8 +161,9 @@ export function useSaving(options: SavingOptions) {
       }
       toast.add({ title: isComponent.value ? t('website.editor.componentSaved') : t('website.editor.saved'), color: 'success' })
     } catch (error) {
-      // A page or the styles saved by someone else meanwhile; a component's refusal says why (what pages still use).
-      if (apiErrorOf(error)?.code === 'CONFLICT' && (!isComponent.value || step === 'styles')) {
+      // A page, a component or the styles saved by someone else meanwhile; a component's other refusals say why (what pages still use).
+      const problem = apiErrorOf(error)
+      if (problem?.code === 'CONFLICT' && (!isComponent.value || step === 'styles' || problem.key === 'website.errors.componentChanged')) {
         conflict.value = true
       } else {
         failed = true
@@ -285,7 +288,7 @@ export function useSaving(options: SavingOptions) {
   async function reload() {
     if (dirty.value && !await confirm({ title: t('website.editor.reload.title'), description: t('website.editor.reload.description'), confirmLabel: t('website.editor.reload.confirm'), danger: true })) return
     if (isComponent.value) {
-      // A component has no entry: its tree and settings are read again (only its styles can be in conflict).
+      // A component has no entry: its tree and settings are read again, with its revision.
       const result = await $fetch<LibraryEntry>(`/api/plugins/website/components/${componentName.value}`)
       component.value = result
       savedMeta.value = meta.value = metaOf(result)

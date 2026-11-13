@@ -1,11 +1,14 @@
+import { sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createEntry, publishEntry, setCustomRoles, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
 import { getEntry, saveEntry, SYSTEM_ACTOR_ID, type ShadeError } from '@shadestack/plugin-sdk/server'
 import { emptyStyleSheet } from '@shadestack/styles'
 import { PAGES, PARTS } from '../../shared/collections.ts'
-import { createComponent, updateComponent } from '../../server/components.ts'
+import { createComponent, getComponent, updateComponent } from '../../server/components.ts'
 import { getTreeInteractions, saveTreeInteractions } from '../../server/interactions.ts'
 import { saveLatestStyles } from '../testing/styles.ts'
+import { hold, outcomeOf, untilWaiting } from '../testing/concurrency.ts'
+import { updateLatestComponent } from '../testing/components.ts'
 import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
 import type { PublishedPage } from '@shadestack/render/published'
 
@@ -123,7 +126,57 @@ describe.skipIf(!TEST_DATABASE_URL)('the site\'s interactions', () => {
 
     await createComponent(admin(), 'card', { label: 'Card', props: {}, slots: {}, variants: {}, tree: tree(heading('root'), heading('extra')) })
     await saveTreeInteractions(admin(), 'component-card', { interactions: [fade('pop', 'root'), fade('more', 'extra')] })
-    await updateComponent(admin(), 'card', { label: 'Card', props: {}, slots: {}, variants: {}, tree: tree(heading('root')) })
+    await updateLatestComponent(admin(), 'card', { label: 'Card', props: {}, slots: {}, variants: {}, tree: tree(heading('root')) })
     expect((await getTreeInteractions(admin(), 'component-card')).map(item => item.id)).toEqual(['pop'])
+  })
+
+  it('of a component are saved against its revision, and never lost to a change of it at the same moment (W2)', async () => {
+    const read = await createComponent(admin(), 'card', { label: 'Card', props: {}, slots: {}, variants: {}, tree: tree(heading('root'), heading('extra')) })
+    await saveTreeInteractions(admin(), 'component-card', { interactions: [fade('pop', 'root'), fade('more', 'extra')], revision: read.updatedAt })
+    // Its animations, based on the component as it was before someone changed it, are refused.
+    const changed = await updateComponent(admin(), 'card', { label: 'Kaart', props: {}, slots: {}, variants: {}, tree: tree(heading('root'), heading('extra')), revision: read.updatedAt })
+    await expect(saveTreeInteractions(admin(), 'component-card', { interactions: [], revision: read.updatedAt })).rejects.toMatchObject({ code: 'CONFLICT', key: 'website.errors.componentChanged' })
+    expect(await getTreeInteractions(admin(), 'component-card')).toHaveLength(2)
+
+    // An animation saved while the component drops a node: the change waits for it, and tidies only what names that node.
+    const release = await hold(site.test.db, sql`lock table audit_log in exclusive mode`)
+    const saving = saveTreeInteractions(admin(), 'component-card', { interactions: [fade('pop', 'root'), fade('more', 'extra'), fade('new', 'root')], revision: changed.updatedAt })
+    await untilWaiting(site.test.db, 1, saving)
+    const dropping = updateComponent(admin(), 'card', { label: 'Kaart', props: {}, slots: {}, variants: {}, tree: tree(heading('root')), revision: changed.updatedAt })
+    await untilWaiting(site.test.db, 2, dropping)
+    await release()
+    expect(await Promise.all([outcomeOf(saving), outcomeOf(dropping)])).toEqual(['ok', 'ok'])
+    expect((await getTreeInteractions(admin(), 'component-card')).map(item => item.id)).toEqual(['pop', 'new'])
+    expect((await getComponent(admin(), 'card')).tree.nodes).toHaveLength(1)
+  })
+
+  it('of a page wait for a save of the page running at that moment, and are then refused (W3)', async () => {
+    const page = await createEntry(admin(), PAGES, { data: { title: 'Welkom', slug: '', content: tree(heading()) } })
+    const read = (await getEntry(admin(), PAGES, page.id)).meta.latestVersionId
+    // A save of the page has written and stops before it commits (at its audit entry) while its animations are saved.
+    const release = await hold(site.test.db, sql`lock table audit_log in exclusive mode`)
+    const saving = saveEntry(admin(), PAGES, page.id, { data: { title: 'Welkom', slug: '', content: tree(heading(), heading('h2')) }, baseVersionId: read })
+    await untilWaiting(site.test.db, 1, saving)
+    const animating = saveTreeInteractions(admin(), page.id, { interactions: [fade('in')], baseVersionId: read })
+    await untilWaiting(site.test.db, 2, animating)
+    await release()
+    expect(await Promise.all([outcomeOf(saving), outcomeOf(animating)])).toEqual(['ok', 'CONFLICT'])
+    expect(await getTreeInteractions(admin(), page.id)).toEqual([])
+  })
+
+  it('saved while a page save drops nodes are kept when they name nodes the page still shows (W3)', async () => {
+    const page = await createEntry(admin(), PAGES, { data: { title: 'Welkom', slug: '', content: tree(heading(), heading('gone')) } })
+    await saveTreeInteractions(admin(), page.id, { interactions: [fade('old', 'gone')] })
+    const read = (await getEntry(admin(), PAGES, page.id)).meta.latestVersionId
+    // The animations are saved first and stop before they commit; the page's save, dropping a node, runs meanwhile.
+    const release = await hold(site.test.db, sql`lock table audit_log in exclusive mode`)
+    const animating = saveTreeInteractions(admin(), page.id, { interactions: [fade('old', 'gone'), fade('in')], baseVersionId: read })
+    await untilWaiting(site.test.db, 1, animating)
+    const saving = saveEntry(admin(), PAGES, page.id, { data: { title: 'Welkom', slug: '', content: tree(heading()) }, baseVersionId: read })
+    await untilWaiting(site.test.db, 2, saving)
+    await release()
+    expect(await Promise.all([outcomeOf(animating), outcomeOf(saving)])).toEqual(['ok', 'ok'])
+    // The page's save tidied the list as the animations' save left it: the new one stays, the dropped node's goes.
+    expect((await getTreeInteractions(admin(), page.id)).map(item => item.id)).toEqual(['in'])
   })
 })

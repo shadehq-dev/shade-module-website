@@ -47,6 +47,7 @@ export const websitePages = pgTable('website_pages', {
 }, t => [
   publishedVersionCheck('website_pages', t.status, t.publishedVersionId),
   index('website_pages_title_idx').on(t.title),
+  uniqueIndex('website_pages_template_for_unique').on(t.templateFor),
   index('website_pages_status_idx').on(t.status),
   index('website_pages_updated_at_idx').on(t.updatedAt)
 ])
