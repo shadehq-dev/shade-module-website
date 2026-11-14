@@ -20,14 +20,14 @@ describe.skipIf(!TEST_DATABASE_URL)('the site\'s builds', () => {
   let location: string | null
   let restore = () => {}
   /** Where host names resolve: a public address unless a test says otherwise. */
-  let addresses = ['203.0.113.10']
+  let addresses = ['8.8.8.8']
 
   beforeEach(async () => {
     site = await websiteTest()
     calls = []
     answer = 200
     location = null
-    addresses = ['203.0.113.10']
+    addresses = ['8.8.8.8']
     restore = stubPluginNetwork({
       resolve: async () => addresses,
       send: async (url) => {
