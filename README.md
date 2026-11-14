@@ -368,8 +368,9 @@ build token, `POST /builds/report`. Its pages, navigation, footer and posts use 
   variant classes, in the admin's language; added once; the components their slots take, those the library has kept;
   List and Cards per data source; every one on a page with an embed, saved, published and passing the accessibility
   check).
-- `e2e/site-seed.ts` builds the site's account pages from the account starters: `/account` (Sign in and My account),
-  `/sign-up` and `/reset-password`, in Dutch and English, hidden from search engines.
+- `e2e/site-seed.ts` builds the site's account pages from the account starters: `/account` (Sign in and My account,
+  with My appointments and My orders when the appointments and commerce plugins are on), `/sign-up` and
+  `/reset-password`, in Dutch and English, hidden from search engines.
 - `e2e/site-seed.ts` adds every starter other plugins give and puts each on a page of its own at `/<name>`, with its
   defaults, published, for those plugins' site tests (`/appointments-booking`, `/appointments-staff`).
 - `test/server/given-starters.test.ts`: starters other plugins give (listed with their plugin, in the admin's language,
