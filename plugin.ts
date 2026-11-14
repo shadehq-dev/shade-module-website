@@ -209,7 +209,7 @@ export default definePlugin({
     },
     widgets: [
       { id: 'pages', label: 'website.widgets.pages', file: 'admin/PagesWidget.vue', requires: `collections.${PAGES}.read`, size: 'wide' },
-      { id: 'builds', label: 'website.widgets.builds', file: 'admin/BuildsWidget.vue', requires: 'website.builds.read' }
+      { id: 'builds', label: 'website.widgets.builds', file: 'admin/BuildsWidget.vue', requires: 'website.builds.read', size: 'medium' }
     ],
     panels: [
       { id: 'editor', label: 'website.panels.editor', file: 'admin/EditorPanel.vue', requires: `collections.${PAGES}.read`, collections: [PAGES] },
