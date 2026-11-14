@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net'
 import { fileURLToPath } from 'node:url'
 import { expect, test, type APIRequestContext } from '@playwright/test'
 import { expectAccessible } from '@shadestack/e2e/a11y'
+import { createTeamMember, signIn } from '@shadestack/e2e/helpers'
 
 /*
  * The website plugin in the admin (decision 0013), against SHADE's test instance with the plugin installed as a
@@ -106,14 +107,10 @@ test('edits, resets and saves the theme, and keeps editors to reading it', async
   // An editor reads the theme; changing it is an admin's.
   const email = `theme-editor-${Date.now()}@shade.test`
   const password = `pw-${crypto.randomUUID()}`
-  expect((await request.post('/api/team', { data: { email, name: 'Theme Editor', role: 'editor', password } })).ok()).toBe(true)
+  await createTeamMember(request, { email, name: 'Theme Editor', role: 'editor', password })
   const context = await browser.newContext({ storageState: { cookies: [], origins: [] } })
   const editor = await context.newPage()
-  await editor.goto('/login')
-  await editor.getByLabel('Email').fill(email)
-  await editor.getByLabel('Password').fill(password)
-  await editor.getByRole('button', { name: 'Sign in', exact: true }).click()
-  await expect(editor).not.toHaveURL(/\/login/)
+  await signIn(editor, email, password)
   const theme = await editor.request.get(`${api}/theme`)
   expect(theme.ok()).toBe(true)
   expect((await editor.request.put(`${api}/theme`, { data: await theme.json() })).status()).toBe(403)

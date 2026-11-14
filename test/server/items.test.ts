@@ -5,7 +5,7 @@ import { getEntry, saveEntry, type PublishedPageSummary, type ShadeError } from 
 import { PAGES, POSTS } from '../../shared/collections.ts'
 import { createPreviewLink } from '../../server/preview.ts'
 import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
-import { hold, outcomeOf, untilWaiting } from '../testing/concurrency.ts'
+import { holdLock, outcomeOf, untilWaiting } from '@shadestack/plugin-sdk/testing'
 import type { PublishedPage } from '@shadestack/render/published'
 
 /*
@@ -137,7 +137,7 @@ describe.skipIf(!TEST_DATABASE_URL)('item templates', () => {
 
   /** Creates `first`, which writes and stops before it commits (at its audit entry), and `second` meanwhile. */
   async function createAtOnce(first: Record<string, unknown>, second: Record<string, unknown>) {
-    const release = await hold(site.test.db, sql`lock table audit_log in exclusive mode`)
+    const release = await holdLock(site.test.db, sql`lock table audit_log in exclusive mode`)
     const one = createEntry(admin(), PAGES, { data: { content: { version: 2, nodes: [] }, ...first } })
     await untilWaiting(site.test.db, 1, one)
     const two = createEntry(admin(), PAGES, { data: { content: { version: 2, nodes: [] }, ...second } })
@@ -161,7 +161,7 @@ describe.skipIf(!TEST_DATABASE_URL)('item templates', () => {
     await saveEntry(admin(), PAGES, a.id, { data: { ...a.data, templateFor: null, itemPath: null }, baseVersionId: old })
     const b = await createEntry(admin(), PAGES, { data: { title: 'Nieuw', slug: 'nieuw', templateFor: POSTS, itemPath: 'berichten', content: { version: 2, nodes: [] } } })
     // A's publish has written and stops before it commits (at its audit entry) while B is published.
-    const release = await hold(site.test.db, sql`lock table audit_log in exclusive mode`)
+    const release = await holdLock(site.test.db, sql`lock table audit_log in exclusive mode`)
     const first = publishEntry(admin(), PAGES, a.id, { versionId: old })
     await untilWaiting(site.test.db, 1, first)
     const second = publishEntry(admin(), PAGES, b.id, {})
