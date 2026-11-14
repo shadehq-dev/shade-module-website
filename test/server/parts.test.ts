@@ -219,6 +219,15 @@ describe.skipIf(!TEST_DATABASE_URL)('headers and footers', () => {
     await expect(deleteEntry(admin(), PARTS, picked.id)).rejects.toMatchObject({ code: 'CONFLICT' })
   })
 
+  it('keeps a default in the trash the default, and says so to the next one (decision 0005 point 14)', async () => {
+    const top = await part('Top', 'header', 'Bovenkant', { default: true })
+    await deleteEntry(admin(), PARTS, top.id)
+    const next = await part('Next', 'header', 'Nieuw')
+    await expect(makeDefaultPart(admin(), next.id)).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('"Top" in the trash is the default header') })
+    await expect(createEntry(admin(), PARTS, { data: { title: 'Other', kind: 'header', default: true, content: tree() } }))
+      .rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'data.default', message: expect.stringContaining('in the trash') }] })
+  })
+
   it('keeps the old default when the new one cannot be saved', async () => {
     const old = await part('Old', 'header', 'Oud', { default: true })
     const next = await part('Next', 'header', 'Nieuw')

@@ -11,6 +11,7 @@ import {
   parseInput,
   readSiteSettings,
   saveEntry,
+  trashedEntryIds,
   validation,
   withDb,
   type DbOrTx,
@@ -249,9 +250,12 @@ export const pageSaveCheck: SaveCheck = async (tx, { id, data }, ctx) => {
   if (collection) {
     if (!getCollection(collection)?.itemPages) issues.push({ path: 'templateFor', message: `"${collection}" has no item pages` })
     else {
-      const [other] = await tx.select({ title: websitePages.title }).from(websitePages)
+      const [other] = await tx.select({ id: websitePages.id, title: websitePages.title }).from(websitePages)
         .where(and(eq(websitePages.templateFor, collection), id ? sql`${websitePages.id} <> ${id}` : undefined)).limit(1)
-      if (other) throw conflict(`"${other.title}" is already the template for these items`)
+      // A page in the trash keeps being the template until it is restored or deleted forever (decision 0005 point 14).
+      if (other) throw conflict((await trashedEntryIds(tx, PAGES, [other.id])).has(other.id)
+        ? `"${other.title}" in the trash is the template for these items still: restore it, or delete it forever first`
+        : `"${other.title}" is already the template for these items`)
     }
   }
   return issues

@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createEntry, publishEntry, resolveDataSource, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
-import { getEntry, saveEntry, type PublishedPageSummary, type ShadeError } from '@shadestack/plugin-sdk/server'
+import { deleteEntry, getEntry, saveEntry, type PublishedPageSummary, type ShadeError } from '@shadestack/plugin-sdk/server'
 import { PAGES, POSTS } from '../../shared/collections.ts'
 import { createPreviewLink } from '../../server/preview.ts'
 import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
@@ -122,6 +122,13 @@ describe.skipIf(!TEST_DATABASE_URL)('item templates', () => {
     await expect(saveEntry(admin(), PAGES, second.id, { data: { ...second.data, templateFor: PAGES, itemPath: 'x' }, baseVersionId: second.meta.latestVersionId })).rejects.toMatchObject({ code: 'VALIDATION' })
     const current = await getEntry(admin(), PAGES, first.id)
     expect((await saveEntry(admin(), PAGES, first.id, { data: { ...current.data, templateFor: null, itemPath: null }, baseVersionId: current.meta.latestVersionId })).data.templateFor).toBeNull()
+  })
+
+  it('keeps a template in the trash the template, and says so (decision 0005 point 14)', async () => {
+    const first = await createEntry(admin(), PAGES, { data: { title: 'Bericht', slug: 'bericht', templateFor: POSTS, itemPath: 'nieuws', content: { version: 2, nodes: [] } } })
+    await deleteEntry(admin(), PAGES, first.id)
+    await expect(createEntry(admin(), PAGES, { data: { title: 'Ander', slug: 'ander', templateFor: POSTS, itemPath: 'blog', content: { version: 2, nodes: [] } } }))
+      .rejects.toMatchObject({ code: 'CONFLICT', message: '"Bericht" in the trash is the template for these items still: restore it, or delete it forever first' })
   })
 
   it('refuses a page whose slug lies under an item path, which would hide the item pages', async () => {

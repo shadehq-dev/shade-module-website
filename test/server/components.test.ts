@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createEntry, publishEntry, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
-import { getEntry, saveEntry, type ServiceContext } from '@shadestack/plugin-sdk/server'
+import { deleteEntry, getEntry, saveEntry, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import { PAGES, PARTS } from '../../shared/collections.ts'
 import type { ComponentInput } from '../../shared/components.ts'
 import { componentUses, createComponent, deleteComponent, getComponent, listComponents, updateComponent } from '../../server/components.ts'
@@ -132,6 +132,16 @@ describe.skipIf(!TEST_DATABASE_URL)('the component library', () => {
     expect(canvas.tree.nodes[0]).toMatchObject({ id: 'root', tag: 'article' })
     expect(Object.keys(canvas.components)).toEqual(['card'])
     await expect(createComponentCanvasLink(admin(), 'nope')).rejects.toMatchObject({ code: 'NOT_FOUND' })
+  })
+
+  it('hosts the canvas on a page outside the trash (decision 0005 point 14)', async () => {
+    await createComponent(admin(), 'card', card())
+    const home = await pageWith([], '')
+    await pageWith([], 'over')
+    // The home page went to the trash: the canvas is hosted by the page left.
+    await deleteEntry(admin(), PAGES, home.id)
+    const link = await createComponentCanvasLink(admin(), 'card')
+    expect((await site.read<PublishedPage>('/canvas', { token: link.token })).component).toMatchObject({ name: 'card' })
   })
 
   it('counts headers and footers as users, their live version too', async () => {
