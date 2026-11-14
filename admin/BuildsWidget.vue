@@ -44,13 +44,13 @@ const { busy: busy, run: rebuildNow } = useApiAction(async () => {
 </script>
 
 <template>
-  <div class="flex flex-col gap-3 text-sm" data-testid="website-build-status">
+  <div class="flex flex-1 flex-col gap-3 text-sm" data-testid="website-build-status">
     <div class="flex items-center gap-2">
       <UIcon :name="status.icon" class="size-4 shrink-0" :class="[status.class, latest?.status === 'pending' && 'animate-spin']" />
       <span class="flex-1">{{ status.label }}</span>
       <span v-if="latest" class="text-xs text-dimmed"><RelativeTime :value="latest.createdAt" /></span>
     </div>
-    <div class="flex flex-wrap gap-2">
+    <div class="mt-auto flex flex-wrap items-center gap-3">
       <UButton
         v-if="can('website.builds.trigger')"
         icon="i-lucide-rocket"
@@ -63,8 +63,10 @@ const { busy: busy, run: rebuildNow } = useApiAction(async () => {
       />
       <UButton
         size="sm"
-        color="neutral"
-        variant="ghost"
+        color="primary"
+        variant="link"
+        trailing-icon="i-lucide-arrow-right"
+        class="px-0"
         to="/plugins/website/builds"
         :label="t('website.buildState.log')"
       />
