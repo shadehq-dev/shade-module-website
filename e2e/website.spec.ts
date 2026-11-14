@@ -203,6 +203,20 @@ test('adds and removes a redirect', async ({ page }) => {
   await expect(row).toHaveCount(0)
 })
 
+test('lists a redirect to a page that is not published, marked offline', async ({ page }) => {
+  const from = `/weg-${Date.now()}`
+  const created = await page.request.post(`${api}/redirects`, { data: { from, to: `/niet-gepubliceerd-${Date.now()}` } })
+  expect(created.ok()).toBe(true)
+  const { id } = await created.json() as { id: string }
+  try {
+    await page.goto('/plugins/website/redirects')
+    // The offline badge's tooltip once took the whole screen down with it.
+    await expect(page.getByRole('row', { name: new RegExp(from) })).toContainText('No page here')
+  } finally {
+    await page.request.delete(`${api}/redirects/${id}`)
+  }
+})
+
 /** A stand-in build hook that answers with `status` and counts its calls. */
 async function startWebhook(): Promise<{ server: Server, url: string, calls: () => number, answer: (status: number) => void }> {
   let calls = 0

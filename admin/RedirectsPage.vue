@@ -70,22 +70,34 @@ async function remove(redirect: Redirect) {
   }
 }
 
+/** Where a redirect leads, and whether that page is offline. */
+const target = (redirect: Redirect) => h('div', { class: 'flex flex-wrap items-center gap-2' }, [
+  h('code', { class: '[overflow-wrap:anywhere]' }, redirect.to),
+  redirect.targetOffline
+    // The tooltip's trigger is a plain element: given the badge component itself, it found no element and the whole
+    // screen failed to render.
+    ? h(UTooltip, { text: t('website.redirects.offlineHelp') }, () => h('span', { class: 'inline-flex' }, [h(UBadge, { color: 'warning', variant: 'subtle', icon: 'i-lucide-triangle-alert' }, () => t('website.redirects.offline'))]))
+    : null
+])
+const statusOf = (redirect: Redirect) => t(`website.redirects.status.${redirect.status}`)
+const sourceOf = (redirect: Redirect) => t(`website.redirects.source.${redirect.source}`)
+// On a phone the From column holds the whole redirect: where it leads, then its status, source, age and note muted.
 const columns = computed(() => [
-  { accessorKey: 'from', header: t('website.redirects.columns.from'), cell: ({ row }: Cell) => h('code', row.original.from) },
   {
-    accessorKey: 'to',
-    header: t('website.redirects.columns.to'),
-    cell: ({ row }: Cell) => h('div', { class: 'flex items-center gap-2' }, [
-      h('code', row.original.to),
-      row.original.targetOffline
-        ? h(UTooltip, { text: t('website.redirects.offlineHelp') }, () => h(UBadge, { color: 'warning', variant: 'subtle', icon: 'i-lucide-triangle-alert' }, () => t('website.redirects.offline')))
-        : null
-    ])
+    accessorKey: 'from',
+    header: t('website.redirects.columns.from'),
+    cell: ({ row }: Cell) => h('div', { class: 'flex flex-col gap-1' }, [
+      h('code', { class: '[overflow-wrap:anywhere]' }, row.original.from),
+      usePhone().value ? h('div', { class: 'flex items-center gap-1' }, [h('span', { 'aria-hidden': 'true' }, '→'), target(row.original)]) : null,
+      phoneLine([`${statusOf(row.original)} · ${sourceOf(row.original)} · `, h(RelativeTime, { value: row.original.createdAt }), row.original.note ? ` · ${row.original.note}` : ''])
+    ]),
+    meta: { class: { td: 'whitespace-normal sm:whitespace-nowrap' } }
   },
-  { accessorKey: 'status', header: t('website.redirects.columns.status'), cell: ({ row }: Cell) => h(UBadge, { variant: 'subtle', color: 'neutral' }, () => t(`website.redirects.status.${row.original.status}`)) },
-  { accessorKey: 'source', header: t('website.redirects.columns.source'), cell: ({ row }: Cell) => t(`website.redirects.source.${row.original.source}`) },
-  { accessorKey: 'note', header: t('website.redirects.columns.note'), cell: ({ row }: Cell) => h('span', { class: 'text-muted' }, row.original.note ?? '') },
-  { accessorKey: 'createdAt', header: t('website.redirects.columns.created'), cell: ({ row }: Cell) => h(RelativeTime, { value: row.original.createdAt }) },
+  { accessorKey: 'to', header: t('website.redirects.columns.to'), cell: ({ row }: Cell) => target(row.original), meta: wideOnly },
+  { accessorKey: 'status', header: t('website.redirects.columns.status'), cell: ({ row }: Cell) => h(UBadge, { variant: 'subtle', color: 'neutral' }, () => statusOf(row.original)), meta: wideOnly },
+  { accessorKey: 'source', header: t('website.redirects.columns.source'), cell: ({ row }: Cell) => sourceOf(row.original), meta: wideOnly },
+  { accessorKey: 'note', header: t('website.redirects.columns.note'), cell: ({ row }: Cell) => h('span', { class: 'text-muted' }, row.original.note ?? ''), meta: wideOnly },
+  { accessorKey: 'createdAt', header: t('website.redirects.columns.created'), cell: ({ row }: Cell) => h(RelativeTime, { value: row.original.createdAt }), meta: wideOnly },
   {
     id: 'actions',
     cell: ({ row }: Cell) => can('website.redirects.manage')
