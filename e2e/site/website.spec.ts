@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import { PREVIEW_FILE } from '@shadestack/e2e/site-paths'
+import { expectAccessible } from '@shadestack/e2e/a11y'
 
 /*
  * SHADE's built site on this plugin's content (e2e/site-seed.ts): its pages, built from elements, at their paths in
@@ -82,6 +83,8 @@ test('sends a form built from elements to SHADE, and links the page in its other
   await page.getByRole('button', { name: 'Verstuur' }).click()
   await expect(page.getByText('Bedankt, we antwoorden snel.')).toBeVisible()
   await expect(page.getByRole('textbox', { name: 'Naam' })).toHaveValue('')
+  // Sent, with its thanks showing, the form meets WCAG 2.1 AA (decision 0016).
+  await expectAccessible(page)
 
   await page.goto('/en/about-us')
   await expect(page.getByRole('navigation', { name: 'Language' }).getByRole('link', { name: 'NL', exact: true })).toHaveAttribute('href', '/over-ons')
@@ -93,6 +96,8 @@ test('searches the built site from a search box built from elements (editor plan
   await page.getByRole('button', { name: 'Zoeken' }).click()
   await expect(page.getByRole('link', { name: 'Nieuwe fietsenrekken' })).toBeVisible()
   await expect(page.locator('main output')).toContainText('gevonden')
+  // With its results, the search page meets WCAG 2.1 AA.
+  await expectAccessible(page)
   await page.getByRole('searchbox', { name: 'Zoek op deze site' }).fill('xyzzy')
   await page.getByRole('button', { name: 'Zoeken' }).click()
   await expect(page.getByText('Niets gevonden.')).toBeVisible()
