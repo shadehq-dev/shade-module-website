@@ -90,7 +90,7 @@ describe.skipIf(!TEST_DATABASE_URL)('importing a Google font', () => {
     site = await websiteTest()
     calls = []
     const answer = google({ [CSS]: face('latin', 'normal', '100 900', 'upright') + face('latin', 'italic', '100 900', 'italic') }, calls)
-    restore = stubPluginNetwork({ resolve: async () => ['203.0.113.10'], send: async url => answer(url.href, {}) })
+    restore = stubPluginNetwork({ resolve: async () => ['8.8.8.8'], send: async url => answer(url.href, {}) })
   })
   afterEach(async () => {
     restore()
