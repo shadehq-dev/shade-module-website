@@ -1,5 +1,5 @@
-import { desc, eq } from 'drizzle-orm'
-import { assertCan, conflict, createPreviewToken, getEntry, getEntryVersion, notFound, readPreviewToken, readSiteSettings, validation, type PreviewLink, type ServiceContext } from '@shadestack/plugin-sdk/server'
+import { and, desc, eq } from 'drizzle-orm'
+import { assertCan, conflict, createPreviewToken, getEntry, getEntryVersion, notFound, notInTrash, readPreviewToken, readSiteSettings, validation, type PreviewLink, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import { PAGES, PARTS } from '../shared/collections.ts'
 import { websitePages } from './collections.generated.sql.ts'
 import { websiteComponents } from './website.sql.ts'
@@ -81,8 +81,8 @@ export async function createPartCanvasLink(ctx: ServiceContext, id: string): Pro
  * subject; null on a site without pages.
  */
 async function hostedCanvasLink(ctx: ServiceContext, subject: string): Promise<PreviewLink | null> {
-  const [home] = await ctx.db.select({ id: websitePages.id }).from(websitePages).where(eq(websitePages.slug, '')).limit(1)
-  const [host] = home ? [home] : await ctx.db.select({ id: websitePages.id }).from(websitePages).orderBy(desc(websitePages.updatedAt)).limit(1)
+  const [home] = await ctx.db.select({ id: websitePages.id }).from(websitePages).where(and(eq(websitePages.slug, ''), notInTrash(PAGES, websitePages.id))).limit(1)
+  const [host] = home ? [home] : await ctx.db.select({ id: websitePages.id }).from(websitePages).where(notInTrash(PAGES, websitePages.id)).orderBy(desc(websitePages.updatedAt)).limit(1)
   if (!host) return null
   const link = await createPreviewLink(ctx, host.id, undefined)
   const { token, expiresAt } = createPreviewToken(ctx, { subject, versionId: readPreviewToken(ctx, link.token)!.versionId })
@@ -98,8 +98,8 @@ async function hostedCanvasLink(ctx: ServiceContext, subject: string): Promise<P
 export async function createThemePreviewLink(ctx: ServiceContext): Promise<PreviewLink & { pageId: string }> {
   assertCan(ctx.actor, 'website.theme.read')
   assertCan(ctx.actor, 'content.read')
-  const [home] = await ctx.db.select({ id: websitePages.id }).from(websitePages).where(eq(websitePages.slug, '')).limit(1)
-  const [latest] = home ? [home] : await ctx.db.select({ id: websitePages.id }).from(websitePages).orderBy(desc(websitePages.updatedAt)).limit(1)
+  const [home] = await ctx.db.select({ id: websitePages.id }).from(websitePages).where(and(eq(websitePages.slug, ''), notInTrash(PAGES, websitePages.id))).limit(1)
+  const [latest] = home ? [home] : await ctx.db.select({ id: websitePages.id }).from(websitePages).where(notInTrash(PAGES, websitePages.id)).orderBy(desc(websitePages.updatedAt)).limit(1)
   if (!latest) throw notFound('Create a page first to preview the theme')
   return { ...await createCanvasLink(ctx, latest.id), pageId: latest.id }
 }

@@ -1,5 +1,6 @@
 import { and, eq, isNotNull, ne } from 'drizzle-orm'
 import {
+  conflict,
   createEntry,
   getEntry,
   getEntryVersion,
@@ -9,6 +10,7 @@ import {
   readSiteSettings,
   requestRebuild,
   saveEntry,
+  trashedEntryIds,
   type DbOrTx,
   type SaveCheck,
   type ServiceContext
@@ -114,7 +116,11 @@ export async function makeDefaultPart(ctx: ServiceContext, id: string): Promise<
   const kind = part.data.kind === 'footer' ? 'footer' : 'header'
   // One transaction: if the new default cannot be saved, the old one stays.
   await inTransaction(ctx, async (tx) => {
-    const others = await tx.db.select({ id: websiteParts.id }).from(websiteParts).where(and(eq(websiteParts.kind, kind), eq(websiteParts.default, true), ne(websiteParts.id, id)))
+    const others = await tx.db.select({ id: websiteParts.id, title: websiteParts.title }).from(websiteParts).where(and(eq(websiteParts.kind, kind), eq(websiteParts.default, true), ne(websiteParts.id, id)))
+    // One in the trash keeps being the default until it is restored or deleted forever (decision 0005 point 14).
+    const trashed = await trashedEntryIds(tx.db, PARTS, others.map(other => other.id))
+    const inTrash = others.find(other => trashed.has(other.id))
+    if (inTrash) throw conflict(defaultInTrash(inTrash.title, kind))
     for (const other of others) {
       const entry = await getEntry(tx, PARTS, other.id)
       await saveEntry(tx, PARTS, other.id, { data: { ...entry.data, default: false }, baseVersionId: entry.meta.latestVersionId })
@@ -145,7 +151,14 @@ export const pageLayoutSaveCheck: SaveCheck = async (tx, { data }) => {
 export const partSaveCheck: SaveCheck = async (tx, { id, data }) => {
   if (data.default !== true) return []
   const kind = data.kind === 'footer' ? 'footer' : 'header'
-  const [other] = await (tx as DbOrTx).select({ title: websiteParts.title }).from(websiteParts)
+  const [other] = await (tx as DbOrTx).select({ id: websiteParts.id, title: websiteParts.title }).from(websiteParts)
     .where(and(eq(websiteParts.kind, kind), eq(websiteParts.default, true), id ? ne(websiteParts.id, id) : undefined))
-  return other ? [{ path: 'default', message: `"${other.title}" is the default ${kind} already: make it not the default first` }] : []
+  if (!other) return []
+  const trashed = (await trashedEntryIds(tx as DbOrTx, PARTS, [other.id])).has(other.id)
+  return [{ path: 'default', message: trashed ? defaultInTrash(other.title, kind) : `"${other.title}" is the default ${kind} already: make it not the default first` }]
+}
+
+/** What a second default is told while the default of its kind is in the trash, where it keeps being the default. */
+function defaultInTrash(title: string | null, kind: string): string {
+  return `"${title ?? ''}" in the trash is the default ${kind} still: restore it, or delete it forever first`
 }

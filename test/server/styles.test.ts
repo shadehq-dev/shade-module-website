@@ -10,6 +10,7 @@ import { saveLatestStyles } from '../testing/styles.ts'
 import { holdLock, outcomeOf, untilWaiting } from '@shadestack/plugin-sdk/testing'
 import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
 import { websiteLocalStyles, websitePartStyles, websiteStyles } from '../../server/website.sql.ts'
+import { websitePages } from '../../server/collections.generated.sql.ts'
 
 /*
  * The site's styles beside its trees (decisions 0013, 0015): validated on save, local styles keyed by tree id (the
@@ -179,10 +180,13 @@ describe.skipIf(!TEST_DATABASE_URL)('the site\'s styles', () => {
     expect(await (await site.read<Response>('/styles.css')).text()).toContain('background-image:url("https://admin.example.org/uploads/voorbeeld.jpg")')
   })
 
-  it('removes a page\'s local styles with the page', async () => {
+  it('keeps a page\'s local styles while it is in the trash, and removes them with the page', async () => {
     const page = await createEntry(admin(), PAGES, { data: { title: 'Weg', slug: 'weg', content: { version: 2, nodes: [spacer('a')] } } })
     await saveLatestStyles(admin(), sheet(page.id, ['a']))
+    // In the trash it can be restored as it was (decision 0005 point 14); deleted forever, its row goes, and they with it.
     await deleteEntry(admin(), PAGES, page.id)
+    expect(await localNodes()).toHaveLength(1)
+    await site.test.db.delete(websitePages).where(eq(websitePages.id, page.id))
     expect(await localNodes()).toEqual([])
   })
 
