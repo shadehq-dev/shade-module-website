@@ -160,6 +160,20 @@ describe.skipIf(!TEST_DATABASE_URL)('the site\'s builds', () => {
     expect(audit.map(entry => entry.summary).sort()).toEqual(['Build failed: astro build exited with 1 (1 build)', 'Build succeeded (1 build)'])
   })
 
+  it('purges the caches in front of the site after a build that succeeded, never after one that failed (decision 0017 point 11.2)', async () => {
+    const builder = site.ctx('editor', { actor: { id: SYSTEM_ACTOR_ID, role: 'editor', name: 'Site build', readOnly: true as const, build: true as const }, via: 'api' })
+    const [target] = await site.test.db.insert(tables.purgeTargets).values({ name: 'Site CDN', fronts: 'site', driver: 'cloudflare', zoneId: '0123456789abcdef0123456789abcdef', tokenSealed: site.ctx().vault!.seal('cf-token-only-cache-purge-0123456789') }).returning()
+    const waiting = async () => (await site.test.db.select().from(tables.purgeTargets).where(eq(tables.purgeTargets.id, target!.id)))[0]!.pending
+    const jobs = async () => (await site.test.db.select().from(tables.queueOutbox).where(eq(tables.queueOutbox.queue, 'publishing.purge'))).length
+
+    await reportBuild(builder, { ok: false, error: 'astro build exited with 1', startedAt: new Date().toISOString() })
+    expect(await waiting()).toBeNull()
+    expect(await jobs()).toBe(0)
+    await reportBuild(builder, { ok: true, startedAt: new Date().toISOString() })
+    expect(await waiting()).toEqual({ everything: true })
+    expect(await jobs()).toBe(1)
+  })
+
   it('keeps a report that arrives before the build is marked sent, and marks sent only a build still pending', async () => {
     const builder = site.ctx('editor', { actor: { id: SYSTEM_ACTOR_ID, role: 'editor', name: 'Site build', readOnly: true as const, build: true as const }, via: 'api' })
     await webhook('https://deploy.example/hook')
