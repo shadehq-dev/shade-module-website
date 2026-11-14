@@ -42,6 +42,10 @@ const element = (id: string, tag: string, children: unknown[] = [], attributes: 
   children
 })
 const tree = (...nodes: unknown[]) => ({ version: 2, nodes })
+/** A component's defaults as the literal props of its place on a page. */
+const literalProps = (defaults: Record<string, unknown>) => Object.fromEntries(Object.entries(defaults).map(([name, value]) => [name, { kind: 'literal', value }]))
+/** The starters other plugins give for the account page: a visitor's own appointments and orders. */
+const ACCOUNT_STARTERS = ['appointments-my-appointments', 'commerce-my-orders']
 /** A text that shows what `root.key` holds (editor plan C4). */
 const bound = (id: string, root: string, key: string) => ({ id, type: 'text', value: { kind: 'binding', expression: { type: 'path', root, keys: [key] } } })
 
@@ -161,15 +165,24 @@ export async function seedSite(seed: ServiceContext): Promise<void> {
   // whoever is signed in; creating an account, where the confirmation email links back; a new password, where the
   // reset email does. Their starters link to each other at /account, /sign-up and /reset-password.
   for (const name of ['sign-in', 'sign-up', 'reset-password', 'my-account']) await addStarter(ctx, name, { locale: 'nl' })
-  const accountPage = async (slug: string, [nl, en]: [string, string], components: string[]) => {
+  // The account page also shows a visitor's own appointments and orders, from the starters those plugins give for it,
+  // when they are installed and on (their site tests), with their defaults.
+  const forAccount: { name: string, props: Record<string, unknown> }[] = []
+  for (const given of (await listStarters(ctx, 'nl')).filter(starter => starter.plugin && ACCOUNT_STARTERS.includes(starter.name))) {
+    const component = await addStarter(ctx, given.name, { locale: 'nl' })
+    forAccount.push({ name: component.name, props: literalProps(component.defaults) })
+  }
+  const accountPage = async (slug: string, [nl, en]: [string, string], components: (string | { name: string, props: Record<string, unknown> })[]) => {
     const created = await createEntry(ctx, PAGES, { data: { title: nl, slug, seo: { noindex: true }, content: tree(
       element(`${slug}-title`, 'h1', [text(`${slug}-title-text`, nl, en)]),
-      ...components.map(name => ({ id: `${slug}-${name}`, type: 'component', component: name }) as never)
+      ...components.map(part => (typeof part === 'string'
+        ? { id: `${slug}-${part}`, type: 'component', component: part }
+        : { id: `${slug}-${part.name}`, type: 'component', component: part.name, props: part.props }) as never)
     ) } })
     const translated = await saveEntry(ctx, PAGES, created.id, { data: { title: en }, baseVersionId: created.meta.latestVersionId, locale: 'en' })
     await publishEntry(ctx, PAGES, created.id, { versionId: translated.meta.latestVersionId! } as never)
   }
-  await accountPage('account', ['Mijn account', 'My account'], ['sign-in', 'my-account'])
+  await accountPage('account', ['Mijn account', 'My account'], ['sign-in', 'my-account', ...forAccount])
   await accountPage('sign-up', ['Account maken', 'Create account'], ['sign-up'])
   await accountPage('reset-password', ['Nieuw wachtwoord', 'New password'], ['reset-password'])
   for (const [title, date] of [['De werkplaats is open', '2026-10-01'], ['Nieuwe fietsenrekken', '2026-10-15']] as const) {
@@ -278,8 +291,7 @@ export async function seedSite(seed: ServiceContext): Promise<void> {
   // (`/appointments-booking`) with its defaults, published (so it passes the accessibility check), for their site tests.
   for (const given of (await listStarters(ctx, 'nl')).filter(starter => starter.plugin)) {
     const component = given.added ? await getComponent(ctx, given.name) : await addStarter(ctx, given.name, { locale: 'nl' })
-    const props = Object.fromEntries(Object.entries(component.defaults).map(([name, value]) => [name, { kind: 'literal', value }]))
-    const page = await createEntry(ctx, PAGES, { data: { title: component.label, slug: given.name, content: tree({ id: 'given', type: 'component', component: component.name, props }) } })
+    const page = await createEntry(ctx, PAGES, { data: { title: component.label, slug: given.name, content: tree({ id: 'given', type: 'component', component: component.name, props: literalProps(component.defaults) }) } })
     await publishEntry(ctx, PAGES, page.id, {})
   }
 
