@@ -205,7 +205,13 @@
       "built": "Site up to date",
       "buildFailed": "Build failed",
       "emptyHelp": "A build starts when a page is published, once the plugin’s Build hook URL is set (Plugins → Website → Settings).",
-      "openPlugins": "Open the plugin settings"
+      "openPlugins": "Open the plugin settings",
+      "clearCache": "Clear cache now",
+      "cacheCleared": "Clearing every cache now",
+      "clearFailed": "Could not clear the caches",
+      "noCaches": "No CDN caches are set",
+      "noCachesHelp": "Nothing was cleared. Add a cache under Settings › CDN caches.",
+      "openCaches": "Open CDN caches"
     },
     "siteWillRebuild": "The site will rebuild.",
     "common": {

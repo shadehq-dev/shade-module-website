@@ -9,7 +9,9 @@ import { onItsWay, STATE_STYLE, stateOf } from './build-state'
 
 /**
  * The site's builds (decision 0013): every call of its build hook, newest first, why it was asked for and what the
- * builder reported back; "Rebuild now" for those who may. Read again every 10 seconds while the latest is on its way.
+ * builder reported back; "Rebuild now" for those who may, and "Clear cache now" beside it (SHADE decision 0017 point 11.8:
+ * every cache in front of the site, the frontends, the API and media, at once). Read again every 10 seconds while the
+ * latest is on its way.
  */
 const { t } = useI18n()
 const can = useCan()
@@ -35,6 +37,14 @@ const { busy: busy, run: rebuildNow } = useApiAction(async () => {
   schedule()
 }, { failed: 'website.buildState.requestFailed' })
 
+const { busy: clearing, run: clearCache } = useApiAction(async () => {
+  const { targets } = await $fetch<{ targets: number }>('/api/purge-targets/clear', { method: 'POST' })
+  // With no CDN caches set nothing was cleared: say so, and where to add one.
+  toast.add(targets
+    ? { title: t('website.buildState.cacheCleared'), color: 'success' }
+    : { title: t('website.buildState.noCaches'), description: t('website.buildState.noCachesHelp'), color: 'warning', actions: [{ label: t('website.buildState.openCaches'), to: '/settings#purge', color: 'neutral', variant: 'outline' }] })
+}, { failed: 'website.buildState.clearFailed' })
+
 const columns = computed(() => [
   {
     id: 'state',
@@ -58,6 +68,15 @@ const columns = computed(() => [
           <UDashboardSidebarCollapse />
         </template>
         <template #right>
+          <UButton
+            v-if="can('rebuild.trigger')"
+            icon="i-lucide-eraser"
+            color="neutral"
+            variant="outline"
+            :loading="clearing"
+            :label="t('website.buildState.clearCache')"
+            @click="clearCache"
+          />
           <UButton
             v-if="can('website.builds.trigger')"
             icon="i-lucide-rocket"

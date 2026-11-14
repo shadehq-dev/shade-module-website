@@ -8,6 +8,7 @@ import {
   pageOf,
   parseInput,
   pluginFetch,
+  purgeSiteCaches,
   recordAudit,
   requestRebuild,
   toIso,
@@ -135,12 +136,14 @@ export async function listBuilds(ctx: ServiceContext, query: z.input<typeof List
  * hook call's answer is written). That is what "Site up to date" in the admin waits for.
  * - Permission: `build.report`, which only a build token gets: not a read token, not a signed-in user.
  * - Audit `build.report` with the outcome and how many builds it settled.
+ * - A build that `succeeded` purges the caches in front of the site (SHADE decision 0017 point 11.2): only then, since
+ *   purging earlier would let the CDN fetch the old pages again. A failed build purges nothing.
  */
 export async function reportBuild(ctx: ServiceContext, input: z.input<typeof ReportBuildInput>): Promise<{ builds: number }> {
   assertCan(ctx.actor, 'build.report')
   const { ok, error, startedAt } = parseInput(ReportBuildInput, input)
   const buildError = ok ? null : (error ?? 'The build failed')
-  return ctx.db.transaction(async (tx) => {
+  const result = await ctx.db.transaction(async (tx) => {
     const rows = await tx.update(websiteBuilds)
       .set({ buildStatus: ok ? 'succeeded' : 'failed', buildError, builtAt: new Date() })
       .where(and(inArray(websiteBuilds.status, [...REPORTABLE]), isNull(websiteBuilds.buildStatus), lte(websiteBuilds.createdAt, new Date(startedAt))))
@@ -154,6 +157,8 @@ export async function reportBuild(ctx: ServiceContext, input: z.input<typeof Rep
     })
     return { builds: rows.length }
   })
+  if (ok) await purgeSiteCaches(ctx)
+  return result
 }
 
 /**

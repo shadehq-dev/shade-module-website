@@ -205,7 +205,13 @@
       "built": "Site is bijgewerkt",
       "buildFailed": "Bouwen mislukt",
       "emptyHelp": "Een build begint als een pagina gepubliceerd wordt, zodra de Build-hook-URL van de plugin is ingesteld (Plugins → Website → Instellingen).",
-      "openPlugins": "Open de plugin-instellingen"
+      "openPlugins": "Open de plugin-instellingen",
+      "clearCache": "Cache nu legen",
+      "cacheCleared": "Alle caches worden nu geleegd",
+      "clearFailed": "De caches konden niet worden geleegd",
+      "noCaches": "Er zijn geen CDN-caches ingesteld",
+      "noCachesHelp": "Er is niets geleegd. Voeg een cache toe onder Instellingen › CDN-caches.",
+      "openCaches": "CDN-caches openen"
     },
     "siteWillRebuild": "De site wordt opnieuw opgebouwd.",
     "common": {
