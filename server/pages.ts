@@ -57,6 +57,8 @@ function toSeo(seo: PageData['seo']): PageSeo {
 
 /** An entry of `website-pages` as a page. */
 export function toPage(entry: Entry): Page {
+  // Kept: core validated the data against the collection when it was saved, and the SDK has no type for a collection's
+  // entry data (see the core review notes).
   const data = entry.data as unknown as PageData
   return {
     id: entry.id,
@@ -77,7 +79,7 @@ async function withDraft(ctx: ServiceContext, entry: Entry): Promise<PageWithDra
   let draft: PageDraft | null = null
   if (entry.meta.latestVersionId) {
     const version = await getEntryVersion(ctx, PAGES, entry.id, entry.meta.latestVersionId)
-    draft = { id: version.id, content: treeOf((version.data as unknown as PageData).content), data: version.data, createdAt: version.createdAt }
+    draft = { id: version.id, content: treeOf(version.data.content), data: version.data, createdAt: version.createdAt }
   }
   return { ...toPage(entry), draft, hasUnpublishedChanges: entry.meta.hasUnpublishedChanges }
 }
@@ -115,7 +117,7 @@ export async function saveDraft(ctx: ServiceContext, id: string, input: { conten
   const current = await getEntry(ctx, PAGES, id)
   const saved = await saveEntry(ctx, PAGES, current.id, { data: { ...current.data, content: input.content }, baseVersionId: input.baseVersionId, ...(input.note ? { note: input.note } : {}) })
   const version = await getEntryVersion(ctx, PAGES, saved.id, saved.meta.latestVersionId!)
-  return { id: version.id, content: treeOf((version.data as unknown as PageData).content), data: version.data, createdAt: version.createdAt }
+  return { id: version.id, content: treeOf(version.data.content), data: version.data, createdAt: version.createdAt }
 }
 
 /** A text of a tree: a text node's (`attribute` absent) or a translatable attribute's, such as an image's `alt`. */

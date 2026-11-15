@@ -6,7 +6,7 @@ import {
   type PluginMcpTool,
   type ServiceContext
 } from '@shadestack/plugin-sdk/server'
-import { insertNode, moveNode, removeNode, TreeOperationError, updateNode, type NodePatch, type NodeTree, type Position, type TreeNode } from '@shadestack/tree'
+import { insertNode, moveNode, removeNode, TreeOperationError, updateNode, type NodePatch, type NodeTree, type Position } from '@shadestack/tree'
 import * as z from 'zod'
 import { CreatePageInput, PageStatus } from '../shared/pages.ts'
 import { listComponents } from './components.ts'
@@ -76,6 +76,8 @@ async function editDraft(ctx: ServiceContext, pageId: string, note: string, edit
 
 /** A tool, safe for the AI: its action is granted to `ai` by the collection's `access.ai` (core checks it at load). */
 function tool<I extends z.ZodObject>(spec: { name: string, description: string, action: string, readOnly: boolean, destructive?: boolean, input: I, handler: (ctx: ServiceContext, input: z.output<I>) => Promise<unknown> }): PluginMcpTool {
+  // Kept: core parses the input with `spec.input` before it calls the handler, which TypeScript can't relate to the
+  // SDK's one handler type for every tool.
   return { spec: spec as unknown as PluginMcpTool['spec'], exposure: 'safe-for-ai' }
 }
 
@@ -145,9 +147,9 @@ export const websiteTools: PluginMcpTool[] = [
     readOnly: false,
     input: z.object({ pageId: Id, node: z.record(z.string(), z.unknown()), position, baseVersionId }),
     handler: async (ctx, input) => {
-      const node = input.node as unknown as TreeNode
-      const saved = await editDraft(ctx, input.pageId, 'AI added to the page', tree => insertNode(tree, node, input.position as Position), input.baseVersionId)
-      return { ...saved, nodeId: node.id }
+      // insertNode parses the node (TreeOperationError for a wrong one), as for every caller.
+      const saved = await editDraft(ctx, input.pageId, 'AI added to the page', tree => insertNode(tree, input.node, input.position as Position), input.baseVersionId)
+      return { ...saved, nodeId: input.node.id }
     }
   }),
   tool({

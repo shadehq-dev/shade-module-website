@@ -74,14 +74,14 @@ export interface PageWithDraft extends Page {
  * Content as an editor, the API or the AI sends it: a node tree of elements and text (decision 0014). Shape only; the
  * collection service runs `validateTree` with the site's languages.
  */
-export const PageContentInput = z.looseObject({ version: z.number().int(), nodes: z.array(z.unknown()) }) as unknown as z.ZodType<NodeTree>
+export const PageContentInput = z.looseObject({ version: z.number().int(), nodes: z.array(z.unknown()) })
 
 export const CreatePageInput = z.object({
   title: z.string().trim().min(1).max(200),
   slug: Slug,
   seo: PageSeo.partial().optional(),
   /** Initial content: a node tree. Validated with `validateTree`. */
-  content: PageContentInput.default({ version: 2, nodes: [] } as NodeTree)
+  content: PageContentInput.default({ version: 2, nodes: [] })
 })
 export type CreatePageInput = z.infer<typeof CreatePageInput>
 
