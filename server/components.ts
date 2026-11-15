@@ -134,7 +134,7 @@ export async function componentsForTree(db: DbOrTx, tree: NodeTree, all = false)
     const { row, interface: ui } = library.get(name)!
     out[name] = {
       tree: row.tree,
-      interface: ui as unknown as Record<string, unknown>,
+      interface: { ...ui },
       defaults: row.defaults,
       variants: row.variants ?? {},
       ...(row.defaultVariant ? { defaultVariant: row.defaultVariant } : {}),
