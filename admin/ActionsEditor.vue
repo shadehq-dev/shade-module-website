@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ACCOUNT_FIELDS, ACCOUNT_STEPS, EVENT_KEYS, EVENT_TAGS, LINK_SCHEMES, isBinding, stateType, type AccountStep, type Action, type ElementNode, type EventHandler, type EventKey, type EventName, type Expression, type IslandNode, type NodePatch, type Scope } from '@shadestack/tree'
+import { ACCOUNT_FIELDS, ACCOUNT_STEPS, EVENT_KEYS, EVENT_TAGS, LINK_SCHEMES, isBinding, repeatsRealtime, stateType, type AccountStep, type Action, type ElementNode, type EventHandler, type EventKey, type EventName, type Expression, type IslandNode, type NodePatch, type Scope } from '@shadestack/tree'
 import type { EditorData } from '../shared/data'
 import { actionScope, checkerFor, dataTree, formsOf, statesOf, type LiveValues } from './bindings'
 import FormulaBar from './FormulaBar.vue'
@@ -193,7 +193,7 @@ function setOnce(on: EventName, index: number, action: Extract<Action, { action:
   replaceAction(on, index, once ? { ...rest, idempotent: true } : rest)
 }
 /** Whether a GET call asks again every few seconds while a condition holds (`null` stops it), and how often. */
-function setRepeat(on: EventName, index: number, action: Extract<Action, { action: 'callRoute' }>, repeat: { every: number, while: Expression, live?: true } | null) {
+function setRepeat(on: EventName, index: number, action: Extract<Action, { action: 'callRoute' }>, repeat: { every: number, while: Expression, realtime?: true } | null) {
   const { repeat: _repeat, ...rest } = action
   replaceAction(on, index, repeat ? { ...rest, repeat } : rest)
 }
@@ -577,11 +577,11 @@ const modeItems = computed(() => [{ label: t('website.data.fixed'), value: 'fixe
                 @commit="(expression: Expression) => setRepeat(on, Number(index), action, { ...action.repeat!, while: expression })"
               />
               <USwitch
-                :model-value="action.repeat.live === true"
-                :label="t('website.data.repeatLive')"
-                :description="t('website.data.repeatLiveHelp')"
+                :model-value="repeatsRealtime(action.repeat)"
+                :label="t('website.data.repeatRealtime')"
+                :description="t('website.data.repeatRealtimeHelp')"
                 :disabled="!editable"
-                @update:model-value="(live: boolean) => { const { live: _live, ...rest } = action.repeat!; setRepeat(on, Number(index), action, live ? { ...rest, live: true } : rest) }"
+                @update:model-value="(realtime: boolean) => { const { live: _live, realtime: _realtime, ...rest } = action.repeat!; setRepeat(on, Number(index), action, realtime ? { ...rest, realtime: true } : rest) }"
               />
             </template>
           </template>
