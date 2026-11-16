@@ -1,5 +1,5 @@
 // What the plugin's Postgres tests share: a test database with the plugin loaded and migrated, switched on, and the
-// contexts core gives its code (an editor's on its routes and hooks, a read token's for its read models). Not part of
+// contexts core gives its code (an editor's on its routes, a read token's for its read models). Not part of
 // the package: only tests import it.
 import { fileURLToPath } from 'node:url'
 import {
@@ -12,7 +12,6 @@ import {
   loadPlugins,
   log,
   trace,
-  noopHooks,
   pluginContext,
   readPluginModel,
   registerCollectionActions,
@@ -22,7 +21,7 @@ import {
   tables,
   type TestDatabase
 } from '@shadestack/plugin-sdk/testing'
-import { SYSTEM_ACTOR_ID, type HookName, type PublishedSiteData, type ServiceContext } from '@shadestack/plugin-sdk/server'
+import { SYSTEM_ACTOR_ID, type PublishedSiteData, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import type { PublishedTheme } from '@shadestack/render/published'
 import website from '../../plugin.ts'
 import { websiteCollections } from '../../shared/collections.ts'
@@ -36,8 +35,6 @@ export interface WebsiteTest {
   test: TestDatabase
   /** Rebuild requests made so far (reasons). */
   rebuilds: string[]
-  /** The plugins' hook runner, as the API has it: redirects follow moves only with it. */
-  hooks: { run: (ctx: ServiceContext, name: HookName, payload: never) => Promise<void> }
   /** An editor's (or admin's, ai's) context as core gives it to the plugin's routes and hooks. */
   ctx: (role?: 'admin' | 'editor' | 'ai' | null, extra?: Partial<ServiceContext>) => ServiceContext
   /**
@@ -89,7 +86,6 @@ export async function websiteTest(options: { settings?: Record<string, unknown>,
     via: 'admin',
     files,
     rebuild: { request: reason => void rebuilds.push(reason), flush: async () => {} },
-    hooks: loaded.hooks,
     log,
     trace,
     vault,
@@ -102,7 +98,6 @@ export async function websiteTest(options: { settings?: Record<string, unknown>,
   return {
     test,
     rebuilds,
-    hooks: loaded.hooks as WebsiteTest['hooks'],
     ctx,
     core,
     token,
@@ -117,7 +112,6 @@ export async function websiteTest(options: { settings?: Record<string, unknown>,
   }
 }
 
-/** No hooks: for tests where the redirects must not follow. */
 /**
  * The site data as a frontend reads it, with this plugin's theme and layout keys (core types only its own; the plugin's
  * pass as it gave them).
@@ -125,5 +119,3 @@ export async function websiteTest(options: { settings?: Record<string, unknown>,
 export async function publicSite(ctx: ServiceContext, locale?: string): Promise<PublishedSiteData & PublishedTheme & SiteLayoutData> {
   return await getPublicSite(ctx, locale) as PublishedSiteData & PublishedTheme & SiteLayoutData
 }
-
-export { noopHooks }
