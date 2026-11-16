@@ -8,6 +8,10 @@ and the plugin's `shade` range) and what changed for plugins built on its SDK (`
 
 Not released yet.
 
+- Videos and maps behind the visitor's consent (SHADE decision 0018 point 6): consent categories `website.youtube`,
+  `website.vimeo` and `website.maps` (OpenStreetMap) with their frame hosts as site sources, and the "Video or map"
+  starter placing SHADE's `shade:embed` widget, turning a pasted YouTube or Vimeo link into its embed address.
+
 - The first release: the website plugin (decision 0013) for SHADE `^0.1.0`, with the website editor's SDK for plugins
   that give it starter components: `@shadestack/plugin-website/sdk` (the tree and style builders, the starter helpers,
   `NodeTree`, `TreeNode` and the binding types, from SHADE's plugin SDK) and `@shadestack/plugin-website/sdk/testing`

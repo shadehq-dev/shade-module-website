@@ -4,6 +4,7 @@ import { WEBSITE_ACTIONS } from './shared/actions.ts'
 import { FOOTER, NAVIGATION, PAGES, PARTS, POSTS, websiteCollections } from './shared/collections.ts'
 import { SETTINGS_FIELDS } from './shared/settings.ts'
 import { createStartingParts, pageLayoutSaveCheck, partSaveCheck } from './server/parts.ts'
+import { EMBED_CONSENT_CATEGORIES } from './shared/embeds.ts'
 import { ContributedStarters } from './shared/starters.ts'
 import { accessibilityPrecheck, accessibilityPublishCheck, accessibilityTask, partAccessibilityPrecheck, partAccessibilityPublishCheck } from './server/accessibility.ts'
 import { interactionsPublishCheck, interactionsSaveCheck, partInteractionsPublishCheck, partInteractionsSaveCheck } from './server/interactions.ts'
@@ -62,8 +63,14 @@ export default definePlugin({
     schedule: {},
     network: { hosts: ['fonts.googleapis.com', 'fonts.gstatic.com'], fromSettings: ['buildHookUrl'] },
     allowedSources: {},
-    adminPlaces: {}
+    adminPlaces: {},
+    consent: {}
   },
+
+  // The outside players and maps a page may hold (SHADE decision 0018 point 6): each provider a consent category, its
+  // host a frame source of the site, so the site asks the visitor first and the "Video or map" starter can place one.
+  allowedSources: { site: { frame: EMBED_CONSENT_CATEGORIES.flatMap(category => category.hosts) } },
+  consent: { categories: EMBED_CONSENT_CATEGORIES },
 
   // What other plugins may give the editor (SHADE decision 0009): starter components, added to the library when an admin
   // chooses (the booking form, the cart). Only while they and this plugin are on; never a requirement either way.
