@@ -88,6 +88,8 @@ export async function seedSite(seed: ServiceContext): Promise<void> {
   const form = await addStarter(ctx, 'form', { locale: 'nl', form: contactForm.id })
   await addStarter(ctx, 'language-switcher', { locale: 'nl' })
   await addStarter(ctx, 'search', { locale: 'nl' })
+  // A video behind the visitor's consent for its provider (SHADE decision 0018 point 6).
+  await addStarter(ctx, 'video-or-map', { locale: 'nl' })
   const about = await createEntry(ctx, PAGES, { data: { title: 'Over ons', slug: 'over-ons', content: tree(
     element('about-title', 'h1', [text('about-title-text', 'Over ons', 'About us')]),
     element('about-text', 'p', [text('about-text-text', 'Wij zijn Voorbeeld.', 'We are Example.')]),
@@ -100,6 +102,12 @@ export async function seedSite(seed: ServiceContext): Promise<void> {
       slots: { body: [element('about-feature-text', 'p', [text('about-feature-text-text', 'Drie werkplaatsen, één voorbeeld.')])] }
     },
     { id: 'about-embed', type: 'embed', html: '<p>Onze kaart <a href="/contact">vind je hier</a></p>' },
+    {
+      id: 'about-video',
+      type: 'component',
+      component: 'video-or-map',
+      props: literalProps({ provider: 'vimeo', address: { nl: 'https://vimeo.com/76979871' }, title: { nl: 'Rondleiding door de werkplaats', en: 'A tour of the workshop' } })
+    },
     {
       id: 'about-cta',
       type: 'component',

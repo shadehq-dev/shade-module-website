@@ -12,6 +12,10 @@ import { holdLock, outcomeOf, untilWaiting } from '@shadestack/plugin-sdk/testin
 import { saveLatestStyles } from '../testing/styles.ts'
 import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
 import type { PublishedPage } from '@shadestack/render/published'
+import type { NodeTree } from '@shadestack/tree'
+import { pageHtml, resolvePage } from '@shadestack/render'
+import { EMBED_CONSENT_CATEGORIES } from '../../shared/embeds.ts'
+import website from '../../plugin.ts'
 
 /*
  * The starter components (editor plan C5b; Search, Form and the language switcher C5c): the old blocks rebuilt from elements, added by an admin when they choose,
@@ -61,7 +65,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the starter components', () => {
 
   it('are listed for editors, and added by admins only', async () => {
     const listed = await listStarters(site.ctx('editor'), 'nl')
-    expect(listed.map(starter => starter.name)).toEqual(['section', 'spacer', 'columns', 'grid', 'text', 'hero', 'call-to-action', 'feature-item', 'features', 'faq-item', 'faq', 'download', 'list', 'cards', 'account', 'sign-in', 'sign-up', 'reset-password', 'my-account', 'search', 'form', 'language-switcher'])
+    expect(listed.map(starter => starter.name)).toEqual(['section', 'spacer', 'columns', 'grid', 'text', 'hero', 'call-to-action', 'feature-item', 'features', 'faq-item', 'faq', 'download', 'video-or-map', 'list', 'cards', 'account', 'sign-in', 'sign-up', 'reset-password', 'my-account', 'search', 'form', 'language-switcher'])
     expect(listed.find(starter => starter.name === 'hero')).toEqual({ name: 'hero', label: 'Opening', added: false })
     expect(listed.find(starter => starter.name === 'form')).toEqual({ name: 'form', label: 'Formulier', form: true })
     expect(listed.find(starter => starter.name === 'list')).toEqual({ name: 'list', label: 'Lijst', source: true })
@@ -141,7 +145,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the starter components', () => {
   })
 
   it('all go on one page, with an embed, that saves, publishes and passes the accessibility check', async () => {
-    const names = ['section', 'spacer', 'columns', 'grid', 'text', 'hero', 'call-to-action', 'features', 'faq', 'download', 'account', 'sign-in', 'sign-up', 'reset-password', 'my-account', 'search', 'language-switcher']
+    const names = ['section', 'spacer', 'columns', 'grid', 'text', 'hero', 'call-to-action', 'features', 'faq', 'download', 'video-or-map', 'account', 'sign-in', 'sign-up', 'reset-password', 'my-account', 'search', 'language-switcher']
     for (const name of names) await addStarter(admin(), name, { locale: 'nl' })
     const form = await addStarter(admin(), 'form', { locale: 'nl', form: await contactForm() })
     const list = await addStarter(admin(), 'list', { locale: 'nl', source: POSTS_SOURCE })
@@ -161,6 +165,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the starter components', () => {
       instance('features', library.features!),
       { ...instance('faq', library.faq!), variant: 'two-columns' },
       instance('download', library.download!, { file: { kind: 'url', url: '/uploads/brochure.pdf' }, title: { nl: 'Brochure' } }),
+      instance('video', library['video-or-map']!, { address: { nl: 'https://www.youtube.com/watch?v=abc123' }, title: { nl: 'Onze werkplaats' } }),
       instance('list', library[list.name]!, { items: { source: POSTS_SOURCE, parameters: { limit: 3 } } }),
       instance('cards', library[cards.name]!),
       instance('account', library.account!),
@@ -184,6 +189,35 @@ describe.skipIf(!TEST_DATABASE_URL)('the starter components', () => {
     const published = await site.read<PublishedPage>('/pages/by-slug', { slug: 'alles' })
     // The page carries every component it uses, the item components its starters hold too.
     expect(Object.keys(published.components).sort()).toEqual([...names, list.name, cards.name, form.name, 'faq-item', 'feature-item'].sort())
+  })
+
+  it('places a pasted YouTube, Vimeo or OpenStreetMap address as an embed behind its provider\'s consent (SHADE decision 0018 point 6)', async () => {
+    await addStarter(admin(), 'video-or-map', { locale: 'nl' })
+    const component = await getComponent(admin(), 'video-or-map')
+    const render = (props: Record<string, unknown>) => {
+      const tree = { version: 2, nodes: [instance('v', component, props)] } as NodeTree
+      return pageHtml(resolvePage({
+      tree,
+      components: { 'video-or-map': { tree: component.tree, interface: { props: component.props, slots: component.slots }, defaults: component.defaults } },
+      locale: 'nl',
+      consent: EMBED_CONSENT_CATEGORIES.map(category => ({ key: `website.${category.key}`, label: category.label.nl, hosts: category.hosts, privacyUrl: category.privacyUrl }))
+      }))
+    }
+    const youtube = render({ address: { nl: ' https://www.youtube.com/watch?v=abc123 ' }, title: { nl: 'Onze werkplaats' } })
+    expect(youtube).toContain('data-shade-embed="website.youtube" data-shade-embed-src="https://www.youtube-nocookie.com/embed/abc123"')
+    expect(youtube).toContain('href="https://policies.google.com/privacy"')
+    expect(render({ provider: 'youtube', address: { nl: 'https://youtu.be/abc123' }, title: { nl: 'Kort' } })).toContain('data-shade-embed-src="https://www.youtube-nocookie.com/embed/abc123"')
+    expect(render({ provider: 'vimeo', address: { nl: 'https://vimeo.com/76979871' }, title: { nl: 'Rondleiding' } })).toContain('data-shade-embed="website.vimeo" data-shade-embed-src="https://player.vimeo.com/video/76979871"')
+    const map = render({ provider: 'openstreetmap', address: { nl: 'https://www.openstreetmap.org/export/embed.html?bbox=4.88,52.36,4.90,52.37' }, title: { nl: 'Onze winkel' }, ratio: '4:3' })
+    expect(map).toContain('class="shade-embed shade-embed--4x3" data-shade-embed="website.maps"')
+    // An address of another provider than the one chosen renders nothing.
+    expect(render({ provider: 'vimeo', address: { nl: 'https://www.youtube.com/watch?v=abc123' }, title: { nl: 'Mis' } })).not.toContain('shade-embed')
+  })
+
+  it('declares each provider as a consent category with its frame host as a site source (SHADE decision 0018 point 6)', () => {
+    expect(website.consent?.categories?.map(category => category.key)).toEqual(['youtube', 'vimeo', 'maps'])
+    expect(website.allowedSources?.site?.frame).toEqual(['https://www.youtube-nocookie.com', 'https://player.vimeo.com', 'https://www.openstreetmap.org'])
+    for (const category of website.consent?.categories ?? []) expect(category.privacyUrl).toMatch(/^https:\/\//)
   })
 
   it('never put back styles saved while a starter is added (W1): the starter waits for the save and adds to what it stored', async () => {

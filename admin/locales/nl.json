@@ -1588,6 +1588,15 @@
           "code": "Code",
           "language": "Taal"
         }
+      },
+      "embed": {
+        "label": "Video of kaart (vraagt toestemming)",
+        "props": {
+          "category": "Toestemmingscategorie",
+          "url": "Insluitadres",
+          "title": "Titel",
+          "ratio": "Vorm"
+        }
       }
     },
     "errors": {

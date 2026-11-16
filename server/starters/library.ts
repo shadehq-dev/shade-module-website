@@ -22,6 +22,21 @@ import { ACCOUNT_STARTERS } from './account.ts'
  */
 
 
+/** A widget (`shade:…`) with its properties. */
+const widget = (id: string, component: string, props: Record<string, unknown>): TreeNode =>
+  ({ id, type: 'component', component, props, slots: {} }) as TreeNode
+
+/**
+ * The embed address of a pasted link (the "Video or map" starter): a YouTube watch or short link becomes its no-cookie
+ * embed address, a Vimeo link its player's; an embed address of either, or OpenStreetMap's, stays as it is.
+ */
+const EMBED_ADDRESS = [
+  ['https://www.youtube.com/watch?v=', 'https://www.youtube-nocookie.com/embed/'],
+  ['https://youtube.com/watch?v=', 'https://www.youtube-nocookie.com/embed/'],
+  ['https://youtu.be/', 'https://www.youtube-nocookie.com/embed/'],
+  ['https://vimeo.com/', 'https://player.vimeo.com/video/']
+].reduce((text, [from, to]) => `replace(${text}, "${from}", "${to}")`, 'trim(props.address)')
+
 /** The starters that lay a page out and fill it: sections, text, heroes, features, FAQs, downloads, lists and cards. */
 const PAGE_STARTERS: readonly Starter[] = [
   {
@@ -375,6 +390,35 @@ const PAGE_STARTERS: readonly Starter[] = [
         'download-link': style({ 'font-weight': num(600), 'color': v('color-primary') })
       },
       classes: [klass('download-framed', 'Download in a frame', { ...sides('padding', v('space-4')), ...themeBorder(), ...radius(v('radius')) })]
+    })
+  },
+  {
+    // A video or a map from outside (SHADE decision 0018 point 6): SHADE's `shade:embed` widget, behind the visitor's
+    // consent for its provider (`website.youtube`, `website.vimeo`, `website.maps`, shared/embeds.ts). A pasted watch
+    // or share link is turned into the provider's embed address; an OpenStreetMap embed address is taken as it is.
+    name: 'video-or-map',
+    label: { en: 'Video or map', nl: 'Video of kaart' },
+    build: ({ say, label }) => ({
+      input: {
+        label: label({ en: 'Video or map', nl: 'Video of kaart' }),
+        tree: tree(widget('video-or-map-embed', 'shade:embed', {
+          category: bound('props.provider == "vimeo" ? "website.vimeo" : props.provider == "openstreetmap" ? "website.maps" : "website.youtube"'),
+          url: bound(EMBED_ADDRESS),
+          title: bound('props.title'),
+          ratio: bound('props.ratio')
+        })),
+        props: {
+          provider: { type: 'choice', label: label({ en: 'From', nl: 'Van' }), choices: ['youtube', 'vimeo', 'openstreetmap'] },
+          address: text(label({ en: 'Address (a YouTube or Vimeo link, or an OpenStreetMap embed address)', nl: 'Adres (een link van YouTube of Vimeo, of een insluitadres van OpenStreetMap)' }), { required: true }),
+          title: text(label({ en: 'Title (says what it shows)', nl: 'Titel (zegt wat het laat zien)' }), { required: true }),
+          ratio: { type: 'choice', label: label({ en: 'Shape', nl: 'Vorm' }), choices: ['16:9', '4:3', '1:1'] }
+        },
+        slots: {},
+        variants: {},
+        defaults: { provider: 'youtube', ratio: '16:9', title: say({ en: 'Video', nl: 'Video' }) }
+      },
+      local: {},
+      classes: []
     })
   },
   {
