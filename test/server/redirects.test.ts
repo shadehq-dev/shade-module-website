@@ -1,23 +1,27 @@
 import { sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createEntry, publishEntry as publishNow, runQueuedJobs, tables, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
-import { deleteEntry as deleteNow, getEntry, isSitePath, saveEntry, unpublishEntry, type ServiceContext } from '@shadestack/plugin-sdk/server'
+import { actAsPlugin, deleteEntry as deleteNow, getEntry, isSitePath, saveEntry, unpublishEntry, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import { PAGES, POSTS } from '../../shared/collections.ts'
-import { createRedirect, deleteRedirect, followPluginSwitch, listPublicRedirects, listRedirects } from '../../server/redirects.ts'
+import { createRedirect, deleteRedirect, followMoves, followPluginSwitch, listPublicRedirects, listRedirects } from '../../server/redirects.ts'
 import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
 import { holdLock, outcomeOf, untilWaiting } from '@shadestack/plugin-sdk/testing'
 import { websiteRedirects } from '../../server/website.sql.ts'
 
-// SHADE follows moved addresses as a durable subscriber of the publish and delete events (decision 0051): on the
-// worker, after the change. These run its deliveries as the worker would, so the redirects follow at once.
+// SHADE follows moved addresses as a durable subscriber of the publish and delete events, and the plugin hears the
+// moves the same way (decision 0051): on the worker, after the change. These run the deliveries as the worker would,
+// round after round while one writes more, so the redirects follow at once.
+const deliver = async (ctx: ServiceContext) => {
+  for (let round = 0; round < 5 && (await runQueuedJobs(ctx)).length; round++);
+}
 const publishEntry: typeof publishNow = async (...args) => {
   const published = await publishNow(...args)
-  await runQueuedJobs(args[0])
+  await deliver(args[0])
   return published
 }
 const deleteEntry: typeof deleteNow = async (...args) => {
   await deleteNow(...args)
-  await runQueuedJobs(args[0])
+  await deliver(args[0])
 }
 
 /*
@@ -174,6 +178,18 @@ describe.skipIf(!TEST_DATABASE_URL)('redirects', () => {
     // Without a target nothing is redirected.
     await followPluginSwitch(context(), { plugin: 'shop', enabled: false, redirectItemsTo: null, itemPaths: ['/winkel/mok'] })
     expect(await sorted()).toEqual(['/oude-mok → /winkel/mok'])
+  })
+
+  // SHADE delivers the hook on the worker as the plugin itself, never as the admin who switched (decision 0051): its
+  // `uses` carry what it does there, asking for a rebuild among it.
+  it('follows a switch and moved pages as the plugin itself, with a rebuild in its own name', async () => {
+    const asWebsite = actAsPlugin(context())
+    site.rebuilds.length = 0
+    await followPluginSwitch(asWebsite, { plugin: 'shop', enabled: false, redirectItemsTo: '/winkel', itemPaths: ['/winkel/mok'] })
+    expect(await sorted()).toEqual(['/winkel/mok → /winkel'])
+    await followMoves(asWebsite, [{ collection: PAGES, id: '6d7f9a10-0000-4000-8000-000000000001', locale: 'nl', title: 'Over', from: '/over', to: '/over-ons' }], ['/over-ons'])
+    expect(await sorted()).toEqual(['/over → /over-ons', '/winkel/mok → /winkel'])
+    expect(site.rebuilds).toEqual(['website: Plugin shop switched off', 'website: Redirects for moved pages'])
   })
 
   it('keeps a redirect an admin edited while the plugin was off', async () => {

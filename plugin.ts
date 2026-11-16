@@ -86,7 +86,10 @@ export default definePlugin({
     'collections.website-navigation.read',
     'collections.website-footer.read',
     'collections.website-posts.read',
-    'collections.website-parts.read'
+    'collections.website-parts.read',
+    // Its hooks (moved addresses, another plugin switched) run as the plugin itself (SHADE decision 0051) and ask for
+    // the rebuild that publishes the redirects they made.
+    'rebuild.request'
   ],
 
   settings: {
