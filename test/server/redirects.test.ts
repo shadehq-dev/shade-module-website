@@ -1,12 +1,24 @@
 import { sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createEntry, publishEntry, tables, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
-import { deleteEntry, getEntry, isSitePath, saveEntry, unpublishEntry, type ServiceContext } from '@shadestack/plugin-sdk/server'
+import { createEntry, publishEntry as publishNow, runQueuedJobs, tables, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
+import { deleteEntry as deleteNow, getEntry, isSitePath, saveEntry, unpublishEntry, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import { PAGES, POSTS } from '../../shared/collections.ts'
 import { createRedirect, deleteRedirect, followPluginSwitch, listPublicRedirects, listRedirects } from '../../server/redirects.ts'
 import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
 import { holdLock, outcomeOf, untilWaiting } from '@shadestack/plugin-sdk/testing'
 import { websiteRedirects } from '../../server/website.sql.ts'
+
+// SHADE follows moved addresses as a durable subscriber of the publish and delete events (decision 0051): on the
+// worker, after the change. These run its deliveries as the worker would, so the redirects follow at once.
+const publishEntry: typeof publishNow = async (...args) => {
+  const published = await publishNow(...args)
+  await runQueuedJobs(args[0])
+  return published
+}
+const deleteEntry: typeof deleteNow = async (...args) => {
+  await deleteNow(...args)
+  await runQueuedJobs(args[0])
+}
 
 /*
  * Redirects (decision 0013): kept by hand, following core's moves of addresses (`onAddressesMoved`) and the
