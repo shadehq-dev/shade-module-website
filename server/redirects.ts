@@ -188,7 +188,8 @@ export const pluginRedirectNote = (name: string) => `Plugin ${name} is off`
  * - off with `redirectItemsTo`: every public item page of its collections redirects there (302) while it is off; a path
  *   that redirects to itself is left alone;
  * - on: the redirects its switch-off made go, and those that pointed at its item pages before point there again.
- * Audited `website.redirects.manage` as the admin who switched it; the site rebuilds.
+ * Audited `website.redirects.manage` as the plugin itself, which SHADE delivers the switch to (decision 0051); the site
+ * rebuilds.
  */
 export async function followPluginSwitch(ctx: ServiceContext, event: { plugin: string, enabled: boolean, redirectItemsTo: string | null, itemPaths: readonly string[] }): Promise<void> {
   const { plugin } = event

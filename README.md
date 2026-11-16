@@ -525,8 +525,9 @@ Facts the guide used to give, kept here for developers.
   `plugin`; switching on removes those with that source and note; the turn-off field is normalised like any target so
   the skip of the target's own item page compares normalised paths; the redirects are written in the switch's own
   transaction, and switching on removes them in its transaction. Automatic redirects come from SHADE's
-  `onAddressesMoved` and `onPluginSwitch` hooks; they need no permission of their own beyond the collection's publish
-  (`collections.website-pages.publish`, …). Route: `/plugins/website/redirects`.
+  `onAddressesMoved` and `onPluginSwitch` hooks, which SHADE delivers on its worker as the plugin itself (SHADE decision
+  0051): they write as the plugin and ask for the rebuild with `rebuild.request` in its `uses`; tested in
+  `redirects.test.ts` ("follows a switch and moved pages as the plugin itself, with a rebuild in its own name"). Route: `/plugins/website/redirects`.
 - Builds: statuses `pending` (webhook call under way), `sent` (2xx, with the response status), `failed` (error or
   non-2xx, with the status or message). The call is a `POST` to the webhook, no body, 10-second timeout, the URL read
   when the call fires, through SHADE's `pluginFetch` under the plugin's `network` capability; a `3xx` is not followed.
