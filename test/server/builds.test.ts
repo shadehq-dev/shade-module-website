@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { listAudit, stubPluginNetwork, tables, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
+import { listAudit, runQueuedJobs, stubPluginNetwork, tables, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
 import { SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import { eq } from 'drizzle-orm'
 import { listBuilds, reportBuild, rebuildNow, siteRebuild, sweepInterruptedBuilds } from '../../server/builds.ts'
@@ -167,9 +167,12 @@ describe.skipIf(!TEST_DATABASE_URL)('the site\'s builds', () => {
     const jobs = async () => (await site.test.db.select().from(tables.queueOutbox).where(eq(tables.queueOutbox.queue, 'publishing.purge'))).length
 
     await reportBuild(builder, { ok: false, error: 'astro build exited with 1', startedAt: new Date().toISOString() })
+    await runQueuedJobs(site.ctx())
     expect(await waiting()).toBeNull()
     expect(await jobs()).toBe(0)
+    // A build that succeeded is the event publishing.build.succeeded, which the purge hears on the worker (decision 0051).
     await reportBuild(builder, { ok: true, startedAt: new Date().toISOString() })
+    await runQueuedJobs(site.ctx())
     expect(await waiting()).toEqual({ everything: true })
     expect(await jobs()).toBe(1)
   })
