@@ -6,6 +6,7 @@ import {
   conflict,
   findMediaReferences,
   findVisitorRoute,
+  findVisitorSocket,
   notFound,
   parseInput,
   readSiteSettings,
@@ -272,6 +273,7 @@ export async function checkedTree(db: DbOrTx, name: string, input: ComponentInpu
     embeds: true,
     // Its client islands call plugins' visitor routes that are on, and keep what those say they answer.
     visitorRoutes: findVisitorRoute,
+    visitorSockets: findVisitorSocket,
     // A form it sends goes to a published form, its controls named for that form's fields (C5c).
     forms: await treeFormLookup(db, input.tree),
     types: treeTypes(pages.fields)

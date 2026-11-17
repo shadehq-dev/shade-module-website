@@ -21,12 +21,12 @@ type Route = EditorData['routes'][number]
 const answering = computed<Route[]>(() => props.routes.filter((route: Route) => route.answer))
 const routeKey = (route: { plugin: string, method: string, path?: string, route?: string }) => `${route.plugin} ${route.method} ${route.path ?? route.route}`
 const routeItems = computed(() => answering.value.map((route: Route) => ({ label: `${route.plugin}: ${route.method} ${route.path}`, value: routeKey(route) })))
-const typeItems = computed(() => (['boolean', 'text', 'number', 'list', 'searchResults', 'account', ...(answering.value.length ? ['answer'] as const : [])] as const).map(type => ({ label: t(`website.data.stateTypes.${type}`), value: type })))
+const typeItems = computed(() => (['boolean', 'text', 'number', 'list', 'searchResults', 'account', ...(entries.value.some(([, declared]) => declared.type === 'socket') ? ['socket'] as const : []), ...(answering.value.length ? ['answer'] as const : [])] as const).map(type => ({ label: t(`website.data.stateTypes.${type}`), value: type })))
 const typeOf = (declared: StateDeclaration): StateType => (declared.type === 'list' && declared.items === 'searchResult' ? 'searchResults' : declared.type)
 const entries = computed(() => Object.entries(props.island.state ?? {}) as [string, StateDeclaration][])
 
 /** The first value a new state of `type` starts with. */
-const startOf = (type: StateType): StateDeclaration['initial'] => ({ kind: 'literal', value: type === 'boolean' ? false : type === 'number' ? 0 : type === 'list' || type === 'searchResults' ? [] : type === 'answer' || type === 'account' ? null : '' })
+const startOf = (type: StateType): StateDeclaration['initial'] => ({ kind: 'literal', value: type === 'boolean' ? false : type === 'number' ? 0 : type === 'list' || type === 'searchResults' ? [] : type === 'answer' || type === 'account' || type === 'socket' ? null : '' })
 /** The declaration of a new state of `type`: a route's answer keeps the first route that says what it answers. */
 function declare(type: StateType): StateDeclaration {
   if (type === 'searchResults') return { type: 'list', items: 'searchResult', initial: startOf(type) }
@@ -114,6 +114,9 @@ function add() {
             @update:model-value="(key: string) => setRoute(name, declared, key)"
           />
         </template>
+        <p v-else-if="declared.type === 'socket'" class="text-xs text-muted">
+          {{ t('website.data.socketStateShort', { name }) }}
+        </p>
         <p v-else-if="declared.type === 'account'" class="text-xs text-muted" :title="t('website.data.accountStateHelp')">
           {{ t('website.data.accountStateShort', { name }) }}
         </p>

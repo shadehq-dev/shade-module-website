@@ -1001,7 +1001,8 @@
         "list": "List",
         "searchResults": "Search results",
         "answer": "A route's answer",
-        "account": "Who is signed in"
+        "account": "Who is signed in",
+        "socket": "What a socket says"
       },
       "startsOn": "Starts on",
       "kept": "Keep in the browser",
@@ -1033,7 +1034,9 @@
         "callRoute": "Call a plugin",
         "playInteraction": "Play an animation",
         "account": "Use the account",
-        "copyText": "Copy to the clipboard"
+        "copyText": "Copy to the clipboard",
+        "listenSocket": "Listen to a socket",
+        "sendSocket": "Send on a socket"
       },
       "addAction": "Add an action…",
       "addActionTo": "Add an action: {event}",
@@ -1117,7 +1120,11 @@
       "unbind": "Stop taking {name} from data",
       "addBinding": "Add a value from data",
       "keptShort": "Keep",
-      "accountStateShort": "The signed-in visitor (state.{name}.name, .email), or nothing."
+      "accountStateShort": "The signed-in visitor (state.{name}.name, .email), or nothing.",
+      "socketStateShort": "What the socket says (state.{name}.status, .count, .type); closed until the page runs.",
+      "socketListens": "Listens to the socket {path} of {plugin} into state.{state}, and runs {count} action(s) after each message.",
+      "socketSends": "Sends a {type} message on the socket of state.{state}.",
+      "socketCodeOnly": "A starter component gives this action; it is changed in the component's code, and can be removed here."
     },
     "components": {
       "title": "Components",

@@ -3,7 +3,7 @@
  * (`contributes: { website: { starters } }`; in the plugin SDK's testing entry until 7 November 2026, step 7 of moving
  * the editor's engine out of core). For tests only: a plugin's shipped code never imports it.
  */
-import { findVisitorRoute } from '@shadestack/plugin-sdk/server'
+import { findVisitorRoute, findVisitorSocket } from '@shadestack/plugin-sdk/server'
 import { emptyStyleSheet, themeVariables, validateStyles, type LocalStyle, type StyleSheet } from '@shadestack/styles'
 import { describeComponent, validateComponent, WIDGETS, type ComponentDefinition, type ComponentInterface, type ComponentRules, type TypeEnvironment, type WidgetName } from '@shadestack/tree'
 import { treeTypes } from '../server/bindings.ts'
@@ -27,6 +27,8 @@ export interface CheckComponentOptions {
   types?: TypeEnvironment
   /** The plugins' visitor routes its islands call, and what they answer. */
   visitorRoutes?: ComponentRules['visitorRoutes']
+  /** The plugins' sockets for visitors its islands listen to. */
+  visitorSockets?: ComponentRules['visitorSockets']
   /** The site's styles its own styles are checked in (the variables they read); default an empty sheet. */
   styles?: StyleSheet
 }
@@ -61,7 +63,8 @@ function checkInCode(component: ComponentInCode, options: CheckComponentOptions)
     languages: options.languages ?? { default: 'en', others: ['nl'] },
     components: lookup,
     ...(options.types ? { types: options.types } : {}),
-    ...(options.visitorRoutes ? { visitorRoutes: options.visitorRoutes } : {})
+    ...(options.visitorRoutes ? { visitorRoutes: options.visitorRoutes } : {}),
+    ...(options.visitorSockets ? { visitorSockets: options.visitorSockets } : {})
   })
   const problems = result.ok ? [] : result.issues.map(issue => `${issue.path}: ${issue.message}`)
   if (component.local && Object.keys(component.local).length) {
@@ -81,5 +84,5 @@ function checkInCode(component: ComponentInCode, options: CheckComponentOptions)
  */
 export function checkComponent(component: ComponentInCode, options: CheckComponentOptions = {}): string[] {
   const styles = { ...emptyStyleSheet(), variables: [themeVariables(DEFAULT_THEME)] }
-  return checkInCode(component, { types: treeTypes([]), visitorRoutes: findVisitorRoute, styles, ...options })
+  return checkInCode(component, { types: treeTypes([]), visitorRoutes: findVisitorRoute, visitorSockets: findVisitorSocket, styles, ...options })
 }

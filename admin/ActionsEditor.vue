@@ -80,7 +80,7 @@ const accountStates = computed(() => states.value.filter(state => state.type ===
  */
 const kindItems = computed(() => ([
   ...(states.value.some(state => state.type === 'boolean') ? ['toggleState' as const] : []),
-  ...(states.value.some(state => state.type !== 'answer' && state.type !== 'account') ? ['setState' as const] : []),
+  ...(states.value.some(state => state.type !== 'answer' && state.type !== 'account' && state.type !== 'socket') ? ['setState' as const] : []),
   'navigate',
   ...(forms.value.length ? ['submitForm' as const] : []),
   ...(props.data.forms.length && textStates.value.length ? ['sendForm' as const] : []),
@@ -96,7 +96,7 @@ function startOf(kind: Kind): Action {
   switch (kind) {
     case 'toggleState': return { action: 'toggleState', state: states.value.find(state => state.type === 'boolean')!.name }
     case 'setState': {
-      const state = states.value.find(declared => declared.type !== 'answer' && declared.type !== 'account')!
+      const state = states.value.find(declared => declared.type !== 'answer' && declared.type !== 'account' && declared.type !== 'socket')!
       return { action: 'setState', state: state.name, value: path('state', state.name) }
     }
     case 'navigate': return { action: 'navigate', to: { kind: 'literal', value: '/' } }
@@ -128,11 +128,11 @@ function addAction(on: EventName, kind: Kind) {
 
 // ─── the fields of each kind ────────────────────────────────────────────────────────────────────
 
-const stateItems = (onlyOnOff: boolean) => states.value.filter(state => state.type !== 'answer' && state.type !== 'account' && (!onlyOnOff || state.type === 'boolean')).map(state => ({ label: `state.${state.name}`, value: state.name }))
+const stateItems = (onlyOnOff: boolean) => states.value.filter(state => state.type !== 'answer' && state.type !== 'account' && state.type !== 'socket' && (!onlyOnOff || state.type === 'boolean')).map(state => ({ label: `state.${state.name}`, value: state.name }))
 const placeOfState = (name: string) => {
   const state = states.value.find(declared => declared.name === name)
   // As the tree's check: a route's answer and who is signed in are data (setState changes neither).
-  const expected = state?.type === 'answer' || state?.type === 'account' ? 'data' : state?.type ?? 'text'
+  const expected = state?.type === 'answer' || state?.type === 'account' || state?.type === 'socket' ? 'data' : state?.type ?? 'text'
   return { expected, scope: scope.value, ...(state ? { type: stateType(state) } : {}) } as const
 }
 const formItems = computed(() => props.data.forms.map((form: { id: string, title: string }) => ({ label: form.title || form.id, value: form.id })))
@@ -345,6 +345,14 @@ const modeItems = computed(() => [{ label: t('website.data.fixed'), value: 'fixe
           </UFormField>
         </template>
 
+        <p v-else-if="action.action === 'listenSocket'" class="text-xs text-muted">
+          {{ t('website.data.socketListens', { path: action.path, plugin: action.plugin, state: action.socket, count: action.then?.length ?? 0 }) }}
+          {{ t('website.data.socketCodeOnly') }}
+        </p>
+        <p v-else-if="action.action === 'sendSocket'" class="text-xs text-muted">
+          {{ t('website.data.socketSends', { type: action.type, state: action.socket }) }}
+          {{ t('website.data.socketCodeOnly') }}
+        </p>
         <template v-else-if="action.action === 'account'">
           <p class="text-xs text-muted">
             {{ t('website.data.accountHelp') }}
