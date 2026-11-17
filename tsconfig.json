@@ -9,6 +9,7 @@
     "noEmit": true,
     "verbatimModuleSyntax": true,
     "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
     "erasableSyntaxOnly": true,
     "lib": ["ES2023", "DOM"],
     "types": ["node"]

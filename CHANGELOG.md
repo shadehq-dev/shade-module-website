@@ -8,6 +8,9 @@ and the plugin's `shade` range) and what changed for plugins built on its SDK (`
 
 Not released yet.
 
+- A new site's theme starts from SHADE's own look (17 November 2026): the colours, fonts, spacing and radius of
+  `shared/shade-theme.website.json`, generated from SHADE's brand tokens, instead of blue on white with system fonts;
+  switching dark mode on gives the default colours SHADE's dark ones (`DEFAULT_DARK_COLORS`).
 - The plugin's migrations start again from one baseline, `0000_website.sql` (17 November 2026); a database migrated
   by the earlier history is refused at start with a message to reset it.
 - Videos and maps behind the visitor's consent (SHADE decision 0018 point 6): consent categories `website.youtube`,

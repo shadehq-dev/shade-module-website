@@ -181,7 +181,7 @@ test('gives the site its redirects, its theme and its styles', async ({ page }) 
   const rules = await (await page.request.get('/redirects.caddy')).text()
   expect(rules).toContain('/team')
   await page.goto('/')
-  expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--color-primary').trim())).toBe('#2563eb')
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--color-primary').trim())).toBe('#000000')
   // The styles the last publish compiled (decision 0015): one file every page links, named by its content.
   const link = page.locator('link[rel="stylesheet"][href^="/styles/"]')
   await expect(link).toHaveCount(1)

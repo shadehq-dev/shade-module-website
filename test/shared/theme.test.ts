@@ -1,11 +1,21 @@
+import { readFileSync } from 'node:fs'
 import { themeWarnings } from '@shadestack/styles'
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_THEME, ThemeTokens } from '../../shared/theme.ts'
+import { DEFAULT_DARK_COLORS, DEFAULT_THEME, ThemeTokens } from '../../shared/theme.ts'
+
+/** shade-brand's generated theme variables, as this plugin keeps its copy of them. */
+const generated = JSON.parse(readFileSync(new URL('../../shared/shade-theme.website.json', import.meta.url), 'utf8')) as Record<string, unknown>
 
 describe('the theme schema', () => {
   it('starts a new site with a theme the styles take without a warning', () => {
     expect(themeWarnings(DEFAULT_THEME)).toEqual([])
     expect(DEFAULT_THEME).toMatchObject({ darkColors: null, webFonts: [] })
+  })
+
+  it('starts from SHADE\'s generated colours, fonts, spacing and radius, keeping its own type scale and width', () => {
+    expect(DEFAULT_THEME).toMatchObject({ colors: generated.colors, fonts: generated.fonts, spacingUnit: generated.spacingUnit, radius: generated.radius })
+    expect(DEFAULT_DARK_COLORS).toEqual(generated.darkColors)
+    expect(DEFAULT_THEME).toMatchObject({ typeScale: { base: 16, ratio: 1.25 }, containerWidth: 1200 })
   })
 
   it('refuses what could end the CSS it is written into', () => {

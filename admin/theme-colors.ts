@@ -1,5 +1,5 @@
 import { contrastRatio, meetsContrast, parseHex, type Rgba } from '@shadestack/styles'
-import type { ThemeTokens } from '../shared/theme.ts'
+import { DEFAULT_DARK_COLORS, DEFAULT_THEME, type ThemeTokens } from '../shared/theme.ts'
 
 /*
  * The Theme screen's colour logic, apart from the screen so it can be tested: how well the theme's colours read on each
@@ -43,12 +43,15 @@ const readsOn = (foreground: string, background: string, minimum: number) => {
 }
 
 /**
- * The dark colours a site starts with when dark mode is switched on, following its light palette: the dark ground is
+ * The dark colours a site starts with when dark mode is switched on. With the default colours, SHADE's own dark ones
+ * (`DEFAULT_DARK_COLORS`). Otherwise they follow its light palette: the dark ground is
  * its text colour taken toward black (a slate site gets slate, a grey one grey), the text its light background. A
  * primary or accent that wouldn't stand out on that ground (3:1, as a control must) is turned around: the primary
  * swaps with its own text colour, the accent is lightened. To be changed to the site's own.
  */
 export function startingDarkColors(colors: Colors): Colors {
+  const defaults = DEFAULT_THEME.colors
+  if ((Object.keys(defaults) as (keyof Colors)[]).every(key => colors[key].toLowerCase() === defaults[key])) return { ...DEFAULT_DARK_COLORS }
   const background = mix(colors.text, '#000000', 0.6)
   const dark: Colors = {
     ...colors,
