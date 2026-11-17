@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { and, eq } from 'drizzle-orm'
-import { createEntry, publishEntry, tables, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
+import { createEntry, publishEntry, tables } from '@shadestack/plugin-sdk/testing'
 import { getEntry, saveEntry, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import { emptyStyleSheet } from '@shadestack/styles'
 import { PAGES } from '../../shared/collections.ts'
@@ -16,7 +16,7 @@ import { websitePagesVersions } from '../../server/collections.generated.sql.ts'
  * whichever way it is asked for; warnings are kept beside the page; a run past the budget or one that failed refuses
  * and goes to the error log.
  */
-describe.skipIf(!TEST_DATABASE_URL)('the accessibility check on publish', () => {
+describe('the accessibility check on publish', () => {
   let site: WebsiteTest
 
   beforeEach(async () => {

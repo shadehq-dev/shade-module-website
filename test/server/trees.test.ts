@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createEntry, setCustomRoles, tables, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
+import { createEntry, setCustomRoles, tables } from '@shadestack/plugin-sdk/testing'
 import { getEntry, getPublicEntry, publishEntry, saveEntry, SYSTEM_ACTOR_ID, type ServiceContext, type ShadeError } from '@shadestack/plugin-sdk/server'
 import { PAGES, PARTS } from '../../shared/collections.ts'
 import { createComponent } from '../../server/components.ts'
@@ -13,7 +13,7 @@ import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
  * content editors may change against the stored page; and the media types each place takes. The site is Dutch, with
  * English and German.
  */
-describe.skipIf(!TEST_DATABASE_URL)('the content check', () => {
+describe('the content check', () => {
   let site: WebsiteTest
 
   beforeEach(async () => {

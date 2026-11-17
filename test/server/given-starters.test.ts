@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import * as z from 'zod'
 import { definePlugin, type ServiceContext } from '@shadestack/plugin-sdk/server'
-import { setPluginSwitch, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
+import { setPluginSwitch } from '@shadestack/plugin-sdk/testing'
 import { getComponent } from '../../server/components.ts'
 import { addStarter, listStarters } from '../../server/starters/index.ts'
 import { getStyles } from '../../server/styles.ts'
@@ -80,7 +80,7 @@ const reviews = definePlugin({
   }
 })
 
-describe.skipIf(!TEST_DATABASE_URL)('starters other plugins give (decision 0009)', () => {
+describe('starters other plugins give (decision 0009)', () => {
   let site: WebsiteTest
 
   beforeEach(async () => {

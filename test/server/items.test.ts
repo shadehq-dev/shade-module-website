@@ -1,7 +1,9 @@
 import { sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createEntry, publishEntry, resolveDataSource, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
-import { deleteEntry, getEntry, saveEntry, type PublishedPageSummary, type ShadeError } from '@shadestack/plugin-sdk/server'
+import { createEntry, createTestDatabase, publishEntry, resolveDataSource } from '@shadestack/plugin-sdk/testing'
+import { deleteEntry, getEntry, languagesOf, readSiteSettings, saveEntry, type PublishedPageSummary, type ShadeError } from '@shadestack/plugin-sdk/server'
+import { pathIndex, publicItem } from '../../server/paths.ts'
+import { linksIn } from '../../server/read.ts'
 import { PAGES, POSTS } from '../../shared/collections.ts'
 import { createPreviewLink } from '../../server/preview.ts'
 import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
@@ -14,7 +16,7 @@ import type { PublishedPage } from '@shadestack/render/published'
  * to the item it is shown for: its `entry` is the item (its fields, `id` and `path`), checked when it is saved and
  * published, and given to the site on each item page.
  */
-describe.skipIf(!TEST_DATABASE_URL)('item templates', () => {
+describe('item templates', () => {
   let site: WebsiteTest
 
   beforeEach(async () => {
@@ -56,6 +58,21 @@ describe.skipIf(!TEST_DATABASE_URL)('item templates', () => {
       'nl /nieuws/nieuw-fietsenrek Nieuw fietsenrek',
       'nl /nieuws/open-dag Open dag'
     ])
+  })
+
+  it('leaves a link to an item that is not public as plain text, and throws when the database fails (mess review 4d)', async () => {
+    await template()
+    const live = await post('Open dag', 'open-dag')
+    const draft = await createEntry(admin(), POSTS, { data: { title: 'Concept', slug: 'concept' } })
+    const index = await pathIndex(site.test.db, languagesOf(await readSiteSettings(site.test.db)))
+    const links = [{ kind: 'entry', collection: POSTS, id: live.id }, { kind: 'entry', collection: POSTS, id: draft.id }]
+    expect(await linksIn(admin(), index, [links], 'nl')).toEqual({ [live.id]: '/nieuws/open-dag' })
+    expect(await publicItem(admin(), POSTS, draft.id, undefined)).toBeNull()
+
+    const gone = await createTestDatabase()
+    await gone.drop()
+    await expect(linksIn(site.ctx('admin', { db: gone.db }), index, [links], 'nl')).rejects.toThrow()
+    await expect(publicItem(site.ctx('admin', { db: gone.db }), POSTS, live.id, undefined)).rejects.toThrow()
   })
 
   it('resolves an item page: the template showing the item, with the item\'s SEO', async () => {

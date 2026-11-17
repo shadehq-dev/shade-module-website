@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { indexSearch, publishEntry, tables, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
+import { indexSearch, publishEntry, tables } from '@shadestack/plugin-sdk/testing'
 import type { ServiceContext } from '@shadestack/plugin-sdk/server'
 import type { NodeTree } from '@shadestack/tree'
 import { findNode, type TreeNode } from '@shadestack/tree'
@@ -53,7 +53,7 @@ describe('the website\'s MCP tools (static)', () => {
   })
 })
 
-describe.skipIf(!TEST_DATABASE_URL)('the website\'s MCP tools', () => {
+describe('the website\'s MCP tools', () => {
   let site: WebsiteTest
 
   beforeEach(async () => {

@@ -81,10 +81,14 @@ export async function listRedirects(ctx: ServiceContext, query: z.input<typeof R
   return { items: rows.map(row => toRedirect(row, live)), total: total?.value ?? 0, page: parsed.page, perPage: parsed.perPage }
 }
 
-/** Every redirect, for the site build (the read API's `/redirects`, `content.read`). */
-export async function listPublicRedirects(ctx: ServiceContext): Promise<{ from: string, to: string, status: 301 | 302 }[]> {
+/**
+ * Every redirect, for the site build (the read API's `/redirects`, `content.read`). At most `limit` (10,000): past that
+ * it refuses with CONFLICT, so a build never ships with redirects left out unseen.
+ */
+export async function listPublicRedirects(ctx: ServiceContext, limit = 10_000): Promise<{ from: string, to: string, status: 301 | 302 }[]> {
   assertCan(ctx.actor, 'content.read')
-  const rows = await ctx.db.select().from(websiteRedirects).orderBy(websiteRedirects.fromPath)
+  const rows = await ctx.db.select().from(websiteRedirects).orderBy(websiteRedirects.fromPath).limit(limit + 1)
+  if (rows.length > limit) throw conflict('There are more redirects than a site build takes')
   return rows.map(row => ({ from: row.fromPath, to: row.toPath, status: row.status as 301 | 302 }))
 }
 

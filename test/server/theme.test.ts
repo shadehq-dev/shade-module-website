@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { tables, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
+import { tables } from '@shadestack/plugin-sdk/testing'
 import { emptyStyleSheet } from '@shadestack/styles'
 import { sql } from 'drizzle-orm'
 import { saveLatestStyles } from '../testing/styles.ts'
@@ -14,7 +14,7 @@ import { DEFAULT_THEME } from '../../shared/theme.ts'
  * The theme (decisions 0013, 0015), kept by the plugin and given to the site data. Moved from core's
  * settings/server/settings.test.ts.
  */
-describe.skipIf(!TEST_DATABASE_URL)('the theme', () => {
+describe('the theme', () => {
   let site: WebsiteTest
 
   beforeEach(async () => {

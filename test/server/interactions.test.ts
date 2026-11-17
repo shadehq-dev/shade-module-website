@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createEntry, publishEntry, setCustomRoles, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
+import { createEntry, publishEntry, setCustomRoles } from '@shadestack/plugin-sdk/testing'
 import { getEntry, saveEntry, SYSTEM_ACTOR_ID, type ShadeError } from '@shadestack/plugin-sdk/server'
 import { emptyStyleSheet } from '@shadestack/styles'
 import { PAGES, PARTS } from '../../shared/collections.ts'
@@ -17,7 +17,7 @@ import type { PublishedPage } from '@shadestack/render/published'
  * and the styles when saved, tidied when a page or component no longer has their nodes, kept for the site when a page
  * is published, played by a page's islands, and holding on to the breakpoints they use.
  */
-describe.skipIf(!TEST_DATABASE_URL)('the site\'s interactions', () => {
+describe('the site\'s interactions', () => {
   let site: WebsiteTest
 
   beforeEach(async () => {

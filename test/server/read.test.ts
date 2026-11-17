@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createEntry, getPublicSite, listPublicEntries, publishEntry, tables, TEST_DATABASE_URL, updateSettings } from '@shadestack/plugin-sdk/testing'
+import { createEntry, getPublicSite, listPublicEntries, publishEntry, tables, updateSettings } from '@shadestack/plugin-sdk/testing'
 import { deleteEntry, saveEntry, type PreviewLink, type PublishedPageSummary, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import { PAGES } from '../../shared/collections.ts'
 import { itemPathsOverlap } from '../../server/pages.ts'
@@ -13,7 +13,7 @@ import type { PublishedPage } from '@shadestack/render/published'
  * The website's read models (decision 0013): the pages, the site data's layout and theme, previews; read as the read
  * API serves them (a read token, the plugin's reader). Moved from core's publishing/server/public.test.ts.
  */
-describe.skipIf(!TEST_DATABASE_URL)('the website\'s read models', () => {
+describe('the website\'s read models', () => {
   let site: WebsiteTest
   let imageId: string
 

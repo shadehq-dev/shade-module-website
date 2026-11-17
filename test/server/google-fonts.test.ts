@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { listAudit, stubPluginNetwork, tables, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
+import { listAudit, stubPluginNetwork, tables } from '@shadestack/plugin-sdk/testing'
 import { findGoogleFontFiles, googleFontFilename, googleFontsCssUrls, importGoogleFont, parseGoogleFontsCss, type FontFetch } from '../../server/google-fonts.ts'
 import { updateTheme } from '../../server/theme.ts'
 import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
@@ -80,7 +80,7 @@ describe('the Google Fonts CSS', () => {
   })
 })
 
-describe.skipIf(!TEST_DATABASE_URL)('importing a Google font', () => {
+describe('importing a Google font', () => {
   let site: WebsiteTest
   let calls: string[]
   let restore = () => {}

@@ -49,5 +49,6 @@
   "Not a revision": "Geen revisie",
   "The revision of the component this change is based on is needed": "De revisie van het component waarop deze wijziging is gebaseerd is nodig",
   "The revision of the theme this change is based on is needed (a string, or null when none was saved yet)": "De revisie van het thema waarop deze wijziging is gebaseerd is nodig (een tekst, of null als er nog niets is opgeslagen)",
-  "The theme was changed by someone else since you read it: read it again and redo the change": "Het thema is sinds je het las door iemand anders gewijzigd: lees het opnieuw in en doe de wijziging opnieuw"
+  "The theme was changed by someone else since you read it: read it again and redo the change": "Het thema is sinds je het las door iemand anders gewijzigd: lees het opnieuw in en doe de wijziging opnieuw",
+  "There are more redirects than a site build takes": "Er zijn meer doorverwijzingen dan een sitebuild aankan"
 }

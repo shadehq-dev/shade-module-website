@@ -3,6 +3,7 @@ import {
   getCollection,
   getPublicEntry,
   isAvailable,
+  isShadeError,
   languagesOf,
   listPublicEntries,
   pathOf,
@@ -193,11 +194,24 @@ export const itemAddresses: AddressSource = {
     for (const link of entries) {
       const template = templates.get(link.collection)
       if (!template) continue
-      const entry = await getPublicEntry(ctx, link.collection, link.id, other ? { locale: other } : {}).catch(() => null)
+      const entry = await publicItem(ctx, link.collection, link.id, other)
       const slug = entry ? itemSlug(template, entry, locale) : null
       if (slug) out.set(link.id, pathOf(languages, locale, slug))
     }
     return out
+  }
+}
+
+/**
+ * A linked item as the public sees it in a language (`locale` none for the default), or null when it isn't public there
+ * (NOT_FOUND: the link is then plain text). Anything else, a database that fails, is thrown, never taken for a missing link.
+ */
+export async function publicItem(ctx: ServiceContext, collection: string, id: string, locale: string | undefined): Promise<PublishedEntry | null> {
+  try {
+    return await getPublicEntry(ctx, collection, id, locale ? { locale } : {})
+  } catch (error) {
+    if (isShadeError(error) && error.code === 'NOT_FOUND') return null
+    throw error
   }
 }
 
