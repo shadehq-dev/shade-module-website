@@ -184,7 +184,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the website\'s read models', () => {
     await expect(site.read('/preview', { token: `${link.token}x` })).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
     await expect(createPreviewLink(admin(), page.id, undefined, 'fr')).rejects.toMatchObject({ code: 'VALIDATION' })
     // A role that may not read pages gets no link: a preview shows the draft.
-    await expect(createPreviewLink(site.ctx('editor', { actor: { id: '00000000-0000-0000-0000-000000000000', role: 'editor', name: 'Pia', grants: { 'website-posts': 'read' } } }), page.id, undefined)).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(createPreviewLink(site.ctx('editor', { actor: { id: '00000000-0000-0000-0000-000000000000', role: 'editor', name: 'Pia', token: { kind: 'data', actions: ['collections.website-posts.read'] } } }), page.id, undefined)).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })
 
   it('gives the canvas the draft with its node tree, on the site\'s edit route (decision 0021)', async () => {

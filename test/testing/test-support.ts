@@ -94,7 +94,7 @@ export async function websiteTest(options: { settings?: Record<string, unknown>,
   })
   const core: WebsiteTest['core'] = (role = 'admin', extra = {}) => base(role ? { id: SYSTEM_ACTOR_ID, role, name: role } : null, extra)
   const ctx: WebsiteTest['ctx'] = (role = 'admin', extra = {}) => pluginContext(core(role, extra), 'website')
-  const token: WebsiteTest['token'] = (extra = {}) => base({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Site build', readOnly: true }, { via: 'api', ...extra })
+  const token: WebsiteTest['token'] = (extra = {}) => base({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Site build', token: { kind: 'read', actions: [] } }, { via: 'api', ...extra })
   return {
     test,
     rebuilds,
