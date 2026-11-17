@@ -194,24 +194,37 @@ export const pageAddresses: AddressSource = {
   }
 }
 
+/** The addresses of a template's items in every public language: all of them, or the `ids` asked for. */
+async function templateAddresses(ctx: ServiceContext, languages: PublishedLanguages, template: ItemTemplate, ids?: string[]): Promise<PublishedAddress[]> {
+  const out: PublishedAddress[] = []
+  for (const locale of [languages.default, ...languages.visible]) {
+    for (const item of await items(ctx, template.collection, locale, languages, ids)) {
+      if (!item.slug) continue
+      const slug = `${template.bases[locale]}/${item.slug}`
+      out.push({ collection: template.collection, id: item.id, locale, slug, path: pathOf(languages, locale, slug), title: item.title ?? '', noindex: item.fields['seo.noindex'] === true, publishedAt: item.publishedAt, updatedAt: item.updatedAt })
+    }
+  }
+  return out
+}
+
 /** Items live under their collection's published template (decision 0013): `/<item path>/<item slug>`. */
 export const itemAddresses: AddressSource = {
   name: 'website.items',
   covers: collection => !!getCollection(collection)?.itemPages,
   list: async (ctx, languages) => {
     const out: PublishedAddress[] = []
-    for (const template of (await itemTemplates(ctx.db, languages)).values()) {
-      for (const locale of [languages.default, ...languages.visible]) {
-        for (const item of await items(ctx, template.collection, locale, languages)) {
-          if (!item.slug) continue
-          const slug = `${template.bases[locale]}/${item.slug}`
-          out.push({ collection: template.collection, id: item.id, locale, slug, path: pathOf(languages, locale, slug), title: item.title ?? '', noindex: item.fields['seo.noindex'] === true, publishedAt: item.publishedAt, updatedAt: item.updatedAt })
-        }
-      }
-    }
+    for (const template of (await itemTemplates(ctx.db, languages)).values()) out.push(...await templateAddresses(ctx, languages, template))
     return out
   },
-  paths: async (ctx, languages, entries, locale) => itemLinkPaths(ctx, await itemTemplates(ctx.db, languages), languages, entries, locale)
+  paths: async (ctx, languages, entries, locale) => itemLinkPaths(ctx, await itemTemplates(ctx.db, languages), languages, entries, locale),
+  // An item's publish moves only its own addresses (read and publish speed RP3); a live template's publish may move
+  // every item of its collection (its item path), so that one reads them all; any other page's publish moves no item.
+  moved: async (ctx, languages, entry) => {
+    const templates = await itemTemplates(ctx.db, languages)
+    if (entry.collection === PAGES) return [...templates.values()].some(template => template.pageId === entry.id) ? null : []
+    const template = templates.get(entry.collection)
+    return template ? templateAddresses(ctx, languages, template, [entry.id]) : []
+  }
 }
 
 /**
