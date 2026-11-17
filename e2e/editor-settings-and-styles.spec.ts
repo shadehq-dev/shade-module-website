@@ -262,7 +262,7 @@ test('locks parts of a page as a designer, and holds a content editor to texts a
     // A content editor: a custom role that may change pages, without the designer's or the builder's action.
     const email = `writer-${stamp}@example.test`
     const password = `a-long-enough-password-${stamp}`
-    expect((await page.request.post('/api/roles', { data: { key: `texts-${stamp}`, name: `Texts ${stamp}`, actions: ['content.read', 'media.read', 'collections.website-pages.read', 'collections.website-pages.update', 'website.styles.read', 'website.components.read'] } })).ok()).toBe(true)
+    expect((await page.request.post('/api/roles', { data: { key: `texts-${stamp}`, name: `Texts ${stamp}`, grants: ['content.read', 'media.read', 'collections.website-pages.read', 'collections.website-pages.update', 'website.styles.read', 'website.components.read'].map(action => ({ action })) } })).ok()).toBe(true)
     await createTeamMember(page.request, { email, name: 'Tess Texts', role: 'editor', password, customRole: `texts-${stamp}` })
     const context = await browser.newContext({ storageState: { cookies: [], origins: [] }, extraHTTPHeaders: { 'x-forwarded-for': '203.0.113.61' } })
     const tess = await context.newPage()
