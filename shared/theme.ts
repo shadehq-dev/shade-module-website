@@ -1,4 +1,7 @@
 import * as z from 'zod'
+// SHADE's look, generated from shade-brand's tokens (plan theme-source-2026-11-16): never edited here, `pnpm brand:check`
+// in the workspace names it when it is out of date.
+import shadeTheme from './shade-theme.website.json' with { type: 'json' }
 
 /*
  * The theme (decisions 0013, 0015): the site's design tokens, kept by this plugin alone. Core keeps no theme: a
@@ -76,28 +79,21 @@ export type ThemeTokens = z.infer<typeof ThemeTokens>
  */
 export type SavedTheme = ThemeTokens & { revision: string | null }
 
-/** The theme a new site starts with: blue on white, system fonts, no dark colours (in `@shadestack/styles` until 7 November 2026). */
+/**
+ * The theme a new site starts with: SHADE's own colours, fonts, spacing and radius (`shade-theme.website.json`), with
+ * no dark colours yet; the type scale and the content width are the website plugin's own. Blue on white with system
+ * fonts until 17 November 2026.
+ */
 export const DEFAULT_THEME: ThemeTokens = ThemeTokens.parse({
-  colors: {
-    primary: '#2563eb',
-    primaryContrast: '#ffffff',
-    secondary: '#0f172a',
-    accent: '#f59e0b',
-    background: '#ffffff',
-    surface: '#f8fafc',
-    text: '#0f172a',
-    muted: '#64748b',
-    border: '#e2e8f0'
-  },
+  colors: shadeTheme.colors,
   darkColors: null,
-  fonts: {
-    heading: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
-    body: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
-    mono: 'ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace'
-  },
+  fonts: shadeTheme.fonts,
   typeScale: { base: 16, ratio: 1.25 },
-  spacingUnit: 4,
-  radius: 8,
+  spacingUnit: shadeTheme.spacingUnit,
+  radius: shadeTheme.radius,
   containerWidth: 1200,
   webFonts: []
 })
+
+/** SHADE's own dark colours: what the default colours get when dark mode is switched on (`startingDarkColors`). */
+export const DEFAULT_DARK_COLORS: ThemeColors = ThemeColors.parse(shadeTheme.darkColors)
