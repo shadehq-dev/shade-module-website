@@ -31,8 +31,8 @@ import { websiteRedirects } from './website.sql.ts'
 /*
  * Redirects (decision 0013). Paths are normalised (no trailing slash). There are no chains: whenever a path gets
  * a redirect, redirects pointing at it are pointed further, and a path that is an address again loses its redirect.
- * They follow core's moves (`onAddressesMoved`: a page or item page that moved redirects from its old path) and the
- * plugin switch (`onPluginSwitch`: a switched-off plugin's item pages, for as long as it is off). Every transaction
+ * They follow core's moves (`paths.addresses.moved`: a page or item page that moved redirects from its old path) and the
+ * plugin switch (`plugins.plugin.switched`: a switched-off plugin's item pages, for as long as it is off). Every transaction
  * that writes them takes the plugin's lock `redirects` first (`lockRedirects`, W6): "no chains, no loops" spans rows,
  * so two writes at once would each miss the other's.
  */
@@ -157,7 +157,7 @@ export async function deleteRedirect(ctx: ServiceContext, id: string): Promise<v
 // ─── following core's moves and the plugin switch ────────────────────────────────────────────────
 
 /**
- * Moved addresses (decision 0013; core's `onAddressesMoved`, after a publish): a page or item page that moved gets a
+ * Moved addresses (decision 0013; core's `paths.addresses.moved`, after a publish): a page or item page that moved gets a
  * redirect from its old path (301), unless something else is public there now; a path that is an address again keeps
  * no redirect. Covers translated slugs, renamed items and a template whose item address changed alike. Runs as the
  * plugin itself (`actAsPlugin`, its manifest's `uses`, audited as `plugin:website`): the redirects follow the site,
@@ -188,7 +188,7 @@ export async function followMoves(ctx: ServiceContext, moves: readonly AddressMo
 export const pluginRedirectNote = (name: string) => `Plugin ${name} is off`
 
 /**
- * Another plugin was switched (decision 0007; core's `onPluginSwitch`, after the switch):
+ * Another plugin was switched (decision 0007; core's `plugins.plugin.switched`, after the switch):
  * - off with `redirectItemsTo`: every public item page of its collections redirects there (302) while it is off; a path
  *   that redirects to itself is left alone;
  * - on: the redirects its switch-off made go, and those that pointed at its item pages before point there again.

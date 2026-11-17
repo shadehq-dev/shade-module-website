@@ -45,7 +45,7 @@ pages, headers, footers and components are trees of HTML elements and components
   home page in the canvas. Its tokens are the default variables of the site's styles. A Google Fonts family is
   imported, never linked: its WOFF2 files are downloaded once into the media library (`server/google-fonts.ts`).
 - **Redirects** (`/plugins/website/redirects`): kept by hand, and made when a published page or item moves (SHADE's
-  `onAddressesMoved`) or a plugin with item pages is switched off (`onPluginSwitch`); never chains or loops.
+  `paths.addresses.moved`) or a plugin with item pages is switched off (`plugins.plugin.switched`); never chains or loops.
 - **Two changes at once** (concurrency pass, 13 November 2026): what is replaced whole carries the revision it was
   read at and is a CONFLICT when someone saved since: the styles (`revision`), the theme (`revision`, W7: the Theme
   page's warning with *Reload the theme*), a component and its animations (`revision`, its `updatedAt`, W2:
@@ -102,7 +102,7 @@ manifest parts of SHADE it fills, its API and read models, and its tests. Paths 
 - `plugin.ts`: the manifest. `uses` (`content.read`, `media.read`, its collections' `read`), settings `previewUrl` and
   `buildHookUrl` (a secret), its collections and their `db.collectionTables`, `saveChecks`, `publishChecks` and
   `publishPrechecks` (the accessibility check's run in a worker thread, before the publish's transaction) for
-  pages, `threadTasks` (`accessibility`: that run, in its thread), `paths`, `read`, `rebuild`, `mediaUsers`, `adminFrames`, `hooks` (`onAddressesMoved`, `onPluginSwitch`), `mcp`,
+  pages, `threadTasks` (`accessibility`: that run, in its thread), `paths`, `read`, `rebuild`, `mediaUsers`, `adminFrames`, `on` (`paths.addresses.moved`, `plugins.plugin.switched`, with the `subscribe` capability), `mcp`,
   `server.routes`, `admin` (pages, the visual editor's page, its sidebar group, two dashboard widgets, the editor's and
   the accessibility panel) and its
   `permissions` (`WEBSITE_ACTIONS`, editors' grants).
@@ -309,7 +309,7 @@ Each through `@shadestack/plugin-sdk` ([Writing a plugin](https://docs.shadehq.d
 | Manifest part or service | In SHADE | Used for |
 | --- | --- | --- |
 | `read` (read models, site data) | `shade/features/publishing/server/read-api.ts`, `manifest.ts` | pages, preview, redirects, `theme.css`, `styles.css`; `theme`, `navigation`, `footer`, … |
-| `paths`, `onAddressesMoved` | `shade/features/paths/server` | where pages and items live; redirects for moved ones |
+| `paths`, `paths.addresses.moved` | `shade/features/paths/server` | where pages and items live; redirects for moved ones |
 | `fieldChecks` (`check`, `empty`, `changes`) on a json field | `shade/features/entries/server/field-checks.ts` | `website:tree`: the trees of pages, headers and footers checked on every write, and what changed in them for the version history |
 | `saveChecks`, `publishChecks`, `publishPrechecks` | `shade/features/entries/server/save-checks.ts`, `publish-checks.ts` | page rules, local styles, compiling styles, accessibility (its worker run before the transaction) |
 | `versionsAwaitingPublish` | `shade/features/publishing/server/waiting.ts` | keeping the local styles of versions in a release, a schedule or a review |
@@ -317,7 +317,7 @@ Each through `@shadestack/plugin-sdk` ([Writing a plugin](https://docs.shadehq.d
 | `createPreviewToken`, `readPreviewToken` | `shade/features/preview/server/preview.ts` | preview links of pages, the theme and the layout |
 | `adminFrames` | `shade/features/plugin-manager/server/admin-parts.ts` | framing the Preview address |
 | `mediaUsers` | `shade/features/media/server/manifest.ts` | the theme's web fonts |
-| `onPluginSwitch` | `shade/features/plugin-manager/server/plugins.ts` | redirects of a switched-off plugin's item pages |
+| `plugins.plugin.switched` | `shade/features/plugin-manager/server/plugins.ts` | redirects of a switched-off plugin's item pages |
 | `threadTasks`, `runThreadTask`, `reportError` | `shade/kernel/plugins/thread-tasks.ts`, the API's thread entry (`apps/api/src/threads/task-thread.ts`) | the accessibility check (`@shadestack/a11y`) in a worker thread with its budget |
 | `mcp` | `shade/features/ai/server/mcp` | its page tools |
 
@@ -441,7 +441,7 @@ new header built in the editor, faded in from its Motion tab, checked in Accessi
   every site test in
   the workspace: SHADE's built site on its content (`e2e/site-seed.ts`).
 - In SHADE: `read-api.test.ts`, `moves.test.ts`, `save-checks.test.ts`, `publish-prechecks.test.ts`, `waiting.test.ts`,
-  `rebuild.test.ts`, `frontends.test.ts`, `accessibility.test.ts`, `preview.test.ts`, `switch-hook.test.ts`,
+  `rebuild.test.ts`, `frontends.test.ts`, `accessibility.test.ts`, `preview.test.ts`, `turn-off.test.ts`,
   `admin-parts.test.ts`, the API's `plugin-read.test.ts` and the architecture test (no website part in core) test the
   manifest parts it uses, on the `entry-probe` fixture.
 
@@ -523,8 +523,8 @@ Facts the guide used to give, kept here for developers.
   `plugin`; switching on removes those with that source and note; the turn-off field is normalised like any target so
   the skip of the target's own item page compares normalised paths; the redirects are written in the switch's own
   transaction, and switching on removes them in its transaction. Automatic redirects come from SHADE's
-  `onAddressesMoved` and `onPluginSwitch` hooks, which SHADE delivers on its worker as the plugin itself (SHADE decision
-  0051): they write as the plugin and ask for the rebuild with `rebuild.request` in its `uses`; tested in
+  events `paths.addresses.moved` and `plugins.plugin.switched`, which the plugin hears in `on` and SHADE delivers on
+  its worker as the plugin itself (SHADE decision 0051): they write as the plugin and ask for the rebuild with `rebuild.request` in its `uses`; tested in
   `redirects.test.ts` ("follows a switch and moved pages as the plugin itself, with a rebuild in its own name"). Route: `/plugins/website/redirects`.
 - Builds: statuses `pending` (webhook call under way), `sent` (2xx, with the response status), `failed` (error or
   non-2xx, with the status or message). The call is a `POST` to the webhook, no body, 10-second timeout, the URL read

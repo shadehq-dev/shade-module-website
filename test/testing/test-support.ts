@@ -35,7 +35,7 @@ export interface WebsiteTest {
   test: TestDatabase
   /** Rebuild requests made so far (reasons). */
   rebuilds: string[]
-  /** An editor's (or admin's, ai's) context as core gives it to the plugin's routes and hooks. */
+  /** An editor's (or admin's, ai's) context as core gives it to the plugin's routes. */
   ctx: (role?: 'admin' | 'editor' | 'ai' | null, extra?: Partial<ServiceContext>) => ServiceContext
   /**
    * An editor's context as core's own routes have it (the entry routes, releases, schedules): not made for the plugin.
