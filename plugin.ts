@@ -1,4 +1,4 @@
-import { definePlugin, type AddressMove, type PublishCheck, type SaveCheck } from '@shadestack/plugin-sdk/server'
+import { definePlugin, type PublishCheck, type SaveCheck } from '@shadestack/plugin-sdk/server'
 import * as z from 'zod'
 import { WEBSITE_ACTIONS } from './shared/actions.ts'
 import { FOOTER, NAVIGATION, PAGES, PARTS, POSTS, websiteCollections } from './shared/collections.ts'
@@ -185,10 +185,9 @@ export default definePlugin({
   // Its redirects follow core's moved addresses and other plugins' switches (SHADE decisions 0013 and 0051).
   on: {
     'paths.addresses.moved': async (ctx, event) => {
-      const { moves, live } = event.data as { moves: AddressMove[], live: string[] }
-      await followMoves(ctx, moves, live)
+      await followMoves(ctx, event.data.moves, event.data.live)
     },
-    'plugins.plugin.switched': (ctx, event) => followPluginSwitch(ctx, event.data as Parameters<typeof followPluginSwitch>[1])
+    'plugins.plugin.switched': (ctx, event) => followPluginSwitch(ctx, event.data)
   },
 
   mcp: { tools: websiteTools },
