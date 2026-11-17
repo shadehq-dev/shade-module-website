@@ -47,7 +47,7 @@ describe.skipIf(!TEST_DATABASE_URL)('roles and locks on pages', () => {
   it('lets a content editor change texts but not what is on the page, and nobody past a lock but a designer', async () => {
     const page = await createEntry(site.ctx('admin'), PAGES, { data: { title: 'Welkom', slug: '', content: tree(heading('Welkom', { properties: ['tag'] })) } })
     // A data token that may write pages: an editor's, limited to the pages' collection actions.
-    const token = site.ctx('editor', { actor: { id: SYSTEM_ACTOR_ID, role: 'editor', name: 'Token', grants: { [PAGES]: 'write' } } })
+    const token = site.ctx('editor', { actor: { id: SYSTEM_ACTOR_ID, role: 'editor', name: 'Token', token: { kind: 'data', actions: ['read', 'create', 'update', 'delete', 'publish'].map(verb => `collections.${PAGES}.${verb}`) } } })
     const save = (ctx: ServiceContext, content: unknown) => saveEntry(ctx, PAGES, page.id, { data: { ...page.data, content }, baseVersionId: page.meta.latestVersionId })
 
     expect(await issuesOf(save(token, tree(heading('Hallo', { properties: ['tag'] }))))).toEqual([])
