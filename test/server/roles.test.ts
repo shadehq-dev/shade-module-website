@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createEntry, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
+import { createEntry } from '@shadestack/plugin-sdk/testing'
 import { saveEntry, SYSTEM_ACTOR_ID, type ServiceContext, type ShadeError } from '@shadestack/plugin-sdk/server'
 import website from '../../plugin.ts'
 import { PAGES, PARTS } from '../../shared/collections.ts'
@@ -12,7 +12,7 @@ import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
  * page, by the content's check (`website:tree`). Builders and custom roles are that check's tests (`trees.test.ts`) and
  * the editor's browser test.
  */
-describe.skipIf(!TEST_DATABASE_URL)('roles and locks on pages', () => {
+describe('roles and locks on pages', () => {
   let site: WebsiteTest
 
   beforeEach(async () => {

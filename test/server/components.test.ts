@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createEntry, publishEntry, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
+import { createEntry, publishEntry } from '@shadestack/plugin-sdk/testing'
 import { deleteEntry, getEntry, saveEntry, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import { PAGES, PARTS } from '../../shared/collections.ts'
 import type { ComponentInput } from '../../shared/components.ts'
@@ -17,7 +17,7 @@ import type { PublishedPage } from '@shadestack/render/published'
  * instances, checked against them when saved; a change refused while pages use what it removes, naming them; the
  * components a page uses given with it to the site, with their own local styles; a component alone on the canvas.
  */
-describe.skipIf(!TEST_DATABASE_URL)('the component library', () => {
+describe('the component library', () => {
   let site: WebsiteTest
 
   beforeEach(async () => {

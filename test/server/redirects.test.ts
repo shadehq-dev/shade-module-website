@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createEntry, publishEntry as publishNow, runQueuedJobs, tables, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
+import { createEntry, publishEntry as publishNow, runQueuedJobs, tables } from '@shadestack/plugin-sdk/testing'
 import { actAsPlugin, deleteEntry as deleteNow, getEntry, isSitePath, saveEntry, unpublishEntry, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import { PAGES, POSTS } from '../../shared/collections.ts'
 import { createRedirect, deleteRedirect, followMoves, followPluginSwitch, listPublicRedirects, listRedirects } from '../../server/redirects.ts'
@@ -28,7 +28,7 @@ const deleteEntry: typeof deleteNow = async (...args) => {
  * Redirects (decision 0013): kept by hand, following core's moves of addresses (`onAddressesMoved`) and the
  * plugin switch (`onPluginSwitch`). Moved from core's redirects/server/redirects.test.ts and paths.test.ts.
  */
-describe.skipIf(!TEST_DATABASE_URL)('redirects', () => {
+describe('redirects', () => {
   let site: WebsiteTest
 
   beforeEach(async () => {
@@ -71,6 +71,9 @@ describe.skipIf(!TEST_DATABASE_URL)('redirects', () => {
 
     await deleteRedirect(context(), created.id)
     expect(await paths()).toEqual(['/actie → https://example.org/actie', '/café → /x'])
+    // Bounded (mess review 4e): past its limit the build's list refuses rather than leave redirects out.
+    expect(await listPublicRedirects(site.token(), 2)).toHaveLength(2)
+    await expect(listPublicRedirects(site.token(), 1)).rejects.toMatchObject({ code: 'CONFLICT' })
   })
 
   it('never makes chains or loops', async () => {

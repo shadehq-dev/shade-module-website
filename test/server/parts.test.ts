@@ -1,6 +1,6 @@
 import { eq, sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createEntry, publishEntry, resolveDataSource, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
+import { createEntry, publishEntry, resolveDataSource } from '@shadestack/plugin-sdk/testing'
 import { deleteEntry, getEntry, saveEntry, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import { PAGES, PARTS } from '../../shared/collections.ts'
 import { checkDraftAccessibility } from '../../server/accessibility.ts'
@@ -19,7 +19,7 @@ import type { PublishedPage } from '@shadestack/render/published'
  * or none; what they show of the Navigation and Footer screens through the layout's data sources; the starting ones as
  * the old built-in header and footer looked.
  */
-describe.skipIf(!TEST_DATABASE_URL)('headers and footers', () => {
+describe('headers and footers', () => {
   let site: WebsiteTest
   beforeEach(async () => {
     site = await websiteTest()

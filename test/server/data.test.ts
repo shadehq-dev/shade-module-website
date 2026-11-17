@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createEntry, publishEntry, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
+import { createEntry, publishEntry } from '@shadestack/plugin-sdk/testing'
 import type { ServiceContext } from '@shadestack/plugin-sdk/server'
 import { PAGES, POSTS } from '../../shared/collections.ts'
 import { editorData, sampleItems } from '../../server/data.ts'
@@ -10,7 +10,7 @@ import type { PublishedPage } from '@shadestack/render/published'
  * Pages bound to data (editor plan C4): the editor's types and live items, a page whose texts read its own fields and
  * whose Each loops over the posts, checked when saved and published, and the page's own values in the read model.
  */
-describe.skipIf(!TEST_DATABASE_URL)('pages bound to data', () => {
+describe('pages bound to data', () => {
   let site: WebsiteTest
 
   beforeEach(async () => {

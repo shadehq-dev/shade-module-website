@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createEntry, publishEntry, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
+import { createEntry, publishEntry } from '@shadestack/plugin-sdk/testing'
 import type { ServiceContext } from '@shadestack/plugin-sdk/server'
 import { PAGES, POSTS } from '../../shared/collections.ts'
 import type { LibraryEntry } from '../../shared/components.ts'
@@ -22,7 +22,7 @@ import website from '../../plugin.ts'
  * each an ordinary component once added, with its own styles and its variants' classes; every one of them used on a
  * page that saves, publishes and passes the accessibility check.
  */
-describe.skipIf(!TEST_DATABASE_URL)('the starter components', () => {
+describe('the starter components', () => {
   let site: WebsiteTest
 
   beforeEach(async () => {

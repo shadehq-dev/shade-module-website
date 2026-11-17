@@ -32,7 +32,7 @@ import { interactionsOfPage, publishedInteractions } from './interactions.ts'
 import { websiteComponents, websiteComponentStyles } from './website.sql.ts'
 import { getPublishedLayout } from './layout.ts'
 import { partFor } from './parts.ts'
-import { itemSlug, itemTemplates, itemTitle, pathIn, pathIndex, type ItemTemplate, type PathIndex } from './paths.ts'
+import { itemSlug, itemTemplates, itemTitle, pathIn, pathIndex, publicItem, type ItemTemplate, type PathIndex } from './paths.ts'
 import { listPublicRedirects } from './redirects.ts'
 import { compiledStylesCss, localStyledNodes, partStyledNodes, PART_TREE } from './styles.ts'
 import { readThemeTokens } from './theme.ts'
@@ -79,7 +79,7 @@ async function entryPaths(ctx: ServiceContext, index: PathIndex, links: readonly
     }
     const template = index.templates.get(link.collection)
     if (!template) continue
-    const entry = await getPublicEntry(ctx, link.collection, link.id, other ? { locale: other } : {}).catch(() => null)
+    const entry = await publicItem(ctx, link.collection, link.id, other)
     const slug = entry ? itemSlug(template, entry, locale) : null
     if (slug) out.set(link.id, pathOf(index.languages, locale, slug))
   }

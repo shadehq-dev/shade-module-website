@@ -60,7 +60,7 @@ pages, headers, footers and components are trees of HTML elements and components
 - **Builds** (`/plugins/website/builds`): every rebuild calls the site's build hook (a secret setting) and is
   logged; the site's builder reports back with its build token (`POST /api/plugins/website/builds/report`). A build that `succeeded` purges the caches in front of the site (`purgeSiteCaches`, SHADE decision 0017 point 11.2); a failed one purges nothing. The Builds screen has **Clear cache now** beside **Rebuild now** (`rebuild.trigger`). A build still pending a minute later (SHADE stopped during the call) is settled as failed by the plugin's `sweep-builds` schedule. Builds older than the retention kind `website.builds` (90 days by default, at least 7; `purgeBuilds`) are deleted by SHADE's hourly retention job, the newest always kept. Tests: `test/server/builds.test.ts`.
 - **The read API**, under the plugin's prefix `/api/v1/content/website`: `/pages`, `/pages/by-slug`, `/preview`,
-  `/canvas`, `/layout`, `/redirects`, `/theme.css`, `/styles.css` (`/api/v1/content/website/pages` …; no aliases at
+  `/canvas`, `/layout`, `/redirects` (at most 10,000; more is refused with CONFLICT), `/theme.css`, `/styles.css` (`/api/v1/content/website/pages` …; no aliases at
   the old unprefixed addresses, as nothing was released), and the site data's `theme`, `fontFaces`, `navigation`,
   `footer` and `links`, as SHADE's site and the framework packages read them.
 - **MCP tools** for AI clients: list and read pages and the layout, make draft pages, add, change, move and remove

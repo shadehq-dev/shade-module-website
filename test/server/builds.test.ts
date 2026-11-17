@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { listAudit, runQueuedJobs, stubPluginNetwork, tables, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
+import { listAudit, runQueuedJobs, stubPluginNetwork, tables } from '@shadestack/plugin-sdk/testing'
 import { SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import { eq } from 'drizzle-orm'
 import { listBuilds, reportBuild, rebuildNow, siteRebuild, sweepInterruptedBuilds } from '../../server/builds.ts'
@@ -12,7 +12,7 @@ import { websiteBuilds } from '../../server/website.sql.ts'
  * setting) through `pluginFetch` and keeps the log; the builder reports back. Moved from core's
  * publishing/server/frontends.test.ts. The network is a stand-in (`stubPluginNetwork`): nothing leaves the machine.
  */
-describe.skipIf(!TEST_DATABASE_URL)('the site\'s builds', () => {
+describe('the site\'s builds', () => {
   let site: WebsiteTest
   let calls: string[]
   let answer: number

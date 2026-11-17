@@ -1,6 +1,6 @@
 import { eq, sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createEntry, publishEntry, setCustomRoles, tables, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
+import { createEntry, publishEntry, setCustomRoles, tables } from '@shadestack/plugin-sdk/testing'
 import { deleteEntry, getEntry, saveEntry, SYSTEM_ACTOR_ID } from '@shadestack/plugin-sdk/server'
 import { emptyStyleSheet, type StyleSheet } from '@shadestack/styles'
 import { PAGES, PARTS } from '../../shared/collections.ts'
@@ -16,7 +16,7 @@ import { websitePages } from '../../server/collections.generated.sql.ts'
  * The site's styles beside its trees (decisions 0013, 0015): validated on save, local styles keyed by tree id (the
  * page) and node id, those of nodes that are gone removed in the page's save, compiled on publish.
  */
-describe.skipIf(!TEST_DATABASE_URL)('the site\'s styles', () => {
+describe('the site\'s styles', () => {
   let site: WebsiteTest
 
   beforeEach(async () => {

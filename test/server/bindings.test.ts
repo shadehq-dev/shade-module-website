@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createEntry, TEST_DATABASE_URL } from '@shadestack/plugin-sdk/testing'
+import { createEntry } from '@shadestack/plugin-sdk/testing'
 import { findVisitorRoute, publishEntry, type FieldDescriptor } from '@shadestack/plugin-sdk/server'
 import { sourceItemType } from '../../shared/bindings.ts'
 import { createExpressionChecker, validateTree, type NodeTree, type TreeNode } from '@shadestack/tree'
@@ -13,7 +13,7 @@ import { sourceItemValue } from '@shadestack/render/published'
  * November 2026): the types a tree in an entry is checked with, the data sources its loops name with the settings they
  * take, and the published forms its `sendForm` actions send to. The site is Dutch, with English and German.
  */
-describe.skipIf(!TEST_DATABASE_URL)('bindings', () => {
+describe('bindings', () => {
   let site: WebsiteTest
 
   beforeEach(async () => {
