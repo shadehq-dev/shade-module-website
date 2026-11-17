@@ -162,7 +162,7 @@ describe('the site\'s builds', () => {
 
   it('purges the caches in front of the site after a build that succeeded, never after one that failed (decision 0017 point 11.2)', async () => {
     const builder = site.ctx('editor', { actor: { id: SYSTEM_ACTOR_ID, role: 'editor', name: 'Site build', token: { kind: 'build' as const, actions: [] } }, via: 'api' })
-    const [target] = await site.test.db.insert(tables.purgeTargets).values({ name: 'Site CDN', fronts: 'site', driver: 'cloudflare', zoneId: '0123456789abcdef0123456789abcdef', tokenSealed: site.ctx().vault!.seal('cf-token-only-cache-purge-0123456789') }).returning()
+    const [target] = await site.test.db.insert(tables.purgeTargets).values({ name: 'Site CDN', fronts: 'site', driver: 'cloudflare', cdnId: '0123456789abcdef0123456789abcdef', tokenSealed: site.ctx().vault!.seal('cf-token-only-cache-purge-0123456789') }).returning()
     const waiting = async () => (await site.test.db.select().from(tables.purgeTargets).where(eq(tables.purgeTargets.id, target!.id)))[0]!.pending
     const jobs = async () => (await site.test.db.select().from(tables.queueOutbox).where(eq(tables.queueOutbox.queue, 'publishing.purge'))).length
 
