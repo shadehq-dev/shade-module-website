@@ -204,7 +204,10 @@ manifest parts of SHADE it fills, its API and read models, and its tests. Paths 
 - `server/pages.ts`: typed views over the collection service (`listPages`, `getPage`, `createPage`, `saveDraft`,
   `untranslatedTexts`, `translatePageTexts`), the save check (`RESERVED_SLUGS`, item paths that contain one another, one template per
   collection) and the template publish check.
-- `server/paths.ts`: the address sources `website.pages` and `website.items` and the item paths.
+- `server/paths.ts`: the address sources `website.pages` and `website.items` and the item paths. Items are read with
+  core's `listPublishedSummaries` (slug, title, `seo.noindex` and dates, one query per collection and language), and
+  linked items' paths (`itemLinkPaths`, also used by the read models' links) with one read per collection, not one per
+  link.
 - `server/read.ts`: the read models (a page with its node tree, `PublishedPage.tree`;
   `getCanvasPage`, the draft for the canvas) and the site data's parts; `server/layout.ts`, `server/theme.ts` (the
   theme, the theme's default variables, its media use), `server/styles.ts` (`saveStyles`,
