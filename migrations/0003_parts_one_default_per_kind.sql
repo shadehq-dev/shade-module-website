@@ -1,1 +1,0 @@
-CREATE UNIQUE INDEX "website_parts_kind_when_default_unique" ON "website_parts" USING btree ("kind") WHERE "website_parts"."default" = true;

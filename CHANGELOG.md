@@ -8,6 +8,8 @@ and the plugin's `shade` range) and what changed for plugins built on its SDK (`
 
 Not released yet.
 
+- The plugin's migrations start again from one baseline, `0000_website.sql` (17 November 2026); a database migrated
+  by the earlier history is refused at start with a message to reset it.
 - Videos and maps behind the visitor's consent (SHADE decision 0018 point 6): consent categories `website.youtube`,
   `website.vimeo` and `website.maps` (OpenStreetMap) with their frame hosts as site sources, and the "Video or map"
   starter placing SHADE's `shade:embed` widget, turning a pasted YouTube or Vimeo link into its embed address.

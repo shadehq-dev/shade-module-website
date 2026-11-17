@@ -51,7 +51,7 @@ pages, headers, footers and components are trees of HTML elements and components
   page's warning with *Reload the theme*), a component and its animations (`revision`, its `updatedAt`, W2:
   `website.errors.componentChanged`, the component editor's warning with *Reload the component*), a page's or part's
   animations (`baseVersionId`). Rules over several rows are held by the database or a lock taken first: one item
-  template per collection by a unique index (migration 0005), item paths and live templates by the plugin's `lockKey(ctx, 'item-paths')` (saves and template publishes),
+  template per collection by a unique index, item paths and live templates by the plugin's `lockKey(ctx, 'item-paths')` (saves and template publishes),
   redirects by `lockKey(ctx, 'redirects')` (W5, W6, W10). Rows are locked before they are read for a write: the styles'
   row by adding a starter (W1) and by the publish that compiles the CSS (W8, `lockStyleSheet`), the styles' row (shared)
   then the theme's by a theme save, a page's, part's or component's row by a save of its animations (W2, W3), and the
@@ -112,10 +112,9 @@ manifest parts of SHADE it fills, its API and read models, and its tests. Paths 
 - `server/collections.generated.sql.ts` (`pnpm collections`), `server/website.sql.ts` (`website_theme`,
   `website_styles`, `website_local_styles` with a foreign key to its page, `website_components` (with labels, variants
   and a default variant) and `website_component_styles` (a component's own local styles, removed with it),
-  `website_redirects`, `website_builds`, `website_accessibility`), `migrations/` (the baseline, `0000_website.sql`,
-  with every table above, `0001_content_json.sql`: the content columns nullable, as a json field's are;
-  `0002_collections_published_version_check.sql`: a published entry always has its published version, SHADE's
-  `publishedVersionCheck`; `0003_parts_one_default_per_kind.sql`: one default header and footer; `0004_builds_status_index.sql`: the builds
+  `website_redirects`, `website_builds`, `website_accessibility`), `migrations/` (one baseline, `0000_website.sql`,
+  since 17 November 2026, with every table above: the content columns nullable, as a json field's are; a published
+  entry always has its published version, SHADE's `publishedVersionCheck`; one default header and footer; the builds
   by state and time, for the sweep and the build report), tracked in
   `__drizzle_migrations_website`.
 - `server/trees.ts`: the content check, `website:tree` (the manifest's `fieldChecks.tree`, SHADE decisions 0005 and
@@ -270,8 +269,7 @@ for the AI). A page's `layout` group picks one of each kind, or none.
   accessibility check; `createStartingParts` makes the starting header and footer (`layoutStarter` in
   `server/starters/layout.ts`), their styles and their publish, called by `onEnable`, `POST /parts/start` and the site seed;
   `makeDefaultPart` switches the default (then asks for a rebuild); `partSaveCheck` keeps one default per kind, naming
-  the one there is, and the partial unique index `website_parts_kind_when_default_unique` (the collection's `indexes`,
-  migration `0003_parts_one_default_per_kind.sql`) holds it in the database;
+  the one there is, and the partial unique index `website_parts_kind_when_default_unique` (the collection's `indexes`) holds it in the database;
   `pageLayoutSaveCheck` refuses a header picked as a footer and the other way round.
 - `server/layout-sources.ts`: the data sources the starting trees loop over, `website.navigation`, `website.cta`,
   `website.footer`, `website.social` (`PLATFORMS`, with each platform's Lucide icon) and `website.footer-info`, read

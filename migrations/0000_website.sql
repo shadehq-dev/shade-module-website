@@ -1,6 +1,8 @@
 -- The website plugin's tables (decision 0013): its collections' (pages, navigation, footer, posts, parts, with their
 -- versions and translations; `pnpm collections`), the theme, the site's styles, the component library, interactions,
--- redirects, the build log and the pages' accessibility reports. One baseline before the first release.
+-- redirects, the build log and the pages' accessibility reports. Generated from the tables in code when the plugin's
+-- migrations were squashed into one baseline (SHADE's batch K0, 17 November 2026; until 0.1.0 there are no live
+-- instances, and the history is squashed again just before it). A database migrated by the earlier history is refused.
 CREATE TABLE "website_footer" (
 	"id" integer PRIMARY KEY DEFAULT 1 NOT NULL,
 	"copyright" text,
@@ -12,7 +14,8 @@ CREATE TABLE "website_footer" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"created_by" uuid,
 	"updated_by" uuid,
-	CONSTRAINT "website_footer_singleton" CHECK ("website_footer"."id" = 1)
+	CONSTRAINT "website_footer_singleton" CHECK ("website_footer"."id" = 1),
+	CONSTRAINT "website_footer_published_version" CHECK ("website_footer"."status" <> 'published' or "website_footer"."published_version_id" is not null)
 );
 --> statement-breakpoint
 CREATE TABLE "website_footer_columns" (
@@ -142,6 +145,7 @@ CREATE TABLE "website_navigation" (
 	"created_by" uuid,
 	"updated_by" uuid,
 	CONSTRAINT "website_navigation_singleton" CHECK ("website_navigation"."id" = 1),
+	CONSTRAINT "website_navigation_published_version" CHECK ("website_navigation"."status" <> 'published' or "website_navigation"."published_version_id" is not null),
 	CONSTRAINT "website_navigation_cta_link_kind_check" CHECK ("website_navigation"."cta_link_kind" in ('entry', 'url'))
 );
 --> statement-breakpoint
@@ -265,7 +269,7 @@ CREATE TABLE "website_pages" (
 	"seo_image_id" uuid,
 	"seo_noindex" boolean DEFAULT false NOT NULL,
 	"seo_canonical" text,
-	"content" jsonb DEFAULT '{"version":2,"nodes":[]}'::jsonb NOT NULL,
+	"content" jsonb,
 	"layout_header_id" uuid,
 	"layout_no_header" boolean DEFAULT false NOT NULL,
 	"layout_footer_id" uuid,
@@ -280,7 +284,8 @@ CREATE TABLE "website_pages" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"created_by" uuid,
 	"updated_by" uuid,
-	CONSTRAINT "website_pages_slug_unique" UNIQUE("slug")
+	CONSTRAINT "website_pages_slug_unique" UNIQUE("slug"),
+	CONSTRAINT "website_pages_published_version" CHECK ("website_pages"."status" <> 'published' or "website_pages"."published_version_id" is not null)
 );
 --> statement-breakpoint
 CREATE TABLE "website_pages_locales" (
@@ -307,7 +312,7 @@ CREATE TABLE "website_pages_versions" (
 	"seo_image_id" uuid,
 	"seo_noindex" boolean DEFAULT false NOT NULL,
 	"seo_canonical" text,
-	"content" jsonb DEFAULT '{"version":2,"nodes":[]}'::jsonb NOT NULL,
+	"content" jsonb,
 	"layout_header_id" uuid,
 	"layout_no_header" boolean DEFAULT false NOT NULL,
 	"layout_footer_id" uuid,
@@ -332,7 +337,7 @@ CREATE TABLE "website_parts" (
 	"title" text,
 	"kind" text,
 	"default" boolean DEFAULT false NOT NULL,
-	"content" jsonb DEFAULT '{"version":2,"nodes":[]}'::jsonb NOT NULL,
+	"content" jsonb,
 	"status" "entry_status" DEFAULT 'draft' NOT NULL,
 	"latest_version_id" uuid,
 	"published_version_id" uuid,
@@ -341,6 +346,7 @@ CREATE TABLE "website_parts" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"created_by" uuid,
 	"updated_by" uuid,
+	CONSTRAINT "website_parts_published_version" CHECK ("website_parts"."status" <> 'published' or "website_parts"."published_version_id" is not null),
 	CONSTRAINT "website_parts_kind_check" CHECK ("website_parts"."kind" in ('header', 'footer'))
 );
 --> statement-breakpoint
@@ -360,7 +366,7 @@ CREATE TABLE "website_parts_versions" (
 	"title" text,
 	"kind" text,
 	"default" boolean DEFAULT false NOT NULL,
-	"content" jsonb DEFAULT '{"version":2,"nodes":[]}'::jsonb NOT NULL
+	"content" jsonb
 );
 --> statement-breakpoint
 CREATE TABLE "website_parts_versions_locales" (
@@ -389,7 +395,8 @@ CREATE TABLE "website_posts" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"created_by" uuid,
 	"updated_by" uuid,
-	CONSTRAINT "website_posts_slug_unique" UNIQUE("slug")
+	CONSTRAINT "website_posts_slug_unique" UNIQUE("slug"),
+	CONSTRAINT "website_posts_published_version" CHECK ("website_posts"."status" <> 'published' or "website_posts"."published_version_id" is not null)
 );
 --> statement-breakpoint
 CREATE TABLE "website_posts_locales" (
@@ -659,12 +666,14 @@ CREATE UNIQUE INDEX "website_navigation_versions_items_children_locales_par_66c8
 CREATE UNIQUE INDEX "website_navigation_versions_items_locales_parent_locale_unique" ON "website_navigation_versions_items_locales" USING btree ("parent_id","locale");--> statement-breakpoint
 CREATE UNIQUE INDEX "website_navigation_versions_locales_parent_locale_unique" ON "website_navigation_versions_locales" USING btree ("parent_id","locale");--> statement-breakpoint
 CREATE INDEX "website_pages_title_idx" ON "website_pages" USING btree ("title");--> statement-breakpoint
+CREATE UNIQUE INDEX "website_pages_template_for_unique" ON "website_pages" USING btree ("template_for");--> statement-breakpoint
 CREATE INDEX "website_pages_status_idx" ON "website_pages" USING btree ("status");--> statement-breakpoint
 CREATE INDEX "website_pages_updated_at_idx" ON "website_pages" USING btree ("updated_at");--> statement-breakpoint
 CREATE UNIQUE INDEX "website_pages_locales_parent_locale_unique" ON "website_pages_locales" USING btree ("parent_id","locale");--> statement-breakpoint
 CREATE UNIQUE INDEX "website_pages_locales_locale_slug_unique" ON "website_pages_locales" USING btree ("locale","slug");--> statement-breakpoint
 CREATE INDEX "website_pages_versions_parent_idx" ON "website_pages_versions" USING btree ("parent_id","version_created_at");--> statement-breakpoint
 CREATE UNIQUE INDEX "website_pages_versions_locales_parent_locale_unique" ON "website_pages_versions_locales" USING btree ("parent_id","locale");--> statement-breakpoint
+CREATE UNIQUE INDEX "website_parts_kind_when_default_unique" ON "website_parts" USING btree ("kind") WHERE "website_parts"."default" = true;--> statement-breakpoint
 CREATE INDEX "website_parts_status_idx" ON "website_parts" USING btree ("status");--> statement-breakpoint
 CREATE INDEX "website_parts_updated_at_idx" ON "website_parts" USING btree ("updated_at");--> statement-breakpoint
 CREATE UNIQUE INDEX "website_parts_locales_parent_locale_unique" ON "website_parts_locales" USING btree ("parent_id","locale");--> statement-breakpoint
@@ -679,4 +688,5 @@ CREATE UNIQUE INDEX "website_posts_locales_locale_slug_unique" ON "website_posts
 CREATE INDEX "website_posts_versions_parent_idx" ON "website_posts_versions" USING btree ("parent_id","version_created_at");--> statement-breakpoint
 CREATE UNIQUE INDEX "website_posts_versions_locales_parent_locale_unique" ON "website_posts_versions_locales" USING btree ("parent_id","locale");--> statement-breakpoint
 CREATE INDEX "website_builds_created_at_idx" ON "website_builds" USING btree ("created_at");--> statement-breakpoint
+CREATE INDEX "website_builds_status_created_at_idx" ON "website_builds" USING btree ("status","created_at");--> statement-breakpoint
 CREATE INDEX "website_redirects_to_path_idx" ON "website_redirects" USING btree ("to_path");
