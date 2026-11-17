@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ACCOUNT_FIELDS, ACCOUNT_STEPS, EVENT_KEYS, EVENT_TAGS, LINK_SCHEMES, isBinding, repeatsRealtime, stateType, type AccountStep, type Action, type ElementNode, type EventHandler, type EventKey, type EventName, type Expression, type IslandNode, type NodePatch, type Scope } from '@shadestack/tree'
+import { ACCOUNT_FIELDS, ACCOUNT_STEPS, EVENT_KEYS, EVENT_TAGS, LINK_SCHEMES, isBinding, stateType, type AccountStep, type Action, type ElementNode, type EventHandler, type EventKey, type EventName, type Expression, type IslandNode, type NodePatch, type Scope } from '@shadestack/tree'
 import type { EditorData } from '../shared/data'
 import { actionScope, checkerFor, dataTree, formsOf, statesOf, type LiveValues } from './bindings'
 import FormulaBar from './FormulaBar.vue'
@@ -577,11 +577,11 @@ const modeItems = computed(() => [{ label: t('website.data.fixed'), value: 'fixe
                 @commit="(expression: Expression) => setRepeat(on, Number(index), action, { ...action.repeat!, while: expression })"
               />
               <USwitch
-                :model-value="repeatsRealtime(action.repeat)"
+                :model-value="action.repeat.realtime === true"
                 :label="t('website.data.repeatRealtime')"
                 :description="t('website.data.repeatRealtimeHelp')"
                 :disabled="!editable"
-                @update:model-value="(realtime: boolean) => { const { live: _live, realtime: _realtime, ...rest } = action.repeat!; setRepeat(on, Number(index), action, realtime ? { ...rest, realtime: true } : rest) }"
+                @update:model-value="(realtime: boolean) => { const { realtime: _realtime, ...rest } = action.repeat!; setRepeat(on, Number(index), action, realtime ? { ...rest, realtime: true } : rest) }"
               />
             </template>
           </template>

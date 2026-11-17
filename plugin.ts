@@ -1,4 +1,4 @@
-import { definePlugin, type PublishCheck, type SaveCheck } from '@shadestack/plugin-sdk/server'
+import { definePlugin, type AddressMove, type PublishCheck, type SaveCheck } from '@shadestack/plugin-sdk/server'
 import * as z from 'zod'
 import { WEBSITE_ACTIONS } from './shared/actions.ts'
 import { FOOTER, NAVIGATION, PAGES, PARTS, POSTS, websiteCollections } from './shared/collections.ts'
@@ -55,7 +55,7 @@ export default definePlugin({
   description: 'Pages, navigation, footer, posts, the theme, redirects, previews and the site\'s builds.',
   // What it may do (SHADE decision 0008): its admin and token routes, serving its read models and the site data
   // (content), taking part in every rebuild, calling the build hook its admin sets (network, from the buildHookUrl
-  // setting), downloading a Google font an admin imports into the media library (network: Google Fonts), framing the Preview address in the admin (allowedSources), and its places in the admin.
+  // setting), downloading a Google font an admin imports into the media library (network: Google Fonts), framing the Preview address in the admin (allowedSources), its places in the admin, and hearing moved addresses and other plugins switched (subscribe).
   capabilities: {
     http: {},
     content: {},
@@ -64,7 +64,8 @@ export default definePlugin({
     network: { hosts: ['fonts.googleapis.com', 'fonts.gstatic.com'], fromSettings: ['buildHookUrl'] },
     allowedSources: {},
     adminPlaces: {},
-    consent: {}
+    consent: {},
+    subscribe: {}
   },
 
   // The outside players and maps a page may hold (SHADE decision 0018 point 6): each provider a consent category, its
@@ -87,8 +88,8 @@ export default definePlugin({
     'collections.website-footer.read',
     'collections.website-posts.read',
     'collections.website-parts.read',
-    // Its hooks (moved addresses, another plugin switched) run as the plugin itself (SHADE decision 0051) and ask for
-    // the rebuild that publishes the redirects they made.
+    // The events it hears (moved addresses, another plugin switched) are handled as the plugin itself (SHADE decision
+    // 0051) and ask for the rebuild that publishes the redirects they made.
     'rebuild.request'
   ],
 
@@ -181,9 +182,13 @@ export default definePlugin({
   mediaUsers: themeMediaUses,
   adminFrames: previewOrigins,
 
-  hooks: {
-    onAddressesMoved: (ctx, { moves, live }) => followMoves(ctx, moves, live).then(() => {}),
-    onPluginSwitch: (ctx, event) => followPluginSwitch(ctx, event)
+  // Its redirects follow core's moved addresses and other plugins' switches (SHADE decisions 0013 and 0051).
+  on: {
+    'paths.addresses.moved': async (ctx, event) => {
+      const { moves, live } = event.data as { moves: AddressMove[], live: string[] }
+      await followMoves(ctx, moves, live)
+    },
+    'plugins.plugin.switched': (ctx, event) => followPluginSwitch(ctx, event.data as Parameters<typeof followPluginSwitch>[1])
   },
 
   mcp: { tools: websiteTools },

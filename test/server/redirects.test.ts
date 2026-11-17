@@ -25,8 +25,8 @@ const deleteEntry: typeof deleteNow = async (...args) => {
 }
 
 /*
- * Redirects (decision 0013): kept by hand, following core's moves of addresses (`onAddressesMoved`) and the
- * plugin switch (`onPluginSwitch`). Moved from core's redirects/server/redirects.test.ts and paths.test.ts.
+ * Redirects (decision 0013): kept by hand, following core's moves of addresses (`paths.addresses.moved`) and the
+ * plugin switch (`plugins.plugin.switched`). Moved from core's redirects/server/redirects.test.ts and paths.test.ts.
  */
 describe('redirects', () => {
   let site: WebsiteTest
@@ -168,7 +168,7 @@ describe('redirects', () => {
     expect(await keys()).not.toContain(`${gone.id}:nl`)
   })
 
-  // Decision 0013: plugin-manager → redirects became a hook (`onPluginSwitch`).
+  // Decision 0013: plugin-manager → redirects became an event the plugin hears (`plugins.plugin.switched`).
   it('redirects a switched-off plugin\'s item pages while it is off, and puts everything back when it is on', async () => {
     await createRedirect(context(), { from: '/oude-mok', to: '/winkel/mok' })
     await followPluginSwitch(context(), { plugin: 'shop', enabled: false, redirectItemsTo: '/winkel', itemPaths: ['/winkel/mok', '/en/shop/mug', '/winkel'] })
@@ -183,7 +183,7 @@ describe('redirects', () => {
     expect(await sorted()).toEqual(['/oude-mok → /winkel/mok'])
   })
 
-  // SHADE delivers the hook on the worker as the plugin itself, never as the admin who switched (decision 0051): its
+  // SHADE delivers the event on the worker as the plugin itself, never as the admin who switched (decision 0051): its
   // `uses` carry what it does there, asking for a rebuild among it.
   it('follows a switch and moved pages as the plugin itself, with a rebuild in its own name', async () => {
     const asWebsite = actAsPlugin(context())
