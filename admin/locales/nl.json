@@ -1001,7 +1001,8 @@
         "list": "Lijst",
         "searchResults": "Zoekresultaten",
         "answer": "Antwoord van een route",
-        "account": "Wie is ingelogd"
+        "account": "Wie is ingelogd",
+        "socket": "Wat een socket zegt"
       },
       "startsOn": "Begint aan",
       "kept": "Bewaren in de browser",
@@ -1033,7 +1034,9 @@
         "callRoute": "Een plugin aanroepen",
         "playInteraction": "Een animatie afspelen",
         "account": "Het account gebruiken",
-        "copyText": "Kopiëren naar het klembord"
+        "copyText": "Kopiëren naar het klembord",
+        "listenSocket": "Naar een socket luisteren",
+        "sendSocket": "Op een socket sturen"
       },
       "addAction": "Een actie toevoegen…",
       "addActionTo": "Een actie toevoegen: {event}",
@@ -1117,7 +1120,11 @@
       "unbind": "{name} niet meer uit data halen",
       "addBinding": "Een waarde uit data toevoegen",
       "keptShort": "Bewaren",
-      "accountStateShort": "De ingelogde bezoeker (state.{name}.name, .email), of niets."
+      "accountStateShort": "De ingelogde bezoeker (state.{name}.name, .email), of niets.",
+      "socketStateShort": "Wat de socket zegt (state.{name}.status, .count, .type); gesloten tot de pagina draait.",
+      "socketListens": "Luistert naar de socket {path} van {plugin} in state.{state} en voert na elk bericht {count} actie(s) uit.",
+      "socketSends": "Stuurt een bericht van het soort {type} op de socket van state.{state}.",
+      "socketCodeOnly": "Een startercomponent geeft deze actie; ze wordt aangepast in de code van de component en kan hier worden verwijderd."
     },
     "components": {
       "title": "Componenten",
