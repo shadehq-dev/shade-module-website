@@ -49,7 +49,8 @@ export const websitePages = pgTable('website_pages', {
   index('website_pages_title_idx').on(t.title),
   uniqueIndex('website_pages_template_for_unique').on(t.templateFor),
   index('website_pages_status_idx').on(t.status),
-  index('website_pages_updated_at_idx').on(t.updatedAt)
+  index('website_pages_updated_at_idx').on(t.updatedAt),
+  uniqueIndex('website_pages_published_version_unique').on(t.publishedVersionId).where(sql`${t.publishedVersionId} is not null`)
 ])
 
 export const websitePagesLocales = pgTable('website_pages_locales', {
@@ -84,6 +85,9 @@ export const websitePagesVersions = pgTable('website_pages_versions', {
   templateFor: text('template_for'),
   itemPath: text('item_path')
 }, t => [
+  index('website_pages_versions_title_idx').on(t.title),
+  index('website_pages_versions_slug_idx').on(t.slug),
+  index('website_pages_versions_template_for_idx').on(t.templateFor),
   index('website_pages_versions_parent_idx').on(t.parentId, t.versionCreatedAt)
 ])
 
@@ -97,7 +101,9 @@ export const websitePagesVersionsLocales = pgTable('website_pages_versions_local
   itemPath: text('item_path')
 }, t => [
   foreignKey({ name: 'website_pages_versions_locales_parent_fk', columns: [t.parentId], foreignColumns: [websitePagesVersions.id] }).onDelete('cascade'),
-  uniqueIndex('website_pages_versions_locales_parent_locale_unique').on(t.parentId, t.locale)
+  uniqueIndex('website_pages_versions_locales_parent_locale_unique').on(t.parentId, t.locale),
+  index('website_pages_versions_locales_locale_title_idx').on(t.locale, t.title),
+  index('website_pages_versions_locales_locale_slug_idx').on(t.locale, t.slug)
 ])
 
 // ─── website-navigation (singleton) ───────────────────────────────────────────────────────────────
@@ -116,6 +122,7 @@ export const websiteNavigation = pgTable('website_navigation', {
 }, t => [
   singletonCheck('website_navigation', t.id),
   publishedVersionCheck('website_navigation', t.status, t.publishedVersionId),
+  uniqueIndex('website_navigation_published_version_unique').on(t.publishedVersionId).where(sql`${t.publishedVersionId} is not null`),
   linkKindCheck('website_navigation_cta_link_kind_check', t.ctaLinkKind)
 ])
 
@@ -258,7 +265,8 @@ export const websiteFooter = pgTable('website_footer', {
   ...auditColumns()
 }, t => [
   singletonCheck('website_footer', t.id),
-  publishedVersionCheck('website_footer', t.status, t.publishedVersionId)
+  publishedVersionCheck('website_footer', t.status, t.publishedVersionId),
+  uniqueIndex('website_footer_published_version_unique').on(t.publishedVersionId).where(sql`${t.publishedVersionId} is not null`)
 ])
 
 export const websiteFooterLocales = pgTable('website_footer_locales', {
@@ -413,7 +421,8 @@ export const websitePosts = pgTable('website_posts', {
   index('website_posts_title_idx').on(t.title),
   index('website_posts_date_idx').on(t.date),
   index('website_posts_status_idx').on(t.status),
-  index('website_posts_updated_at_idx').on(t.updatedAt)
+  index('website_posts_updated_at_idx').on(t.updatedAt),
+  uniqueIndex('website_posts_published_version_unique').on(t.publishedVersionId).where(sql`${t.publishedVersionId} is not null`)
 ])
 
 export const websitePostsLocales = pgTable('website_posts_locales', {
@@ -444,6 +453,9 @@ export const websitePostsVersions = pgTable('website_posts_versions', {
   seoDescription: text('seo_description'),
   seoNoindex: boolean('seo_noindex').notNull().default(false)
 }, t => [
+  index('website_posts_versions_title_idx').on(t.title),
+  index('website_posts_versions_slug_idx').on(t.slug),
+  index('website_posts_versions_date_idx').on(t.date),
   index('website_posts_versions_parent_idx').on(t.parentId, t.versionCreatedAt)
 ])
 
@@ -458,7 +470,9 @@ export const websitePostsVersionsLocales = pgTable('website_posts_versions_local
   seoDescription: text('seo_description')
 }, t => [
   foreignKey({ name: 'website_posts_versions_locales_parent_fk', columns: [t.parentId], foreignColumns: [websitePostsVersions.id] }).onDelete('cascade'),
-  uniqueIndex('website_posts_versions_locales_parent_locale_unique').on(t.parentId, t.locale)
+  uniqueIndex('website_posts_versions_locales_parent_locale_unique').on(t.parentId, t.locale),
+  index('website_posts_versions_locales_locale_title_idx').on(t.locale, t.title),
+  index('website_posts_versions_locales_locale_slug_idx').on(t.locale, t.slug)
 ])
 
 // ─── website-parts ────────────────────────────────────────────────────────────────────────────────
@@ -476,6 +490,7 @@ export const websiteParts = pgTable('website_parts', {
   uniqueIndex('website_parts_kind_when_default_unique').on(t.kind).where(sql`${t.default} = true`),
   index('website_parts_status_idx').on(t.status),
   index('website_parts_updated_at_idx').on(t.updatedAt),
+  uniqueIndex('website_parts_published_version_unique').on(t.publishedVersionId).where(sql`${t.publishedVersionId} is not null`),
   check('website_parts_kind_check', sql`${t.kind} in ('header', 'footer')`)
 ])
 
@@ -496,6 +511,7 @@ export const websitePartsVersions = pgTable('website_parts_versions', {
   default: boolean('default').notNull().default(false),
   content: jsonb('content').$type<NodeTree>()
 }, t => [
+  index('website_parts_versions_kind_when_default_idx').on(t.kind).where(sql`${t.default} = true`),
   index('website_parts_versions_parent_idx').on(t.parentId, t.versionCreatedAt)
 ])
 
