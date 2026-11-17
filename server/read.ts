@@ -32,7 +32,7 @@ import { interactionsOfPage, publishedInteractions } from './interactions.ts'
 import { websiteComponents, websiteComponentStyles } from './website.sql.ts'
 import { getPublishedLayout } from './layout.ts'
 import { partFor } from './parts.ts'
-import { itemSlug, itemTemplates, itemTitle, pathIn, pathIndex, publicItem, type ItemTemplate, type PathIndex } from './paths.ts'
+import { itemLinkPaths, itemSlug, itemTemplates, itemTitle, pathIn, pathIndex, publicItem, type ItemTemplate, type PathIndex } from './paths.ts'
 import { listPublicRedirects } from './redirects.ts'
 import { compiledStylesCss, localStyledNodes, partStyledNodes, PART_TREE } from './styles.ts'
 import { readThemeTokens } from './theme.ts'
@@ -68,20 +68,10 @@ function publicLocale(languages: PublishedLanguages, locale: string | undefined)
  * (decision 0013). Entries that are not public there are left out (the site renders the link as plain text).
  */
 async function entryPaths(ctx: ServiceContext, index: PathIndex, links: readonly { collection: string, id: string }[], locale: string): Promise<Map<string, string>> {
-  const out = new Map<string, string>()
-  const other = locale === index.languages.default ? undefined : locale
+  const out = await itemLinkPaths(ctx, index.templates, index.languages, links, locale)
   for (const link of links) {
-    if (out.has(link.id)) continue
-    if (link.collection === PAGES) {
-      const path = pathIn(index, link.id, locale)
-      if (path) out.set(link.id, path)
-      continue
-    }
-    const template = index.templates.get(link.collection)
-    if (!template) continue
-    const entry = await publicItem(ctx, link.collection, link.id, other)
-    const slug = entry ? itemSlug(template, entry, locale) : null
-    if (slug) out.set(link.id, pathOf(index.languages, locale, slug))
+    const path = link.collection === PAGES ? pathIn(index, link.id, locale) : undefined
+    if (path) out.set(link.id, path)
   }
   return out
 }

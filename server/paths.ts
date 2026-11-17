@@ -5,7 +5,7 @@ import {
   isAvailable,
   isShadeError,
   languagesOf,
-  listPublicEntries,
+  listPublishedSummaries,
   pathOf,
   readSiteSettings,
   toIso,
@@ -15,6 +15,7 @@ import {
   type PublishedAddress,
   type PublishedEntry,
   type PublishedLanguages,
+  type PublishedSummary,
   type ServiceContext
 } from '@shadestack/plugin-sdk/server'
 import { PAGES } from '../shared/collections.ts'
@@ -119,15 +120,41 @@ export function pathIn(index: PathIndex, pageId: string, locale: string): string
   return index.bySlug.get(locale)?.get(slug) === pageId ? pathOf(index.languages, locale, slug) : undefined
 }
 
-/** Every published item of a collection in a language (the read API's own listing, 100 at a time). */
-async function allItems(ctx: ServiceContext, collection: string, locale: string, languages: PublishedLanguages): Promise<PublishedEntry[]> {
-  const items: PublishedEntry[] = []
+/** `seo.noindex` when the collection has it and its public API gives it: whether an item hides from search engines. */
+function noindexField(collection: string): string[] {
+  const config = getCollection(collection)
+  const seo = config?.fields.find(field => field.name === 'seo')
+  const has = seo?.kind === 'group' && seo.fields.some(field => field.name === 'noindex' && field.kind === 'toggle')
+  const shown = !config?.publicApi || !config.publicApi.fields || config.publicApi.fields.includes('seo')
+  return has && shown ? ['seo.noindex'] : []
+}
+
+/**
+ * Published items of a collection in a language, without their content (core's light read, one query): all of them,
+ * or the `ids` asked for.
+ */
+function items(ctx: ServiceContext, collection: string, locale: string, languages: PublishedLanguages, ids?: string[]): Promise<PublishedSummary[]> {
   const other = locale === languages.default ? undefined : locale
-  for (let page = 1; ; page++) {
-    const batch = await listPublicEntries(ctx, collection, { perPage: 100, page, ...(other ? { locale: other } : {}) })
-    items.push(...batch.items)
-    if (items.length >= batch.total || !batch.items.length) return items
+  return listPublishedSummaries(ctx, collection, { ...(other ? { locale: other } : {}), ...(ids ? { ids } : {}), fields: noindexField(collection) })
+}
+
+/**
+ * The item page paths of linked entries in a language, by id: one read per collection with item pages, however many
+ * links there are. Links to other collections, and items that are not public, are left out.
+ */
+export async function itemLinkPaths(ctx: ServiceContext, templates: Map<string, ItemTemplate>, languages: PublishedLanguages, links: readonly { collection: string, id: string }[], locale: string): Promise<Map<string, string>> {
+  const byCollection = new Map<string, Set<string>>()
+  for (const link of links) {
+    if (templates.has(link.collection)) byCollection.set(link.collection, (byCollection.get(link.collection) ?? new Set()).add(link.id))
   }
+  const out = new Map<string, string>()
+  for (const [collection, ids] of byCollection) {
+    const template = templates.get(collection)!
+    for (const item of await items(ctx, collection, locale, languages, [...ids])) {
+      if (item.slug) out.set(item.id, pathOf(languages, locale, `${template.bases[locale]}/${item.slug}`))
+    }
+  }
+  return out
 }
 
 /** An item's page slug in a language: `nieuws/<slug>`; null without a slug. */
@@ -142,8 +169,6 @@ export function itemTitle(entry: PublishedEntry): string {
   const titleField = getCollection(entry.collection)?.titleField
   return String((titleField ? entry.data[titleField] : null) ?? '')
 }
-
-type Seo = { title?: string | null, description?: string | null, image?: { mediaId: string } | null, noindex?: boolean, canonical?: string | null }
 
 /** Pages live at their slug (decision 0005); listed first, so a page wins an address an item also has. */
 export const pageAddresses: AddressSource = {
@@ -177,29 +202,16 @@ export const itemAddresses: AddressSource = {
     const out: PublishedAddress[] = []
     for (const template of (await itemTemplates(ctx.db, languages)).values()) {
       for (const locale of [languages.default, ...languages.visible]) {
-        for (const entry of await allItems(ctx, template.collection, locale, languages)) {
-          const slug = itemSlug(template, entry, locale)
-          if (!slug) continue
-          const seo = (entry.data.seo ?? {}) as Seo
-          out.push({ collection: template.collection, id: entry.id, locale, slug, path: pathOf(languages, locale, slug), title: itemTitle(entry), noindex: !!seo.noindex, publishedAt: entry.publishedAt, updatedAt: entry.updatedAt })
+        for (const item of await items(ctx, template.collection, locale, languages)) {
+          if (!item.slug) continue
+          const slug = `${template.bases[locale]}/${item.slug}`
+          out.push({ collection: template.collection, id: item.id, locale, slug, path: pathOf(languages, locale, slug), title: item.title ?? '', noindex: item.fields['seo.noindex'] === true, publishedAt: item.publishedAt, updatedAt: item.updatedAt })
         }
       }
     }
     return out
   },
-  paths: async (ctx, languages, entries, locale) => {
-    const templates = await itemTemplates(ctx.db, languages)
-    const out = new Map<string, string>()
-    const other = locale === languages.default ? undefined : locale
-    for (const link of entries) {
-      const template = templates.get(link.collection)
-      if (!template) continue
-      const entry = await publicItem(ctx, link.collection, link.id, other)
-      const slug = entry ? itemSlug(template, entry, locale) : null
-      if (slug) out.set(link.id, pathOf(languages, locale, slug))
-    }
-    return out
-  }
+  paths: async (ctx, languages, entries, locale) => itemLinkPaths(ctx, await itemTemplates(ctx.db, languages), languages, entries, locale)
 }
 
 /**
