@@ -207,7 +207,8 @@ manifest parts of SHADE it fills, its API and read models, and its tests. Paths 
 - `server/paths.ts`: the address sources `website.pages` and `website.items` and the item paths. Items are read with
   core's `listPublishedSummaries` (slug, title, `seo.noindex` and dates, one query per collection and language), and
   linked items' paths (`itemLinkPaths`, also used by the read models' links) with one read per collection, not one per
-  link.
+  link. After a publish `website.items` says what moved (`moved`): an item's own addresses, every item for a live template's
+  publish, none for another page's (read and publish speed RP3; `test/server/paths.test.ts`).
 - `server/read.ts`: the read models (a page with its node tree, `PublishedPage.tree`;
   `getCanvasPage`, the draft for the canvas) and the site data's parts; `server/layout.ts`, `server/theme.ts` (the
   theme, the theme's default variables, its media use), `server/styles.ts` (`saveStyles`,
