@@ -1,5 +1,5 @@
 {
-  "id": "80e1c3cd-c72a-47db-9b65-364a3b1efb11",
+  "id": "482e5773-3bd9-4af5-8561-db638285f8f5",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -136,6 +136,10 @@
         "website_footer_singleton": {
           "name": "website_footer_singleton",
           "value": "\"website_footer\".\"id\" = 1"
+        },
+        "website_footer_published_version": {
+          "name": "website_footer_published_version",
+          "value": "\"website_footer\".\"status\" <> 'published' or \"website_footer\".\"published_version_id\" is not null"
         }
       },
       "isRLSEnabled": false
@@ -1394,6 +1398,10 @@
           "name": "website_navigation_singleton",
           "value": "\"website_navigation\".\"id\" = 1"
         },
+        "website_navigation_published_version": {
+          "name": "website_navigation_published_version",
+          "value": "\"website_navigation\".\"status\" <> 'published' or \"website_navigation\".\"published_version_id\" is not null"
+        },
         "website_navigation_cta_link_kind_check": {
           "name": "website_navigation_cta_link_kind_check",
           "value": "\"website_navigation\".\"cta_link_kind\" in ('entry', 'url')"
@@ -2494,8 +2502,7 @@
           "name": "content",
           "type": "jsonb",
           "primaryKey": false,
-          "notNull": true,
-          "default": "'{\"version\":2,\"nodes\":[]}'::jsonb"
+          "notNull": false
         },
         "layout_header_id": {
           "name": "layout_header_id",
@@ -2600,6 +2607,21 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "website_pages_template_for_unique": {
+          "name": "website_pages_template_for_unique",
+          "columns": [
+            {
+              "expression": "template_for",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -2739,7 +2761,12 @@
         }
       },
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "website_pages_published_version": {
+          "name": "website_pages_published_version",
+          "value": "\"website_pages\".\"status\" <> 'published' or \"website_pages\".\"published_version_id\" is not null"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.website_pages_locales": {
@@ -2944,8 +2971,7 @@
           "name": "content",
           "type": "jsonb",
           "primaryKey": false,
-          "notNull": true,
-          "default": "'{\"version\":2,\"nodes\":[]}'::jsonb"
+          "notNull": false
         },
         "layout_header_id": {
           "name": "layout_header_id",
@@ -3214,8 +3240,7 @@
           "name": "content",
           "type": "jsonb",
           "primaryKey": false,
-          "notNull": true,
-          "default": "'{\"version\":2,\"nodes\":[]}'::jsonb"
+          "notNull": false
         },
         "status": {
           "name": "status",
@@ -3271,6 +3296,22 @@
         }
       },
       "indexes": {
+        "website_parts_kind_when_default_unique": {
+          "name": "website_parts_kind_when_default_unique",
+          "columns": [
+            {
+              "expression": "kind",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"website_parts\".\"default\" = true",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "website_parts_status_idx": {
           "name": "website_parts_status_idx",
           "columns": [
@@ -3360,6 +3401,10 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
+        "website_parts_published_version": {
+          "name": "website_parts_published_version",
+          "value": "\"website_parts\".\"status\" <> 'published' or \"website_parts\".\"published_version_id\" is not null"
+        },
         "website_parts_kind_check": {
           "name": "website_parts_kind_check",
           "value": "\"website_parts\".\"kind\" in ('header', 'footer')"
@@ -3500,8 +3545,7 @@
           "name": "content",
           "type": "jsonb",
           "primaryKey": false,
-          "notNull": true,
-          "default": "'{\"version\":2,\"nodes\":[]}'::jsonb"
+          "notNull": false
         }
       },
       "indexes": {
@@ -3894,7 +3938,12 @@
         }
       },
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "website_posts_published_version": {
+          "name": "website_posts_published_version",
+          "value": "\"website_posts\".\"status\" <> 'published' or \"website_posts\".\"published_version_id\" is not null"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.website_posts_locales": {
@@ -4412,6 +4461,27 @@
         "website_builds_created_at_idx": {
           "name": "website_builds_created_at_idx",
           "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "website_builds_status_created_at_idx": {
+          "name": "website_builds_status_created_at_idx",
+          "columns": [
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
             {
               "expression": "created_at",
               "isExpression": false,

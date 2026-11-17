@@ -5,43 +5,8 @@
     {
       "idx": 0,
       "version": "7",
-      "when": 1793994326251,
+      "when": 1794876870299,
       "tag": "0000_website",
-      "breakpoints": true
-    },
-    {
-      "idx": 1,
-      "version": "7",
-      "when": 1794072116030,
-      "tag": "0001_content_json",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "7",
-      "when": 1794440908610,
-      "tag": "0002_collections_published_version_check",
-      "breakpoints": true
-    },
-    {
-      "idx": 3,
-      "version": "7",
-      "when": 1794442561260,
-      "tag": "0003_parts_one_default_per_kind",
-      "breakpoints": true
-    },
-    {
-      "idx": 4,
-      "version": "7",
-      "when": 1794596979784,
-      "tag": "0004_builds_status_index",
-      "breakpoints": true
-    },
-    {
-      "idx": 5,
-      "version": "7",
-      "when": 1794606570162,
-      "tag": "0005_pages_one_template_per_collection",
       "breakpoints": true
     }
   ]
