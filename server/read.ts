@@ -6,10 +6,12 @@ import {
   getEntryVersion,
   getPublicEntry,
   getPublicMediaById,
+  isAvailable,
   languagesOf,
   listPublicEntries,
   notFound,
   pathOf,
+  pluginCache,
   publicAddresses,
   readPreviewToken,
   readSiteSettings,
@@ -19,12 +21,14 @@ import {
   type PublishedEntry,
   type PublishedLanguages,
   type PublishedPageSummary,
+  type PluginCache,
   type ServiceContext,
   type SiteSettings
 } from '@shadestack/plugin-sdk/server'
+import { createHash } from 'node:crypto'
 import { asNodeTree, emptyTree, type NodeTree } from '@shadestack/tree'
 import { eq } from 'drizzle-orm'
-import { PAGES, pages } from '../shared/collections.ts'
+import { FOOTER, NAVIGATION, PAGES, pages } from '../shared/collections.ts'
 import { bindableValues } from '../shared/bindings.ts'
 import { websitePagesVersions, websiteParts } from './collections.generated.sql.ts'
 import { componentMedia, componentsForTree } from './components.ts'
@@ -87,22 +91,49 @@ export async function linksIn(ctx: ServiceContext, index: PathIndex, values: unk
  * The website's part of the site data in a language (`read.site`): the theme with its web fonts, the published
  * navigation and footer, the paths of the pages they link to, and the client's CSS. The theme's web fonts: the address
  * of each file (the build copies them into the site), WOFF2 files only.
+ *
+ * The site build and every server island read it, so the navigation and footer and their links are kept in the plugin's
+ * cache (decision 0003 point 3), each tagged with every collection it was read from: a save, publish, unpublish or
+ * delete there, or a change of the site settings (`site`), clears them in every container. The links' key names the
+ * entries linked and which of their collections are on, so it never outlives a change of the layout or a plugin switch.
+ * The theme (one row) and its font files are read every time.
  */
 export async function siteParts(ctx: ServiceContext, locale: string): Promise<Record<string, unknown>> {
   const languages = languagesOf(await readSiteSettings(ctx.db))
   const other = locale === languages.default ? undefined : locale
-  const [theme, navigation, footer, index] = await Promise.all([
+  const cache = pluginCache(ctx)
+  const [theme, layout] = await Promise.all([
     readThemeTokens(ctx.db),
-    getPublishedLayout(ctx, 'navigation', other),
-    getPublishedLayout(ctx, 'footer', other),
-    pathIndex(ctx.db, languages)
+    cache.wrap(`site-layout:${locale}`, async () => {
+      const [navigation, footer] = await Promise.all([getPublishedLayout(ctx, 'navigation', other), getPublishedLayout(ctx, 'footer', other)])
+      return { navigation, footer }
+    }, { tags: ['site', `collection:${NAVIGATION}`, `collection:${FOOTER}`] })
   ])
   const files = theme.webFonts.length ? await getPublicMediaById(ctx, theme.webFonts.map(font => font.mediaId)) : {}
   const fontFaces = theme.webFonts.flatMap((font) => {
     const file = files[font.mediaId]
     return file && file.mime === 'font/woff2' ? [{ family: font.family, url: file.url, weight: font.weight, style: font.style }] : []
   })
-  return { theme, fontFaces, navigation, footer, links: await linksIn(ctx, index, [navigation, footer], locale) }
+  return { theme, fontFaces, ...layout, links: await layoutLinks(ctx, cache, languages, [layout.navigation, layout.footer], locale) }
+}
+
+/** At most this many other collections linked from the layout are cached as tags (a value takes 20; two are fixed). */
+const MAX_LINKED_COLLECTIONS = 18
+
+/**
+ * The public paths of the entries the layout links to (`linksIn`), cached by the entries linked, tagged with the pages
+ * (their paths and the item templates), each linked collection and the site settings (the languages).
+ */
+async function layoutLinks(ctx: ServiceContext, cache: PluginCache, languages: PublishedLanguages, values: unknown[], locale: string): Promise<Record<string, string>> {
+  const links = values.flatMap(value => findEntryLinks(value))
+  const collections = [...new Set(links.map(link => link.collection))].sort()
+  const others = collections.filter(collection => collection !== PAGES)
+  const read = async () => linksIn(ctx, await pathIndex(ctx.db, languages), values, locale)
+  if (others.length > MAX_LINKED_COLLECTIONS) return read()
+  const linked = links.map(link => `${link.collection}:${link.id}`).sort().join(',')
+  const on = collections.filter(collection => isAvailable(collection)).join(',')
+  const key = createHash('sha256').update(`${linked}|${on}`).digest('hex')
+  return cache.wrap(`site-links:${locale}:${key}`, read, { tags: ['site', `collection:${PAGES}`, ...others.map(collection => `collection:${collection}` as const)] })
 }
 
 /**

@@ -55,7 +55,7 @@ export default definePlugin({
   description: 'Pages, navigation, footer, posts, the theme, redirects, previews and the site\'s builds.',
   // What it may do (SHADE decision 0008): its admin and token routes, serving its read models and the site data
   // (content), taking part in every rebuild, calling the build hook its admin sets (network, from the buildHookUrl
-  // setting), downloading a Google font an admin imports into the media library (network: Google Fonts), framing the Preview address in the admin (allowedSources), its places in the admin, and hearing moved addresses and other plugins switched (subscribe).
+  // setting), downloading a Google font an admin imports into the media library (network: Google Fonts), framing the Preview address in the admin (allowedSources), its places in the admin, hearing moved addresses and other plugins switched (subscribe), and keeping the site data's navigation, footer and links between publishes (cache).
   capabilities: {
     http: {},
     content: {},
@@ -65,7 +65,8 @@ export default definePlugin({
     allowedSources: {},
     adminPlaces: {},
     consent: {},
-    subscribe: {}
+    subscribe: {},
+    cache: {}
   },
 
   // The outside players and maps a page may hold (SHADE decision 0018 point 6): each provider a consent category, its

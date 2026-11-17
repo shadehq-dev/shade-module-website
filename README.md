@@ -102,7 +102,7 @@ manifest parts of SHADE it fills, its API and read models, and its tests. Paths 
 - `plugin.ts`: the manifest. `uses` (`content.read`, `media.read`, its collections' `read`), settings `previewUrl` and
   `buildHookUrl` (a secret), its collections and their `db.collectionTables`, `saveChecks`, `publishChecks` and
   `publishPrechecks` (the accessibility check's run in a worker thread, before the publish's transaction) for
-  pages, `threadTasks` (`accessibility`: that run, in its thread), `paths`, `read`, `rebuild`, `mediaUsers`, `adminFrames`, `on` (`paths.addresses.moved`, `plugins.plugin.switched`, with the `subscribe` capability), `mcp`,
+  pages, `threadTasks` (`accessibility`: that run, in its thread), `paths`, `read`, `rebuild`, `mediaUsers`, `adminFrames`, `on` (`paths.addresses.moved`, `plugins.plugin.switched`, with the `subscribe` capability), the `cache` capability (the site data's navigation, footer and links), `mcp`,
   `server.routes`, `admin` (pages, the visual editor's page, its sidebar group, two dashboard widgets, the editor's and
   the accessibility panel) and its
   `permissions` (`WEBSITE_ACTIONS`, editors' grants).
@@ -210,7 +210,10 @@ manifest parts of SHADE it fills, its API and read models, and its tests. Paths 
   link. After a publish `website.items` says what moved (`moved`): an item's own addresses, every item for a live template's
   publish, none for another page's (read and publish speed RP3; `test/server/paths.test.ts`).
 - `server/read.ts`: the read models (a page with its node tree, `PublishedPage.tree`;
-  `getCanvasPage`, the draft for the canvas) and the site data's parts; `server/layout.ts`, `server/theme.ts` (the
+  `getCanvasPage`, the draft for the canvas) and the site data's parts (`siteParts`: the navigation and footer per
+  language and the paths they link to are kept in the plugin's cache, `pluginCache`, tagged with the site settings and
+  every collection they were read from, so a save, publish or delete there clears them; the theme is read every time);
+  `server/layout.ts` (the published navigation and footer, read by their published version only), `server/theme.ts` (the
   theme, the theme's default variables, its media use), `server/styles.ts` (`saveStyles`,
   `localStylesSaveCheck`, `compileStylesPublishCheck`; a node's local styles stay while its working copy, its
   published version or a version waiting to be published has it, `versionsAwaitingPublish`), `server/accessibility.ts`
@@ -363,7 +366,9 @@ build token, `POST /builds/report`. Its pages, navigation, footer and posts use 
 - `test/server/read.test.ts`: pages per language, a page in a language (SEO, media, links, alternates), the site data's
   parts, previews (only its own, only with a Preview address), the canvas's draft with its node tree, the nodes with
   local styles a page names, addresses kept apart; a link's `href` to a page by id given its address per language,
-  the linked page kept, a link to a page that is gone refused.
+  the linked page kept, a link to a page that is gone refused; the site data's statements (at most 13 from the cache,
+  the same answer as without it) and what clears its cache (a publish of the navigation, a linked page or item, the
+  site settings).
 - `test/server/components.test.ts`: the library (admins only; a component's tree checked as one; instances on pages
   checked against it, a page given its components with their own styles; changes refused while used, naming the page;
   a component alone on the canvas).

@@ -1,7 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createEntry, getPublicSite, listPublicEntries, publishEntry, tables, updateSettings } from '@shadestack/plugin-sdk/testing'
-import { deleteEntry, saveEntry, type PreviewLink, type PublishedPageSummary, type ServiceContext } from '@shadestack/plugin-sdk/server'
-import { PAGES } from '../../shared/collections.ts'
+import { deleteEntry, getEntry, saveEntry, type PreviewLink, type PublishedPageSummary, type ServiceContext } from '@shadestack/plugin-sdk/server'
+import { FOOTER, NAVIGATION, PAGES, POSTS } from '../../shared/collections.ts'
 import { itemPathsOverlap } from '../../server/pages.ts'
 import { createCanvasLink, createPreviewLink, createThemePreviewLink } from '../../server/preview.ts'
 import { getStyles, saveStyles } from '../../server/styles.ts'
@@ -234,5 +234,120 @@ describe('the website\'s read models', () => {
     expect(await preview(latest)).toBe(about.id)
     const home = await createEntry(admin(), PAGES, { data: { title: 'Welkom', slug: '', content: { version: 2, nodes: [] } } })
     expect(await preview(await createThemePreviewLink(admin()))).toBe(home.id)
+  })
+})
+
+/*
+ * The site data's reads (`GET /api/v1/content/site`): the site build and every server island read it, so its
+ * statements are counted, on a site whose navigation and footer link to pages and an item, with a web font. The
+ * navigation, footer and links come from the plugin's cache between publishes; the theme is read every time.
+ */
+describe('the site data\'s reads', () => {
+  let site: WebsiteTest
+  let about: { id: string, meta: { latestVersionId: string | null } }
+  let post: { id: string, meta: { latestVersionId: string | null } }
+  let contact: { id: string }
+  // One cache port, as Redis is for every container: the read token's and the editors' contexts share it.
+  const values = new Map<string, unknown>()
+  const cache: NonNullable<ServiceContext['cache']> = {
+    get: async <T>(key: string) => (values.get(key) ?? null) as T | null,
+    set: async (key, value) => { values.set(key, structuredClone(value)) },
+    delete: async (key) => { values.delete(key) },
+    take: async <T>(key: string) => {
+      const value = values.get(key) ?? null
+      values.delete(key)
+      return value as T | null
+    }
+  }
+  const admin = (): ServiceContext => site.ctx('admin', { cache })
+  const reader = (): ServiceContext => site.token({ cache })
+
+  /** The statements `work` sends (transactions' own included). */
+  async function statements(work: () => Promise<unknown>): Promise<string[]> {
+    const client = site.test.db.$client as unknown as { options: { debug?: (connection: number, query: string) => void } }
+    const seen: string[] = []
+    client.options.debug = (_connection, query) => void seen.push(query)
+    try {
+      await work()
+    } finally {
+      client.options.debug = undefined
+    }
+    return seen
+  }
+  const readsLayout = (seen: string[]) => seen.some(query => query.includes('"website_navigation_versions"'))
+
+  beforeAll(async () => {
+    site = await websiteTest()
+    const page = async (title: string, slug: string, english: string) => {
+      const entry = await createEntry(admin(), PAGES, { data: { title, slug, content: { version: 2, nodes: [] } } })
+      const saved = await saveEntry(admin(), PAGES, entry.id, { data: { slug: english }, baseVersionId: entry.meta.latestVersionId, locale: 'en' })
+      await publishEntry(admin(), PAGES, entry.id, {})
+      return saved
+    }
+    about = await page('Over ons', 'over-ons', 'about-us')
+    contact = await page('Contact', 'contact', 'contact')
+    const template = await createEntry(admin(), PAGES, { data: { title: 'Bericht', slug: 'sjabloon-bericht', templateFor: POSTS, itemPath: 'nieuws', content: { version: 2, nodes: [] } } })
+    await publishEntry(admin(), PAGES, template.id, {})
+    post = await createEntry(admin(), POSTS, { data: { title: 'Lancering', slug: 'lancering', date: '2026-10-01', excerpt: 'Over de lancering' } })
+    await publishEntry(admin(), POSTS, post.id, {})
+    const link = (collection: string, id: string) => ({ kind: 'entry', collection, id, newTab: false })
+    const navigation = await saveEntry(admin(), NAVIGATION, '1', {
+      data: { items: [{ label: 'Over ons', link: link(PAGES, about.id), children: [{ label: 'Lancering', link: link(POSTS, post.id) }] }], cta: { label: 'Contact', link: link(PAGES, contact.id) } },
+      baseVersionId: null
+    })
+    const items = navigation.data.items as { id: string }[]
+    const english = await saveEntry(admin(), NAVIGATION, '1', { data: { items: [{ id: items[0]!.id, label: 'About us' }] }, baseVersionId: navigation.meta.latestVersionId, locale: 'en' })
+    await publishEntry(admin(), NAVIGATION, '1', { versionId: english.meta.latestVersionId! } as never)
+    await saveEntry(admin(), FOOTER, '1', {
+      data: { columns: [{ title: 'Voorbeeld', links: [{ label: 'Contact', link: link(PAGES, contact.id) }] }], social: [{ platform: 'github', url: 'https://github.com/example' }], copyright: '© {year} Voorbeeld' },
+      baseVersionId: null
+    })
+    await publishEntry(admin(), FOOTER, '1', {})
+    const [font] = await site.test.db.insert(tables.media).values({ filename: 'Inter.woff2', storageKey: 'media/inter.woff2', mime: 'font/woff2', size: 64, width: 0, height: 0 }).returning()
+    await updateTheme(admin(), { ...(await getTheme(admin())), webFonts: [{ family: 'Inter', mediaId: font!.id, weight: 'variable', style: 'normal' }] })
+  })
+  afterAll(async () => {
+    await site.drop()
+  })
+  beforeEach(() => {
+    values.clear()
+  })
+
+  it('reads the navigation, footer and links from the cache between publishes: the same answer in 13 statements', async () => {
+    // Without a cache port (Redis not answering) it reads everything.
+    const uncached = await publicSite(site.token(), 'en')
+    expect(uncached.links).toEqual({ [about.id]: '/en/about-us', [post.id]: '/en/nieuws/lancering', [contact.id]: '/en/contact' })
+    // The first read fills the cache (outside a request the settings row is read again in each read; once in the API).
+    const cold = await statements(() => publicSite(reader(), 'en'))
+    expect(cold.length).toBeLessThanOrEqual(42)
+    // From then on: core's own reads (settings, user accounts, consent, the reader's read-only transaction), the
+    // cache capability's check, the theme and its font file.
+    const warm = await statements(async () => expect(await publicSite(reader(), 'en')).toEqual(uncached))
+    expect(warm.length).toBeLessThanOrEqual(13)
+    expect(readsLayout(warm)).toBe(false)
+    expect(await publicSite(reader())).toEqual(await publicSite(site.token()))
+  })
+
+  it('reads again after a publish of the navigation, a linked page or item, or a change of the site settings', async () => {
+    const english = async () => await publicSite(reader(), 'en')
+    const latest = async (collection: string, id: string) => (await getEntry(admin(), collection, id)).meta.latestVersionId
+    await english()
+
+    const menu = await getEntry(admin(), NAVIGATION, '1')
+    const relabelled = await saveEntry(admin(), NAVIGATION, '1', { data: { items: [{ id: (menu.data.items as { id: string }[])[0]!.id, label: 'About' }] }, baseVersionId: menu.meta.latestVersionId, locale: 'en' })
+    await publishEntry(admin(), NAVIGATION, '1', { versionId: relabelled.meta.latestVersionId! } as never)
+    expect((await english()).navigation.items[0]!.label).toBe('About')
+
+    await saveEntry(admin(), PAGES, about.id, { data: { slug: 'about' }, baseVersionId: await latest(PAGES, about.id), locale: 'en' })
+    await publishEntry(admin(), PAGES, about.id, {})
+    expect((await english()).links[about.id]).toBe('/en/about')
+
+    await saveEntry(admin(), POSTS, post.id, { data: { slug: 'launch' }, baseVersionId: await latest(POSTS, post.id), locale: 'en' })
+    await publishEntry(admin(), POSTS, post.id, {})
+    expect((await english()).links[post.id]).toBe('/en/nieuws/launch')
+
+    expect(readsLayout(await statements(english))).toBe(false)
+    await updateSettings(admin(), { translations: { en: { siteName: 'Example' } } })
+    expect(readsLayout(await statements(english))).toBe(true)
   })
 })
