@@ -102,19 +102,34 @@ export async function siteParts(ctx: ServiceContext, locale: string): Promise<Re
   const languages = languagesOf(await readSiteSettings(ctx.db))
   const other = locale === languages.default ? undefined : locale
   const cache = pluginCache(ctx)
-  const [theme, layout] = await Promise.all([
-    readThemeTokens(ctx.db),
+  const [{ theme, fontFaces }, layout] = await Promise.all([
+    themeWithFonts(ctx),
     cache.wrap(`site-layout:${locale}`, async () => {
       const [navigation, footer] = await Promise.all([getPublishedLayout(ctx, 'navigation', other), getPublishedLayout(ctx, 'footer', other)])
       return { navigation, footer }
     }, { tags: ['site', `collection:${NAVIGATION}`, `collection:${FOOTER}`] })
   ])
+  return { theme, fontFaces, ...layout, links: await layoutLinks(ctx, cache, languages, [layout.navigation, layout.footer], locale) }
+}
+
+/** The theme with its web fonts' faces (the WOFF2 files in the media library). */
+async function themeWithFonts(ctx: ServiceContext) {
+  const theme = await readThemeTokens(ctx.db)
   const files = theme.webFonts.length ? await getPublicMediaById(ctx, theme.webFonts.map(font => font.mediaId)) : {}
   const fontFaces = theme.webFonts.flatMap((font) => {
     const file = files[font.mediaId]
     return file && file.mime === 'font/woff2' ? [{ family: font.family, url: file.url, weight: font.weight, style: font.style }] : []
   })
-  return { theme, fontFaces, ...layout, links: await layoutLinks(ctx, cache, languages, [layout.navigation, layout.footer], locale) }
+  return { theme, fontFaces }
+}
+
+/**
+ * The theme as CSS variables, with the web fonts: the Astro site's `/theme.css`, and SHADE's own link page (the
+ * manifest's `links.theme`, decision 0055 point 7.8), so a signed link's page looks like the site.
+ */
+export async function themeStyles(ctx: ServiceContext): Promise<string> {
+  const { theme, fontFaces } = await themeWithFonts(ctx)
+  return fontFacesCss(fontFaces) + themeToCss(theme)
 }
 
 /** At most this many other collections linked from the layout are cached as tags (a value takes 20; two are fixed). */
@@ -156,9 +171,7 @@ export async function getPublicLayout(ctx: ServiceContext, locale?: string) {
 /** The theme as CSS variables, with the web fonts, as the Astro site uses it (decision 0017). */
 export async function themeCss(ctx: ServiceContext): Promise<Response> {
   assertCan(ctx.actor, 'content.read')
-  const parts = await siteParts(ctx, languagesOf(await readSiteSettings(ctx.db)).default)
-  const css = fontFacesCss(parts.fontFaces as Parameters<typeof fontFacesCss>[0]) + themeToCss(parts.theme as Parameters<typeof themeToCss>[0])
-  return new Response(css, { headers: { 'content-type': 'text/css; charset=utf-8' } })
+  return new Response(await themeStyles(ctx), { headers: { 'content-type': 'text/css; charset=utf-8' } })
 }
 
 /** The site's styles as the last publish compiled them (decision 0015): empty until a page is published. */

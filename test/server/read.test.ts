@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createEntry, getPublicSite, listPublicEntries, publishEntry, tables, updateSettings } from '@shadestack/plugin-sdk/testing'
-import { deleteEntry, getEntry, saveEntry, type PreviewLink, type PublishedPageSummary, type ServiceContext } from '@shadestack/plugin-sdk/server'
+import { actAsPlugin, deleteEntry, getEntry, saveEntry, type PreviewLink, type PublishedPageSummary, type ServiceContext } from '@shadestack/plugin-sdk/server'
+import website from '../../plugin.ts'
 import { FOOTER, NAVIGATION, PAGES, POSTS } from '../../shared/collections.ts'
 import { itemPathsOverlap } from '../../server/pages.ts'
 import { createCanvasLink, createPreviewLink, createThemePreviewLink } from '../../server/preview.ts'
@@ -150,6 +151,13 @@ describe('the website\'s read models', () => {
     const css = await (await site.read<Response>('/theme.css')).text()
     expect(css).toContain('font-family:"Inter"')
     expect(css).toContain('--color-primary')
+  })
+
+  it('gives SHADE\'s link page the site\'s theme, read as the plugin itself', async () => {
+    const css = await website.links!.theme!(actAsPlugin(site.ctx()))
+    expect(css).toBe(await (await site.read<Response>('/theme.css')).text())
+    expect(css).toContain('--color-primary:#171717')
+    expect(css).toContain('--radius:16px')
   })
 
   it('uses the site name and SEO defaults of each language, falling back to the default language', async () => {
