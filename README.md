@@ -58,7 +58,7 @@ pages, headers, footers and components are trees of HTML elements and components
   components a page or part places by its save (`treeComponentsSaveCheck`, `for key share`, W4). Not locked: a
   non-designer's styles save reads the pages' style locks unlocked (W9; locking them would deadlock with W8's publish).
 - **Builds** (`/plugins/website/builds`): every rebuild calls the site's build hook (a secret setting) and is
-  logged; the site's builder reports back with its build token (`POST /api/plugins/website/builds/report`). A build that `succeeded` purges the caches in front of the site (`purgeSiteCaches`, SHADE decision 0017 point 11.2); a failed one purges nothing. The Builds screen has **Clear cache now** beside **Rebuild now** (`rebuild.trigger`). A build still pending a minute later (SHADE stopped during the call) is settled as failed by the plugin's `sweep-builds` schedule. Builds older than the retention kind `website.builds` (90 days by default, at least 7; `purgeBuilds`) are deleted by SHADE's hourly retention job, the newest always kept. Tests: `test/server/builds.test.ts`.
+  logged; the site's builder reports back with its build token (`POST /api/plugins/website/builds/report`). A build that `succeeded` purges the caches in front of the site (`purgeSiteCaches`, SHADE decision 0017 point 11.2); a failed one purges nothing. The Builds screen has **Clear cache now** beside **Rebuild now** (`rebuild.trigger`). Each call is kept in SHADE's one delivery log of build hooks, beside the other frontends' calls (`callBuildHook`, `listBuildHooks`, `reportBuildHooks`; SHADE decision 0017): SHADE settles a build still pending a minute later (SHADE stopped during the call) as failed, and deletes builds older than its retention kind `build-hook-deliveries` (90 days by default, at least 7), the newest always kept. Tests: `test/server/builds.test.ts`.
 - **The read API**, under the plugin's prefix `/api/v1/content/website`: `/pages`, `/pages/by-slug`, `/preview`,
   `/canvas`, `/layout`, `/redirects` (at most 10,000; more is refused with CONFLICT), `/theme.css`, `/styles.css` (`/api/v1/content/website/pages` …; no aliases at
   the old unprefixed addresses, as nothing was released), and the site data's `theme`, `fontFaces`, `navigation`,
@@ -112,12 +112,12 @@ manifest parts of SHADE it fills, its API and read models, and its tests. Paths 
 - `server/collections.generated.sql.ts` (`pnpm collections`), `server/website.sql.ts` (`website_theme`,
   `website_styles`, `website_local_styles` with a foreign key to its page, `website_components` (with labels, variants
   and a default variant) and `website_component_styles` (a component's own local styles, removed with it),
-  `website_redirects`, `website_builds`, `website_accessibility`), `migrations/` (one baseline, `0000_website.sql`,
+  `website_redirects`, `website_accessibility`), `migrations/` (one baseline, `0000_website.sql`,
   since 17 November 2026, with every table above: the content columns nullable, as a json field's are; a published
-  entry always has its published version, SHADE's `publishedVersionCheck`; one default header and footer; the builds
-  by state and time, for the sweep and the build report) and `0001_website_published_read_indexes.sql` (the versions
-  tables' indexes and the unique `published_version_id` SHADE plans for published reads), tracked in
-  `__drizzle_migrations_website`.
+  entry always has its published version, SHADE's `publishedVersionCheck`; one default header and footer),
+  `0001_website_published_read_indexes.sql` (the versions tables' indexes and the unique `published_version_id` SHADE
+  plans for published reads) and `0002_drop_website_builds.sql` (the builds moved to SHADE's log of build hooks,
+  18 November 2026), tracked in `__drizzle_migrations_website`.
 - `server/trees.ts`: the content check, `website:tree` (the manifest's `fieldChecks.tree`, SHADE decisions 0005 and
   0014): the pages' and the headers' and footers' `content` is a json field (`jsonValueType<NodeTree>`) that core runs
   it on at every create, save, restore and publish. `readTree` (an older schema version migrated) with the site's
@@ -322,6 +322,7 @@ Each through `@shadestack/plugin-sdk` ([Writing a plugin](https://docs.shadehq.d
 | `saveChecks`, `publishChecks`, `publishPrechecks` | `shade/features/entries/server/save-checks.ts`, `publish-checks.ts` | page rules, local styles, compiling styles, accessibility (its worker run before the transaction) |
 | `versionsAwaitingPublish` | `shade/features/publishing/server/waiting.ts` | keeping the local styles of versions in a release, a schedule or a review |
 | `rebuild`, `requestRebuild` | `shade/features/publishing/server/rebuild.ts`, `rebuild-trigger.ts` | the site's webhook and builds |
+| `callBuildHook`, `listBuildHooks`, `reportBuildHooks` | `shade/features/plugin-manager/server/build-hooks.ts`, `shade/features/publishing/server/build-hooks.ts` | the site's builds, in SHADE's one log of build hooks |
 | `createPreviewToken`, `readPreviewToken` | `shade/features/preview/server/preview.ts` | preview links of pages, the theme and the layout |
 | `adminFrames` | `shade/features/plugin-manager/server/admin-parts.ts` | framing the Preview address |
 | `mediaUsers` | `shade/features/media/server/manifest.ts` | the theme's web fonts |
@@ -391,8 +392,9 @@ build token, `POST /builds/report`. Its pages, navigation, footer and posts use 
   item pages.
 - `test/server/builds.test.ts`: the webhook per rebuild through `pluginFetch` (the network stubbed with
   `stubPluginNetwork`), internal addresses and http only for the site runner's `/rebuild`, a redirect (301, 302 or
-  307) failing with `buildHookRedirectMessage`'s words (scheme and host only; none or an unreadable `Location` says "a
-  redirect"), Rebuild now, build reports, the retention kind `website.builds` (90 days by default, the newest kept).
+  307) failing with the words SHADE's frontends use (scheme and host only; none or an unreadable `Location` says "a
+  redirect"), Rebuild now, build reports and their purge, only the plugin's own calls in its list. The sweep and the
+  retention are SHADE's (its `build-hooks.test.ts`).
 - `test/server/theme.test.ts`: the theme for admins, web fonts, the default variables.
 - `test/server/google-fonts.test.ts`: the Google Fonts CSS addresses asked in order, the latin WOFF2 files read from
   the answer (variable, regular, bold; only on fonts.gstatic.com), an unknown family refused, and the import through
@@ -542,7 +544,7 @@ Facts the guide used to give, kept here for developers.
   Without a webhook URL requests are dropped: no row, no call. The builder reports at `POST
   /api/plugins/website/builds/report` (`reportBuild`, the site's build token of kind `build`; a read token or a session
   gets 403) with `{ ok, error?, startedAt }`, which marks every sent, unreported build from before the build started. A
-  build still `pending` a minute after it started is read as `failed`. Admin routes: the Builds screen is
+  build still `pending` a minute after it started is settled as `failed` by SHADE's sweep of its build-hook log. Admin routes: the Builds screen is
   `/plugins/website/builds`; the build hook is the plugin's secret setting `buildHookUrl`, never sent back to the
   admin.
 

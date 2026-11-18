@@ -2,15 +2,14 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { listAudit, runQueuedJobs, stubPluginNetwork, tables } from '@shadestack/plugin-sdk/testing'
 import { SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import { eq } from 'drizzle-orm'
-import { listBuilds, reportBuild, rebuildNow, siteRebuild, sweepInterruptedBuilds } from '../../server/builds.ts'
-import website from '../../plugin.ts'
+import { listBuilds, reportBuild, rebuildNow, siteRebuild } from '../../server/builds.ts'
 import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
-import { websiteBuilds } from '../../server/website.sql.ts'
 
 /*
  * The site's builds (decision 0013): the plugin's part of every rebuild calls the site's build hook (a secret
- * setting) through `pluginFetch` and keeps the log; the builder reports back. Moved from core's
- * publishing/server/frontends.test.ts. The network is a stand-in (`stubPluginNetwork`): nothing leaves the machine.
+ * setting) on core's one build-hook path (`callBuildHook`, through `pluginFetch`), kept in core's log of build hooks;
+ * the builder reports back. The sweep and the retention of that log are core's (its build-hooks.test.ts). The network
+ * is a stand-in (`stubPluginNetwork`): nothing leaves the machine.
  */
 describe('the site\'s builds', () => {
   let site: WebsiteTest
@@ -41,6 +40,10 @@ describe('the site\'s builds', () => {
     await site.drop()
   })
 
+  /** The website plugin's builds: its rows of core's build-hook log. */
+  const websiteBuilds = tables.buildHookDeliveries
+  const builds = () => site.test.db.select().from(websiteBuilds).where(eq(websiteBuilds.plugin, 'website'))
+
   /** The site's build hook, as an admin sets it on the Plugins screen (encrypted). */
   const webhook = async (url: string | null) => {
     const sealed = url ? site.ctx().vault!.seal(url) : null
@@ -51,19 +54,19 @@ describe('the site\'s builds', () => {
     const rebuild = siteRebuild()
     await rebuild(site.ctx(), { reasons: ['no webhook yet'], requestedById: null })
     expect(calls).toEqual([])
-    expect(await site.test.db.select().from(websiteBuilds)).toEqual([])
+    expect(await builds()).toEqual([])
 
     await webhook('https://deploy.example/hook')
     await rebuild(site.ctx(), { reasons: ['publish page "about"', 'publish page "home"'], requestedById: null })
     expect(calls).toEqual(['https://deploy.example/hook'])
-    const [row] = await site.test.db.select().from(websiteBuilds)
+    const [row] = await builds()
     expect(row).toMatchObject({ status: 'sent', responseStatus: 200, reasons: ['publish page "about"', 'publish page "home"'] })
     expect(row!.finishedAt).not.toBeNull()
 
     // A failure is logged, and thrown so core reports it.
     answer = 500
     await expect(rebuild(site.ctx(), { reasons: ['publish'], requestedById: null })).rejects.toThrow()
-    expect((await site.test.db.select().from(websiteBuilds)).find(build => build.reasons[0] === 'publish')).toMatchObject({ status: 'failed', responseStatus: 500 })
+    expect((await builds()).find(build => build.reasons[0] === 'publish')).toMatchObject({ status: 'failed', responseStatus: 500 })
   })
 
   it('calls an internal address only for the site runner\'s /rebuild', async () => {
@@ -77,12 +80,12 @@ describe('the site\'s builds', () => {
     await webhook('http://shade-api:4000/api/users')
     await expect(rebuild(site.ctx(), { reasons: ['publish again'], requestedById: null })).rejects.toThrow()
     expect(calls).toHaveLength(1)
-    const rows = await site.test.db.select().from(websiteBuilds)
+    const rows = await builds()
     expect(rows.find(row => row.reasons[0] === 'publish again')).toMatchObject({ status: 'failed', error: 'The website plugin does not have the network capability for http://shade-api:4000 (https only)' })
     // Over https too: the address is inside the server's network.
     await webhook('https://shade-api:4000/api/users')
     await expect(rebuild(site.ctx(), { reasons: ['and again'], requestedById: null })).rejects.toThrow()
-    expect((await site.test.db.select().from(websiteBuilds)).find(row => row.reasons[0] === 'and again')).toMatchObject({ status: 'failed', error: "The website plugin does not have the network capability for https://shade-api:4000 (it points into the server's own network)" })
+    expect((await builds()).find(row => row.reasons[0] === 'and again')).toMatchObject({ status: 'failed', error: "The website plugin does not have the network capability for https://shade-api:4000 (it points into the server's own network)" })
     expect(calls).toHaveLength(1)
   })
 
@@ -93,7 +96,7 @@ describe('the site\'s builds', () => {
     for (const status of [301, 302, 307]) {
       answer = status
       await expect(rebuild(site.ctx(), { reasons: [`moved ${status}`], requestedById: null })).rejects.toThrow('The build hook answered with a redirect to https://api.vercel.com. Update the build hook address to the new one.')
-      const row = (await site.test.db.select().from(websiteBuilds)).find(build => build.reasons[0] === `moved ${status}`)
+      const row = (await builds()).find(build => build.reasons[0] === `moved ${status}`)
       expect(row, String(status)).toMatchObject({ status: 'failed', responseStatus: status, error: 'The build hook answered with a redirect to https://api.vercel.com. Update the build hook address to the new one.' })
       expect(row!.error).not.toMatch(/prj_secret|token=|buildCache|\/v1/)
     }
@@ -112,7 +115,7 @@ describe('the site\'s builds', () => {
     for (const [name, to] of [['none', null], ['unreadable', 'http://[unclosed/path']] as const) {
       location = to
       await expect(rebuild(site.ctx(), { reasons: [name], requestedById: null })).rejects.toThrow(nowhere)
-      expect((await site.test.db.select().from(websiteBuilds)).find(build => build.reasons[0] === name)).toMatchObject({ status: 'failed', error: nowhere })
+      expect((await builds()).find(build => build.reasons[0] === name)).toMatchObject({ status: 'failed', error: nowhere })
     }
     location = '/moved/secret?token=abc'
     await expect(rebuild(site.ctx(), { reasons: ['relative'], requestedById: null })).rejects.toThrow('The build hook answered with a redirect to https://deploy.example. Update the build hook address to the new one.')
@@ -134,9 +137,9 @@ describe('the site\'s builds', () => {
     })
     const at = (minutes: number) => new Date(Date.UTC(2026, 9, 11, 10, minutes))
     await site.test.db.insert(websiteBuilds).values([
-      { status: 'sent', reasons: ['early'], createdAt: at(0) },
-      { status: 'failed', reasons: ['webhook down'], createdAt: at(1) },
-      { status: 'sent', reasons: ['during the build'], createdAt: at(5) }
+      { plugin: 'website', status: 'sent', reasons: ['early'], createdAt: at(0) },
+      { plugin: 'website', status: 'failed', reasons: ['webhook down'], createdAt: at(1) },
+      { plugin: 'website', status: 'sent', reasons: ['during the build'], createdAt: at(5) }
     ])
     await expect(reportBuild(ctx('ai'), { ok: true, startedAt: at(2).toISOString() })).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(reportBuild(ctx(null), { ok: true, startedAt: at(2).toISOString() })).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
@@ -177,7 +180,7 @@ describe('the site\'s builds', () => {
     expect(await jobs()).toBe(1)
   })
 
-  it('keeps a report that arrives before the build is marked sent, and marks sent only a build still pending', async () => {
+  it('keeps a report that arrives before the build is marked sent', async () => {
     const builder = site.ctx('editor', { actor: { id: SYSTEM_ACTOR_ID, role: 'editor', name: 'Site build', token: { kind: 'build' as const, actions: [] } }, via: 'api' })
     await webhook('https://deploy.example/hook')
     restore()
@@ -190,55 +193,16 @@ describe('the site\'s builds', () => {
       }
     })
     await siteRebuild()(site.ctx(), { reasons: ['fast builder'], requestedById: null })
-    const [row] = await site.test.db.select().from(websiteBuilds)
+    const [row] = await builds()
     expect(row).toMatchObject({ status: 'sent', buildStatus: 'succeeded', responseStatus: 200 })
-
-    // A build the sweep already settled is not marked sent by a late answer.
-    restore()
-    restore = stubPluginNetwork({
-      resolve: async () => addresses,
-      send: async () => {
-        await site.test.db.update(websiteBuilds).set({ createdAt: new Date(Date.now() - 5 * 60_000) }).where(eq(websiteBuilds.reasons, ['slow answer']))
-        expect(await sweepInterruptedBuilds(site.ctx())).toBe(1)
-        return new Response(null, { status: 200 })
-      }
-    })
-    await siteRebuild()(site.ctx(), { reasons: ['slow answer'], requestedById: null })
-    expect((await site.test.db.select().from(websiteBuilds)).find(build => build.reasons[0] === 'slow answer')).toMatchObject({ status: 'failed', error: 'Interrupted: SHADE stopped during the webhook call' })
   })
 
-  it('sweeps only the builds cut off during their webhook call', async () => {
+  it('keeps only its own builds: a frontend’s calls of its build hook are not the site’s', async () => {
+    const [frontend] = await site.test.db.insert(tables.frontends).values({ name: 'App', origin: 'https://app.example.org' }).returning()
     await site.test.db.insert(websiteBuilds).values([
-      // A second apart, so the newest-first list has one order.
-      { status: 'pending', reasons: ['before a restart'], createdAt: new Date(Date.now() - 5 * 60_000 - 2000) },
-      { status: 'pending', reasons: ['under way'], createdAt: new Date() },
-      { status: 'sent', reasons: ['old, sent'], createdAt: new Date(Date.now() - 5 * 60_000 - 1000) },
-      { status: 'failed', reasons: ['old, failed'], error: 'The webhook answered 500', createdAt: new Date(Date.now() - 5 * 60_000) }
+      { plugin: 'website', status: 'sent', reasons: ['the site'] },
+      { frontendId: frontend!.id, status: 'sent', reasons: ['the app'] }
     ])
-    expect(await sweepInterruptedBuilds(site.ctx())).toBe(1)
-    expect(await sweepInterruptedBuilds(site.ctx())).toBe(0)
-    const items = (await listBuilds(site.ctx('editor'), { page: 1, perPage: 5 })).items
-    expect(items.map(item => [item.reasons[0], item.status, item.error])).toEqual([
-      ['under way', 'pending', null],
-      ['old, failed', 'failed', 'The webhook answered 500'],
-      ['old, sent', 'sent', null],
-      ['before a restart', 'failed', 'Interrupted: SHADE stopped during the webhook call']
-    ])
-  })
-
-  it('keeps the builds of the retention period, and always the newest one', async () => {
-    const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000)
-    await site.test.db.insert(websiteBuilds).values([
-      { status: 'sent', reasons: ['a year ago'], createdAt: daysAgo(365) },
-      { status: 'failed', reasons: ['four months ago'], error: 'The webhook answered 500', createdAt: daysAgo(120) },
-      { status: 'sent', reasons: ['last month'], createdAt: daysAgo(30) }
-    ])
-    const builds = website.retention!.find(rule => rule.key === 'builds')!
-    expect(builds).toMatchObject({ defaultDays: 90, minDays: 7 })
-    expect(await builds.purge!(site.test.db, daysAgo(90), new Date())).toBe(2)
-    expect((await site.test.db.select().from(websiteBuilds)).map(row => row.reasons[0])).toEqual(['last month'])
-    // A site not rebuilt for longer than the period still shows its last build.
-    expect(await builds.purge!(site.test.db, new Date(), new Date())).toBe(0)
-    expect(await site.test.db.$count(websiteBuilds)).toBe(1)
+    expect((await listBuilds(site.ctx('editor'), {})).items.map(build => build.reasons[0])).toEqual(['the site'])
   })
 })

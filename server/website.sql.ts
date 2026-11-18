@@ -10,7 +10,7 @@ import type { ThemeTokens } from '../shared/theme.ts'
  * The website plugin's own tables (decision 0013), beside its collections' generated ones: the theme, the site's
  * styles (decision 0015) and the local styles of its trees, the component library (editor plan C5) and its components'
  * local styles, redirects
- * (decision 0013), the site's builds, and the accessibility report of each published page (decision 0016).
+ * (decision 0013), and the accessibility report of each published page (decision 0016).
  */
 
 /** Single row (id = 1). Missing row means `DEFAULT_THEME`. */
@@ -128,27 +128,6 @@ export const websiteRedirects = pgTable('website_redirects', {
   index('website_redirects_to_path_idx').on(t.toPath)
 ])
 
-/** The site's builds: one row per call of its build hook (a gathered burst of rebuild requests). */
-export const websiteBuilds = pgTable('website_builds', {
-  id: id(),
-  /** `pending`, `sent` or `failed`. */
-  status: text('status', { enum: ['pending', 'sent', 'failed'] }).notNull().default('pending'),
-  reasons: jsonb('reasons').$type<string[]>().notNull(),
-  responseStatus: integer('response_status'),
-  error: text('error'),
-  requestedById: teamMemberReference('requested_by_id'),
-  createdAt: createdAt(),
-  finishedAt: timestamp('finished_at', { withTimezone: true }),
-  /** The builder's report of this build (null: not reported, or a builder that never does). */
-  buildStatus: text('build_status', { enum: ['succeeded', 'failed'] }),
-  buildError: text('build_error'),
-  builtAt: timestamp('built_at', { withTimezone: true })
-}, t => [
-  index('website_builds_created_at_idx').on(t.createdAt),
-  // The sweep and the build report look for builds in a state, made before a moment.
-  index('website_builds_status_created_at_idx').on(t.status, t.createdAt)
-])
-
 /** The accessibility check's last report of each page, from its last publish (decision 0016): its warnings. */
 export const websiteAccessibility = pgTable('website_accessibility', {
   pageId: uuid('page_id').primaryKey().references(() => websitePages.id, { onDelete: 'cascade' }),
@@ -215,7 +194,6 @@ export const websiteTables = {
   websiteComponentStyles,
   websitePartStyles,
   websiteRedirects,
-  websiteBuilds,
   websiteAccessibility,
   websitePageInteractions,
   websiteComponentInteractions,

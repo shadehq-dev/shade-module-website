@@ -15,6 +15,13 @@
       "when": 1794936920375,
       "tag": "0001_website_published_read_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1794978542090,
+      "tag": "0002_drop_website_builds",
+      "breakpoints": true
     }
   ]
 }
