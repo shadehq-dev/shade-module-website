@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Its actions, for `useCan` (the ActionRegistry augmentation).
 import '../shared/actions'
+import { slugify } from '@shadestack/plugin-sdk/shared'
 import { ComponentKey, type ComponentUse, type LibraryEntry } from '../shared/components'
 import type { EditorData } from '../shared/data'
 import type { StarterInfo } from '../shared/starters'
