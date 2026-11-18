@@ -22,8 +22,14 @@ export * from '@shadestack/styles/build'
 export type { NodeTree, TreeNode } from '@shadestack/tree'
 export { bindableValues, fieldExpressionType, fieldsExpressionType, SITE_EXPRESSION_TYPE, sourceItemType, VISITOR_EXPRESSION_TYPE } from '../shared/bindings.ts'
 
-/** A text in the two languages SHADE's admin speaks. */
-export type StarterWords = { en: string, nl: string }
+/**
+ * A starter's text: a key in the locale files of the plugin that gives it (`locales/<language>.json`, SHADE batch ES2),
+ * written `t('starters.cart.title')`. The website plugin reads it in every language of the site (the words on a page)
+ * or in the admin's (a label or a description), so a language is one more file, never code.
+ */
+export type StarterWords = { $t: string }
+/** A starter's text by its key in the giving plugin's locale files. */
+export const t = (key: string): StarterWords => ({ $t: key })
 /** What a formula builder takes as an operand. */
 export type StarterExpression = Parameters<typeof binary>[1]
 /** A node attribute's value: a literal or a binding. */
@@ -49,7 +55,7 @@ export const labelledField = (id: string, label: StarterWords, control: TreeNode
 /** What an output shows for each of a call's outcomes, kept in the text state `state`: words, a formula or nodes. */
 export const outcomes = (id: string, state: string, texts: Record<string, StarterWords | StarterExpression | TreeNode[]>): TreeNode =>
   el(id, 'output', Object.entries(texts).map(([status, text]) => when(`${id}-${status}`, stateIs(state, status),
-    Array.isArray(text) ? text : 'en' in text ? [words(`${id}-${status}-text`, text as StarterWords)] : [show(`${id}-${status}-text`, text as StarterExpression)])))
+    Array.isArray(text) ? text : '$t' in text ? [words(`${id}-${status}-text`, text as StarterWords)] : [show(`${id}-${status}-text`, text as StarterExpression)])))
 
 /** A headline and an intro (the `headline` and `intro` properties), each shown when filled in. */
 export const introHead = (prefix: string): TreeNode => el(`${prefix}-head`, 'div', [

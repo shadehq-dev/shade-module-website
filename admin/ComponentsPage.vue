@@ -103,7 +103,7 @@ async function addStarter(starter: StarterInfo, chosen?: string) {
   }
   adding.value = starter.name
   try {
-    const added = await $fetch<LibraryEntry>(`/api/plugins/website/components/starters/${starter.name}`, { method: 'POST', body: { locale: locale.value.startsWith('nl') ? 'nl' : 'en', ...(chosen ? { [starter.form ? 'form' : 'source']: chosen } : {}) } })
+    const added = await $fetch<LibraryEntry>(`/api/plugins/website/components/starters/${starter.name}`, { method: 'POST', body: { locale: locale.value, ...(chosen ? { [starter.form ? 'form' : 'source']: chosen } : {}) } })
     sourceFor.value = null
     toast.add({ title: t('website.starters.added', { component: added.label }), color: 'success' })
     await Promise.all([refresh(), refreshStarters()])

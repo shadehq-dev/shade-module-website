@@ -88,8 +88,8 @@ describe('the starter components', () => {
     const hero = await addStarter(admin(), 'hero', { locale: 'nl' })
     expect(hero).toMatchObject({ name: 'hero', label: 'Opening', defaultVariant: 'centered', variants: { split: { label: 'Tekst links, afbeelding rechts', classes: ['hero-split'] } } })
     expect(hero.props.headline).toEqual({ type: 'text', label: 'Kop', required: true })
-    // Every language of the site: Dutch for Dutch, English for the others.
-    expect(hero.defaults.headline).toEqual({ nl: 'Een kop die zegt wat je doet', en: 'A headline that says what you do', de: 'A headline that says what you do' })
+    // Every language of the site: its own file, else the site's default language (here Dutch).
+    expect(hero.defaults.headline).toEqual({ nl: 'Een kop die zegt wat je doet', en: 'A headline that says what you do', de: 'Een kop die zegt wat je doet' })
     const styles = await getStyles(admin())
     expect(styles.classes.map(item => item.id)).toEqual(expect.arrayContaining(['hero-centered', 'hero-split']))
     expect(Object.keys(styles.local?.['component-hero'] ?? {})).toEqual(expect.arrayContaining(['hero-root', 'hero-title', 'hero-primary']))
@@ -200,7 +200,7 @@ describe('the starter components', () => {
       tree,
       components: { 'video-or-map': { tree: component.tree, interface: { props: component.props, slots: component.slots }, defaults: component.defaults } },
       locale: 'nl',
-      consent: EMBED_CONSENT_CATEGORIES.map(category => ({ key: `website.${category.key}`, label: category.label.nl, hosts: category.hosts, privacyUrl: category.privacyUrl }))
+      consent: EMBED_CONSENT_CATEGORIES.map(category => ({ key: `website.${category.key}`, label: category.key, hosts: category.hosts, privacyUrl: category.privacyUrl }))
       }))
     }
     const youtube = render({ address: { nl: ' https://www.youtube.com/watch?v=abc123 ' }, title: { nl: 'Onze werkplaats' } })

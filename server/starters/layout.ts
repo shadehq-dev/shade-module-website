@@ -1,7 +1,8 @@
-import { bound, columns, el, fit, formula, kw, literal, num, px, radius, rem, row, show, sides, stack, style, tree, v, when, words, themeBorder, themeHeading } from '../../sdk/index.ts'
+import { t, bound, columns, el, fit, formula, kw, literal, num, px, radius, rem, row, show, sides, stack, style, tree, v, when, words, themeBorder, themeHeading } from '../../sdk/index.ts'
 import type { LocalStyle } from '@shadestack/styles'
-import type { NodeTree, Translated, TreeNode } from '@shadestack/tree'
-import { type Words, button, text } from './helpers.ts'
+import type { NodeTree, TreeNode } from '@shadestack/tree'
+import type { ServiceContext } from '@shadestack/plugin-sdk/server'
+import { wordsResolver } from './helpers.ts'
 
 // ─── the site's starting header and footer ──────────────────────────────────────────────────────────────────────
 
@@ -20,8 +21,8 @@ const widget = (id: string, component: string, props: Record<string, unknown>, s
  * Footer screens hold, through the layout's data sources. Built in the site's languages, styled from the theme's
  * variables.
  */
-export function layoutStarter(kind: 'header' | 'footer', languages: readonly string[]): { tree: NodeTree, local: Record<string, LocalStyle> } {
-  const say = (words: Words): Translated => Object.fromEntries(languages.map(language => [language, language.startsWith('nl') ? words.nl : words.en]))
+export async function layoutStarter(ctx: ServiceContext, kind: 'header' | 'footer', languages: readonly string[]): Promise<{ tree: NodeTree, local: Record<string, LocalStyle> }> {
+  const { say } = await wordsResolver(ctx, 'website', languages[0] ?? 'en', languages)
   if (kind === 'header') {
     const link = (id: string, of: string) => el(id, 'a', [show(`${id}-text`, `${of}.label`)], { href: bound(`${of}.url`) })
     // A menu item's link tells screen readers it is the page shown.
@@ -29,7 +30,7 @@ export function layoutStarter(kind: 'header' | 'footer', languages: readonly str
     return {
       tree: tree(el('header-root', 'header', [el('header-bar', 'div', [
         el('header-brand', 'a', [show('header-brand-text', 'site.name')], { href: bound('site.url') }),
-        widget('header-navigation', 'shade:navigation', { label: literal(say({ en: 'Main navigation', nl: 'Hoofdmenu' })), toggleLabel: literal(say({ en: 'Menu', nl: 'Menu' })) }, {
+        widget('header-navigation', 'shade:navigation', { label: literal(say(t('starters.layout.main-navigation'))), toggleLabel: literal(say(t('starters.layout.menu'))) }, {
           items: [
             el('header-items', 'ul', [fromSource('header-each', 'website.navigation', 'item', [el('header-item', 'li', [{
               id: 'header-item-if',
@@ -57,7 +58,7 @@ export function layoutStarter(kind: 'header' | 'footer', languages: readonly str
                 lang: bound('language.code'),
                 title: bound('language.name')
               })])]
-            } as TreeNode], { 'aria-label': literal(say({ en: 'Language', nl: 'Taal' })) })])
+            } as TreeNode], { 'aria-label': literal(say(t('starters.layout.language'))) })])
           ]
         })
       ])])),
@@ -91,7 +92,7 @@ export function layoutStarter(kind: 'header' | 'footer', languages: readonly str
           // An icon named for screen readers by its platform.
           else: [widget('footer-social-icon', 'shade:icon', { name: bound('social.icon'), label: bound('social.label') })]
         } as TreeNode], { href: bound('social.url') })
-      ])])], { 'aria-label': literal(say({ en: 'Social media', nl: 'Sociale media' })) }),
+      ])])], { 'aria-label': literal(say(t('starters.layout.social-media'))) }),
       // The year in its own widget, which the visitor's browser keeps current for a site not built since New Year.
       fromSource('footer-copyright-each', 'website.footer-info', 'info', [el('footer-copyright', 'p', [
         show('footer-copyright-before', 'info.before'),

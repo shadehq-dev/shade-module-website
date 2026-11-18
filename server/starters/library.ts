@@ -1,9 +1,9 @@
-import { slugify, type DataSourceInfo, type PublishedForm } from '@shadestack/plugin-sdk/server'
-import { bound, ch, columns, el, fit, formula, kw, literal, num, pct, px, radius, rem, row, show, sides, slot, stack, style, tree, use, v, when, words, themeBorder, themeHeading, introHead, themeIntroStyles } from '../../sdk/index.ts'
+import { messages, slugify, type DataSourceInfo, type PublishedForm, type ServiceContext } from '@shadestack/plugin-sdk/server'
+import { t, bound, ch, columns, el, fit, formula, kw, literal, num, pct, px, radius, rem, row, show, sides, slot, stack, style, tree, use, v, when, words, themeBorder, themeHeading, introHead, themeIntroStyles } from '../../sdk/index.ts'
 import type { LocalStyle } from '@shadestack/styles'
 import type { Translated, TreeNode } from '@shadestack/tree'
 import type { StarterInfo } from '../../shared/starters.ts'
-import { type BuildContext, type BuiltStarter, type FormShape, type SourceShape, type Starter, button, gridRules, introProps, itemLink, klass, sayDoc, statusTexts, text } from './helpers.ts'
+import { type BuildContext, type BuiltStarter, type FormShape, type SourceShape, type Starter, type WordsResolver, button, gridRules, introProps, itemLink, klass, sayDoc, statusTexts, text } from './helpers.ts'
 import { ACCOUNT_STARTERS } from './account.ts'
 
 
@@ -41,14 +41,14 @@ const EMBED_ADDRESS = [
 const PAGE_STARTERS: readonly Starter[] = [
   {
     name: 'section',
-    label: { en: 'Section', nl: 'Sectie' },
+    label: t('starters.section.label'),
     build: ({ say, label }) => ({
       input: {
-        label: label({ en: 'Section', nl: 'Sectie' }),
-        tree: tree(el('section-root', 'section', [slot('section-content', 'content', [el('section-empty', 'p', [words('section-empty-text', say({ en: 'Add content here.', nl: 'Voeg hier inhoud toe.' }))])])])),
+        label: label(t('starters.section.label')),
+        tree: tree(el('section-root', 'section', [slot('section-content', 'content', [el('section-empty', 'p', [words('section-empty-text', say(t('starters.section.add-content-here')))])])])),
         props: {},
-        slots: { content: { label: label({ en: 'Content', nl: 'Inhoud' }) } },
-        variants: { surface: { label: label({ en: 'On a surface', nl: 'Op een vlak' }), classes: ['section-surface'] } },
+        slots: { content: { label: label(t('starters.section.content')) } },
+        variants: { surface: { label: label(t('starters.section.on-a-surface')), classes: ['section-surface'] } },
         defaults: {}
       },
       local: { 'section-root': style({ ...stack('space-6'), ...sides('padding', v('space-12'), v('space-4')), 'max-width': v('container'), 'margin-left': kw('auto'), 'margin-right': kw('auto') }) },
@@ -57,17 +57,17 @@ const PAGE_STARTERS: readonly Starter[] = [
   },
   {
     name: 'spacer',
-    label: { en: 'Spacer', nl: 'Witruimte' },
+    label: t('starters.spacer.label'),
     build: ({ label }) => ({
       input: {
-        label: label({ en: 'Spacer', nl: 'Witruimte' }),
+        label: label(t('starters.spacer.label')),
         tree: tree(el('spacer-root', 'div', [], { 'aria-hidden': literal('true') })),
         props: {},
         slots: {},
         variants: {
-          small: { label: label({ en: 'Small', nl: 'Klein' }), classes: ['spacer-small'] },
-          medium: { label: label({ en: 'Medium', nl: 'Middel' }), classes: ['spacer-medium'] },
-          large: { label: label({ en: 'Large', nl: 'Groot' }), classes: ['spacer-large'] }
+          small: { label: label(t('starters.spacer.small')), classes: ['spacer-small'] },
+          medium: { label: label(t('starters.spacer.medium')), classes: ['spacer-medium'] },
+          large: { label: label(t('starters.spacer.large')), classes: ['spacer-large'] }
         },
         defaultVariant: 'medium',
         defaults: {}
@@ -78,17 +78,17 @@ const PAGE_STARTERS: readonly Starter[] = [
   },
   {
     name: 'columns',
-    label: { en: 'Columns', nl: 'Kolommen' },
+    label: t('starters.columns.label'),
     build: ({ say, label }) => ({
       input: {
-        label: label({ en: 'Columns', nl: 'Kolommen' }),
+        label: label(t('starters.columns.label')),
         tree: tree(el('columns-root', 'div', [slot('columns-content', 'columns', [
-          el('columns-first', 'p', [words('columns-first-text', say({ en: 'The first column.', nl: 'De eerste kolom.' }))]),
-          el('columns-second', 'p', [words('columns-second-text', say({ en: 'The second column.', nl: 'De tweede kolom.' }))])
+          el('columns-first', 'p', [words('columns-first-text', say(t('starters.columns.the-first-column')))]),
+          el('columns-second', 'p', [words('columns-second-text', say(t('starters.columns.the-second-column')))])
         ])])),
         props: {},
-        slots: { columns: { label: label({ en: 'Columns: each element is one', nl: 'Kolommen: elk element is er één' }) } },
-        variants: { centered: { label: label({ en: 'Centred vertically', nl: 'Verticaal gecentreerd' }), classes: ['columns-centered'] } },
+        slots: { columns: { label: label(t('starters.columns.columns-each-element-is-one')) } },
+        variants: { centered: { label: label(t('starters.columns.centred-vertically')), classes: ['columns-centered'] } },
         defaults: {}
       },
       local: { 'columns-root': style({ ...stack('space-6'), 'grid-template-columns': fit(16) }) },
@@ -97,18 +97,18 @@ const PAGE_STARTERS: readonly Starter[] = [
   },
   {
     name: 'grid',
-    label: { en: 'Grid', nl: 'Raster' },
+    label: t('starters.grid.label'),
     build: ({ say, label, sheet }) => ({
       input: {
-        label: label({ en: 'Grid', nl: 'Raster' }),
+        label: label(t('starters.grid.label')),
         tree: tree(el('grid-root', 'div', [slot('grid-content', 'items', [1, 2, 3].map(n =>
-          el(`grid-item-${n}`, 'p', [words(`grid-item-${n}-text`, say({ en: `Item ${n}`, nl: `Onderdeel ${n}` }))])))])),
+          el(`grid-item-${n}`, 'p', [words(`grid-item-${n}-text`, say(t(`starters.grid.item-${n}`)))])))])),
         props: {},
-        slots: { items: { label: label({ en: 'Items', nl: 'Onderdelen' }) } },
+        slots: { items: { label: label(t('starters.grid.items')) } },
         variants: {
-          two: { label: label({ en: 'Two per row', nl: 'Twee per rij' }), classes: ['grid-two'] },
-          three: { label: label({ en: 'Three per row', nl: 'Drie per rij' }), classes: ['grid-three'] },
-          four: { label: label({ en: 'Four per row', nl: 'Vier per rij' }), classes: ['grid-four'] }
+          two: { label: label(t('starters.grid.two-per-row')), classes: ['grid-two'] },
+          three: { label: label(t('starters.grid.three-per-row')), classes: ['grid-three'] },
+          four: { label: label(t('starters.grid.four-per-row')), classes: ['grid-four'] }
         },
         defaultVariant: 'three',
         defaults: {}
@@ -123,20 +123,20 @@ const PAGE_STARTERS: readonly Starter[] = [
   },
   {
     name: 'text',
-    label: { en: 'Text', nl: 'Tekst' },
+    label: t('starters.text.label'),
     build: ({ say, label }) => ({
       input: {
-        label: label({ en: 'Text', nl: 'Tekst' }),
+        label: label(t('starters.text.label')),
         tree: tree(el('text-root', 'div', [show('text-content', 'props.content')])),
-        props: { content: { type: 'richtext', label: label({ en: 'Text', nl: 'Tekst' }) } },
+        props: { content: { type: 'richtext', label: label(t('starters.text.label')) } },
         slots: {},
         variants: {
-          narrow: { label: label({ en: 'Reading width', nl: 'Leesbreedte' }), classes: ['text-narrow'] },
-          boxed: { label: label({ en: 'Reading width, boxed', nl: 'Leesbreedte, in een vlak' }), classes: ['text-narrow', 'text-boxed'] },
-          wide: { label: label({ en: 'Full width', nl: 'Volle breedte' }) }
+          narrow: { label: label(t('starters.text.reading-width')), classes: ['text-narrow'] },
+          boxed: { label: label(t('starters.text.reading-width-boxed')), classes: ['text-narrow', 'text-boxed'] },
+          wide: { label: label(t('starters.text.full-width')) }
         },
         defaultVariant: 'narrow',
-        defaults: { content: sayDoc(say, { en: 'Write your text here.', nl: 'Schrijf hier je tekst.' }) }
+        defaults: { content: sayDoc(say, t('starters.text.write-your-text-here')) }
       },
       local: { 'text-root': style({ 'line-height': num(1.7) }) },
       classes: [
@@ -147,7 +147,7 @@ const PAGE_STARTERS: readonly Starter[] = [
   },
   {
     name: 'hero',
-    label: { en: 'Hero', nl: 'Opening' },
+    label: t('starters.hero.label'),
     build: ({ say, label }) => {
       const local: Record<string, LocalStyle> = {
         'hero-root': style({ ...stack('space-8'), ...sides('padding', v('space-16'), v('space-4')), 'align-items': kw('center') }),
@@ -160,7 +160,7 @@ const PAGE_STARTERS: readonly Starter[] = [
       }
       return {
         input: {
-          label: label({ en: 'Hero', nl: 'Opening' }),
+          label: label(t('starters.hero.label')),
           tree: tree(el('hero-root', 'section', [
             el('hero-text', 'div', [
               when('hero-eyebrow-if', '!isEmpty(props.eyebrow)', [el('hero-eyebrow', 'p', [show('hero-eyebrow-text', 'props.eyebrow')])]),
@@ -174,24 +174,24 @@ const PAGE_STARTERS: readonly Starter[] = [
             when('hero-image-if', '!isEmpty(props.image)', [el('hero-image', 'img', [], { src: bound('props.image'), alt: bound('props.imageAlt') })])
           ])),
           props: {
-            eyebrow: text(label({ en: 'Text above the headline', nl: 'Tekst boven de kop' })),
-            headline: text(label({ en: 'Headline', nl: 'Kop' }), { required: true }),
-            subheadline: text(label({ en: 'Text below the headline', nl: 'Tekst onder de kop' })),
-            image: { type: 'image', label: label({ en: 'Image', nl: 'Afbeelding' }) },
-            imageAlt: text(label({ en: 'What the image shows', nl: 'Wat de afbeelding laat zien' })),
-            primaryLabel: text(label({ en: 'Button', nl: 'Knop' })),
-            primaryLink: { type: 'link', label: label({ en: 'Button link', nl: 'Link van de knop' }) },
-            secondaryLabel: text(label({ en: 'Second button', nl: 'Tweede knop' })),
-            secondaryLink: { type: 'link', label: label({ en: 'Second button link', nl: 'Link van de tweede knop' }) }
+            eyebrow: text(label(t('starters.hero.text-above-the-headline'))),
+            headline: text(label(t('starters.hero.headline')), { required: true }),
+            subheadline: text(label(t('starters.hero.text-below-the-headline'))),
+            image: { type: 'image', label: label(t('starters.hero.image')) },
+            imageAlt: text(label(t('starters.hero.what-the-image-shows'))),
+            primaryLabel: text(label(t('starters.hero.button'))),
+            primaryLink: { type: 'link', label: label(t('starters.hero.button-link')) },
+            secondaryLabel: text(label(t('starters.hero.second-button'))),
+            secondaryLink: { type: 'link', label: label(t('starters.hero.second-button-link')) }
           },
           slots: {},
           variants: {
-            centered: { label: label({ en: 'Centred, image below', nl: 'Gecentreerd, afbeelding eronder' }), classes: ['hero-centered'] },
-            split: { label: label({ en: 'Text left, image right', nl: 'Tekst links, afbeelding rechts' }), classes: ['hero-split'] }
+            centered: { label: label(t('starters.hero.centred-image-below')), classes: ['hero-centered'] },
+            split: { label: label(t('starters.hero.text-left-image-right')), classes: ['hero-split'] }
           },
           defaultVariant: 'centered',
           // Until someone describes it, the image is decorative: an empty alt text.
-          defaults: { headline: say({ en: 'A headline that says what you do', nl: 'Een kop die zegt wat je doet' }), imageAlt: say({ en: '', nl: '' }), primaryLabel: say({ en: 'Get in touch', nl: 'Neem contact op' }), primaryLink: { kind: 'url', url: '/contact' } }
+          defaults: { headline: say(t('starters.hero.a-headline-that-says-what-you-do')), imageAlt: say(t('starters.hero.empty')), primaryLabel: say(t('starters.hero.get-in-touch')), primaryLink: { kind: 'url', url: '/contact' } }
         },
         local,
         classes: [
@@ -203,7 +203,7 @@ const PAGE_STARTERS: readonly Starter[] = [
   },
   {
     name: 'call-to-action',
-    label: { en: 'Call to action', nl: 'Oproep' },
+    label: t('starters.call-to-action.label'),
     build: ({ say, label }) => {
       const local: Record<string, LocalStyle> = {
         'cta-root': style({ 'row-gap': v('space-4'), 'column-gap': v('space-4'), ...sides('padding', v('space-12'), v('space-8')) }),
@@ -213,7 +213,7 @@ const PAGE_STARTERS: readonly Starter[] = [
       }
       return {
         input: {
-          label: label({ en: 'Call to action', nl: 'Oproep' }),
+          label: label(t('starters.call-to-action.label')),
           tree: tree(el('cta-root', 'section', [
             el('cta-title', 'h2', [show('cta-title-text', 'props.headline')]),
             when('cta-body-if', '!isEmpty(props.body)', [el('cta-body', 'p', [show('cta-body-text', 'props.body')])]),
@@ -223,21 +223,21 @@ const PAGE_STARTERS: readonly Starter[] = [
             ])
           ])),
           props: {
-            headline: text(label({ en: 'Headline', nl: 'Kop' }), { required: true }),
-            body: text(label({ en: 'Text', nl: 'Tekst' })),
-            primaryLabel: text(label({ en: 'Button', nl: 'Knop' })),
-            primaryLink: { type: 'link', label: label({ en: 'Button link', nl: 'Link van de knop' }) },
-            secondaryLabel: text(label({ en: 'Second button', nl: 'Tweede knop' })),
-            secondaryLink: { type: 'link', label: label({ en: 'Second button link', nl: 'Link van de tweede knop' }) }
+            headline: text(label(t('starters.call-to-action.headline')), { required: true }),
+            body: text(label(t('starters.call-to-action.text'))),
+            primaryLabel: text(label(t('starters.call-to-action.button'))),
+            primaryLink: { type: 'link', label: label(t('starters.call-to-action.button-link')) },
+            secondaryLabel: text(label(t('starters.call-to-action.second-button'))),
+            secondaryLink: { type: 'link', label: label(t('starters.call-to-action.second-button-link')) }
           },
           slots: {},
           variants: {
-            card: { label: label({ en: 'Card', nl: 'Kaart' }), classes: ['cta-card'] },
-            banner: { label: label({ en: 'Banner', nl: 'Banier' }), classes: ['cta-banner'] },
-            inline: { label: label({ en: 'On one row', nl: 'Op één rij' }), classes: ['cta-inline'] }
+            card: { label: label(t('starters.call-to-action.card')), classes: ['cta-card'] },
+            banner: { label: label(t('starters.call-to-action.banner')), classes: ['cta-banner'] },
+            inline: { label: label(t('starters.call-to-action.on-one-row')), classes: ['cta-inline'] }
           },
           defaultVariant: 'card',
-          defaults: { headline: say({ en: 'Ready to start?', nl: 'Klaar om te beginnen?' }), primaryLabel: say({ en: 'Get in touch', nl: 'Neem contact op' }), primaryLink: { kind: 'url', url: '/contact' } }
+          defaults: { headline: say(t('starters.call-to-action.ready-to-start')), primaryLabel: say(t('starters.call-to-action.get-in-touch')), primaryLink: { kind: 'url', url: '/contact' } }
         },
         local,
         classes: [
@@ -250,23 +250,23 @@ const PAGE_STARTERS: readonly Starter[] = [
   },
   {
     name: 'feature-item',
-    label: { en: 'Feature', nl: 'Kenmerk' },
+    label: t('starters.feature-item.label'),
     build: ({ say, label }) => ({
       input: {
-        label: label({ en: 'Feature', nl: 'Kenmerk' }),
+        label: label(t('starters.feature-item.label')),
         tree: tree(el('feature-item-root', 'article', [
-          when('feature-item-image-if', '!isEmpty(props.image)', [el('feature-item-image', 'img', [], { src: bound('props.image'), alt: literal(say({ en: '', nl: '' })) })]),
+          when('feature-item-image-if', '!isEmpty(props.image)', [el('feature-item-image', 'img', [], { src: bound('props.image'), alt: literal(say(t('starters.feature-item.empty'))) })]),
           el('feature-item-title', 'h3', [show('feature-item-title-text', 'props.title')]),
           when('feature-item-text-if', '!isEmpty(props.text)', [el('feature-item-text', 'p', [show('feature-item-text-text', 'props.text')])])
         ])),
         props: {
-          title: text(label({ en: 'Title', nl: 'Titel' }), { required: true }),
-          text: text(label({ en: 'Text', nl: 'Tekst' })),
-          image: { type: 'image', label: label({ en: 'Image (decorative)', nl: 'Afbeelding (sier)' }) }
+          title: text(label(t('starters.feature-item.title')), { required: true }),
+          text: text(label(t('starters.feature-item.text'))),
+          image: { type: 'image', label: label(t('starters.feature-item.image-decorative')) }
         },
         slots: {},
         variants: {},
-        defaults: { title: say({ en: 'A feature', nl: 'Een kenmerk' }) }
+        defaults: { title: say(t('starters.feature-item.a-feature')) }
       },
       local: {
         'feature-item-root': style({ ...stack('space-2'), 'align-content': kw('start') }),
@@ -279,20 +279,20 @@ const PAGE_STARTERS: readonly Starter[] = [
   },
   {
     name: 'features',
-    label: { en: 'Features', nl: 'Kenmerken' },
+    label: t('starters.features.label'),
     requires: ['feature-item'],
     build: ({ say, label }) => ({
       input: {
-        label: label({ en: 'Features', nl: 'Kenmerken' }),
+        label: label(t('starters.features.label')),
         tree: tree(el('features-root', 'section', [
           introHead('features'),
           el('features-items', 'div', [slot('features-slot', 'features', [1, 2, 3].map(n =>
-            use(`features-item-${n}`, 'feature-item', { title: say({ en: `Feature ${n}`, nl: `Kenmerk ${n}` }), text: say({ en: 'Say in one sentence what it does for your visitor.', nl: 'Zeg in één zin wat het je bezoeker oplevert.' }) })))])
+            use(`features-item-${n}`, 'feature-item', { title: say(t(`starters.features.feature-${n}`)), text: say(t('starters.features.say-in-one-sentence-what-it-does-for')) })))])
         ])),
         props: introProps(label),
-        slots: { features: { label: label({ en: 'Features', nl: 'Kenmerken' }), allow: ['feature-item'] } },
+        slots: { features: { label: label(t('starters.features.label')), allow: ['feature-item'] } },
         variants: {},
-        defaults: { headline: say({ en: 'What we offer', nl: 'Wat we bieden' }) }
+        defaults: { headline: say(t('starters.features.what-we-offer')) }
       },
       local: {
         ...themeIntroStyles('features'),
@@ -304,21 +304,21 @@ const PAGE_STARTERS: readonly Starter[] = [
   },
   {
     name: 'faq-item',
-    label: { en: 'Question', nl: 'Vraag' },
+    label: t('starters.faq-item.label'),
     build: ({ say, label }) => ({
       input: {
-        label: label({ en: 'Question', nl: 'Vraag' }),
+        label: label(t('starters.faq-item.label')),
         tree: tree(el('faq-item-root', 'details', [
           el('faq-item-question', 'summary', [show('faq-item-question-text', 'props.question')]),
           el('faq-item-answer', 'div', [show('faq-item-answer-text', 'props.answer')])
         ])),
         props: {
-          question: text(label({ en: 'Question', nl: 'Vraag' }), { required: true }),
-          answer: { type: 'richtext', label: label({ en: 'Answer', nl: 'Antwoord' }) }
+          question: text(label(t('starters.faq-item.label')), { required: true }),
+          answer: { type: 'richtext', label: label(t('starters.faq-item.answer')) }
         },
         slots: {},
         variants: {},
-        defaults: { question: say({ en: 'A question visitors ask', nl: 'Een vraag die bezoekers stellen' }), answer: sayDoc(say, { en: 'The answer.', nl: 'Het antwoord.' }) }
+        defaults: { question: say(t('starters.faq-item.a-question-visitors-ask')), answer: sayDoc(say, t('starters.faq-item.the-answer')) }
       },
       local: {
         'faq-item-root': style({ ...themeBorder(true), ...sides('padding', v('space-3'), px(0)) }),
@@ -330,22 +330,22 @@ const PAGE_STARTERS: readonly Starter[] = [
   },
   {
     name: 'faq',
-    label: { en: 'FAQ', nl: 'Veelgestelde vragen' },
+    label: t('starters.faq.label'),
     requires: ['faq-item'],
     build: ({ say, label }) => ({
       input: {
-        label: label({ en: 'FAQ', nl: 'Veelgestelde vragen' }),
+        label: label(t('starters.faq.label')),
         tree: tree(el('faq-root', 'section', [
           introHead('faq'),
           el('faq-items', 'div', [slot('faq-slot', 'questions', [
-            use('faq-question-1', 'faq-item', { question: say({ en: 'How do I get in touch?', nl: 'Hoe neem ik contact op?' }), answer: sayDoc(say, { en: 'Through the contact page.', nl: 'Via de contactpagina.' }) }),
-            use('faq-question-2', 'faq-item', { question: say({ en: 'How soon do I hear back?', nl: 'Hoe snel hoor ik iets?' }), answer: sayDoc(say, { en: 'Within two working days.', nl: 'Binnen twee werkdagen.' }) })
+            use('faq-question-1', 'faq-item', { question: say(t('starters.faq.how-do-i-get-in-touch')), answer: sayDoc(say, t('starters.faq.through-the-contact-page')) }),
+            use('faq-question-2', 'faq-item', { question: say(t('starters.faq.how-soon-do-i-hear-back')), answer: sayDoc(say, t('starters.faq.within-two-working-days')) })
           ])])
         ])),
         props: introProps(label),
-        slots: { questions: { label: label({ en: 'Questions', nl: 'Vragen' }), allow: ['faq-item'] } },
-        variants: { 'two-columns': { label: label({ en: 'Headline beside the questions', nl: 'Kop naast de vragen' }), classes: ['faq-two-columns'] } },
-        defaults: { headline: say({ en: 'Frequently asked questions', nl: 'Veelgestelde vragen' }) }
+        slots: { questions: { label: label(t('starters.faq.questions')), allow: ['faq-item'] } },
+        variants: { 'two-columns': { label: label(t('starters.faq.headline-beside-the-questions')), classes: ['faq-two-columns'] } },
+        defaults: { headline: say(t('starters.faq.frequently-asked-questions')) }
       },
       local: {
         ...themeIntroStyles('faq'),
@@ -357,10 +357,10 @@ const PAGE_STARTERS: readonly Starter[] = [
   },
   {
     name: 'download',
-    label: { en: 'Download', nl: 'Download' },
+    label: t('starters.download.label'),
     build: ({ say, label }) => ({
       input: {
-        label: label({ en: 'Download', nl: 'Download' }),
+        label: label(t('starters.download.label')),
         tree: tree(el('download-root', 'div', [
           el('download-text', 'div', [
             el('download-title', 'p', [show('download-title-text', 'props.title')]),
@@ -369,18 +369,18 @@ const PAGE_STARTERS: readonly Starter[] = [
           el('download-link', 'a', [show('download-link-text', 'props.label')], { 'href': bound('props.file'), 'download': literal(true) })
         ])),
         props: {
-          file: { type: 'link', label: label({ en: 'The file (its address)', nl: 'Het bestand (het adres)' }), required: true },
-          title: text(label({ en: 'Title', nl: 'Titel' }), { required: true }),
-          description: text(label({ en: 'Description', nl: 'Omschrijving' })),
-          label: text(label({ en: 'Link text', nl: 'Tekst van de link' }))
+          file: { type: 'link', label: label(t('starters.download.the-file-its-address')), required: true },
+          title: text(label(t('starters.download.title')), { required: true }),
+          description: text(label(t('starters.download.description'))),
+          label: text(label(t('starters.download.link-text')))
         },
         slots: {},
         variants: {
-          framed: { label: label({ en: 'In a frame', nl: 'In een kader' }), classes: ['download-framed'] },
-          plain: { label: label({ en: 'Without a frame', nl: 'Zonder kader' }) }
+          framed: { label: label(t('starters.download.in-a-frame')), classes: ['download-framed'] },
+          plain: { label: label(t('starters.download.without-a-frame')) }
         },
         defaultVariant: 'framed',
-        defaults: { label: say({ en: 'Download', nl: 'Downloaden' }) }
+        defaults: { label: say(t('starters.download.download')) }
       },
       local: {
         'download-root': style({ 'display': kw('flex'), 'flex-wrap': kw('wrap'), 'align-items': kw('center'), 'row-gap': v('space-4'), 'column-gap': v('space-4') }),
@@ -397,10 +397,10 @@ const PAGE_STARTERS: readonly Starter[] = [
     // consent for its provider (`website.youtube`, `website.vimeo`, `website.maps`, shared/embeds.ts). A pasted watch
     // or share link is turned into the provider's embed address; an OpenStreetMap embed address is taken as it is.
     name: 'video-or-map',
-    label: { en: 'Video or map', nl: 'Video of kaart' },
+    label: t('starters.video-or-map.label'),
     build: ({ say, label }) => ({
       input: {
-        label: label({ en: 'Video or map', nl: 'Video of kaart' }),
+        label: label(t('starters.video-or-map.label')),
         tree: tree(widget('video-or-map-embed', 'shade:embed', {
           category: bound('props.provider == "vimeo" ? "website.vimeo" : props.provider == "openstreetmap" ? "website.maps" : "website.youtube"'),
           url: bound(EMBED_ADDRESS),
@@ -408,14 +408,14 @@ const PAGE_STARTERS: readonly Starter[] = [
           ratio: bound('props.ratio')
         })),
         props: {
-          provider: { type: 'choice', label: label({ en: 'From', nl: 'Van' }), choices: ['youtube', 'vimeo', 'openstreetmap'] },
-          address: text(label({ en: 'Address (a YouTube or Vimeo link, or an OpenStreetMap embed address)', nl: 'Adres (een link van YouTube of Vimeo, of een insluitadres van OpenStreetMap)' }), { required: true }),
-          title: text(label({ en: 'Title (says what it shows)', nl: 'Titel (zegt wat het laat zien)' }), { required: true }),
-          ratio: { type: 'choice', label: label({ en: 'Shape', nl: 'Vorm' }), choices: ['16:9', '4:3', '1:1'] }
+          provider: { type: 'choice', label: label(t('starters.video-or-map.from')), choices: ['youtube', 'vimeo', 'openstreetmap'] },
+          address: text(label(t('starters.video-or-map.address-a-youtube-or-vimeo-link-or-an')), { required: true }),
+          title: text(label(t('starters.video-or-map.title-says-what-it-shows')), { required: true }),
+          ratio: { type: 'choice', label: label(t('starters.video-or-map.shape')), choices: ['16:9', '4:3', '1:1'] }
         },
         slots: {},
         variants: {},
-        defaults: { provider: 'youtube', ratio: '16:9', title: say({ en: 'Video', nl: 'Video' }) }
+        defaults: { provider: 'youtube', ratio: '16:9', title: say(t('starters.video-or-map.video')) }
       },
       local: {},
       classes: []
@@ -423,13 +423,13 @@ const PAGE_STARTERS: readonly Starter[] = [
   },
   {
     name: 'list',
-    label: { en: 'List', nl: 'Lijst' },
+    label: t('starters.list.label'),
     source: true,
     build: ({ say, label, source }) => {
       const item = itemLink('list', source!)
       return {
         input: {
-          label: `${label({ en: 'List', nl: 'Lijst' })}: ${source!.label}`,
+          label: `${label(t('starters.list.label'))}: ${source!.label}`,
           tree: tree(el('list-root', 'ul', [{
             id: 'list-each',
             type: 'each',
@@ -440,12 +440,12 @@ const PAGE_STARTERS: readonly Starter[] = [
             empty: [el('list-empty', 'li', [show('list-empty-text', 'props.empty')])]
           } as TreeNode])),
           props: {
-            items: { type: 'source', source: source!.name, label: label({ en: 'Which items, and how many', nl: 'Welke onderdelen, en hoeveel' }) },
-            empty: text(label({ en: 'Text when there are none', nl: 'Tekst als er geen zijn' }))
+            items: { type: 'source', source: source!.name, label: label(t('starters.list.which-items-and-how-many')) },
+            empty: text(label(t('starters.list.text-when-there-are-none')))
           },
           slots: {},
-          variants: { grid: { label: label({ en: 'Side by side', nl: 'Naast elkaar' }), classes: ['list-grid'] } },
-          defaults: { items: { source: source!.name }, empty: say({ en: 'Nothing here yet.', nl: 'Nog niets te zien.' }) }
+          variants: { grid: { label: label(t('starters.list.side-by-side')), classes: ['list-grid'] } },
+          defaults: { items: { source: source!.name }, empty: say(t('starters.list.nothing-here-yet')) }
         },
         local: { 'list-root': style({ 'display': kw('grid'), 'row-gap': v('space-2'), 'padding-left': px(0), 'list-style-type': kw('none') }) },
         classes: [klass('list-grid', 'List side by side', { 'grid-template-columns': fit(16), 'column-gap': v('space-6') })]
@@ -454,13 +454,13 @@ const PAGE_STARTERS: readonly Starter[] = [
   },
   {
     name: 'cards',
-    label: { en: 'Cards', nl: 'Kaarten' },
+    label: t('starters.cards.label'),
     source: true,
     build: ({ say, label, source }) => {
       const shape = source!
       return {
         input: {
-          label: `${label({ en: 'Cards', nl: 'Kaarten' })}: ${shape.label}`,
+          label: `${label(t('starters.cards.label'))}: ${shape.label}`,
           tree: tree(el('cards-root', 'div', [{
             id: 'cards-each',
             type: 'each',
@@ -468,19 +468,19 @@ const PAGE_STARTERS: readonly Starter[] = [
             item: 'item',
             key: formula('item.id'),
             children: [el('cards-card', 'article', [
-              ...(shape.image ? [when('cards-image-if', `!isEmpty(item.${shape.image})`, [el('cards-image', 'img', [], { src: bound(`item.${shape.image}`), alt: literal(say({ en: '', nl: '' })) })])] : []),
+              ...(shape.image ? [when('cards-image-if', `!isEmpty(item.${shape.image})`, [el('cards-image', 'img', [], { src: bound(`item.${shape.image}`), alt: literal(say(t('starters.cards.empty'))) })])] : []),
               el('cards-title', 'h3', [itemLink('cards', shape)]),
               ...(shape.text ? [when('cards-text-if', `!isEmpty(item.${shape.text.name})`, [el('cards-text', shape.text.rich ? 'div' : 'p', [show('cards-text-text', `item.${shape.text.name}`)])])] : [])
             ])],
             empty: [el('cards-empty', 'p', [show('cards-empty-text', 'props.empty')])]
           } as TreeNode])),
           props: {
-            items: { type: 'source', source: shape.name, label: label({ en: 'Which items, and how many', nl: 'Welke onderdelen, en hoeveel' }) },
-            empty: text(label({ en: 'Text when there are none', nl: 'Tekst als er geen zijn' }))
+            items: { type: 'source', source: shape.name, label: label(t('starters.cards.which-items-and-how-many')) },
+            empty: text(label(t('starters.cards.text-when-there-are-none')))
           },
           slots: {},
           variants: {},
-          defaults: { items: { source: shape.name }, empty: say({ en: 'Nothing here yet.', nl: 'Nog niets te zien.' }) }
+          defaults: { items: { source: shape.name }, empty: say(t('starters.cards.nothing-here-yet')) }
         },
         local: {
           'cards-root': style({ ...stack('space-6'), 'grid-template-columns': fit(16) }),
@@ -499,10 +499,10 @@ const PAGE_STARTERS: readonly Starter[] = [
 const INTERACTIVE_STARTERS: readonly Starter[] = [
   {
     name: 'search',
-    label: { en: 'Search', nl: 'Zoeken' },
+    label: t('starters.search.label'),
     build: ({ say, label }) => ({
       input: {
-        label: label({ en: 'Search', nl: 'Zoeken' }),
+        label: label(t('starters.search.label')),
         tree: tree({
           id: 'search-island',
           type: 'island',
@@ -538,18 +538,18 @@ const INTERACTIVE_STARTERS: readonly Starter[] = [
           ])]
         } as TreeNode),
         props: {
-          label: text(label({ en: 'Label of the search box', nl: 'Label van het zoekveld' }), { required: true }),
-          buttonLabel: text(label({ en: 'Button', nl: 'Knop' }), { required: true }),
-          found: text(label({ en: 'After the number of results', nl: 'Na het aantal resultaten' }), { required: true }),
-          noResults: text(label({ en: 'When nothing is found', nl: 'Als er niets is gevonden' }), { required: true })
+          label: text(label(t('starters.search.label-of-the-search-box')), { required: true }),
+          buttonLabel: text(label(t('starters.search.button')), { required: true }),
+          found: text(label(t('starters.search.after-the-number-of-results')), { required: true }),
+          noResults: text(label(t('starters.search.when-nothing-is-found')), { required: true })
         },
         slots: {},
         variants: {},
         defaults: {
-          label: say({ en: 'Search this site', nl: 'Zoek op deze site' }),
-          buttonLabel: say({ en: 'Search', nl: 'Zoeken' }),
-          found: say({ en: 'found', nl: 'gevonden' }),
-          noResults: say({ en: 'Nothing found. Try other words.', nl: 'Niets gevonden. Probeer andere woorden.' })
+          label: say(t('starters.search.search-this-site')),
+          buttonLabel: say(t('starters.search.label')),
+          found: say(t('starters.search.found')),
+          noResults: say(t('starters.search.nothing-found-try-other-words'))
         }
       },
       local: {
@@ -569,7 +569,7 @@ const INTERACTIVE_STARTERS: readonly Starter[] = [
   },
   {
     name: 'form',
-    label: { en: 'Form', nl: 'Formulier' },
+    label: t('starters.form.label'),
     form: true,
     build: ({ say, label, form }) => {
       const shape = form!
@@ -581,7 +581,7 @@ const INTERACTIVE_STARTERS: readonly Starter[] = [
         if (field.type === 'textarea') return el(id, 'textarea', [], { ...own, rows: literal(5), maxlength: literal(10_000) })
         if (field.type === 'select') {
           return el(id, 'select', [
-            el(`${id}-none`, 'option', [words(`${id}-none-text`, say({ en: 'Choose…', nl: 'Kies…' }))], { value: literal('') }),
+            el(`${id}-none`, 'option', [words(`${id}-none-text`, say(t('starters.form.choose')))], { value: literal('') }),
             ...field.options.map((option, at) => el(`${id}-${at}`, 'option', [words(`${id}-${at}-text`, option.label)], { value: literal(option.value) }))
           ], own)
         }
@@ -618,7 +618,7 @@ const INTERACTIVE_STARTERS: readonly Starter[] = [
       })
       return {
         input: {
-          label: `${label({ en: 'Form', nl: 'Formulier' })}: ${shape.title}`,
+          label: `${label(t('starters.form.label'))}: ${shape.title}`,
           tree: tree({
             id: 'form-island',
             type: 'island',
@@ -630,15 +630,15 @@ const INTERACTIVE_STARTERS: readonly Starter[] = [
                 ...el('form-form', 'form', [
                   ...fields,
                   // People leave it empty; what a bot fills in is dropped quietly (core's `submitForm`).
-                  el('form-honeypot', 'div', [el('form-honeypot-label', 'label', [words('form-honeypot-text', say({ en: 'Website', nl: 'Website' })), el('form-honeypot-control', 'input', [], { name: literal('website'), tabindex: literal(-1), autocomplete: literal('off') })])]),
+                  el('form-honeypot', 'div', [el('form-honeypot-label', 'label', [words('form-honeypot-text', say(t('starters.form.website'))), el('form-honeypot-control', 'input', [], { name: literal('website'), tabindex: literal(-1), autocomplete: literal('off') })])]),
                   ...(shape.consent ? [el('form-consent', 'label', [el('form-consent-control', 'input', [], { type: literal('checkbox'), name: literal('consent'), required: literal(true) }), el('form-consent-words', 'span', [words('form-consent-text', shape.consent)])])] : []),
                   el('form-submit', 'button', [words('form-submit-text', shape.submit)], { type: literal('submit') }),
                   el('form-status', 'output', statusTexts('form-status', {
-                    sending: say({ en: 'Sending…', nl: 'Bezig met versturen…' }),
+                    sending: say(t('starters.form.sending')),
                     sent: shape.success,
-                    invalid: say({ en: 'Sending did not work. Check the fields and try again.', nl: 'Het versturen is niet gelukt. Controleer de velden en probeer het opnieuw.' }),
-                    busy: say({ en: 'You just sent this a few times. Please try again in a few minutes.', nl: 'Je hebt net al een paar keer verstuurd. Probeer het over een paar minuten opnieuw.' }),
-                    failed: say({ en: 'Sending did not work. Please try again later.', nl: 'Het versturen is niet gelukt. Probeer het later opnieuw.' })
+                    invalid: say(t('starters.form.sending-did-not-work-check-the-fields')),
+                    busy: say(t('starters.form.you-just-sent-this-a-few-times-please')),
+                    failed: say(t('starters.form.sending-did-not-work-please-try-again'))
                   }))
                 ]),
                 events: [{ on: 'submit', actions: [{ action: 'sendForm', to: shape.id, status: 'status' }] }]
@@ -666,10 +666,10 @@ const INTERACTIVE_STARTERS: readonly Starter[] = [
   },
   {
     name: 'language-switcher',
-    label: { en: 'Language switcher', nl: 'Taalkeuze' },
+    label: t('starters.language-switcher.label'),
     build: ({ say, label }) => ({
       input: {
-        label: label({ en: 'Language switcher', nl: 'Taalkeuze' }),
+        label: label(t('starters.language-switcher.label')),
         // On a site in one language, nothing: there is nothing to switch to.
         tree: tree(when('languages-if', 'length(page.languages) > 1', [el('languages-root', 'nav', [el('languages-list', 'ul', [{
           id: 'languages-each',
@@ -687,10 +687,10 @@ const INTERACTIVE_STARTERS: readonly Starter[] = [
             else: [el('languages-link', 'a', [show('languages-link-text', 'upper(language.code)')], { href: bound('language.url'), hreflang: bound('language.code'), lang: bound('language.code'), title: bound('language.name') })]
           } as TreeNode])]
         } as TreeNode])], { 'aria-label': bound('props.label') })])),
-        props: { label: text(label({ en: 'Name for screen readers', nl: 'Naam voor schermlezers' }), { required: true }) },
+        props: { label: text(label(t('starters.language-switcher.name-for-screen-readers')), { required: true }) },
         slots: {},
         variants: {},
-        defaults: { label: say({ en: 'Language', nl: 'Taal' }) }
+        defaults: { label: say(t('starters.language-switcher.language')) }
       },
       local: {
         'languages-list': style({ 'display': kw('flex'), 'flex-wrap': kw('wrap'), 'column-gap': v('space-4'), 'row-gap': v('space-2'), ...sides('margin', px(0)), ...sides('padding', px(0)), 'list-style-type': kw('none') }),
@@ -708,11 +708,11 @@ export const STARTERS: readonly Starter[] = [...PAGE_STARTERS, ...ACCOUNT_STARTE
 // ─── for the service ─────────────────────────────────────────────────────────────────────────────────────────────
 
 /** The starters, as the Components screen lists them, in the admin's language. */
-export function starterList(locale: string): StarterInfo[] {
-  const nl = locale.startsWith('nl')
+export async function starterList(ctx: ServiceContext, locale: string): Promise<StarterInfo[]> {
+  const found = await messages(ctx, locale, { plugin: 'website' })
   return STARTERS.map(starter => ({
     name: starter.name,
-    label: nl ? starter.label.nl : starter.label.en,
+    label: found.t(starter.label.$t),
     ...(starter.requires ? { requires: [...starter.requires] } : {}),
     ...(starter.source ? { source: true } : {}),
     ...(starter.form ? { form: true } : {})
@@ -784,12 +784,11 @@ export function formShape(form: PublishedForm, translations: Readonly<Record<str
   }
 }
 
-/** `starter` built for a site with these languages and breakpoints, labels in `locale`. */
-export function buildStarter(starter: Starter, options: { locale: string, languages: readonly string[], sheet: BuildContext['sheet'], source?: SourceShape, form?: FormShape }): BuiltStarter {
-  const nl = options.locale.startsWith('nl')
+/** `starter` built for a site with these breakpoints, its words (in each language, and labels in the admin's) from `words`. */
+export function buildStarter(starter: Starter, options: { words: WordsResolver, sheet: BuildContext['sheet'], source?: SourceShape, form?: FormShape }): BuiltStarter {
   const built = starter.build({
-    say: words => Object.fromEntries(options.languages.map(language => [language, language.startsWith('nl') ? words.nl : words.en])),
-    label: words => (nl ? words.nl : words.en),
+    say: options.words.say,
+    label: options.words.label,
     sheet: options.sheet,
     ...(options.source ? { source: options.source } : {}),
     ...(options.form ? { form: options.form } : {})

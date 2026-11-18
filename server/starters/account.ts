@@ -1,4 +1,4 @@
-import { bound, el, formula, kw, literal, num, radius, rem, row, show, sides, stack, style, tree, v, when, words, themeBorder } from '../../sdk/index.ts'
+import { t, bound, el, formula, kw, literal, num, radius, rem, row, show, sides, stack, style, tree, v, when, words, themeBorder } from '../../sdk/index.ts'
 import type { Declarations, LocalStyle } from '@shadestack/styles'
 import type { TreeNode } from '@shadestack/tree'
 import { type BuildContext, type Starter, type Words, button, statusTexts, text } from './helpers.ts'
@@ -7,59 +7,59 @@ import { type BuildContext, type Starter, type Words, button, statusTexts, text 
 
 /** What the account starters say, as SHADE's account page said it. */
 const ACCOUNT_WORDS = {
-  unavailable: { en: 'Accounts are not available on this site.', nl: 'Accounts zijn op deze site niet beschikbaar.' },
-  signIn: { en: 'Sign in', nl: 'Inloggen' },
-  signUp: { en: 'Create account', nl: 'Account maken' },
-  name: { en: 'Name', nl: 'Naam' },
-  email: { en: 'Email', nl: 'E-mail' },
-  password: { en: 'Password', nl: 'Wachtwoord' },
-  newPassword: { en: 'New password', nl: 'Nieuw wachtwoord' },
-  passwordHelp: { en: 'At least 10 characters.', nl: 'Minstens 10 tekens.' },
-  forgot: { en: 'Forgot your password?', nl: 'Wachtwoord vergeten?' },
-  forgotHelp: { en: 'We send you a link to choose a new password.', nl: 'We sturen je een link om een nieuw wachtwoord te kiezen.' },
-  sendLink: { en: 'Send me a link', nl: 'Stuur me een link' },
-  backToSignIn: { en: 'Back to sign in', nl: 'Terug naar inloggen' },
-  haveAccount: { en: 'Already have an account? Sign in', nl: 'Heb je al een account? Log in' },
-  noAccount: { en: 'No account yet? Create one', nl: 'Nog geen account? Maak er een' },
-  save: { en: 'Save password', nl: 'Wachtwoord opslaan' },
-  myAccount: { en: 'My account', nl: 'Mijn account' },
-  goToAccount: { en: 'Go to my account', nl: 'Naar mijn account' },
-  signedIn: { en: 'You are signed in.', nl: 'Je bent ingelogd.' },
-  signOut: { en: 'Sign out', nl: 'Uitloggen' },
-  signedInAs: { en: 'Signed in as', nl: 'Ingelogd als' },
-  deleteTitle: { en: 'Delete account', nl: 'Account verwijderen' },
-  deleteHelp: { en: 'Your account and your data are removed for good. Enter your password to confirm.', nl: 'Je account en je gegevens worden definitief verwijderd. Vul je wachtwoord in om te bevestigen.' },
-  delete: { en: 'Delete account', nl: 'Account verwijderen' },
-  download: { en: 'Download my data', nl: 'Mijn gegevens downloaden' },
-  downloadHelp: { en: 'Everything this site keeps about your email address, as a file.', nl: 'Alles wat deze site over je e-mailadres bewaart, als bestand.' },
-  confirmTitle: { en: 'Confirm your email address', nl: 'E-mailadres bevestigen' },
-  confirmHelp: { en: 'Enter the password you chose when you created the account.', nl: 'Vul het wachtwoord in dat je koos toen je het account maakte.' },
-  confirm: { en: 'Confirm', nl: 'Bevestigen' },
-  notYours: { en: 'Don\'t know the password, or did not create this account yourself? Choose a new password', nl: 'Weet je het wachtwoord niet, of heb je dit account niet zelf gemaakt? Kies een nieuw wachtwoord' },
-  sending: { en: 'One moment…', nl: 'Even geduld…' },
-  checkEmail: { en: 'Almost done: we sent you an email. Follow the link to confirm your email address.', nl: 'Bijna klaar: we hebben je een e-mail gestuurd. Klik op de link om je e-mailadres te bevestigen.' },
-  notConfirmed: { en: 'Confirm your email address first, with the link in our email.', nl: 'Bevestig eerst je e-mailadres met de link uit onze e-mail.' },
-  wrong: { en: 'That email address or password is not right.', nl: 'Dat e-mailadres of wachtwoord klopt niet.' },
-  wrongPassword: { en: 'That password is not right.', nl: 'Dat wachtwoord klopt niet.' },
-  confirmWrong: { en: 'That password does not belong to this account.', nl: 'Dat wachtwoord klopt niet bij dit account.' },
-  exists: { en: 'There is already an account with this email address. Sign in, or ask for a new password.', nl: 'Er is al een account met dit e-mailadres. Log in, of vraag een nieuw wachtwoord aan.' },
-  tooShort: { en: 'Choose a password of at least 10 characters.', nl: 'Kies een wachtwoord van minstens 10 tekens.' },
-  linkSent: { en: 'If there is an account with this address, a link is in your inbox.', nl: 'Als er een account met dit adres is, staat er een link in je mailbox.' },
-  passwordChanged: { en: 'Your password is changed. You can sign in now.', nl: 'Je wachtwoord is gewijzigd. Je kunt nu inloggen.' },
-  linkExpired: { en: 'This link no longer works. Ask for a new one.', nl: 'Deze link werkt niet meer. Vraag een nieuwe aan.' },
-  confirmed: { en: 'Your email address is confirmed. You are signed in.', nl: 'Je e-mailadres is bevestigd. Je bent ingelogd.' },
-  deleted: { en: 'Your account is deleted.', nl: 'Je account is verwijderd.' },
-  downloaded: { en: 'Your data is saved as a file.', nl: 'Je gegevens zijn als bestand opgeslagen.' },
-  tooMany: { en: 'Too many attempts. Try again in a minute.', nl: 'Te veel pogingen. Probeer het over een minuut opnieuw.' },
-  failed: { en: 'That did not work. Please try again.', nl: 'Dat is niet gelukt. Probeer het opnieuw.' }
+  unavailable: t('starters.account.words.unavailable'),
+  signIn: t('starters.account.words.signIn'),
+  signUp: t('starters.account.words.signUp'),
+  name: t('starters.account.words.name'),
+  email: t('starters.account.words.email'),
+  password: t('starters.account.words.password'),
+  newPassword: t('starters.account.words.newPassword'),
+  passwordHelp: t('starters.account.words.passwordHelp'),
+  forgot: t('starters.account.words.forgot'),
+  forgotHelp: t('starters.account.words.forgotHelp'),
+  sendLink: t('starters.account.words.sendLink'),
+  backToSignIn: t('starters.account.words.backToSignIn'),
+  haveAccount: t('starters.account.words.haveAccount'),
+  noAccount: t('starters.account.words.noAccount'),
+  save: t('starters.account.words.save'),
+  myAccount: t('starters.account.words.myAccount'),
+  goToAccount: t('starters.account.words.goToAccount'),
+  signedIn: t('starters.account.words.signedIn'),
+  signOut: t('starters.account.words.signOut'),
+  signedInAs: t('starters.account.words.signedInAs'),
+  deleteTitle: t('starters.account.words.deleteTitle'),
+  deleteHelp: t('starters.account.words.deleteHelp'),
+  delete: t('starters.account.words.delete'),
+  download: t('starters.account.words.download'),
+  downloadHelp: t('starters.account.words.downloadHelp'),
+  confirmTitle: t('starters.account.words.confirmTitle'),
+  confirmHelp: t('starters.account.words.confirmHelp'),
+  confirm: t('starters.account.words.confirm'),
+  notYours: t('starters.account.words.notYours'),
+  sending: t('starters.account.words.sending'),
+  checkEmail: t('starters.account.words.checkEmail'),
+  notConfirmed: t('starters.account.words.notConfirmed'),
+  wrong: t('starters.account.words.wrong'),
+  wrongPassword: t('starters.account.words.wrongPassword'),
+  confirmWrong: t('starters.account.words.confirmWrong'),
+  exists: t('starters.account.words.exists'),
+  tooShort: t('starters.account.words.tooShort'),
+  linkSent: t('starters.account.words.linkSent'),
+  passwordChanged: t('starters.account.words.passwordChanged'),
+  linkExpired: t('starters.account.words.linkExpired'),
+  confirmed: t('starters.account.words.confirmed'),
+  deleted: t('starters.account.words.deleted'),
+  downloaded: t('starters.account.words.downloaded'),
+  tooMany: t('starters.account.words.tooMany'),
+  failed: t('starters.account.words.failed')
 } as const satisfies Record<string, Words>
 
 /** The pages the account starters link to, as link properties an editor sets: where each part of the account is. */
 const ACCOUNT_PAGES = {
-  account: { label: { en: 'The account page', nl: 'De accountpagina' }, url: '/account' },
-  signUp: { label: { en: 'The page to create an account', nl: 'De pagina om een account te maken' }, url: '/sign-up' },
-  forgot: { label: { en: 'The page to choose a new password', nl: 'De pagina om een nieuw wachtwoord te kiezen' }, url: '/reset-password' },
-  signedOut: { label: { en: 'Where signing out goes', nl: 'Waar uitloggen naartoe gaat' }, url: '/account' }
+  account: { label: t('starters.account.pages.account'), url: '/account' },
+  signUp: { label: t('starters.account.pages.signUp'), url: '/sign-up' },
+  forgot: { label: t('starters.account.pages.forgot'), url: '/reset-password' },
+  signedOut: { label: t('starters.account.pages.signedOut'), url: '/account' }
 } as const
 
 /** An account starter's link properties, and their defaults. */
@@ -125,12 +125,12 @@ const READ_OPENED = [{ action: 'account', step: 'session', status: 'status' }, {
 export const ACCOUNT_STARTERS: readonly Starter[] = [
   {
     name: 'account',
-    label: { en: 'Account', nl: 'Account' },
+    label: t('starters.account.label'),
     build: ({ say, label }) => {
       const row: Declarations = { 'display': kw('flex'), 'flex-wrap': kw('wrap'), 'align-items': kw('center'), 'justify-content': kw('space-between'), 'row-gap': v('space-3'), 'column-gap': v('space-3') }
       return {
         input: {
-          label: label({ en: 'Account', nl: 'Account' }),
+          label: label(t('starters.account.label')),
           tree: tree(el('account-root', 'div', [{
             id: 'account-island',
             type: 'island',
@@ -150,19 +150,19 @@ export const ACCOUNT_STARTERS: readonly Starter[] = [
             } as TreeNode]
           } as TreeNode])),
           props: {
-            greeting: text(label({ en: 'Greeting before their name', nl: 'Begroeting voor de naam' }), { required: true }),
-            accountLabel: text(label({ en: 'Link to the account', nl: 'Link naar het account' }), { required: true }),
-            signedOut: text(label({ en: 'Text for everyone else', nl: 'Tekst voor iedereen anders' }), { required: true }),
-            signInLabel: text(label({ en: 'Link to sign in', nl: 'Link om in te loggen' }), { required: true }),
-            account: { type: 'link', label: label({ en: 'The account page', nl: 'De accountpagina' }) }
+            greeting: text(label(t('starters.account.greeting-before-their-name')), { required: true }),
+            accountLabel: text(label(t('starters.account.link-to-the-account')), { required: true }),
+            signedOut: text(label(t('starters.account.text-for-everyone-else')), { required: true }),
+            signInLabel: text(label(t('starters.account.link-to-sign-in')), { required: true }),
+            account: { type: 'link', label: label(t('starters.account.the-account-page')) }
           },
           slots: {},
           variants: {},
           defaults: {
-            greeting: say({ en: 'Welcome back,', nl: 'Welkom terug,' }),
-            accountLabel: say({ en: 'My account', nl: 'Mijn account' }),
-            signedOut: say({ en: 'Have an account? Sign in to see your details.', nl: 'Heb je een account? Log in om je gegevens te zien.' }),
-            signInLabel: say({ en: 'Sign in', nl: 'Inloggen' }),
+            greeting: say(t('starters.account.welcome-back')),
+            accountLabel: say(t('starters.account.my-account')),
+            signedOut: say(t('starters.account.have-an-account-sign-in-to-see-your')),
+            signInLabel: say(t('starters.account.sign-in')),
             account: { kind: 'url', url: '/account' }
           }
         },
@@ -179,13 +179,13 @@ export const ACCOUNT_STARTERS: readonly Starter[] = [
   },
   {
     name: 'sign-in',
-    label: { en: 'Sign in', nl: 'Inloggen' },
+    label: t('starters.sign-in.label'),
     build: ({ say, label }) => {
       const local: Record<string, LocalStyle> = {}
       const links = accountLinks(['account', 'signUp', 'forgot'], label)
       return {
         input: {
-          label: label({ en: 'Sign in', nl: 'Inloggen' }),
+          label: label(t('starters.sign-in.label')),
           tree: tree(accountIsland('sign-in', { user: { type: 'account', initial: literal(null) } }, [{ action: 'account', step: 'session', status: 'status', user: 'user' }], [
             when('sign-in-unavailable', 'state.status == \'unavailable\'', [accountParagraph('sign-in-unavailable-text', W.unavailable, say)]),
             // Only for someone signed out: the account page shows this beside My account, which shows the rest.
@@ -196,7 +196,7 @@ export const ACCOUNT_STARTERS: readonly Starter[] = [
                 accountField('sign-in', 'password', 'password', say, W.password, { autocomplete: 'current-password' }, local)
               ], W.signIn, [{ action: 'account', step: 'signIn', status: 'status', user: 'user' }, { action: 'navigate', to: bound('props.account') }], say, local),
               accountStatus('sign-in', { sending: W.sending, wrong: W.wrong, notConfirmed: W.notConfirmed, tooMany: W.tooMany, failed: W.failed, linkExpired: W.linkExpired }, say, local),
-              el('sign-in-links', 'p', [accountLink('sign-in-forgot', 'forgot', W.forgot, say, local), wordsOf('sign-in-or', say({ en: ' · ', nl: ' · ' })), accountLink('sign-in-sign-up', 'signUp', W.noAccount, say, local)])
+              el('sign-in-links', 'p', [accountLink('sign-in-forgot', 'forgot', W.forgot, say, local), wordsOf('sign-in-or', say(t('starters.sign-in.text'))), accountLink('sign-in-sign-up', 'signUp', W.noAccount, say, local)])
             ])
           ], local)),
           props: links.props,
@@ -211,13 +211,13 @@ export const ACCOUNT_STARTERS: readonly Starter[] = [
   },
   {
     name: 'sign-up',
-    label: { en: 'Create account', nl: 'Account maken' },
+    label: t('starters.sign-up.label'),
     build: ({ say, label }) => {
       const local: Record<string, LocalStyle> = {}
       const links = accountLinks(['account', 'forgot'], label)
       return {
         input: {
-          label: label({ en: 'Create account', nl: 'Account maken' }),
+          label: label(t('starters.sign-up.label')),
           tree: tree(accountIsland('sign-up', { opened: { type: 'text', initial: literal('') } }, READ_OPENED, [
             when('sign-up-unavailable', 'state.opened == \'unavailable\'', [accountParagraph('sign-up-unavailable-text', W.unavailable, say)]),
             // Opened from the confirmation email's link: the password chosen at sign-up confirms the address.
@@ -264,13 +264,13 @@ export const ACCOUNT_STARTERS: readonly Starter[] = [
   },
   {
     name: 'reset-password',
-    label: { en: 'New password', nl: 'Nieuw wachtwoord' },
+    label: t('starters.reset-password.label'),
     build: ({ say, label }) => {
       const local: Record<string, LocalStyle> = {}
       const links = accountLinks(['account'], label)
       return {
         input: {
-          label: label({ en: 'New password', nl: 'Nieuw wachtwoord' }),
+          label: label(t('starters.reset-password.label')),
           tree: tree(accountIsland('reset', { opened: { type: 'text', initial: literal('') } }, READ_OPENED, [
             when('reset-unavailable', 'state.opened == \'unavailable\'', [accountParagraph('reset-unavailable-text', W.unavailable, say)]),
             // Opened from the reset email's link: the new password; else, asking for that link.
@@ -307,7 +307,7 @@ export const ACCOUNT_STARTERS: readonly Starter[] = [
   },
   {
     name: 'my-account',
-    label: { en: 'My account', nl: 'Mijn account' },
+    label: t('starters.my-account.label'),
     build: ({ say, label }) => {
       const local: Record<string, LocalStyle> = {}
       const links = accountLinks(['signedOut'], label)
@@ -317,18 +317,18 @@ export const ACCOUNT_STARTERS: readonly Starter[] = [
       local['my-account-delete'] = style({ ...stack('space-3'), ...sides('padding', v('space-4')), ...themeBorder(), ...radius(v('radius')) })
       return {
         input: {
-          label: label({ en: 'My account', nl: 'Mijn account' }),
+          label: label(t('starters.my-account.label')),
           tree: tree(accountIsland('my-account', { user: { type: 'account', initial: literal(null) } }, [{ action: 'account', step: 'session', status: 'status', user: 'user' }], [
             when('my-account-unavailable', 'state.status == \'unavailable\'', [accountParagraph('my-account-unavailable-text', W.unavailable, say)]),
             // Only for someone signed in: the account page shows Sign in beside it for everyone else.
             ifElse('my-account-in', '(state.user.email ?? \'\') != \'\'', [
               accountHeading('my-account-title', 'h2', W.myAccount, say),
               el('my-account-who', 'p', [
-                wordsOf('my-account-who-text', say({ en: 'Signed in as ', nl: 'Ingelogd als ' })),
+                wordsOf('my-account-who-text', say(t('starters.my-account.signed-in-as'))),
                 el('my-account-name', 'strong', [show('my-account-name-text', 'state.user.name ?? \'\'')]),
-                wordsOf('my-account-email-open', say({ en: ' (', nl: ' (' })),
+                wordsOf('my-account-email-open', say(t('starters.my-account.text'))),
                 show('my-account-email-text', 'state.user.email ?? \'\''),
-                wordsOf('my-account-email-close', say({ en: ')', nl: ')' }))
+                wordsOf('my-account-email-close', say(t('starters.my-account.text-2')))
               ]),
               { ...el('my-account-sign-out', 'button', [wordsOf('my-account-sign-out-text', say(W.signOut))], { type: literal('button') }), events: [{ on: 'click', actions: [{ action: 'account', step: 'signOut', status: 'status', user: 'user' }, { action: 'navigate', to: bound('props.signedOut') }] }] } as TreeNode,
               el('my-account-data', 'p', [
