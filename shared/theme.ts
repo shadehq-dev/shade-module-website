@@ -52,6 +52,12 @@ export const ThemeTokens = z.object({
    * visitor's light or dark setting, and a mode switch on the page (`shade:mode-switch`) changes it.
    */
   darkColors: ThemeColors.nullable().default(null),
+  /**
+   * The mode a page starts in, with dark colours (`@shadestack/render`'s `startingMode`): `system` follows the
+   * visitor's setting, `light` or `dark` starts there whatever it is. A mode switch still changes it, and the visitor's
+   * choice is remembered on their device.
+   */
+  defaultMode: z.enum(['system', 'light', 'dark']).default('system'),
   fonts: z.object({
     heading: FontStack,
     body: FontStack,

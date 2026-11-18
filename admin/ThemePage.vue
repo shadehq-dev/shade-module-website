@@ -51,6 +51,9 @@ const darkMode = computed({
   }
 })
 
+/** Where a page starts with dark colours: the visitor's setting, or always light or dark until they switch. */
+const startItems = computed(() => (['system', 'light', 'dark'] as const).map(value => ({ label: t(`website.theme.dark.start.${value}`), value })))
+
 /** The pairs of colours checked for contrast, in the light colours or the dark ones. */
 const contrasts = (colors: ThemeTokens['colors']) => CONTRAST_PAIRS.map(pair => ({ key: pair.key, label: t(`website.theme.contrast.${pair.key}`), result: contrastOf(colors[pair.foreground], colors[pair.background]) }))
 const contrastColor = (level: string | undefined) => (level === 'AAA' || level === 'AA' ? 'success' : 'warning')
@@ -318,6 +321,16 @@ useEventListener(window, 'message', (event: MessageEvent) => {
 
           <UPageCard :title="t('website.theme.dark.title')" :description="t('website.theme.dark.description')" variant="subtle">
             <USwitch v-model="darkMode" :label="t('website.theme.dark.on')" :disabled="readonly" data-testid="website-theme-dark" />
+            <UFormField v-if="state.darkColors" :label="t('website.theme.dark.start.label')" :description="t('website.theme.dark.start.description')" name="defaultMode">
+              <SegmentedButtons
+                v-model="state.defaultMode"
+                :items="startItems"
+                :label="t('website.theme.dark.start.label')"
+                :disabled="readonly"
+                class="max-w-md"
+                data-testid="website-theme-default-mode"
+              />
+            </UFormField>
             <div v-if="state.darkColors" class="grid gap-4 sm:grid-cols-3">
               <UFormField
                 v-for="color in colorFields"

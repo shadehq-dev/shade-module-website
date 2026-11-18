@@ -79,7 +79,14 @@
         "title": "Dark mode",
         "description": "Colours for visitors whose device is set to dark, or who press a mode switch on the site (Add element → Interactive → Light and dark). Fonts and sizes stay the same.",
         "on": "Give the site dark colours",
-        "pick": "Pick dark {name} colour"
+        "pick": "Pick dark {name} colour",
+        "start": {
+          "label": "Start in",
+          "description": "The mode a visitor sees first. A mode switch on the site still changes it, and their choice is remembered on their device.",
+          "system": "Their device's setting",
+          "light": "Light",
+          "dark": "Dark"
+        }
       },
       "fonts": {
         "title": "Fonts",

@@ -138,19 +138,27 @@ test('builds parts per visitor and parts that respond in the browser (editor pla
   await expect(page.getByText('Elke maand een nieuw fietsenrek.')).toBeHidden()
 })
 
-test('switches between light and dark with a button that says which mode shows (UI review 6b)', async ({ page }) => {
+test('starts at night as the theme says, switches with a button that says which mode shows, and remembers the choice (UI review 6b, TS5)', async ({ page }) => {
+  // The theme's default mode is dark (the seed): the page starts there even on a light device.
   await page.emulateMedia({ colorScheme: 'light' })
   await page.goto('/nieuws')
-  const light = page.getByRole('button', { name: 'Kleurmodus: Licht' })
-  await expect(light).toBeVisible()
-  await expect(light).toHaveText('Licht', { useInnerText: true })
-  await expect(light).not.toHaveAttribute('aria-pressed')
-  await light.click()
   await expect(page.locator('html')).toHaveAttribute('data-shade-mode', 'dark')
-  await expect(page.getByRole('button', { name: 'Kleurmodus: Donker' })).toHaveText('Donker', { useInnerText: true })
-  await page.getByRole('button', { name: 'Kleurmodus: Donker' }).click()
+  const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor)
+  const night = await background()
+  const dark = page.getByRole('button', { name: 'Kleurmodus: Donker' })
+  await expect(dark).toBeVisible()
+  await expect(dark).toHaveText('Donker', { useInnerText: true })
+  await expect(dark).not.toHaveAttribute('aria-pressed')
+  await dark.click()
+  await expect(page.locator('html')).toHaveAttribute('data-shade-mode', 'light')
+  await expect(page.getByRole('button', { name: 'Kleurmodus: Licht' })).toHaveText('Licht', { useInnerText: true })
+  expect(await background()).not.toBe(night)
+  // Remembered on this device: the next page starts in day.
+  await page.reload()
   await expect(page.locator('html')).toHaveAttribute('data-shade-mode', 'light')
   await expect(page.getByRole('button', { name: 'Kleurmodus: Licht' })).toBeVisible()
+  await page.getByRole('button', { name: 'Kleurmodus: Licht' }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-shade-mode', 'dark')
 })
 
 test('plays a page\'s animations: one as it opens, one an island\'s button asks for, and its footer\'s (editor plan C7)', async ({ page }) => {
