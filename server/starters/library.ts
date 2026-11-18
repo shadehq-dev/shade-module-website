@@ -1,4 +1,4 @@
-import type { DataSourceInfo, PublishedForm } from '@shadestack/plugin-sdk/server'
+import { slugify, type DataSourceInfo, type PublishedForm } from '@shadestack/plugin-sdk/server'
 import { bound, ch, columns, el, fit, formula, kw, literal, num, pct, px, radius, rem, row, show, sides, slot, stack, style, tree, use, v, when, words, themeBorder, themeHeading, introHead, themeIntroStyles } from '../../sdk/index.ts'
 import type { LocalStyle } from '@shadestack/styles'
 import type { Translated, TreeNode } from '@shadestack/tree'
@@ -730,7 +730,7 @@ export function starterNamed(name: string): Starter | undefined {
  */
 export function starterKey(starter: Starter, source?: string, form?: Pick<FormShape, 'id' | 'title'>): string {
   if (starter.form && form) {
-    const slug = form.title.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+    const slug = slugify(form.title)
     return `form-${slug || form.id.slice(0, 8)}`.slice(0, 54).replace(/-+$/, '')
   }
   if (!starter.source || !source) return starter.name
