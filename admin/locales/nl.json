@@ -79,7 +79,14 @@
         "title": "Donkere modus",
         "description": "Kleuren voor bezoekers van wie het apparaat op donker staat, of die op de site op een modusknop drukken (Element toevoegen → Interactief → Licht en donker). Lettertypen en maten blijven hetzelfde.",
         "on": "Geef de site donkere kleuren",
-        "pick": "Kies donkere kleur voor {name}"
+        "pick": "Kies donkere kleur voor {name}",
+        "start": {
+          "label": "Begin in",
+          "description": "De modus die een bezoeker eerst ziet. Een modusknop op de site verandert hem nog steeds, en hun keuze wordt op hun apparaat onthouden.",
+          "system": "Instelling van hun apparaat",
+          "light": "Licht",
+          "dark": "Donker"
+        }
       },
       "fonts": {
         "title": "Lettertypen",

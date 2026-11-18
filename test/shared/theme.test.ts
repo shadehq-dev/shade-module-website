@@ -18,6 +18,14 @@ describe('the theme schema', () => {
     expect(DEFAULT_THEME).toMatchObject({ typeScale: { base: 16, ratio: 1.25 }, containerWidth: 1200 })
   })
 
+  it('starts where the visitor\'s device says unless the theme names a mode, and takes only the three modes', () => {
+    expect(DEFAULT_THEME.defaultMode).toBe('system')
+    const { defaultMode: _defaultMode, ...saved } = DEFAULT_THEME
+    expect(ThemeTokens.parse(saved).defaultMode).toBe('system')
+    expect(ThemeTokens.parse({ ...DEFAULT_THEME, darkColors: DEFAULT_DARK_COLORS, defaultMode: 'dark' }).defaultMode).toBe('dark')
+    expect(ThemeTokens.safeParse({ ...DEFAULT_THEME, defaultMode: 'night' }).success).toBe(false)
+  })
+
   it('refuses what could end the CSS it is written into', () => {
     const refused = (theme: unknown) => ThemeTokens.safeParse(theme).success === false
     expect(refused({ ...DEFAULT_THEME, colors: { ...DEFAULT_THEME.colors, primary: 'red;}body{' } })).toBe(true)

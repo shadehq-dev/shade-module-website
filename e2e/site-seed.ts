@@ -11,6 +11,7 @@ import { saveTreeInteractions } from '../server/interactions.ts'
 import { createRedirect } from '../server/redirects.ts'
 import { getStyles, saveStyles } from '../server/styles.ts'
 import { getTheme, updateTheme } from '../server/theme.ts'
+import { DEFAULT_DARK_COLORS } from '../shared/theme.ts'
 
 /*
  * The site tests' content (SHADE's site-server.ts runs it once the API has loaded this package, so its tables exist;
@@ -63,7 +64,13 @@ export async function seedSite(seed: ServiceContext): Promise<void> {
   const picture = { mediaId: await mediaNamed(ctx, 'sky.png') }
   // A self-hosted web font (a stand-in file with the WOFF2 signature): the build copies it into the site.
   const webFont = await uploadMedia(ctx, { filename: 'test-font.woff2', data: font })
-  await updateTheme(ctx, { ...(await getTheme(ctx)), webFonts: [{ family: 'Voorbeeld Sans', mediaId: webFont.id, weight: 'variable', style: 'normal' }] })
+  // SHADE's dark colours, and night first as on SHADE's own site: a visitor's switch changes it and is remembered.
+  await updateTheme(ctx, {
+    ...(await getTheme(ctx)),
+    darkColors: DEFAULT_DARK_COLORS,
+    defaultMode: 'dark',
+    webFonts: [{ family: 'Voorbeeld Sans', mediaId: webFont.id, weight: 'variable', style: 'normal' }]
+  })
 
   // The header and footer SHADE starts a site with, as switching the plugin on makes them (this install skipped that).
   await createStartingParts(ctx)

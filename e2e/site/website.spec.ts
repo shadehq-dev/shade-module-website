@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import { PREVIEW_FILE } from '@shadestack/e2e/site-paths'
 import { expectAccessible } from '@shadestack/e2e/a11y'
+import { DEFAULT_DARK_COLORS, DEFAULT_THEME } from '../../shared/theme.ts'
 
 /*
  * SHADE's built site on this plugin's content (e2e/site-seed.ts): its pages, built from elements, at their paths in
@@ -138,19 +139,27 @@ test('builds parts per visitor and parts that respond in the browser (editor pla
   await expect(page.getByText('Elke maand een nieuw fietsenrek.')).toBeHidden()
 })
 
-test('switches between light and dark with a button that says which mode shows (UI review 6b)', async ({ page }) => {
+test('starts at night as the theme says, switches with a button that says which mode shows, and remembers the choice (UI review 6b, TS5)', async ({ page }) => {
+  // The theme's default mode is dark (the seed): the page starts there even on a light device.
   await page.emulateMedia({ colorScheme: 'light' })
   await page.goto('/nieuws')
-  const light = page.getByRole('button', { name: 'Kleurmodus: Licht' })
-  await expect(light).toBeVisible()
-  await expect(light).toHaveText('Licht', { useInnerText: true })
-  await expect(light).not.toHaveAttribute('aria-pressed')
-  await light.click()
   await expect(page.locator('html')).toHaveAttribute('data-shade-mode', 'dark')
-  await expect(page.getByRole('button', { name: 'Kleurmodus: Donker' })).toHaveText('Donker', { useInnerText: true })
-  await page.getByRole('button', { name: 'Kleurmodus: Donker' }).click()
+  const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor)
+  const night = await background()
+  const dark = page.getByRole('button', { name: 'Kleurmodus: Donker' })
+  await expect(dark).toBeVisible()
+  await expect(dark).toHaveText('Donker', { useInnerText: true })
+  await expect(dark).not.toHaveAttribute('aria-pressed')
+  await dark.click()
+  await expect(page.locator('html')).toHaveAttribute('data-shade-mode', 'light')
+  await expect(page.getByRole('button', { name: 'Kleurmodus: Licht' })).toHaveText('Licht', { useInnerText: true })
+  expect(await background()).not.toBe(night)
+  // Remembered on this device: the next page starts in day.
+  await page.reload()
   await expect(page.locator('html')).toHaveAttribute('data-shade-mode', 'light')
   await expect(page.getByRole('button', { name: 'Kleurmodus: Licht' })).toBeVisible()
+  await page.getByRole('button', { name: 'Kleurmodus: Licht' }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-shade-mode', 'dark')
 })
 
 test('plays a page\'s animations: one as it opens, one an island\'s button asks for, and its footer\'s (editor plan C7)', async ({ page }) => {
@@ -181,7 +190,11 @@ test('gives the site its redirects, its theme and its styles', async ({ page }) 
   const rules = await (await page.request.get('/redirects.caddy')).text()
   expect(rules).toContain('/team')
   await page.goto('/')
-  expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--color-primary').trim())).toBe('#000000')
+  // The theme's colours: its dark ones first (it starts at night), its light ones once a visitor picks day.
+  const primary = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--color-primary').trim())
+  expect(await primary()).toBe(DEFAULT_DARK_COLORS.primary)
+  await page.evaluate(() => document.documentElement.setAttribute('data-shade-mode', 'light'))
+  expect(await primary()).toBe(DEFAULT_THEME.colors.primary)
   // The styles the last publish compiled (decision 0015): one file every page links, named by its content.
   const link = page.locator('link[rel="stylesheet"][href^="/styles/"]')
   await expect(link).toHaveCount(1)
