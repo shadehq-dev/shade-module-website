@@ -6,7 +6,7 @@ import { AddStarterInput, type StarterInfo } from '../../shared/starters.ts'
 import { checkedTree, columnsOf, entryOf, type Row } from '../components.ts'
 import { lockStyleSheet, readStyleSheet } from '../styles.ts'
 import { websiteComponents, websiteComponentStyles, websiteStyles } from '../website.sql.ts'
-import type { BuiltStarter, FormShape } from './helpers.ts'
+import { type BuiltStarter, type FormShape, wordsResolver } from './helpers.ts'
 import { buildGivenStarter, givenStarterInfo, givenStarters, type GivenStarter } from './given.ts'
 import { buildStarter, formShape, sourceShape, starterList, starterNamed } from './library.ts'
 
@@ -17,10 +17,9 @@ import { buildStarter, formShape, sourceShape, starterList, starterNamed } from 
 export async function listStarters(ctx: ServiceContext, locale: string): Promise<StarterInfo[]> {
   assertCan(ctx.actor, 'website.components.read')
   const names = new Set((await ctx.db.select({ name: websiteComponents.name }).from(websiteComponents)).map(row => row.name))
-  return [
-    ...starterList(locale).map(starter => (starter.source || starter.form ? starter : { ...starter, added: names.has(starter.name) })),
-    ...givenStarters().map(given => ({ ...givenStarterInfo(given, locale), added: names.has(given.starter.name) }))
-  ]
+  const own = (await starterList(ctx, locale)).map(starter => (starter.source || starter.form ? starter : { ...starter, added: names.has(starter.name) }))
+  const given = await Promise.all(givenStarters().map(async one => ({ ...await givenStarterInfo(ctx, one, locale), added: names.has(one.starter.name) })))
+  return [...own, ...given]
 }
 
 /**
@@ -31,6 +30,10 @@ async function addGivenStarter(ctx: ServiceContext, given: GivenStarter, locale:
   const { languages } = await readSiteSettings(ctx.db)
   const options = { locale, languages: [languages.default, ...languages.others.map(other => other.code)] }
   const all = givenStarters().filter(other => other.plugin === given.plugin)
+  // Built first, outside the transaction (their texts are read with a connection of their own, and the transaction
+  // may hold the only one): the starter and each it holds, of which only those the library lacks are added below.
+  const built = new Map(await Promise.all([given, ...all.filter(other => given.starter.requires?.includes(other.starter.name))]
+    .map(async one => [one.starter.name, await buildGivenStarter(ctx, one, options)] as const)))
   return ctx.db.transaction(async (tx) => {
     // The styles are locked first: the starter's classes are added to the sheet as it is now, never over one saved meanwhile (W1).
     await lockStyleSheet(tx)
@@ -42,7 +45,7 @@ async function addGivenStarter(ctx: ServiceContext, given: GivenStarter, locale:
       if (!found) throw validation('The starter can\'t be added', [{ path: 'requires', message: `It holds ${name}, which ${given.plugin} doesn't give` }])
       return found
     })
-    const added: BuiltStarter[] = [...held, given].map(one => buildGivenStarter(one, options))
+    const added: BuiltStarter[] = [...held, given].map(one => built.get(one.starter.name)!)
     let row: Row | undefined
     for (const component of added) {
       const parsed = ComponentInput.safeParse(component.input)
@@ -85,6 +88,7 @@ export async function addStarter(ctx: ServiceContext, name: string, raw: unknown
     shape = found
   }
   const { languages } = await readSiteSettings(ctx.db)
+  const words = await wordsResolver(ctx, 'website', locale, [languages.default, ...languages.others.map(other => other.code)])
   const codes = [languages.default, ...languages.others.map(other => other.code)]
   let formOf: FormShape | undefined
   if (starter.form) {
@@ -97,7 +101,7 @@ export async function addStarter(ctx: ServiceContext, name: string, raw: unknown
     // The styles are locked first: the starter's classes are added to the sheet as it is now, never over one saved meanwhile (W1).
     await lockStyleSheet(tx)
     const sheet = await readStyleSheet(tx)
-    const options = { locale, languages: codes, sheet, ...(shape ? { source: shape } : {}), ...(formOf ? { form: formOf } : {}) }
+    const options = { words, sheet, ...(shape ? { source: shape } : {}), ...(formOf ? { form: formOf } : {}) }
     const taken = new Set((await tx.select({ name: websiteComponents.name }).from(websiteComponents)).map(row => row.name))
     const built = buildStarter(starter, options)
     if (taken.has(built.name)) throw conflict(`There is already a component named ${built.name}`)

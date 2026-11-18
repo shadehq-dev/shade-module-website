@@ -191,9 +191,9 @@ manifest parts of SHADE it fills, its API and read models, and its tests. Paths 
   languages as its sample) and the published forms (`listPublishedForms`, for whoever may read forms).
 - Starters other plugins give (SHADE decision 0009, the plugins' starter components): the manifest's
   `accepts: { starters: ContributedStarters }` (`shared/starters.ts`: `ContributedStarter`, a component as data with
-  `{ en, nl }` texts, its own styles and classes). `server/starters/given.ts`'s `givenStarters` (from `pluginContributions`;
+  `{ $t: key }` texts (keys in the giving plugin's `locales/<language>.json`), its own styles and classes). `server/starters/given.ts`'s `givenStarters` (from `pluginContributions`;
   a name not starting with its plugin's, or one of the website's own, is left out), `givenStarterInfo` and
-  `buildGivenStarter` (each `{ en, nl }` text in each of the site's languages, the English for the others).
+  `buildGivenStarter` (each `{ $t }` text in each of the site's languages from the giving plugin's catalogue, which falls back to the site's default language and English; labels in the admin's language).
   `server/starters/service.ts`'s `listStarters` lists them with `plugin` and `description`; `addStarter` adds one with the
   ones it `requires` (`addGivenStarter`): its input parsed by `ComponentInput`, its tree checked as any component's
   with no embeds allowed, its styles refused as invalid (not a bug) when they don't pass. A component's client islands

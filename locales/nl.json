@@ -1,0 +1,267 @@
+{
+  "starters": {
+    "section": {
+      "label": "Sectie",
+      "add-content-here": "Voeg hier inhoud toe.",
+      "content": "Inhoud",
+      "on-a-surface": "Op een vlak"
+    },
+    "spacer": {
+      "label": "Witruimte",
+      "small": "Klein",
+      "medium": "Middel",
+      "large": "Groot"
+    },
+    "columns": {
+      "label": "Kolommen",
+      "the-first-column": "De eerste kolom.",
+      "the-second-column": "De tweede kolom.",
+      "columns-each-element-is-one": "Kolommen: elk element is er één",
+      "centred-vertically": "Verticaal gecentreerd"
+    },
+    "grid": {
+      "label": "Raster",
+      "items": "Onderdelen",
+      "two-per-row": "Twee per rij",
+      "three-per-row": "Drie per rij",
+      "four-per-row": "Vier per rij",
+      "item-1": "Onderdeel 1",
+      "item-2": "Onderdeel 2",
+      "item-3": "Onderdeel 3"
+    },
+    "text": {
+      "label": "Tekst",
+      "reading-width": "Leesbreedte",
+      "reading-width-boxed": "Leesbreedte, in een vlak",
+      "full-width": "Volle breedte",
+      "write-your-text-here": "Schrijf hier je tekst."
+    },
+    "hero": {
+      "label": "Opening",
+      "text-above-the-headline": "Tekst boven de kop",
+      "headline": "Kop",
+      "text-below-the-headline": "Tekst onder de kop",
+      "image": "Afbeelding",
+      "what-the-image-shows": "Wat de afbeelding laat zien",
+      "button": "Knop",
+      "button-link": "Link van de knop",
+      "second-button": "Tweede knop",
+      "second-button-link": "Link van de tweede knop",
+      "centred-image-below": "Gecentreerd, afbeelding eronder",
+      "text-left-image-right": "Tekst links, afbeelding rechts",
+      "a-headline-that-says-what-you-do": "Een kop die zegt wat je doet",
+      "empty": "",
+      "get-in-touch": "Neem contact op"
+    },
+    "call-to-action": {
+      "label": "Oproep",
+      "headline": "Kop",
+      "text": "Tekst",
+      "button": "Knop",
+      "button-link": "Link van de knop",
+      "second-button": "Tweede knop",
+      "second-button-link": "Link van de tweede knop",
+      "card": "Kaart",
+      "banner": "Banier",
+      "on-one-row": "Op één rij",
+      "ready-to-start": "Klaar om te beginnen?",
+      "get-in-touch": "Neem contact op"
+    },
+    "feature-item": {
+      "label": "Kenmerk",
+      "empty": "",
+      "title": "Titel",
+      "text": "Tekst",
+      "image-decorative": "Afbeelding (sier)",
+      "a-feature": "Een kenmerk"
+    },
+    "features": {
+      "label": "Kenmerken",
+      "say-in-one-sentence-what-it-does-for": "Zeg in één zin wat het je bezoeker oplevert.",
+      "what-we-offer": "Wat we bieden",
+      "feature-1": "Kenmerk 1",
+      "feature-2": "Kenmerk 2",
+      "feature-3": "Kenmerk 3"
+    },
+    "faq-item": {
+      "label": "Vraag",
+      "answer": "Antwoord",
+      "a-question-visitors-ask": "Een vraag die bezoekers stellen",
+      "the-answer": "Het antwoord."
+    },
+    "faq": {
+      "label": "Veelgestelde vragen",
+      "how-do-i-get-in-touch": "Hoe neem ik contact op?",
+      "through-the-contact-page": "Via de contactpagina.",
+      "how-soon-do-i-hear-back": "Hoe snel hoor ik iets?",
+      "within-two-working-days": "Binnen twee werkdagen.",
+      "questions": "Vragen",
+      "headline-beside-the-questions": "Kop naast de vragen",
+      "frequently-asked-questions": "Veelgestelde vragen"
+    },
+    "download": {
+      "label": "Download",
+      "the-file-its-address": "Het bestand (het adres)",
+      "title": "Titel",
+      "description": "Omschrijving",
+      "link-text": "Tekst van de link",
+      "in-a-frame": "In een kader",
+      "without-a-frame": "Zonder kader",
+      "download": "Downloaden"
+    },
+    "video-or-map": {
+      "label": "Video of kaart",
+      "from": "Van",
+      "address-a-youtube-or-vimeo-link-or-an": "Adres (een link van YouTube of Vimeo, of een insluitadres van OpenStreetMap)",
+      "title-says-what-it-shows": "Titel (zegt wat het laat zien)",
+      "shape": "Vorm",
+      "video": "Video"
+    },
+    "list": {
+      "label": "Lijst",
+      "which-items-and-how-many": "Welke onderdelen, en hoeveel",
+      "text-when-there-are-none": "Tekst als er geen zijn",
+      "side-by-side": "Naast elkaar",
+      "nothing-here-yet": "Nog niets te zien."
+    },
+    "cards": {
+      "label": "Kaarten",
+      "empty": "",
+      "which-items-and-how-many": "Welke onderdelen, en hoeveel",
+      "text-when-there-are-none": "Tekst als er geen zijn",
+      "nothing-here-yet": "Nog niets te zien."
+    },
+    "search": {
+      "label": "Zoeken",
+      "label-of-the-search-box": "Label van het zoekveld",
+      "button": "Knop",
+      "after-the-number-of-results": "Na het aantal resultaten",
+      "when-nothing-is-found": "Als er niets is gevonden",
+      "search-this-site": "Zoek op deze site",
+      "found": "gevonden",
+      "nothing-found-try-other-words": "Niets gevonden. Probeer andere woorden."
+    },
+    "form": {
+      "label": "Formulier",
+      "choose": "Kies…",
+      "website": "Website",
+      "sending": "Bezig met versturen…",
+      "sending-did-not-work-check-the-fields": "Het versturen is niet gelukt. Controleer de velden en probeer het opnieuw.",
+      "you-just-sent-this-a-few-times-please": "Je hebt net al een paar keer verstuurd. Probeer het over een paar minuten opnieuw.",
+      "sending-did-not-work-please-try-again": "Het versturen is niet gelukt. Probeer het later opnieuw."
+    },
+    "language-switcher": {
+      "label": "Taalkeuze",
+      "name-for-screen-readers": "Naam voor schermlezers",
+      "language": "Taal"
+    },
+    "account": {
+      "words": {
+        "unavailable": "Accounts zijn op deze site niet beschikbaar.",
+        "signIn": "Inloggen",
+        "signUp": "Account maken",
+        "name": "Naam",
+        "email": "E-mail",
+        "password": "Wachtwoord",
+        "newPassword": "Nieuw wachtwoord",
+        "passwordHelp": "Minstens 10 tekens.",
+        "forgot": "Wachtwoord vergeten?",
+        "forgotHelp": "We sturen je een link om een nieuw wachtwoord te kiezen.",
+        "sendLink": "Stuur me een link",
+        "backToSignIn": "Terug naar inloggen",
+        "haveAccount": "Heb je al een account? Log in",
+        "noAccount": "Nog geen account? Maak er een",
+        "save": "Wachtwoord opslaan",
+        "myAccount": "Mijn account",
+        "goToAccount": "Naar mijn account",
+        "signedIn": "Je bent ingelogd.",
+        "signOut": "Uitloggen",
+        "signedInAs": "Ingelogd als",
+        "deleteTitle": "Account verwijderen",
+        "deleteHelp": "Je account en je gegevens worden definitief verwijderd. Vul je wachtwoord in om te bevestigen.",
+        "delete": "Account verwijderen",
+        "download": "Mijn gegevens downloaden",
+        "downloadHelp": "Alles wat deze site over je e-mailadres bewaart, als bestand.",
+        "confirmTitle": "E-mailadres bevestigen",
+        "confirmHelp": "Vul het wachtwoord in dat je koos toen je het account maakte.",
+        "confirm": "Bevestigen",
+        "notYours": "Weet je het wachtwoord niet, of heb je dit account niet zelf gemaakt? Kies een nieuw wachtwoord",
+        "sending": "Even geduld…",
+        "checkEmail": "Bijna klaar: we hebben je een e-mail gestuurd. Klik op de link om je e-mailadres te bevestigen.",
+        "notConfirmed": "Bevestig eerst je e-mailadres met de link uit onze e-mail.",
+        "wrong": "Dat e-mailadres of wachtwoord klopt niet.",
+        "wrongPassword": "Dat wachtwoord klopt niet.",
+        "confirmWrong": "Dat wachtwoord klopt niet bij dit account.",
+        "exists": "Er is al een account met dit e-mailadres. Log in, of vraag een nieuw wachtwoord aan.",
+        "tooShort": "Kies een wachtwoord van minstens 10 tekens.",
+        "linkSent": "Als er een account met dit adres is, staat er een link in je mailbox.",
+        "passwordChanged": "Je wachtwoord is gewijzigd. Je kunt nu inloggen.",
+        "linkExpired": "Deze link werkt niet meer. Vraag een nieuwe aan.",
+        "confirmed": "Je e-mailadres is bevestigd. Je bent ingelogd.",
+        "deleted": "Je account is verwijderd.",
+        "downloaded": "Je gegevens zijn als bestand opgeslagen.",
+        "tooMany": "Te veel pogingen. Probeer het over een minuut opnieuw.",
+        "failed": "Dat is niet gelukt. Probeer het opnieuw."
+      },
+      "pages": {
+        "account": "De accountpagina",
+        "signUp": "De pagina om een account te maken",
+        "forgot": "De pagina om een nieuw wachtwoord te kiezen",
+        "signedOut": "Waar uitloggen naartoe gaat"
+      },
+      "label": "Account",
+      "greeting-before-their-name": "Begroeting voor de naam",
+      "link-to-the-account": "Link naar het account",
+      "text-for-everyone-else": "Tekst voor iedereen anders",
+      "link-to-sign-in": "Link om in te loggen",
+      "the-account-page": "De accountpagina",
+      "welcome-back": "Welkom terug,",
+      "my-account": "Mijn account",
+      "have-an-account-sign-in-to-see-your": "Heb je een account? Log in om je gegevens te zien.",
+      "sign-in": "Inloggen"
+    },
+    "sign-in": {
+      "label": "Inloggen",
+      "text": " · "
+    },
+    "sign-up": {
+      "label": "Account maken"
+    },
+    "reset-password": {
+      "label": "Nieuw wachtwoord"
+    },
+    "my-account": {
+      "label": "Mijn account",
+      "signed-in-as": "Ingelogd als ",
+      "text": " (",
+      "text-2": ")"
+    },
+    "layout": {
+      "main-navigation": "Hoofdmenu",
+      "menu": "Menu",
+      "language": "Taal",
+      "social-media": "Sociale media"
+    },
+    "intro": {
+      "headline": "Kop",
+      "intro": "Inleiding"
+    }
+  },
+  "consent": {
+    "youtube": {
+      "label": "YouTube-video's",
+      "description": "Video's van YouTube die op de pagina's staan.",
+      "purpose": "De video afspelen waar je op klikt. YouTube krijgt dan je IP-adres en zet cookies om het afspelen te meten."
+    },
+    "vimeo": {
+      "label": "Vimeo-video's",
+      "description": "Video's van Vimeo die op de pagina's staan.",
+      "purpose": "De video afspelen waar je op klikt. Vimeo krijgt dan je IP-adres en zet een cookie om je te herkennen."
+    },
+    "maps": {
+      "label": "Kaarten van OpenStreetMap",
+      "description": "Kaarten van OpenStreetMap die op de pagina's staan.",
+      "purpose": "De kaart tonen. OpenStreetMap krijgt dan je IP-adres om de kaart te sturen."
+    }
+  }
+}

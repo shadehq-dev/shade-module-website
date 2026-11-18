@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { asFlag, binary, call, el, lit, not, path, show, when, words, introHead, labelledField, outcomes, routeCall, stateIs, themeBorder, themeButton, themeControl, themeHeading, themeIntroStyles } from '../../sdk/index.ts'
+import { asFlag, binary, call, el, lit, not, path, show, when, words, introHead, labelledField, t, outcomes, routeCall, stateIs, themeBorder, themeButton, themeControl, themeHeading, themeIntroStyles } from '../../sdk/index.ts'
 
 /*
  * The starter helpers (`@shadestack/plugin-website/sdk`) make what the shop's and the booking plugin's starters wrote
@@ -21,11 +21,11 @@ describe('the starter helpers', () => {
 
   it('build fields, outcomes and the intro as trees', () => {
     const control = el('name-control', 'input', [])
-    expect(labelledField('name', { en: 'Name', nl: 'Naam' }, control)).toEqual(el('name', 'label', [el('name-words', 'span', [words('name-text', { en: 'Name', nl: 'Naam' })]), control]))
+    expect(labelledField('name', t('starters.name'), control)).toEqual(el('name', 'label', [el('name-words', 'span', [words('name-text', t('starters.name'))]), control]))
     const expression = path('state', 'message')
-    expect(outcomes('out', 'status', { ok: { en: 'Done', nl: 'Klaar' }, failed: expression, custom: [el('x', 'b', [])] })).toEqual(
+    expect(outcomes('out', 'status', { ok: t('starters.done'), failed: expression, custom: [el('x', 'b', [])] })).toEqual(
       el('out', 'output', [
-        when('out-ok', stateIs('status', 'ok'), [words('out-ok-text', { en: 'Done', nl: 'Klaar' })]),
+        when('out-ok', stateIs('status', 'ok'), [words('out-ok-text', t('starters.done'))]),
         when('out-failed', stateIs('status', 'failed'), [show('out-failed-text', expression)]),
         when('out-custom', stateIs('status', 'custom'), [el('x', 'b', [])])
       ])

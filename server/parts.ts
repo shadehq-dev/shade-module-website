@@ -87,10 +87,13 @@ export async function createStartingParts(ctx: ServiceContext): Promise<{ create
   if (existing) return { created: false }
   const languages = languagesOf(await readSiteSettings(ctx.db))
   const codes = [languages.default, ...languages.visible]
+  // Their texts first, outside the transaction: reading them takes a connection of its own, and the transaction may
+  // hold the only one.
+  const starters = { header: await layoutStarter(ctx, 'header', codes), footer: await layoutStarter(ctx, 'footer', codes) }
   // One transaction: a step that fails leaves no half of a header and footer behind for the guard above to keep.
   await inTransaction(ctx, async (tx) => {
     for (const [kind, title] of [['header', 'Header'], ['footer', 'Footer']] as const) {
-      const { tree, local } = layoutStarter(kind, codes)
+      const { tree, local } = starters[kind]
       const entry = await createEntry(tx, PARTS, { data: { title, kind, default: true, content: tree } })
       const sheet = await readStyleSheet(tx.db)
       const result = validateStyles({ ...sheet, local: { ...sheet.local, [`${PART_TREE}${entry.id}`]: local } })

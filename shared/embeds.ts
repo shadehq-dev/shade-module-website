@@ -10,9 +10,9 @@
 export const EMBED_CONSENT_CATEGORIES = [
   {
     key: 'youtube',
-    label: { nl: 'YouTube-video\'s', en: 'YouTube videos' },
-    description: { nl: 'Video\'s van YouTube die op de pagina\'s staan.', en: 'Videos from YouTube placed on the pages.' },
-    purpose: { nl: 'De video afspelen waar je op klikt. YouTube krijgt dan je IP-adres en zet cookies om het afspelen te meten.', en: 'Play the video you click. YouTube then gets your IP address and sets cookies to measure playback.' },
+    label: 'consent.youtube.label',
+    description: 'consent.youtube.description',
+    purpose: 'consent.youtube.purpose',
     hosts: ['https://www.youtube-nocookie.com'],
     cookies: [
       { name: 'YSC', firstParty: false, duration: 'session' as const },
@@ -22,18 +22,18 @@ export const EMBED_CONSENT_CATEGORIES = [
   },
   {
     key: 'vimeo',
-    label: { nl: 'Vimeo-video\'s', en: 'Vimeo videos' },
-    description: { nl: 'Video\'s van Vimeo die op de pagina\'s staan.', en: 'Videos from Vimeo placed on the pages.' },
-    purpose: { nl: 'De video afspelen waar je op klikt. Vimeo krijgt dan je IP-adres en zet een cookie om je te herkennen.', en: 'Play the video you click. Vimeo then gets your IP address and sets a cookie to recognise you.' },
+    label: 'consent.vimeo.label',
+    description: 'consent.vimeo.description',
+    purpose: 'consent.vimeo.purpose',
     hosts: ['https://player.vimeo.com'],
     cookies: [{ name: 'vuid', firstParty: false, duration: { days: 730 } }],
     privacyUrl: 'https://vimeo.com/privacy'
   },
   {
     key: 'maps',
-    label: { nl: 'Kaarten van OpenStreetMap', en: 'OpenStreetMap maps' },
-    description: { nl: 'Kaarten van OpenStreetMap die op de pagina\'s staan.', en: 'Maps from OpenStreetMap placed on the pages.' },
-    purpose: { nl: 'De kaart tonen. OpenStreetMap krijgt dan je IP-adres om de kaart te sturen.', en: 'Show the map. OpenStreetMap then gets your IP address to send the map.' },
+    label: 'consent.maps.label',
+    description: 'consent.maps.description',
+    purpose: 'consent.maps.purpose',
     hosts: ['https://www.openstreetmap.org'],
     cookies: [],
     privacyUrl: 'https://osmfoundation.org/wiki/Privacy_Policy'

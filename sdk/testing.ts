@@ -33,6 +33,31 @@ export interface CheckComponentOptions {
   styles?: StyleSheet
 }
 
+/**
+ * `component` with every `{ $t: key }` text (a starter's words, batch ES2) as the website plugin builds them: the text in
+ * each of the site's languages, a label as one text. A test has no catalogue to read synchronously, so the key itself
+ * stands for the text, which is all the check needs of it.
+ */
+function withKeysAsTexts(component: ComponentInCode, options: CheckComponentOptions): ComponentInCode {
+  const languages = [options.languages?.default ?? 'en', ...(options.languages?.others ?? ['nl'])]
+  const isKey = (value: unknown): value is { $t: string } =>
+    !!value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === 1 && typeof (value as { $t?: unknown }).$t === 'string'
+  // A text in every language: in the tree and the defaults (a default may be named `label`, and is a text all the same).
+  const texts = (value: unknown): unknown => {
+    if (isKey(value)) return Object.fromEntries(languages.map(language => [language, value.$t]))
+    if (Array.isArray(value)) return value.map(texts)
+    if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, texts(item)]))
+    return value
+  }
+  // A property's, slot's or variant's `label`: one text, in the admin's language.
+  const labelled = (entries: unknown): unknown => entries && typeof entries === 'object'
+    ? Object.fromEntries(Object.entries(entries).map(([name, entry]) => [name, entry && typeof entry === 'object' && isKey((entry as { label?: unknown }).label) ? { ...entry, label: (entry as { label: { $t: string } }).label.$t } : entry]))
+    : entries
+  const parts = component.component as Record<string, unknown>
+  const resolved = Object.fromEntries(Object.entries(parts).map(([part, value]) => [part, part === 'tree' || part === 'defaults' ? texts(value) : ['props', 'slots', 'variants'].includes(part) ? labelled(value) : value]))
+  return { ...component, component: resolved as ComponentInCode['component'] }
+}
+
 /** A component's interface as a library describes it: its properties and slots, and its shape from its tree. */
 function interfaceOf(component: ComponentInCode['component'], lookup: (name: string) => ComponentInterface | undefined): ComponentInterface | undefined {
   const tree = component.tree as { nodes?: unknown } | null
@@ -51,10 +76,11 @@ function interfaceOf(component: ComponentInCode['component'], lookup: (name: str
  * components it uses, and its elements' own styles (`validateStyles`), each problem as `path: message`. What only an
  * instance knows (forms, a data source's settings) is left to the editor when the component is added.
  */
-function checkInCode(component: ComponentInCode, options: CheckComponentOptions): string[] {
+function checkInCode(given: ComponentInCode, options: CheckComponentOptions): string[] {
+  const component = withKeysAsTexts(given, options)
   const library = new Map<string, ComponentInterface>()
   const lookup = (name: string): ComponentInterface | undefined => name.startsWith('shade:') ? WIDGETS[name as WidgetName] : library.get(name)
-  for (const used of options.uses ?? []) {
+  for (const used of (options.uses ?? []).map(other => withKeysAsTexts(other, options))) {
     const described = interfaceOf(used.component, lookup)
     if (described) library.set(used.name, described)
   }

@@ -1,9 +1,8 @@
-import { pluginContributions } from '@shadestack/plugin-sdk/server'
-import { slot, tree, when, words } from '../../sdk/index.ts'
+import { messages, pluginContributions, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import type { LocalStyle, StyleClass } from '@shadestack/styles'
 import type { ComponentInput } from '../../shared/components.ts'
 import type { ContributedStarter, StarterInfo } from '../../shared/starters.ts'
-import { type BuiltStarter, type Words, text } from './helpers.ts'
+import { type BuiltStarter, type WordsResolver, wordsResolver } from './helpers.ts'
 import { STARTERS } from './library.ts'
 
 // ─── starters other plugins give ─────────────────────────────────────────────────────────────────────────────────
@@ -25,46 +24,44 @@ export function givenStarters(): GivenStarter[] {
     .map(starter => ({ plugin, starter })))
 }
 
-/** A given starter as the Components screen lists it, in the admin's language. */
-export function givenStarterInfo({ plugin, starter }: GivenStarter, locale: string): StarterInfo {
-  const nl = locale.startsWith('nl')
+/** A given starter as the Components screen lists it, in the admin's language, from its plugin's own catalogue. */
+export async function givenStarterInfo(ctx: ServiceContext, { plugin, starter }: GivenStarter, locale: string): Promise<StarterInfo> {
+  const found = await messages(ctx, locale, { plugin })
   return {
     name: starter.name,
-    label: nl ? starter.label.nl : starter.label.en,
-    description: nl ? starter.description.nl : starter.description.en,
+    label: found.t(starter.label.$t),
+    description: found.t(starter.description.$t),
     plugin,
     ...(starter.requires?.length ? { requires: [...starter.requires] } : {})
   }
 }
 
-/** Whether `value` is a text in English and Dutch, as given starters write their texts. */
-const isWords = (value: unknown): value is Words =>
-  !!value && typeof value === 'object' && !Array.isArray(value) && Object.hasOwn(value, 'en')
-  && Object.entries(value).every(([key, text]) => (key === 'en' || key === 'nl') && typeof text === 'string')
+/** Whether `value` is a text key, as given starters write their texts (`{ $t }`). */
+const isKey = (value: unknown): value is { $t: string } =>
+  !!value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === 1 && typeof (value as { $t?: unknown }).$t === 'string'
 
-/** `value` with every `{ en, nl }` text in each of `languages`: its own, or the English. */
-function inLanguages(value: unknown, languages: readonly string[]): unknown {
-  if (isWords(value)) return Object.fromEntries(languages.map(language => [language, language.startsWith('nl') && value.nl ? value.nl : value.en]))
-  if (Array.isArray(value)) return value.map(item => inLanguages(item, languages))
-  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, inLanguages(item, languages)]))
+/** `value` with every `{ $t }` text in each of the site's languages, from the giving plugin's catalogue. */
+function inLanguages(value: unknown, say: WordsResolver['say']): unknown {
+  if (isKey(value)) return say(value)
+  if (Array.isArray(value)) return value.map(item => inLanguages(item, say))
+  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, inLanguages(item, say)]))
   return value
 }
 
 /** A given starter built for a site with these languages, labels in `locale`; checked as any component when added. */
-export function buildGivenStarter({ starter }: GivenStarter, options: { locale: string, languages: readonly string[] }): BuiltStarter {
-  const nl = options.locale.startsWith('nl')
-  const label = (words: Words) => (nl ? words.nl : words.en)
+export async function buildGivenStarter(ctx: ServiceContext, { plugin, starter }: GivenStarter, options: { locale: string, languages: readonly string[] }): Promise<BuiltStarter> {
+  const { say, label } = await wordsResolver(ctx, plugin, options.locale, options.languages)
   const { component } = starter
   return {
     name: starter.name,
     input: {
       label: label(starter.label),
-      tree: inLanguages(component.tree, options.languages),
+      tree: inLanguages(component.tree, say),
       props: Object.fromEntries(Object.entries(component.props).map(([name, property]) => [name, { ...property, label: label(property.label) }])) as ComponentInput['props'],
       slots: Object.fromEntries(Object.entries(component.slots).map(([name, slot]) => [name, { ...slot, label: label(slot.label) }])),
       variants: Object.fromEntries(Object.entries(component.variants).map(([name, variant]) => [name, { ...variant, label: label(variant.label) }])),
       ...(component.defaultVariant ? { defaultVariant: component.defaultVariant } : {}),
-      defaults: inLanguages(component.defaults, options.languages) as ComponentInput['defaults']
+      defaults: inLanguages(component.defaults, say) as ComponentInput['defaults']
     },
     local: starter.local as Record<string, LocalStyle>,
     classes: starter.classes as StyleClass[]

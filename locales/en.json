@@ -1,0 +1,267 @@
+{
+  "starters": {
+    "section": {
+      "label": "Section",
+      "add-content-here": "Add content here.",
+      "content": "Content",
+      "on-a-surface": "On a surface"
+    },
+    "spacer": {
+      "label": "Spacer",
+      "small": "Small",
+      "medium": "Medium",
+      "large": "Large"
+    },
+    "columns": {
+      "label": "Columns",
+      "the-first-column": "The first column.",
+      "the-second-column": "The second column.",
+      "columns-each-element-is-one": "Columns: each element is one",
+      "centred-vertically": "Centred vertically"
+    },
+    "grid": {
+      "label": "Grid",
+      "items": "Items",
+      "two-per-row": "Two per row",
+      "three-per-row": "Three per row",
+      "four-per-row": "Four per row",
+      "item-1": "Item 1",
+      "item-2": "Item 2",
+      "item-3": "Item 3"
+    },
+    "text": {
+      "label": "Text",
+      "reading-width": "Reading width",
+      "reading-width-boxed": "Reading width, boxed",
+      "full-width": "Full width",
+      "write-your-text-here": "Write your text here."
+    },
+    "hero": {
+      "label": "Hero",
+      "text-above-the-headline": "Text above the headline",
+      "headline": "Headline",
+      "text-below-the-headline": "Text below the headline",
+      "image": "Image",
+      "what-the-image-shows": "What the image shows",
+      "button": "Button",
+      "button-link": "Button link",
+      "second-button": "Second button",
+      "second-button-link": "Second button link",
+      "centred-image-below": "Centred, image below",
+      "text-left-image-right": "Text left, image right",
+      "a-headline-that-says-what-you-do": "A headline that says what you do",
+      "empty": "",
+      "get-in-touch": "Get in touch"
+    },
+    "call-to-action": {
+      "label": "Call to action",
+      "headline": "Headline",
+      "text": "Text",
+      "button": "Button",
+      "button-link": "Button link",
+      "second-button": "Second button",
+      "second-button-link": "Second button link",
+      "card": "Card",
+      "banner": "Banner",
+      "on-one-row": "On one row",
+      "ready-to-start": "Ready to start?",
+      "get-in-touch": "Get in touch"
+    },
+    "feature-item": {
+      "label": "Feature",
+      "empty": "",
+      "title": "Title",
+      "text": "Text",
+      "image-decorative": "Image (decorative)",
+      "a-feature": "A feature"
+    },
+    "features": {
+      "label": "Features",
+      "say-in-one-sentence-what-it-does-for": "Say in one sentence what it does for your visitor.",
+      "what-we-offer": "What we offer",
+      "feature-1": "Feature 1",
+      "feature-2": "Feature 2",
+      "feature-3": "Feature 3"
+    },
+    "faq-item": {
+      "label": "Question",
+      "answer": "Answer",
+      "a-question-visitors-ask": "A question visitors ask",
+      "the-answer": "The answer."
+    },
+    "faq": {
+      "label": "FAQ",
+      "how-do-i-get-in-touch": "How do I get in touch?",
+      "through-the-contact-page": "Through the contact page.",
+      "how-soon-do-i-hear-back": "How soon do I hear back?",
+      "within-two-working-days": "Within two working days.",
+      "questions": "Questions",
+      "headline-beside-the-questions": "Headline beside the questions",
+      "frequently-asked-questions": "Frequently asked questions"
+    },
+    "download": {
+      "label": "Download",
+      "the-file-its-address": "The file (its address)",
+      "title": "Title",
+      "description": "Description",
+      "link-text": "Link text",
+      "in-a-frame": "In a frame",
+      "without-a-frame": "Without a frame",
+      "download": "Download"
+    },
+    "video-or-map": {
+      "label": "Video or map",
+      "from": "From",
+      "address-a-youtube-or-vimeo-link-or-an": "Address (a YouTube or Vimeo link, or an OpenStreetMap embed address)",
+      "title-says-what-it-shows": "Title (says what it shows)",
+      "shape": "Shape",
+      "video": "Video"
+    },
+    "list": {
+      "label": "List",
+      "which-items-and-how-many": "Which items, and how many",
+      "text-when-there-are-none": "Text when there are none",
+      "side-by-side": "Side by side",
+      "nothing-here-yet": "Nothing here yet."
+    },
+    "cards": {
+      "label": "Cards",
+      "empty": "",
+      "which-items-and-how-many": "Which items, and how many",
+      "text-when-there-are-none": "Text when there are none",
+      "nothing-here-yet": "Nothing here yet."
+    },
+    "search": {
+      "label": "Search",
+      "label-of-the-search-box": "Label of the search box",
+      "button": "Button",
+      "after-the-number-of-results": "After the number of results",
+      "when-nothing-is-found": "When nothing is found",
+      "search-this-site": "Search this site",
+      "found": "found",
+      "nothing-found-try-other-words": "Nothing found. Try other words."
+    },
+    "form": {
+      "label": "Form",
+      "choose": "Choose…",
+      "website": "Website",
+      "sending": "Sending…",
+      "sending-did-not-work-check-the-fields": "Sending did not work. Check the fields and try again.",
+      "you-just-sent-this-a-few-times-please": "You just sent this a few times. Please try again in a few minutes.",
+      "sending-did-not-work-please-try-again": "Sending did not work. Please try again later."
+    },
+    "language-switcher": {
+      "label": "Language switcher",
+      "name-for-screen-readers": "Name for screen readers",
+      "language": "Language"
+    },
+    "account": {
+      "words": {
+        "unavailable": "Accounts are not available on this site.",
+        "signIn": "Sign in",
+        "signUp": "Create account",
+        "name": "Name",
+        "email": "Email",
+        "password": "Password",
+        "newPassword": "New password",
+        "passwordHelp": "At least 10 characters.",
+        "forgot": "Forgot your password?",
+        "forgotHelp": "We send you a link to choose a new password.",
+        "sendLink": "Send me a link",
+        "backToSignIn": "Back to sign in",
+        "haveAccount": "Already have an account? Sign in",
+        "noAccount": "No account yet? Create one",
+        "save": "Save password",
+        "myAccount": "My account",
+        "goToAccount": "Go to my account",
+        "signedIn": "You are signed in.",
+        "signOut": "Sign out",
+        "signedInAs": "Signed in as",
+        "deleteTitle": "Delete account",
+        "deleteHelp": "Your account and your data are removed for good. Enter your password to confirm.",
+        "delete": "Delete account",
+        "download": "Download my data",
+        "downloadHelp": "Everything this site keeps about your email address, as a file.",
+        "confirmTitle": "Confirm your email address",
+        "confirmHelp": "Enter the password you chose when you created the account.",
+        "confirm": "Confirm",
+        "notYours": "Don't know the password, or did not create this account yourself? Choose a new password",
+        "sending": "One moment…",
+        "checkEmail": "Almost done: we sent you an email. Follow the link to confirm your email address.",
+        "notConfirmed": "Confirm your email address first, with the link in our email.",
+        "wrong": "That email address or password is not right.",
+        "wrongPassword": "That password is not right.",
+        "confirmWrong": "That password does not belong to this account.",
+        "exists": "There is already an account with this email address. Sign in, or ask for a new password.",
+        "tooShort": "Choose a password of at least 10 characters.",
+        "linkSent": "If there is an account with this address, a link is in your inbox.",
+        "passwordChanged": "Your password is changed. You can sign in now.",
+        "linkExpired": "This link no longer works. Ask for a new one.",
+        "confirmed": "Your email address is confirmed. You are signed in.",
+        "deleted": "Your account is deleted.",
+        "downloaded": "Your data is saved as a file.",
+        "tooMany": "Too many attempts. Try again in a minute.",
+        "failed": "That did not work. Please try again."
+      },
+      "pages": {
+        "account": "The account page",
+        "signUp": "The page to create an account",
+        "forgot": "The page to choose a new password",
+        "signedOut": "Where signing out goes"
+      },
+      "label": "Account",
+      "greeting-before-their-name": "Greeting before their name",
+      "link-to-the-account": "Link to the account",
+      "text-for-everyone-else": "Text for everyone else",
+      "link-to-sign-in": "Link to sign in",
+      "the-account-page": "The account page",
+      "welcome-back": "Welcome back,",
+      "my-account": "My account",
+      "have-an-account-sign-in-to-see-your": "Have an account? Sign in to see your details.",
+      "sign-in": "Sign in"
+    },
+    "sign-in": {
+      "label": "Sign in",
+      "text": " · "
+    },
+    "sign-up": {
+      "label": "Create account"
+    },
+    "reset-password": {
+      "label": "New password"
+    },
+    "my-account": {
+      "label": "My account",
+      "signed-in-as": "Signed in as ",
+      "text": " (",
+      "text-2": ")"
+    },
+    "layout": {
+      "main-navigation": "Main navigation",
+      "menu": "Menu",
+      "language": "Language",
+      "social-media": "Social media"
+    },
+    "intro": {
+      "headline": "Headline",
+      "intro": "Intro"
+    }
+  },
+  "consent": {
+    "youtube": {
+      "label": "YouTube videos",
+      "description": "Videos from YouTube placed on the pages.",
+      "purpose": "Play the video you click. YouTube then gets your IP address and sets cookies to measure playback."
+    },
+    "vimeo": {
+      "label": "Vimeo videos",
+      "description": "Videos from Vimeo placed on the pages.",
+      "purpose": "Play the video you click. Vimeo then gets your IP address and sets a cookie to recognise you."
+    },
+    "maps": {
+      "label": "OpenStreetMap maps",
+      "description": "Maps from OpenStreetMap placed on the pages.",
+      "purpose": "Show the map. OpenStreetMap then gets your IP address to send the map."
+    }
+  }
+}

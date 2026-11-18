@@ -1,11 +1,31 @@
-import type { PublishedForm } from '@shadestack/plugin-sdk/server'
-import { bound, columns, el, kw, num, radius, show, sides, style, themeBorder, v, when, words } from '../../sdk/index.ts'
+import { messages, type PublishedForm, type ServiceContext } from '@shadestack/plugin-sdk/server'
+import { type StarterWords, t, bound, columns, el, kw, num, radius, show, sides, style, themeBorder, v, when, words } from '../../sdk/index.ts'
 import type { Declarations, LocalStyle, StyleClass, StyleRule, StyleSheet } from '@shadestack/styles'
 import type { JsonValue, Translated, TreeNode } from '@shadestack/tree'
 import type { ComponentInput } from '../../shared/components.ts'
 
-/** Words in the two languages SHADE's admin speaks; a site's other languages take the English. */
-export interface Words { en: string, nl: string }
+/** A starter's text: a key in the locale files of the plugin that gives the starter (`t('starters.hero.headline')`). */
+export type Words = StarterWords
+
+/** What a starter's build says its words with: one text per site language, and a label in the admin's language. */
+export interface WordsResolver {
+  say: (words: Words) => Translated
+  label: (words: Words) => string
+}
+
+/**
+ * Resolves starter words with the catalogue of `plugin` (the website for its own starters, the giving plugin for a
+ * given one): `say` in each of `languages`, `label` in the admin's `locale`. The catalogue falls back as `messages` does
+ * (the language, its primary code, the site's default, English), so a language with no file needs no code.
+ */
+export async function wordsResolver(ctx: ServiceContext, plugin: string, locale: string, languages: readonly string[]): Promise<WordsResolver> {
+  const admin = await messages(ctx, locale, { plugin })
+  const each = await Promise.all(languages.map(async language => [language, await messages(ctx, language, { plugin })] as const))
+  return {
+    say: words => Object.fromEntries(each.map(([language, found]) => [language, found.t(words.$t)])),
+    label: words => admin.t(words.$t)
+  }
+}
 
 /** What a starter's build gets: the site's languages, its breakpoints, for List and Cards their data source, for Form its form. */
 export interface BuildContext {
@@ -111,8 +131,8 @@ export function sayDoc(say: BuildContext['say'], text: Words): JsonValue {
 
 export function introProps(label: BuildContext['label']): ComponentInput['props'] {
   return {
-    headline: { type: 'text', label: label({ en: 'Headline', nl: 'Kop' }) },
-    intro: { type: 'text', label: label({ en: 'Intro', nl: 'Inleiding' }) }
+    headline: { type: 'text', label: label(t('starters.intro.headline')) },
+    intro: { type: 'text', label: label(t('starters.intro.intro')) }
   }
 }
 /** An item's title, as a link to its own page when the source's items have one. */
