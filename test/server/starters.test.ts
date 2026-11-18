@@ -14,6 +14,7 @@ import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
 import type { PublishedPage } from '@shadestack/render/published'
 import type { NodeTree } from '@shadestack/tree'
 import { pageHtml, resolvePage } from '@shadestack/render'
+import { CONFORMANCE_WORDS } from '@shadestack/render/conformance'
 import { EMBED_CONSENT_CATEGORIES } from '../../shared/embeds.ts'
 import website from '../../plugin.ts'
 
@@ -200,6 +201,8 @@ describe('the starter components', () => {
       tree,
       components: { 'video-or-map': { tree: component.tree, interface: { props: component.props, slots: component.slots }, defaults: component.defaults } },
       locale: 'nl',
+      // The site data's words, which an embed's notice says (SHADE batch ES2b).
+      words: CONFORMANCE_WORDS,
       consent: EMBED_CONSENT_CATEGORIES.map(category => ({ key: `website.${category.key}`, label: category.key, hosts: category.hosts, privacyUrl: category.privacyUrl }))
       }))
     }
