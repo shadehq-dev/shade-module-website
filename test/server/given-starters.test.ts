@@ -6,7 +6,7 @@ import * as z from 'zod'
 import { definePlugin, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import { setPluginLocales, setPluginSwitch } from '@shadestack/plugin-sdk/testing'
 import { getComponent } from '../../server/components.ts'
-import { addStarter, listStarters } from '../../server/starters/index.ts'
+import { addStarter, listStarterPicks, listStarters } from '../../server/starters/index.ts'
 import { getStyles } from '../../server/styles.ts'
 import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
 
@@ -19,8 +19,8 @@ import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
 const words = (key: string) => ({ $t: key })
 /** The fake plugin's texts, which a real plugin keeps in `locales/en.json` and `locales/nl.json`. */
 const REVIEW_TEXTS = {
-  en: { starters: { latest: { label: 'Latest reviews', description: 'Shows the latest reviews.', load: 'Show reviews', heading: 'Heading', quiet: 'Quiet', reviews: 'Reviews' }, raw: { label: 'Raw', description: 'Holds raw HTML.' }, hero: { label: 'Hero', description: 'x' } } },
-  nl: { starters: { latest: { label: 'Nieuwste beoordelingen', description: 'Toont de nieuwste beoordelingen.', load: 'Toon beoordelingen', heading: 'Kop', quiet: 'Rustig', reviews: 'Beoordelingen' }, raw: { label: 'Ruw', description: 'Bevat ruwe HTML.' }, hero: { label: 'Opening', description: 'x' } } }
+  en: { starters: { latest: { label: 'Latest reviews', description: 'Shows the latest reviews.', load: 'Show reviews', heading: 'Heading', quiet: 'Quiet', reviews: 'Reviews' }, raw: { label: 'Raw', description: 'Holds raw HTML.' }, hero: { label: 'Hero', description: 'x' }, place: { label: 'Place', description: 'Shows one place.', pick: 'Which place?', prop: 'Place' } } },
+  nl: { starters: { latest: { label: 'Nieuwste beoordelingen', description: 'Toont de nieuwste beoordelingen.', load: 'Toon beoordelingen', heading: 'Kop', quiet: 'Rustig', reviews: 'Beoordelingen' }, raw: { label: 'Ruw', description: 'Bevat ruwe HTML.' }, hero: { label: 'Opening', description: 'x' }, place: { label: 'Plek', description: 'Toont één plek.', pick: 'Welke plek?', prop: 'Plek' } } }
 }
 /** Writes the fake plugin's locale files into a new folder, `extra` being more languages by name. */
 export function writeReviewLocales(extra: Record<string, unknown> = {}): string {
@@ -31,12 +31,22 @@ export function writeReviewLocales(extra: Record<string, unknown> = {}): string 
 }
 const call = { action: 'callRoute', plugin: 'reviews', route: '/latest', method: 'GET', result: 'latest', status: 'how' }
 
-/** A small plugin with a route that says what it answers, and starters for the editor. */
+/** The places the fake plugin's data source gives: a pick chooses one of them (SHADE decision 0053 point 4). */
+const PLACES = [{ id: 'p-zuid', title: 'Zuid & Co' }, { id: 'p-noord', title: 'Noord' }]
+
+/** A small plugin with a route that says what it answers, a data source, and starters for the editor. */
 const reviews = definePlugin({
   name: 'reviews',
   version: '1.0.0',
   description: 'Reviews',
   capabilities: { http: {} },
+  dataSources: [{
+    name: 'reviews.places',
+    label: 'Places',
+    parameters: [{ kind: 'text', name: 'place', label: 'Place' }],
+    item: [{ kind: 'text', name: 'title', label: 'Title' }],
+    resolve: async (_ctx, parameters) => PLACES.filter(place => !parameters.place || place.id === parameters.place).map(place => ({ id: place.id, data: { title: place.title }, media: {}, links: {} }))
+  }],
   server: {
     routes: [{
       method: 'GET',
@@ -89,6 +99,27 @@ const reviews = definePlugin({
           description: words('starters.raw.description'),
           component: { tree: { version: 2, nodes: [{ id: 'raw', type: 'embed', html: '<p>Hi</p>' }] } }
         },
+        // One per place, picked when it is added: the place is its `place` property's default.
+        {
+          name: 'reviews-place',
+          label: words('starters.place.label'),
+          description: words('starters.place.description'),
+          pick: { source: 'reviews.places', parameter: 'place', prop: 'place', label: words('starters.place.pick') },
+          component: {
+            tree: {
+              version: 2,
+              nodes: [{
+                id: 'places',
+                type: 'each',
+                source: { kind: 'binding', expression: { type: 'path', root: 'props', keys: ['place'] } },
+                item: 'place',
+                key: { type: 'path', root: 'place', keys: ['id'] },
+                children: [{ id: 'name', type: 'element', tag: 'p', children: [{ id: 'name-text', type: 'text', value: { kind: 'binding', expression: { type: 'path', root: 'place', keys: ['title'] } } }] }]
+              }]
+            },
+            props: { place: { type: 'source', source: 'reviews.places', label: words('starters.place.prop') } }
+          }
+        },
         // Not named after the plugin: left out, so plugins never take each other's names.
         { name: 'hero-two', label: words('starters.hero.label'), description: words('starters.hero.description'), component: { tree: { version: 2, nodes: [] } } }
       ]
@@ -139,6 +170,21 @@ describe('starters other plugins give (decision 0009)', () => {
     // German where the file has it; the site's default language (Dutch) for a key it lacks.
     expect(added.defaults.heading).toEqual({ nl: 'Beoordelingen', en: 'Reviews', de: 'Bewertungen' })
     expect(JSON.stringify((await getComponent(admin(), 'reviews-latest')).tree)).toContain('"de":"Toon beoordelingen"')
+  })
+
+  it('with a pick, ask for one of the giver\'s items and are added once per item, showing it (SHADE decision 0053 point 4)', async () => {
+    const listed = await listStarters(site.ctx('editor'), 'nl')
+    // Never "added" as a whole: one per place.
+    expect(listed.find(starter => starter.name === 'reviews-place')).toEqual({ name: 'reviews-place', label: 'Plek', description: 'Toont één plek.', plugin: 'reviews', pick: { source: 'reviews.places', label: 'Welke plek?' } })
+    expect(await listStarterPicks(site.ctx('editor'), 'reviews-place')).toEqual([{ id: 'p-zuid', title: 'Zuid & Co', added: false }, { id: 'p-noord', title: 'Noord', added: false }])
+    await expect(listStarterPicks(site.ctx('editor'), 'reviews-latest')).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    await expect(addStarter(admin(), 'reviews-place', { locale: 'en' })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(addStarter(admin(), 'reviews-place', { locale: 'en', item: 'p-elders' })).rejects.toMatchObject({ code: 'VALIDATION' })
+    const added = await addStarter(admin(), 'reviews-place', { locale: 'en', item: 'p-zuid' })
+    expect(added).toMatchObject({ name: 'reviews-place-zuid-co', label: 'Place', defaults: { place: { source: 'reviews.places', parameters: { place: 'p-zuid' } } } })
+    expect((await listStarterPicks(admin(), 'reviews-place')).map(place => place.added)).toEqual([true, false])
+    await expect(addStarter(admin(), 'reviews-place', { locale: 'en', item: 'p-zuid' })).rejects.toMatchObject({ code: 'CONFLICT' })
+    expect((await addStarter(admin(), 'reviews-place', { locale: 'en', item: 'p-noord' })).name).toBe('reviews-place-noord')
   })
 
   it('never bring raw HTML: an embed is the admin\'s own, behind its own permission', async () => {

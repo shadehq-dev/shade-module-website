@@ -1,13 +1,12 @@
 import {
   dataSourceParameterIssues,
   findDataSource,
-  findPublishedForms,
   type DbOrTx,
   type FieldCheckResult,
   type FieldDescriptor
 } from '@shadestack/plugin-sdk/server'
 import { fieldsExpressionType, SITE_EXPRESSION_TYPE, sourceItemType, VISITOR_EXPRESSION_TYPE } from '../shared/bindings.ts'
-import { PAGE_TYPE, SourceLiteral, walkNodes, type FormInfo, type NodeTree, type TypeEnvironment } from '@shadestack/tree'
+import { PAGE_TYPE, SourceLiteral, walkNodes, type NodeTree, type TypeEnvironment } from '@shadestack/tree'
 
 /*
  * What a tree's bindings, loops and forms may name (SHADE decisions 0005 and 0014, editor plan C4 and C5c; moved from
@@ -73,30 +72,3 @@ export function eachSourceIssues(tree: NodeTree, base: string): FieldCheckResult
   return issues
 }
 
-/** The most forms one tree's `sendForm` actions are checked against; more is refused as unknown. */
-const MAX_TREE_FORMS = 32
-
-/**
- * What the published forms the `sendForm` actions anywhere in `value` (entry data, a tree) name take, for
- * `validateTree`'s `forms` (editor plan C5c): their fields by name and whether they ask for consent. Read with `db`
- * alone: the check holds for whoever saves. An id that isn't a published form gives undefined.
- */
-export async function treeFormLookup(db: DbOrTx, value: unknown): Promise<(id: string) => FormInfo | undefined> {
-  const ids = new Set<string>()
-  const stack: unknown[] = [value]
-  while (stack.length && ids.size < MAX_TREE_FORMS) {
-    const next = stack.pop()
-    if (!next || typeof next !== 'object') continue
-    if (Array.isArray(next)) {
-      stack.push(...next)
-      continue
-    }
-    const node = next as Record<string, unknown>
-    if (node.action === 'sendForm' && typeof node.to === 'string') ids.add(node.to)
-    stack.push(...Object.values(node))
-  }
-  if (!ids.size) return () => undefined
-  const found = new Map([...await findPublishedForms(db, [...ids])].map(([id, form]): [string, FormInfo] =>
-    [id, { fields: form.fields.map(field => ({ name: field.id, required: field.required })), consent: form.consent !== null }]))
-  return id => found.get(id)
-}

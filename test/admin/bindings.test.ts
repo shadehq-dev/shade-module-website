@@ -20,7 +20,6 @@ const data: EditorData = {
   sources: [{ name: 'collection:posts', label: 'Posts', parameters: [] }],
   site: { name: 'Voorbeeld', url: 'https://example.org' },
   page: { language: 'nl', languages: [{ code: 'nl', name: 'Nederlands', url: '/', current: true }] },
-  forms: [],
   routes: []
 }
 

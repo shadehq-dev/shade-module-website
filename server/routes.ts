@@ -5,7 +5,7 @@ import { ReportBuildInput } from '../shared/builds.ts'
 import { CreateRedirectInput, RedirectListQuery } from '../shared/redirects.ts'
 import { accessibilityWarnings, checkDraftAccessibility } from './accessibility.ts'
 import { createComponent, deleteComponent, getComponent, listComponents, listComponentUses, updateComponent } from './components.ts'
-import { addStarter, listStarters } from './starters/index.ts'
+import { addStarter, listStarterPicks, listStarters } from './starters/index.ts'
 import { editorData, sampleItems } from './data.ts'
 import { listBuilds, reportBuild, rebuildNow } from './builds.ts'
 import { listPages } from './pages.ts'
@@ -117,6 +117,8 @@ export const routes: PluginRoute[] = [
   { method: 'GET', path: '/components', handler: ctx => listComponents(ctx) },
   // The starter components (C5b), before `:name`: a starter is not a component until it is added.
   { method: 'GET', path: '/components/starters', handler: (ctx, request) => listStarters(ctx, String(request.query.locale ?? 'en')) },
+  // What a starter with a pick (SHADE decision 0053 point 4) is added for: its giver's data source's items.
+  { method: 'GET', path: '/components/starters/:name/pick', handler: (ctx, request) => listStarterPicks(ctx, request.params.name ?? '') },
   { method: 'POST', path: '/components/starters/:name', handler: (ctx, request) => addStarter(ctx, request.params.name ?? '', request.body) },
   { method: 'GET', path: '/components/:name', handler: (ctx, request) => getComponent(ctx, request.params.name ?? '') },
   { method: 'GET', path: '/components/:name/uses', handler: (ctx, request) => listComponentUses(ctx, request.params.name ?? '') },

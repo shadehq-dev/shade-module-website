@@ -151,27 +151,16 @@ test('adds starter components from the Components screen, uses one on a page, an
   }
 })
 
-test('adds the Form starter for a published form and the Search starter, and offers sending and searching in the Data tab (C5c)', async ({ page }) => {
+test('adds the Search starter, and offers searching in the Data tab (C5c)', async ({ page }) => {
   test.setTimeout(90_000)
   const { site, server } = await standIn()
   const stamp = Date.now()
   try {
     expect((await settings(page.request, { previewUrl: site })).ok()).toBe(true)
-    // A page, which a component is shown on in its editor, and a published form of the form builder.
-    expect((await page.request.post('/api/collections/website-pages', { data: { data: { title: `Formulier ${stamp}`, slug: `formulier-${stamp}`, content: { version: 2, nodes: [] } } } })).status()).toBe(201)
-    const created = await page.request.post('/api/collections/forms', { data: { data: { title: `Vragen ${stamp}`, fields: [{ label: 'Naam', type: 'text', required: true }], submitLabel: 'Verstuur', successMessage: 'Dank je' } } })
-    expect(created.status()).toBe(201)
-    const { id } = await created.json() as { id: string }
-    expect((await page.request.post(`/api/collections/forms/${id}/publish`, { data: {} })).ok()).toBe(true)
+    // A page, which a component is shown on in its editor.
+    expect((await page.request.post('/api/collections/website-pages', { data: { data: { title: `Zoeken ${stamp}`, slug: `zoeken-${stamp}`, content: { version: 2, nodes: [] } } } })).status()).toBe(201)
 
     await page.goto('/plugins/website/components')
-    await page.getByTestId('website-starter-form').getByRole('button', { name: 'Add Form' }).click()
-    const dialog = page.getByRole('dialog')
-    await dialog.getByTestId('website-starter-source').click()
-    await page.getByRole('option', { name: `Vragen ${stamp}` }).click()
-    await dialog.getByRole('button', { name: 'Add', exact: true }).click()
-    await expect(dialog).toBeHidden()
-    await expect(page.getByTestId(`website-component-form-vragen-${stamp}`)).toBeVisible()
     const search = page.getByTestId('website-starter-search')
     await search.getByRole('button', { name: 'Add Search' }).click()
     await expect(search.getByText('In the library')).toBeVisible()
@@ -191,7 +180,6 @@ test('adds the Form starter for a published form and the Search starter, and off
     await expect(page.getByTestId('website-add-action-submit')).toBeVisible()
     await page.getByTestId('website-add-action-submit').click()
     await expect(page.getByRole('option', { name: 'Search the site' })).toBeVisible()
-    await expect(page.getByRole('option', { name: 'Send to a form from Forms' })).toBeVisible()
     await page.keyboard.press('Escape')
     await expectAccessible(page)
   } finally {

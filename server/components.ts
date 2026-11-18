@@ -38,7 +38,7 @@ import { INTERACTIONS_VERSION, interactionReferences, type Interaction } from '@
 import { ComponentInput, ComponentKey, type ComponentUse, type LibraryEntry } from '../shared/components.ts'
 import { websitePages, websitePagesVersions, websiteParts, websitePartsVersions } from './collections.generated.sql.ts'
 import { websiteComponentInteractions, websiteComponents, websiteComponentStyles, type ComponentLabels } from './website.sql.ts'
-import { treeFormLookup, treeTypes } from './bindings.ts'
+import { treeTypes } from './bindings.ts'
 import type { PublishedComponent } from '@shadestack/render/published'
 
 /*
@@ -260,8 +260,8 @@ function embedRule(ctx: ServiceContext, stored: NodeTree | null): 'any' | Readon
 
 /**
  * Checks `input` as component `name` with the tree's `validateComponent` (its properties, defaults, variants, tree and
- * slots), given what the site holds (its languages, the library's other components, its forms, the plugins' visitor
- * routes and the data sources' types), and the embeds `embeds` lets it hold. Returns the tree as checked.
+ * slots), given what the site holds (its languages, the library's other components, the plugins' visitor routes and
+ * the data sources' types), and the embeds `embeds` lets it hold. Returns the tree as checked.
  */
 export async function checkedTree(db: DbOrTx, name: string, input: ComponentInput, embeds: 'any' | ReadonlyMap<string, string>): Promise<NodeTree> {
   const library = await componentLookup(db)
@@ -274,8 +274,6 @@ export async function checkedTree(db: DbOrTx, name: string, input: ComponentInpu
     // Its client islands call plugins' visitor routes that are on, and keep what those say they answer.
     visitorRoutes: findVisitorRoute,
     visitorSockets: findVisitorSocket,
-    // A form it sends goes to a published form, its controls named for that form's fields (C5c).
-    forms: await treeFormLookup(db, input.tree),
     types: treeTypes(pages.fields)
   })
   const issues = checked.ok ? [] : [...checked.issues]

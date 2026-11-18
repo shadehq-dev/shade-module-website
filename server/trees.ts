@@ -13,7 +13,7 @@ import {
 import { asc, inArray } from 'drizzle-orm'
 import { asNodeTree, attributeSpec, createExpressionChecker, editProblems, emptyTree, instancesIn, readTree, walkNodes, type EditorRole, type NodeTree, type ValidateTreeOptions } from '@shadestack/tree'
 import { PARTS, pages, parts } from '../shared/collections.ts'
-import { eachSourceIssues, treeFormLookup, treeTypes } from './bindings.ts'
+import { eachSourceIssues, treeTypes } from './bindings.ts'
 import { treeChanges } from './changes.ts'
 import { componentLookup } from './components.ts'
 import { pageInteractionLookup, partInteractionLookup } from './interactions.ts'
@@ -26,9 +26,9 @@ import { websiteComponents } from './website.sql.ts'
  * is stored. What it may hold:
  * - elements and text in the site's languages, bindings to what `treeTypes` gives (the page's fields, or in an item
  *   template the item of the collection it is the template for; the site, the sources' items, the visitor in a server
- *   island), a client island's route calls to plugins' visitor routes that are on, forms sent to published forms, the
- *   component library's components, the entry's own interactions, and the data sources its Each nodes and component
- *   instances name, with the parameters those take;
+ *   island), a client island's route calls to plugins' visitor routes that are on, the component library's components,
+ *   the entry's own interactions, and the data sources its Each nodes and component instances name, with the
+ *   parameters those take;
  * - raw HTML embeds only from whoever may manage them (`website.embeds.manage`, editor plan rule 1): anyone else keeps
  *   the stored ones as they are;
  * - from a builder or a content editor (decision 0022: whoever holds neither `website.pages.design` nor
@@ -114,7 +114,6 @@ async function treeRules(db: DbOrTx, value: unknown, { collection, entryId, data
     expressions: createExpressionChecker(isPart ? treeTypes(parts.fields) : treeTypes(pages.fields, templateFor)),
     visitorRoutes: findVisitorRoute,
     visitorSockets: findVisitorSocket,
-    forms: await treeFormLookup(db, value),
     components: await componentLookup(db),
     interactions: await (isPart ? partInteractionLookup : pageInteractionLookup)(db, entryId),
     embeds: true

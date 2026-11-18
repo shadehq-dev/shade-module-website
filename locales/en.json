@@ -141,15 +141,6 @@
       "found": "found",
       "nothing-found-try-other-words": "Nothing found. Try other words."
     },
-    "form": {
-      "label": "Form",
-      "choose": "Choose…",
-      "website": "Website",
-      "sending": "Sending…",
-      "sending-did-not-work-check-the-fields": "Sending did not work. Check the fields and try again.",
-      "you-just-sent-this-a-few-times-please": "You just sent this a few times. Please try again in a few minutes.",
-      "sending-did-not-work-please-try-again": "Sending did not work. Please try again later."
-    },
     "language-switcher": {
       "label": "Language switcher",
       "name-for-screen-readers": "Name for screen readers",

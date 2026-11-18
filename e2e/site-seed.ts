@@ -1,10 +1,11 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { PREVIEW_FILE } from '@shadestack/e2e/site-paths'
-import { createEntry, listMedia, listPublishedForms, publishEntry, readSiteSettings, saveEntry, uploadMedia, type ServiceContext } from '@shadestack/plugin-sdk/server'
+import { createEntry, listMedia, publishEntry, readSiteSettings, saveEntry, uploadMedia, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import { pluginContext, setPluginSettings } from '@shadestack/plugin-sdk/testing'
 import { FOOTER, NAVIGATION, PAGES, PARTS, POSTS } from '../shared/collections.ts'
+import type { LibraryEntry } from '../shared/components.ts'
 import { createComponent, getComponent } from '../server/components.ts'
-import { addStarter, listStarters } from '../server/starters/index.ts'
+import { addStarter, listStarterPicks, listStarters, pickedName } from '../server/starters/index.ts'
 import { createStartingParts } from '../server/parts.ts'
 import { createCanvasLink } from '../server/preview.ts'
 import { saveTreeInteractions } from '../server/interactions.ts'
@@ -18,7 +19,7 @@ import { DEFAULT_DARK_COLORS } from '../shared/theme.ts'
  * the plugin is on), moved here with website editing (decision 0013): pages built from elements (editor plan C3), a
  * home page with an image, a section, a link, a class and a node's own styles, an about page with a library component
  * (a feature: its title a property, its text a slot, a raised variant; editor plan C5), the Call to action starter as a
- * banner and a raw HTML embed (C5b), the Form starter built from SHADE's contact form and the language switcher (C5c),
+ * banner and a raw HTML embed (C5b), the language switcher (C5c),
  * a news page bound to data
  * (its title, the site's name and the newest posts, editor plan C4; a greeting per visitor and a "show more" that
  * responds in the browser, C4b; each post linked to its own page; its title fading in on load and its button waving when
@@ -89,9 +90,7 @@ export async function seedSite(seed: ServiceContext): Promise<void> {
   })
   // A starter component (C5b), as an admin adds it from the Components screen.
   await addStarter(ctx, 'call-to-action', { locale: 'nl' })
-  // C5c: the form SHADE's seed made, as elements, sent to it; the language switcher; search.
-  const contactForm = (await listPublishedForms(ctx)).find(form => form.title === 'Contact')!
-  const form = await addStarter(ctx, 'form', { locale: 'nl', form: contactForm.id })
+  // C5c: the language switcher; search.
   await addStarter(ctx, 'language-switcher', { locale: 'nl' })
   await addStarter(ctx, 'search', { locale: 'nl' })
   // A video behind the visitor's consent for its provider (SHADE decision 0018 point 6).
@@ -125,7 +124,6 @@ export async function seedSite(seed: ServiceContext): Promise<void> {
         primaryLink: { kind: 'literal', value: { kind: 'url', url: '/contact' } }
       }
     },
-    { id: 'about-form', type: 'component', component: form.name, props: { headline: { kind: 'literal', value: { nl: 'Stel je vraag', en: 'Ask us' } } } },
     { id: 'about-languages', type: 'component', component: 'language-switcher', props: { label: { kind: 'literal', value: { nl: 'Taal', en: 'Language' } } } }
   ) } })
   const aboutEn = await saveEntry(ctx, PAGES, about.id, { data: { title: 'About us', slug: 'about-us' }, baseVersionId: about.meta.latestVersionId, locale: 'en' })
@@ -303,13 +301,31 @@ export async function seedSite(seed: ServiceContext): Promise<void> {
 
   // The starters other plugins give the editor (SHADE decision 0009), each added and on a page of its own at /<name>
   // (`/appointments-booking`) with its defaults, published (so it passes the accessibility check), for their site tests.
-  for (const given of (await listStarters(ctx, 'nl')).filter(starter => starter.plugin)) {
-    const component = given.added ? await getComponent(ctx, given.name) : await addStarter(ctx, given.name, { locale: 'nl' })
-    const page = await createEntry(ctx, PAGES, { data: { title: component.label, slug: given.name, content: tree({ id: 'given', type: 'component', component: component.name, props: literalProps(component.defaults) }) } })
-    await publishEntry(ctx, PAGES, page.id, {})
+  // One with a pick waits for `seedSiteLast`, once its giver's seed published its items.
+  for (const given of (await listStarters(ctx, 'nl')).filter(starter => starter.plugin && !starter.pick)) {
+    await givenPage(ctx, given.added ? await getComponent(ctx, given.name) : await addStarter(ctx, given.name, { locale: 'nl' }))
   }
 
   // The site tests' own data (SHADE's seed wrote the rest): the home page on the canvas.
   const written = JSON.parse(readFileSync(PREVIEW_FILE, 'utf8')) as Record<string, unknown>
   writeFileSync(PREVIEW_FILE, JSON.stringify({ ...written, canvas: (await createCanvasLink(ctx, home.id)).url }))
+}
+
+/** A given starter's component on a page of its own at /<its name>, with its defaults, published. */
+async function givenPage(ctx: ServiceContext, component: LibraryEntry): Promise<void> {
+  const page = await createEntry(ctx, PAGES, { data: { title: component.label, slug: component.name, content: tree({ id: 'given', type: 'component', component: component.name, props: literalProps(component.defaults) }) } })
+  await publishEntry(ctx, PAGES, page.id, {})
+}
+
+/**
+ * Once every plugin's seed ran (SHADE's e2e/plugins.ts): the starters with a pick (SHADE decision 0053 point 4), once
+ * per item their giver's seed published, each on a page at /<its component's name> (`/forms-form-contact`). One at a
+ * time: the seed's pool may hold one connection.
+ */
+export async function seedSiteLast(ctx: ServiceContext): Promise<void> {
+  for (const given of (await listStarters(ctx, 'nl')).filter(starter => starter.plugin && starter.pick)) {
+    for (const item of await listStarterPicks(ctx, given.name)) {
+      await givenPage(ctx, item.added ? await getComponent(ctx, pickedName(given.name, item)) : await addStarter(ctx, given.name, { locale: 'nl', item: item.id }))
+    }
+  }
 }

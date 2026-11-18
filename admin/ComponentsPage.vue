@@ -90,20 +90,26 @@ const sourceFor = ref<StarterInfo | null>(null)
 const source = ref<string | undefined>(undefined)
 const sources = ref<{ label: string, value: string }[]>([])
 
-/** Adds a starter (List and Cards first ask for their data, Form for its form, C5c), then opens it. */
+/**
+ * Adds a starter (List and Cards first ask for their data, C5c; a starter another plugin gives with a pick for its
+ * item, SHADE decision 0053 point 4: the items it isn't added for yet), then opens it.
+ */
 async function addStarter(starter: StarterInfo, chosen?: string) {
-  if ((starter.source || starter.form) && !chosen) {
-    const found = await $fetch<EditorData>('/api/plugins/website/data').catch(() => null)
-    sources.value = starter.form
-      ? (found?.forms ?? []).map(form => ({ label: form.title || form.id, value: form.id }))
-      : (found?.sources ?? []).map(item => ({ label: labelOf(item.label), value: item.name }))
+  if ((starter.source || starter.pick) && !chosen) {
+    if (starter.pick) {
+      const items = await $fetch<{ id: string, title: string, added: boolean }[]>(`/api/plugins/website/components/starters/${starter.name}/pick`).catch(() => [])
+      sources.value = items.filter(item => !item.added).map(item => ({ label: item.title, value: item.id }))
+    } else {
+      const found = await $fetch<EditorData>('/api/plugins/website/data').catch(() => null)
+      sources.value = (found?.sources ?? []).map(item => ({ label: labelOf(item.label), value: item.name }))
+    }
     source.value = sources.value[0]?.value
     sourceFor.value = starter
     return
   }
   adding.value = starter.name
   try {
-    const added = await $fetch<LibraryEntry>(`/api/plugins/website/components/starters/${starter.name}`, { method: 'POST', body: { locale: locale.value, ...(chosen ? { [starter.form ? 'form' : 'source']: chosen } : {}) } })
+    const added = await $fetch<LibraryEntry>(`/api/plugins/website/components/starters/${starter.name}`, { method: 'POST', body: { locale: locale.value, ...(chosen ? { [starter.pick ? 'item' : 'source']: chosen } : {}) } })
     sourceFor.value = null
     toast.add({ title: t('website.starters.added', { component: added.label }), color: 'success' })
     await Promise.all([refresh(), refreshStarters()])
@@ -229,11 +235,11 @@ async function addStarter(starter: StarterInfo, chosen?: string) {
     </template>
   </UDashboardPanel>
 
-  <UModal :open="!!sourceFor" :title="t('website.starters.sourceTitle', { component: sourceFor?.label ?? '' })" :description="sourceFor?.form ? t('website.starters.formHelp') : t('website.starters.sourceHelp')" @update:open="(open: boolean) => { if (!open) sourceFor = null }">
+  <UModal :open="!!sourceFor" :title="t('website.starters.sourceTitle', { component: sourceFor?.label ?? '' })" :description="sourceFor?.pick ? t('website.starters.pickHelp') : t('website.starters.sourceHelp')" @update:open="(open: boolean) => { if (!open) sourceFor = null }">
     <template #body>
       <form class="flex flex-col gap-4" @submit.prevent="sourceFor && source && addStarter(sourceFor, source)">
-        <UAlert v-if="!sources.length" color="warning" variant="subtle" :description="sourceFor?.form ? t('website.starters.noForms') : t('website.starters.noSources')" />
-        <UFormField v-else :label="sourceFor?.form ? t('website.starters.form') : t('website.starters.source')">
+        <UAlert v-if="!sources.length" color="warning" variant="subtle" :description="sourceFor?.pick ? t('website.starters.noPicks') : t('website.starters.noSources')" />
+        <UFormField v-else :label="sourceFor?.pick?.label ?? t('website.starters.source')">
           <USelect v-model="source" :items="sources" class="w-full" data-testid="website-starter-source" />
         </UFormField>
         <div class="flex justify-end gap-2">

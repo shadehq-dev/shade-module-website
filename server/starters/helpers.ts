@@ -1,4 +1,4 @@
-import { messages, type PublishedForm, type ServiceContext } from '@shadestack/plugin-sdk/server'
+import { messages, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import { type StarterWords, t, bound, columns, el, kw, num, radius, show, sides, style, themeBorder, v, when, words } from '../../sdk/index.ts'
 import type { Declarations, LocalStyle, StyleClass, StyleRule, StyleSheet } from '@shadestack/styles'
 import type { JsonValue, Translated, TreeNode } from '@shadestack/tree'
@@ -27,7 +27,7 @@ export async function wordsResolver(ctx: ServiceContext, plugin: string, locale:
   }
 }
 
-/** What a starter's build gets: the site's languages, its breakpoints, for List and Cards their data source, for Form its form. */
+/** What a starter's build gets: the site's languages, its breakpoints, for List and Cards their data source. */
 export interface BuildContext {
   /** A text in every language of the site. */
   say: (words: Words) => Translated
@@ -35,17 +35,6 @@ export interface BuildContext {
   label: (words: Words) => string
   sheet: Pick<StyleSheet, 'base' | 'breakpoints'>
   source?: SourceShape
-  form?: FormShape
-}
-
-/** What Form is built from: a published form, its texts in each of the site's languages. */
-export interface FormShape {
-  id: string
-  title: string
-  fields: { name: string, type: PublishedForm['fields'][number]['type'], required: boolean, label: Translated, help: Translated | null, options: { value: string, label: Translated }[] }[]
-  consent: Translated | null
-  submit: Translated
-  success: Translated
 }
 
 /** What List and Cards show of a data source's items: the fields they bind, found from its item shape. */
@@ -73,8 +62,6 @@ export interface Starter {
   requires?: readonly string[]
   /** Whether it loops over a data source, chosen when it is added (`list-posts`). */
   source?: boolean
-  /** Whether it is built from a published form, chosen when it is added (`form-contact`). */
-  form?: boolean
   build: (context: BuildContext) => Omit<BuiltStarter, 'name'>
 }
 
@@ -119,7 +106,7 @@ export function gridRules(count: number, sheet: BuildContext['sheet']): StyleRul
 
 export const text = (label: string, extra: { required?: boolean } = {}) => ({ type: 'text' as const, label, ...extra })
 
-/** What a status text shows for `status`, in an output (a live region): `sendForm`'s outcomes. */
+/** What a status text shows for `status`, in an output (a live region): an account step's outcomes. */
 export function statusTexts(prefix: string, texts: Record<string, Translated>): TreeNode[] {
   return Object.entries(texts).map(([status, value]) => when(`${prefix}-${status}`, `state.status == '${status}'`, [words(`${prefix}-${status}-text`, value)]))
 }

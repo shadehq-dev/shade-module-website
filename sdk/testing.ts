@@ -74,7 +74,7 @@ function interfaceOf(component: ComponentInCode['component'], lookup: (name: str
 /**
  * Its definition (`validateComponent`: properties, defaults, variants, its tree as a component's, its slots) with the
  * components it uses, and its elements' own styles (`validateStyles`), each problem as `path: message`. What only an
- * instance knows (forms, a data source's settings) is left to the editor when the component is added.
+ * instance knows (a picked item, a data source's settings) is left to the editor when the component is added.
  */
 function checkInCode(given: ComponentInCode, options: CheckComponentOptions): string[] {
   const component = withKeysAsTexts(given, options)
