@@ -1,4 +1,4 @@
-import { assertCan, conflict, listDataSources, notFound, parseInput, readPublishedForm, readSiteSettings, recordAudit, teamMemberIdOf, validation, type DbOrTx, type ServiceContext } from '@shadestack/plugin-sdk/server'
+import { assertCan, conflict, listDataSources, notFound, parseInput, readSiteSettings, recordAudit, resolveDataSource, teamMemberIdOf, validation, type DbOrTx, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import { eq } from 'drizzle-orm'
 import { emptyStyleSheet, validateStyles, type StyleSheet } from '@shadestack/styles'
 import { ComponentInput, type LibraryEntry } from '../../shared/components.ts'
@@ -6,9 +6,9 @@ import { AddStarterInput, type StarterInfo } from '../../shared/starters.ts'
 import { checkedTree, columnsOf, entryOf, type Row } from '../components.ts'
 import { lockStyleSheet, readStyleSheet } from '../styles.ts'
 import { websiteComponents, websiteComponentStyles, websiteStyles } from '../website.sql.ts'
-import { type BuiltStarter, type FormShape, wordsResolver } from './helpers.ts'
-import { buildGivenStarter, givenStarterInfo, givenStarters, type GivenStarter } from './given.ts'
-import { buildStarter, formShape, sourceShape, starterList, starterNamed } from './library.ts'
+import { type BuiltStarter, wordsResolver } from './helpers.ts'
+import { buildGivenStarter, givenStarterInfo, givenStarters, pickedName, type GivenStarter } from './given.ts'
+import { buildStarter, sourceShape, starterList, starterNamed } from './library.ts'
 
 /**
  * The starter components (editor plan C5b), the website's own and those other plugins that are on give it (SHADE
@@ -17,29 +17,58 @@ import { buildStarter, formShape, sourceShape, starterList, starterNamed } from 
 export async function listStarters(ctx: ServiceContext, locale: string): Promise<StarterInfo[]> {
   assertCan(ctx.actor, 'website.components.read')
   const names = new Set((await ctx.db.select({ name: websiteComponents.name }).from(websiteComponents)).map(row => row.name))
-  const own = (await starterList(ctx, locale)).map(starter => (starter.source || starter.form ? starter : { ...starter, added: names.has(starter.name) }))
-  const given = await Promise.all(givenStarters().map(async one => ({ ...await givenStarterInfo(ctx, one, locale), added: names.has(one.starter.name) })))
+  const own = (await starterList(ctx, locale)).map(starter => (starter.source ? starter : { ...starter, added: names.has(starter.name) }))
+  // One with a pick is added once per item, so it is never "added" as a whole.
+  const given = await Promise.all(givenStarters().map(async one => ({ ...await givenStarterInfo(ctx, one, locale), ...(one.starter.pick ? {} : { added: names.has(one.starter.name) }) })))
   return [...own, ...given]
+}
+
+/**
+ * The items an admin picks from for a given starter with a pick (SHADE decision 0053 point 4): its source's items, by
+ * title (an item without one by its id), with whether the library has the starter for it already. Permission
+ * `website.components.read`; NOT_FOUND for a starter without a pick.
+ */
+export async function listStarterPicks(ctx: ServiceContext, name: string): Promise<{ id: string, title: string, added: boolean }[]> {
+  assertCan(ctx.actor, 'website.components.read')
+  const given = givenStarters().find(other => other.starter.name === name)
+  if (!given?.starter.pick) throw notFound('There is no such starter')
+  const names = new Set((await ctx.db.select({ name: websiteComponents.name }).from(websiteComponents)).map(row => row.name))
+  return (await pickItems(ctx, given.starter.pick.source)).map(item => ({ ...item, added: names.has(pickedName(name, item)) }))
+}
+
+/** A source's items as a pick shows them: id and title. */
+async function pickItems(ctx: ServiceContext, source: string): Promise<{ id: string, title: string }[]> {
+  const items = await resolveDataSource(ctx, source, {})
+  return items.map(item => ({ id: item.id, title: typeof item.data.title === 'string' && item.data.title ? item.data.title : item.id }))
 }
 
 /**
  * Adds a starter another plugin gives (SHADE decision 0009), with the ones it holds that the library lacks: its
  * component checked as any component (a plugin can't give what an admin couldn't build), its styles as any styles.
+ * One with a pick (SHADE decision 0053 point 4) needs `item`, one of its source's items: its source property shows that
+ * item, and it is added once per item.
  */
-async function addGivenStarter(ctx: ServiceContext, given: GivenStarter, locale: string): Promise<LibraryEntry> {
+async function addGivenStarter(ctx: ServiceContext, given: GivenStarter, locale: string, item: string | undefined): Promise<LibraryEntry> {
   const { languages } = await readSiteSettings(ctx.db)
+  let picked: { id: string, title: string } | undefined
+  if (given.starter.pick) {
+    if (!item) throw validation('Choose what it shows', [{ path: 'item', message: 'Choose one' }])
+    picked = (await pickItems(ctx, given.starter.pick.source)).find(candidate => candidate.id === item)
+    if (!picked) throw validation('Choose what it shows', [{ path: 'item', message: 'There is no such item to show' }])
+  }
   const options = { locale, languages: [languages.default, ...languages.others.map(other => other.code)] }
   const all = givenStarters().filter(other => other.plugin === given.plugin)
   // Built first, outside the transaction (their texts are read with a connection of their own, and the transaction
   // may hold the only one): the starter and each it holds, of which only those the library lacks are added below.
   const built = new Map(await Promise.all([given, ...all.filter(other => given.starter.requires?.includes(other.starter.name))]
-    .map(async one => [one.starter.name, await buildGivenStarter(ctx, one, options)] as const)))
+    .map(async one => [one.starter.name, await buildGivenStarter(ctx, one, one === given && picked ? { ...options, picked } : options)] as const)))
+  const name = built.get(given.starter.name)!.name
   return ctx.db.transaction(async (tx) => {
     // The styles are locked first: the starter's classes are added to the sheet as it is now, never over one saved meanwhile (W1).
     await lockStyleSheet(tx)
     const sheet = await readStyleSheet(tx)
     const taken = new Set((await tx.select({ name: websiteComponents.name }).from(websiteComponents)).map(row => row.name))
-    if (taken.has(given.starter.name)) throw conflict(`There is already a component named ${given.starter.name}`)
+    if (taken.has(name)) throw conflict(`There is already a component named ${name}`)
     const held = (given.starter.requires ?? []).filter(name => !taken.has(name)).map((name) => {
       const found = all.find(other => other.starter.name === name)
       if (!found) throw validation('The starter can\'t be added', [{ path: 'requires', message: `It holds ${name}, which ${given.plugin} doesn't give` }])
@@ -55,7 +84,7 @@ async function addGivenStarter(ctx: ServiceContext, given: GivenStarter, locale:
       ;[row] = await tx.insert(websiteComponents).values({ name: component.name, ...columnsOf(parsed.data, tree), updatedBy: teamMemberIdOf(ctx) }).returning()
     }
     await addStarterStyles(tx, sheet, added, true)
-    await recordAudit(tx, ctx, { action: 'website.components.create', targetType: 'component', targetId: given.starter.name, summary: `Added the starter component ${added.at(-1)!.input.label}`, meta: { starter: given.starter.name, plugin: given.plugin, with: added.slice(0, -1).map(component => component.name) } })
+    await recordAudit(tx, ctx, { action: 'website.components.create', targetType: 'component', targetId: name, summary: `Added the starter component ${added.at(-1)!.input.label}`, meta: { starter: given.starter.name, plugin: given.plugin, with: added.slice(0, -1).map(component => component.name), ...(picked ? { item: picked.id } : {}) } })
     return entryOf(row!)
   })
 }
@@ -65,7 +94,7 @@ async function addGivenStarter(ctx: ServiceContext, given: GivenStarter, locale:
  * them (an FAQ's questions). Once added, each is an ordinary component.
  * - Permission `website.components.manage`. NOT_FOUND for an unknown starter.
  * - List and Cards need `source`, a data source whose items have a text to show (VALIDATION), and are added once per
- *   source (`list-posts`). Form needs `form`, a published form, and is added once per form (`form-contact`, C5c).
+ *   source (`list-posts`). A given starter with a pick needs `item` (`addGivenStarter`).
  *   CONFLICT when the library already has a component by its name: it is left alone.
  * - In one transaction: the components, checked as any component is, their elements' own styles, and the classes of
  *   their variants the site's styles don't have yet (a class with that id is kept as it is).
@@ -75,8 +104,8 @@ export async function addStarter(ctx: ServiceContext, name: string, raw: unknown
   const starter = starterNamed(name)
   const given = starter ? undefined : givenStarters().find(other => other.starter.name === name)
   if (!starter && !given) throw notFound('There is no such starter')
-  const { locale, source, form } = parseInput(AddStarterInput, raw)
-  if (given) return addGivenStarter(ctx, given, locale)
+  const { locale, source, item } = parseInput(AddStarterInput, raw)
+  if (given) return addGivenStarter(ctx, given, locale, item)
   if (!starter) throw notFound('There is no such starter')
   let shape: Exclude<ReturnType<typeof sourceShape>, string> | undefined
   if (starter.source) {
@@ -89,19 +118,11 @@ export async function addStarter(ctx: ServiceContext, name: string, raw: unknown
   }
   const { languages } = await readSiteSettings(ctx.db)
   const words = await wordsResolver(ctx, 'website', locale, [languages.default, ...languages.others.map(other => other.code)])
-  const codes = [languages.default, ...languages.others.map(other => other.code)]
-  let formOf: FormShape | undefined
-  if (starter.form) {
-    if (!form) throw validation('Choose the form', [{ path: 'form', message: 'Choose which form it sends' }])
-    const read = await readPublishedForm(ctx, form).catch(() => null)
-    if (!read) throw validation('Choose the form', [{ path: 'form', message: 'There is no published form with this id' }])
-    formOf = formShape(read.form, read.translations, codes)
-  }
   return ctx.db.transaction(async (tx) => {
     // The styles are locked first: the starter's classes are added to the sheet as it is now, never over one saved meanwhile (W1).
     await lockStyleSheet(tx)
     const sheet = await readStyleSheet(tx)
-    const options = { words, sheet, ...(shape ? { source: shape } : {}), ...(formOf ? { form: formOf } : {}) }
+    const options = { words, sheet, ...(shape ? { source: shape } : {}) }
     const taken = new Set((await tx.select({ name: websiteComponents.name }).from(websiteComponents)).map(row => row.name))
     const built = buildStarter(starter, options)
     if (taken.has(built.name)) throw conflict(`There is already a component named ${built.name}`)

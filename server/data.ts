@@ -1,9 +1,7 @@
 import { PAGE_TYPE } from '@shadestack/tree'
 import {
   assertCan,
-  can,
   listDataSources,
-  listPublishedForms,
   readSiteSettings,
   resolveDataSource,
   visitorRouteList,
@@ -23,11 +21,7 @@ import { sourceItemValue } from '@shadestack/render/published'
 /** The types, the data sources, the site's values and the routes a client island may call, for the Data tab. */
 export async function editorData(ctx: ServiceContext): Promise<EditorData> {
   assertCan(ctx.actor, `collections.${PAGES}.read`)
-  const [settings, sources, forms] = await Promise.all([
-    readSiteSettings(ctx.db),
-    listDataSources(ctx),
-    can(ctx.actor, 'collections.forms.read') ? listPublishedForms(ctx) : []
-  ])
+  const [settings, sources] = await Promise.all([readSiteSettings(ctx.db), listDataSources(ctx)])
   const codes = [settings.languages.default, ...settings.languages.others.filter(other => other.visible).map(other => other.code)]
   return {
     types: {
@@ -40,7 +34,6 @@ export async function editorData(ctx: ServiceContext): Promise<EditorData> {
     sources: sources.map(({ item: _item, ...source }) => source),
     site: { name: settings.siteName, url: settings.siteUrl },
     page: { language: settings.languages.default, languages: codes.map(code => ({ code, name: languageName(code), url: code === settings.languages.default ? '/' : `/${code}`, current: code === settings.languages.default })) },
-    forms,
     routes: visitorRouteList().map(({ plugin, method, path, auth, answer }) => ({ plugin, method, path, auth, ...(answer ? { answer } : {}) }))
   }
 }

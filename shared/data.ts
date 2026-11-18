@@ -25,8 +25,6 @@ export interface EditorData {
    * themselves, the default as the page's own.
    */
   page: { language: string, languages: { code: string, name: string, url: string, current: boolean }[] }
-  /** The published forms a client island may send its form to (C5c), when whoever edits may read them. */
-  forms: { id: string, title: string }[]
   /**
    * The user and public routes of the plugins that are on, which a client island may call, with what each says it
    * answers (`answer`), which an answer state keeps.

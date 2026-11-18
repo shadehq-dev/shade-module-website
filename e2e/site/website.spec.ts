@@ -58,9 +58,7 @@ test('builds a page with a starter component and embedded HTML (editor plan C5b)
   await expect(page.getByRole('heading', { level: 2, name: 'Come by' })).toBeVisible()
 })
 
-test('sends a form built from elements to SHADE, and links the page in its other language (editor plan C5c)', async ({ page }) => {
-  // The page's clock, so the time a person takes to fill in the form passes at once.
-  await page.clock.install()
+test('links the page in its other language (editor plan C5c)', async ({ page }) => {
   await page.goto('/over-ons')
   // The language switcher: this page in English by its code, named in English on hover; Dutch, the page's own, as text.
   const languages = page.getByRole('navigation', { name: 'Taal' })
@@ -70,21 +68,6 @@ test('sends a form built from elements to SHADE, and links the page in its other
   await expect(english).toHaveAttribute('title', 'English')
   await expect(languages.getByText('NL', { exact: true })).toHaveAttribute('title', 'Nederlands')
   await expect(languages.getByRole('link', { name: 'NL', exact: true })).toHaveCount(0)
-
-  // The contact form, from the form builder's fields; sent after the time a person takes to fill it in.
-  await expect(page.getByRole('heading', { level: 2, name: 'Stel je vraag' })).toBeVisible()
-  await page.getByRole('textbox', { name: 'Naam' }).fill('Ann')
-  await page.getByRole('textbox', { name: 'E-mail' }).fill('ann@example.org')
-  await page.getByRole('textbox', { name: 'Bericht' }).fill('Hoe laat gaat de brug open?')
-  await page.clock.fastForward(3100)
-  // Not ticking the consent box: the browser keeps it from being sent.
-  await page.getByRole('button', { name: 'Verstuur' }).click()
-  await expect(page.getByText('Bedankt, we antwoorden snel.')).toBeHidden()
-  await page.getByRole('checkbox', { name: 'Ik ga akkoord met de privacyverklaring.' }).check()
-  await page.getByRole('button', { name: 'Verstuur' }).click()
-  await expect(page.getByText('Bedankt, we antwoorden snel.')).toBeVisible()
-  await expect(page.getByRole('textbox', { name: 'Naam' })).toHaveValue('')
-  // Sent, with its thanks showing, the form meets WCAG 2.1 AA (decision 0016).
   await expectAccessible(page)
 
   await page.goto('/en/about-us')

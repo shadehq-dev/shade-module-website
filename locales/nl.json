@@ -141,15 +141,6 @@
       "found": "gevonden",
       "nothing-found-try-other-words": "Niets gevonden. Probeer andere woorden."
     },
-    "form": {
-      "label": "Formulier",
-      "choose": "Kies…",
-      "website": "Website",
-      "sending": "Bezig met versturen…",
-      "sending-did-not-work-check-the-fields": "Het versturen is niet gelukt. Controleer de velden en probeer het opnieuw.",
-      "you-just-sent-this-a-few-times-please": "Je hebt net al een paar keer verstuurd. Probeer het over een paar minuten opnieuw.",
-      "sending-did-not-work-please-try-again": "Het versturen is niet gelukt. Probeer het later opnieuw."
-    },
     "language-switcher": {
       "label": "Taalkeuze",
       "name-for-screen-readers": "Naam voor schermlezers",

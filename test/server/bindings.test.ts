@@ -1,10 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createEntry } from '@shadestack/plugin-sdk/testing'
-import { findVisitorRoute, publishEntry, type FieldDescriptor } from '@shadestack/plugin-sdk/server'
+import { findVisitorRoute, type FieldDescriptor } from '@shadestack/plugin-sdk/server'
 import { sourceItemType } from '../../shared/bindings.ts'
 import { createExpressionChecker, validateTree, type NodeTree, type TreeNode } from '@shadestack/tree'
 import { posts } from '../../shared/collections.ts'
-import { eachSourceIssues, treeFormLookup, treeTypes } from '../../server/bindings.ts'
+import { eachSourceIssues, treeTypes } from '../../server/bindings.ts'
 import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
 import { sourceItemValue } from '@shadestack/render/published'
 
@@ -152,28 +151,4 @@ describe('bindings', () => {
     expect(refused([toggle([{ on: 'click', actions: [{ action: 'callRoute', plugin: 'wishlist', method: 'POST', route: '/items' }] }])])).toEqual([expect.stringMatching(/route: The plugin wishlist has no visitor route POST \/items/)])
   })
 
-  it('looks up the published forms a tree sends to, by the ids it names', async () => {
-    const admin = site.ctx('admin')
-    const form = async (publish: boolean) => {
-      const entry = await createEntry(admin, 'forms', { data: {
-        title: 'Aanmelden',
-        fields: [
-          { type: 'text', label: 'Naam', required: true },
-          { type: 'email', label: 'E-mail', required: false }
-        ],
-        submitLabel: 'Verstuur',
-        successMessage: 'Dank je',
-        consent: 'Ik ga akkoord.'
-      } })
-      if (publish) await publishEntry(admin, 'forms', entry.id, {})
-      return entry.id
-    }
-    const contact = await form(true)
-    const draft = await form(false)
-    const lookup = await treeFormLookup(site.test.db, { nodes: [{ events: [{ actions: [{ action: 'sendForm', to: contact.toUpperCase() }, { action: 'sendForm', to: draft }] }] }] })
-    expect(lookup(contact.toUpperCase())).toEqual({ fields: [{ name: 'f0', required: true }, { name: 'f1', required: false }], consent: true })
-    expect(lookup(draft)).toBeUndefined()
-    // A tree that sends no form looks none up.
-    expect((await treeFormLookup(site.test.db, { nodes: [] }))(contact)).toBeUndefined()
-  })
 })

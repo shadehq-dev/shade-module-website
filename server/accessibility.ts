@@ -15,7 +15,7 @@ import { asNodeTree, createExpressionChecker, emptyTree, validateTree, type Node
 import type { StyleSheet } from '@shadestack/styles'
 import { PAGES, pages, parts } from '../shared/collections.ts'
 import { PART_TREE, readStyleSheet } from './styles.ts'
-import { treeFormLookup, treeTypes } from './bindings.ts'
+import { treeTypes } from './bindings.ts'
 import { componentLookup, componentsForTree } from './components.ts'
 import { shownPartTree } from './parts.ts'
 import { pageInteractionLookup, partInteractionLookup } from './interactions.ts'
@@ -119,8 +119,8 @@ async function inputOf(db: DbOrTx, collection: string, id: string, data: Record<
 /**
  * What doesn't fit in a draft's tree, against the library as it is now (`validateTree`): a draft hasn't been through
  * its content's check. Its bindings read what they read when it is saved (editor plan C4): the page's fields (a
- * template's item), the site, the sources; its forms must be published (C5c); the animations its islands play must be
- * the page's, or the header's or footer's (C7).
+ * template's item), the site, the sources; the animations its islands play must be the page's, or the header's or
+ * footer's (C7).
  */
 async function draftProblems(db: DbOrTx, collection: string, id: string, data: Record<string, unknown>): Promise<string[]> {
   const isPart = collection === PARTS_COLLECTION
@@ -129,7 +129,6 @@ async function draftProblems(db: DbOrTx, collection: string, id: string, data: R
   const checked = validateTree(tree, {
     components: await componentLookup(db),
     embeds: true,
-    forms: await treeFormLookup(db, tree),
     interactions: await (isPart ? partInteractionLookup : pageInteractionLookup)(db, id),
     expressions: createExpressionChecker(isPart ? treeTypes(parts.fields) : treeTypes(pages.fields, templateFor))
   })

@@ -8,8 +8,8 @@ import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
 
 /*
  * The content check (`website:tree`, server/trees.ts; moved from core's tree field on 7 November 2026): what a page's
- * or a header's or footer's tree may hold, checked with the site's languages, the component library, the published
- * forms, the visitor routes and the data sources, at every save and publish; who may add embeds; what builders and
+ * or a header's or footer's tree may hold, checked with the site's languages, the component library, the visitor
+ * routes and the data sources, at every save and publish; who may add embeds; what builders and
  * content editors may change against the stored page; and the media types each place takes. The site is Dutch, with
  * English and German.
  */
@@ -137,29 +137,7 @@ describe('the content check', () => {
     expect(await messages(saveEntry(as('builder'), PARTS, part.id, { data: { ...part.data, content: tree() }, baseVersionId: part.meta.latestVersionId }))).toEqual(['A builder removes components, not elements'])
   })
 
-  it('sends a client island\'s form to a published form with its fields, and reads the page in each language', async () => {
-    const contact = await createEntry(admin(), 'forms', { data: { title: 'Contact', fields: [{ label: 'Naam', type: 'text', required: true }, { label: 'Vraag', type: 'textarea', required: false }], submitLabel: 'Verstuur', successMessage: 'Dank je' } })
-    const draft = await createEntry(admin(), 'forms', { data: { title: 'Concept', fields: [{ label: 'Naam', type: 'text', required: true }], submitLabel: 'Verstuur', successMessage: 'Dank je' } })
-    await publishEntry(admin(), 'forms', contact.id, {})
-    const control = (id: string, name: string) => ({ id, type: 'element', tag: 'input', attributes: { name: { kind: 'literal', value: name } } })
-    const island = (to: string, controls = [control('naam', 'f0'), control('vraag', 'f1')]) => tree({
-      id: 'i',
-      type: 'island',
-      render: 'client',
-      state: { status: { type: 'text', initial: { kind: 'literal', value: '' } } },
-      children: [{
-        id: 'f',
-        type: 'element',
-        tag: 'form',
-        events: [{ on: 'submit', actions: [{ action: 'sendForm', to, status: 'status' }] }],
-        children: [...controls, { id: 'b', type: 'element', tag: 'button', attributes: { type: { kind: 'literal', value: 'submit' } }, children: [text('b-text', { nl: 'Verstuur' })] }]
-      }]
-    })
-    expect((await page(admin(), island(contact.id))).data.content).toEqual(island(contact.id))
-    // A form that isn't published, and a required field left out.
-    expect(await refused(page(admin(), island(draft.id)))).toEqual([{ path: 'data.content.nodes.0.children.0.events.0.actions.0.to', message: 'There is no published form with this id' }])
-    expect(await refused(page(admin(), island(contact.id, [control('vraag', 'f1')])))).toEqual([{ path: 'data.content.nodes.0.children.0.events.0.actions.0.to', message: 'The form needs its field f0' }])
-    // The page in each language, for a language switcher.
+  it('reads the page in each language, for a language switcher', async () => {
     const languages = tree({ id: 'n', type: 'element', tag: 'nav', children: [{
       id: 'e',
       type: 'each',

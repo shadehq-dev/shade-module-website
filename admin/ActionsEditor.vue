@@ -8,8 +8,8 @@ import { fromSelect, toSelect, withNone } from './select-none'
 /**
  * What an element inside a client island does (editor plan C4b, decision 0014): for each event its tag answers (a
  * button's click, a field's input, a form's submit, the island starting), the actions it runs, in order:
- * set or switch one of the island's values, go to an address, submit one of the island's forms, send a form to a
- * published form of the form builder or search the site (C5c), call a plugin's route, or use the visitor's account
+ * set or switch one of the island's values, go to an address, submit one of the island's forms, search the site (C5c),
+ * call a plugin's route (a form of the forms plugin is sent this way), or use the visitor's account
  * (a step of SHADE's own account routes, layout plan step 2). Formulas here also read the element (`event.value`, `event.checked`). Each change is the element's whole
  * list of events (`change`); the save checks them again. The data picker puts a name into the formula used last here
  * (`insert`).
@@ -64,7 +64,7 @@ function moveAction(on: EventName, index: number, by: -1 | 1) {
 
 // ─── new actions ────────────────────────────────────────────────────────────────────────────────
 
-type Kind = 'toggleState' | 'setState' | 'navigate' | 'submitForm' | 'sendForm' | 'searchSite' | 'callRoute' | 'playInteraction' | 'copyText' | 'account'
+type Kind = 'toggleState' | 'setState' | 'navigate' | 'submitForm' | 'searchSite' | 'callRoute' | 'playInteraction' | 'copyText' | 'account'
 type Route = EditorData['routes'][number]
 const routeKey = (route: Route) => `${route.plugin} ${route.method} ${route.path}`
 const textStates = computed(() => states.value.filter(state => state.type === 'text'))
@@ -75,7 +75,7 @@ const resultStates = computed(() => states.value.filter(state => state.type === 
 const accountStates = computed(() => states.value.filter(state => state.type === 'account'))
 /**
  * The kinds that can be made here: switching needs an on/off value, setting any value, submitting a form of the
- * island, sending to a published form a text value for its outcome, searching a list of search results, a route,
+ * island, searching a list of search results, a route,
  * playing one of the tree's animations that an action plays (C7), copying a text (always: what it copies is a formula).
  */
 const kindItems = computed(() => ([
@@ -83,7 +83,6 @@ const kindItems = computed(() => ([
   ...(states.value.some(state => state.type !== 'answer' && state.type !== 'account' && state.type !== 'socket') ? ['setState' as const] : []),
   'navigate',
   ...(forms.value.length ? ['submitForm' as const] : []),
-  ...(props.data.forms.length && textStates.value.length ? ['sendForm' as const] : []),
   ...(resultStates.value.length ? ['searchSite' as const] : []),
   ...(props.data.routes.length ? ['callRoute' as const] : []),
   ...(props.animations?.length ? ['playInteraction' as const] : []),
@@ -101,7 +100,6 @@ function startOf(kind: Kind): Action {
     }
     case 'navigate': return { action: 'navigate', to: { kind: 'literal', value: '/' } }
     case 'submitForm': return { action: 'submitForm', form: forms.value[0]! }
-    case 'sendForm': return { action: 'sendForm', to: props.data.forms[0]!.id, status: textStates.value[0]!.name }
     case 'searchSite': {
       const query = textStates.value[0]
       return { action: 'searchSite', query: query ? path('state', query.name) : { type: 'literal', value: '' } as Expression, results: resultStates.value[0]!.name }
@@ -135,7 +133,6 @@ const placeOfState = (name: string) => {
   const expected = state?.type === 'answer' || state?.type === 'account' || state?.type === 'socket' ? 'data' : state?.type ?? 'text'
   return { expected, scope: scope.value, ...(state ? { type: stateType(state) } : {}) } as const
 }
-const formItems = computed(() => props.data.forms.map((form: { id: string, title: string }) => ({ label: form.title || form.id, value: form.id })))
 const namesOf = (list: readonly { name: string }[]) => list.map(state => ({ label: `state.${state.name}`, value: state.name }))
 const routeItems = computed(() => props.data.routes.map((route: Route) => ({ label: `${route.plugin}: ${route.method} ${route.path}`, value: routeKey(route) })))
 function setRoute(on: EventName, index: number, action: Extract<Action, { action: 'callRoute' }>, key: string) {
@@ -319,31 +316,6 @@ const modeItems = computed(() => [{ label: t('website.data.fixed'), value: 'fixe
           class="w-full"
           @update:model-value="(form: string) => replaceAction(on, Number(index), { ...action, form })"
         />
-
-        <template v-else-if="action.action === 'sendForm'">
-          <p class="text-xs text-muted">
-            {{ t('website.data.sendFormHelp') }}
-          </p>
-          <USelect
-            :model-value="action.to"
-            :items="formItems"
-            :aria-label="t('website.data.whichPublishedForm')"
-            :disabled="!editable"
-            size="sm"
-            class="w-full"
-            @update:model-value="(to: string) => replaceAction(on, Number(index), { ...action, to })"
-          />
-          <UFormField :label="t('website.data.formStatus')" :help="t('website.data.formStatusHelp')">
-            <USelect
-              :model-value="action.status"
-              :items="namesOf(textStates)"
-              :disabled="!editable"
-              size="sm"
-              class="w-full"
-              @update:model-value="(status: string) => replaceAction(on, Number(index), { ...action, status })"
-            />
-          </UFormField>
-        </template>
 
         <p v-else-if="action.action === 'listenSocket'" class="text-xs text-muted">
           {{ t('website.data.socketListens', { path: action.path, plugin: action.plugin, state: action.socket, count: action.then?.length ?? 0 }) }}

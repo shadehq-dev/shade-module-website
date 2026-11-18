@@ -36,24 +36,6 @@ describe('the starter components', () => {
   const admin = (): ServiceContext => site.ctx('admin')
   const POSTS_SOURCE = `collection:${POSTS}`
 
-  /** A published form of the form builder: a required name, an optional question, a choice, radio buttons and consent. */
-  async function contactForm(publish = true) {
-    const form = await createEntry(admin(), 'forms', { data: {
-      title: 'Contact & vragen',
-      fields: [
-        { label: 'Naam', type: 'text', required: true },
-        { label: 'Vraag', type: 'textarea', required: false, help: 'Zo kort als je wilt' },
-        { label: 'Dag', type: 'select', required: false, options: 'Zaterdag\nZondag' },
-        { label: 'Onderwerp', type: 'radio', required: true, options: 'Een vraag\nEen demo' }
-      ],
-      submitLabel: 'Verstuur',
-      successMessage: 'Dank je, we antwoorden snel.',
-      consent: 'Ik ga akkoord met de privacyverklaring.'
-    } })
-    if (publish) await publishEntry(admin(), 'forms', form.id, {})
-    return form.id
-  }
-
   /** An instance of `component` with its required properties set to its defaults, or to `props`. */
   const instance = (id: string, component: LibraryEntry, props: Record<string, unknown> = {}) => {
     const values: Record<string, unknown> = {}
@@ -66,9 +48,8 @@ describe('the starter components', () => {
 
   it('are listed for editors, and added by admins only', async () => {
     const listed = await listStarters(site.ctx('editor'), 'nl')
-    expect(listed.map(starter => starter.name)).toEqual(['section', 'spacer', 'columns', 'grid', 'text', 'hero', 'call-to-action', 'feature-item', 'features', 'faq-item', 'faq', 'download', 'video-or-map', 'list', 'cards', 'account', 'sign-in', 'sign-up', 'reset-password', 'my-account', 'search', 'form', 'language-switcher'])
+    expect(listed.map(starter => starter.name)).toEqual(['section', 'spacer', 'columns', 'grid', 'text', 'hero', 'call-to-action', 'feature-item', 'features', 'faq-item', 'faq', 'download', 'video-or-map', 'list', 'cards', 'account', 'sign-in', 'sign-up', 'reset-password', 'my-account', 'search', 'language-switcher'])
     expect(listed.find(starter => starter.name === 'hero')).toEqual({ name: 'hero', label: 'Opening', added: false })
-    expect(listed.find(starter => starter.name === 'form')).toEqual({ name: 'form', label: 'Formulier', form: true })
     expect(listed.find(starter => starter.name === 'list')).toEqual({ name: 'list', label: 'Lijst', source: true })
     await expect(addStarter(site.ctx('editor'), 'hero', {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(addStarter(admin(), 'nope', {})).rejects.toMatchObject({ code: 'NOT_FOUND' })
@@ -125,36 +106,15 @@ describe('the starter components', () => {
     await expect(addStarter(admin(), 'list', { source: POSTS_SOURCE })).rejects.toMatchObject({ code: 'CONFLICT' })
   })
 
-  it('build Form from a published form, its texts in the site\'s languages, sent to that form, once per form (C5c)', async () => {
-    const id = await contactForm()
-    await expect(addStarter(admin(), 'form', {})).rejects.toMatchObject({ code: 'VALIDATION' })
-    await expect(addStarter(admin(), 'form', { form: await contactForm(false) })).rejects.toMatchObject({ code: 'VALIDATION' })
-    const form = await addStarter(admin(), 'form', { locale: 'nl', form: id })
-    expect(form).toMatchObject({ name: 'form-contact-vragen', label: 'Formulier: Contact & vragen' })
-    const tree = JSON.stringify(form.tree)
-    expect(tree).toContain('"action":"sendForm"')
-    expect(tree).toContain(`"to":"${id}"`)
-    for (const name of ['f0', 'f1', 'f2', 'f3', 'website', 'consent']) expect(tree).toContain(JSON.stringify({ kind: 'literal', value: name }))
-    // A language without a translation shows the form's own texts.
-    expect(tree).toContain(JSON.stringify({ de: 'Naam', en: 'Naam', nl: 'Naam' }))
-    expect(tree).toContain(JSON.stringify({ kind: 'literal', value: 'Zondag' }))
-    // Radio buttons: a fieldset named by its legend, a label around each button, each sending its choice.
-    const fieldset = tree.slice(tree.indexOf('"tag":"fieldset"'))
-    expect(fieldset).toContain('"tag":"legend"')
-    for (const value of ['radio', 'f3', 'Een vraag', 'Een demo']) expect(fieldset).toContain(JSON.stringify({ kind: 'literal', value }))
-    await expect(addStarter(admin(), 'form', { form: id })).rejects.toMatchObject({ code: 'CONFLICT' })
-  })
-
   it('all go on one page, with an embed, that saves, publishes and passes the accessibility check', async () => {
     const names = ['section', 'spacer', 'columns', 'grid', 'text', 'hero', 'call-to-action', 'features', 'faq', 'download', 'video-or-map', 'account', 'sign-in', 'sign-up', 'reset-password', 'my-account', 'search', 'language-switcher']
     for (const name of names) await addStarter(admin(), name, { locale: 'nl' })
-    const form = await addStarter(admin(), 'form', { locale: 'nl', form: await contactForm() })
     const list = await addStarter(admin(), 'list', { locale: 'nl', source: POSTS_SOURCE })
     const cards = await addStarter(admin(), 'cards', { locale: 'nl', source: POSTS_SOURCE })
     const post = await createEntry(admin(), POSTS, { data: { title: 'Nieuwe werkplaats', slug: 'nieuwe-werkplaats', excerpt: 'De voorbeeld groeit.' } })
     await publishEntry(admin(), POSTS, post.id, {})
 
-    const library = Object.fromEntries(await Promise.all([...names, list.name, cards.name, form.name].map(async name => [name, await getComponent(admin(), name)] as const)))
+    const library = Object.fromEntries(await Promise.all([...names, list.name, cards.name].map(async name => [name, await getComponent(admin(), name)] as const)))
     const nodes = [
       { ...instance('hero', library.hero!), variant: 'split' },
       instance('section', library.section!),
@@ -176,7 +136,6 @@ describe('the starter components', () => {
       instance('reset-password', library['reset-password']!),
       instance('my-account', library['my-account']!),
       instance('search', library.search!),
-      instance('form', library[form.name]!, { headline: { nl: 'Vraag het ons' } }),
       instance('languages', library['language-switcher']!),
       // An embed, which an admin may add: its publish's checks take it too.
       { id: 'map', type: 'embed', html: '<p>Onze kaart</p>' }
@@ -189,7 +148,7 @@ describe('the starter components', () => {
     }
     const published = await site.read<PublishedPage>('/pages/by-slug', { slug: 'alles' })
     // The page carries every component it uses, the item components its starters hold too.
-    expect(Object.keys(published.components).sort()).toEqual([...names, list.name, cards.name, form.name, 'faq-item', 'feature-item'].sort())
+    expect(Object.keys(published.components).sort()).toEqual([...names, list.name, cards.name, 'faq-item', 'feature-item'].sort())
   })
 
   it('places a pasted YouTube, Vimeo or OpenStreetMap address as an embed behind its provider\'s consent (SHADE decision 0018 point 6)', async () => {

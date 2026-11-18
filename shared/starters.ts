@@ -14,8 +14,11 @@ export interface StarterInfo {
   requires?: string[]
   /** Whether it loops over a data source, chosen when it is added; then it can be added once per source. */
   source?: boolean
-  /** Whether it is built from a published form, chosen when it is added; then it can be added once per form (C5c). */
-  form?: boolean
+  /**
+   * What an admin picks when adding it (SHADE decision 0053 point 4), for a starter another plugin gives: an item of
+   * that plugin's data source, in the admin's language; then it can be added once per item.
+   */
+  pick?: { source: string, label: string }
   /** Whether the library has it already (never for one with a source: it is added once per source). */
   added?: boolean
   /** The plugin that gives it, when another plugin does (SHADE decision 0009), and what it is for, in the admin's language. */
@@ -23,11 +26,14 @@ export interface StarterInfo {
   description?: string
 }
 
-/** Adding a starter: the admin's language for its labels, for List and Cards the data source they show, for Form its form. */
+/**
+ * Adding a starter: the admin's language for its labels, for List and Cards the data source they show, for a starter
+ * with a pick the item picked (its id in the giving plugin's data source).
+ */
 export const AddStarterInput = z.strictObject({
   locale: z.string().trim().min(2).max(35).regex(/^[a-zA-Z]{2,3}([-_][a-zA-Z0-9]{2,8})*$/, 'A language tag such as en or nl-BE').default('en'),
   source: SourceName.optional(),
-  form: z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, 'The id of a form').optional()
+  item: z.string().trim().min(1).max(100).optional()
 })
 export type AddStarterInput = z.input<typeof AddStarterInput>
 
@@ -48,6 +54,18 @@ export const ContributedStarter = z.strictObject({
   description: Words,
   /** Its contributed starters it holds in its slots, added with it when the library lacks them. */
   requires: z.array(z.string().max(54)).max(8).optional(),
+  /**
+   * One item an admin picks when adding it (SHADE decision 0053 point 4): an item of one of the giving plugin's data
+   * sources (`source`, named `<plugin>.<name>`), chosen from that source's items by title. The chosen item becomes the
+   * source property `prop`'s default (`{ source, parameters: { [parameter]: <its id> } }`), so the component shows that
+   * item in any page; the starter is added once per item, named `<name>-<the item's title as a slug>`.
+   */
+  pick: z.strictObject({
+    source: z.string().regex(/^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/, 'A data source such as forms.forms'),
+    parameter: z.string().min(1).max(64),
+    prop: z.string().min(1).max(64),
+    label: Words
+  }).optional(),
   component: z.strictObject({
     tree: z.unknown(),
     props: z.record(z.string(), z.strictObject({ type: z.string(), label: Words }).loose()).default({}),

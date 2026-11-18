@@ -135,12 +135,11 @@ manifest parts of SHADE it fills, its API and read models, and its tests. Paths 
   Tests: `test/server/changes.test.ts`; the browser test "lists the changes of a page node by node in the version
   history" (`e2e/website.spec.ts`).
 - `server/bindings.ts` (moved from core on 7 November 2026, step 4 of moving the editor's engine out of core): what a
-  tree's bindings, loops and forms may name. `treeTypes(fields, itemSource?)`, the `TypeEnvironment` a tree in an
+  tree's bindings and loops may name. `treeTypes(fields, itemSource?)`, the `TypeEnvironment` a tree in an
   entry is checked with (its fields, or an item template's item; the site, the page, the sources' items and the
   visitor in a server island, typed with `shared/bindings.ts`' `fieldsExpressionType`, `sourceItemType`,
   `SITE_EXPRESSION_TYPE` and `VISITOR_EXPRESSION_TYPE`); `eachSourceIssues(tree, base)`, the data sources its Each nodes and component instances
-  name, looked up with core's `findDataSource` and checked with `dataSourceParameterIssues`; `treeFormLookup(db,
-  value)`, what the published forms its `sendForm` actions name take, read with core's `findPublishedForms`. Tests:
+  name, looked up with core's `findDataSource` and checked with `dataSourceParameterIssues`. Tests:
   `test/server/bindings.test.ts`.
 - `server/components.ts` (editor plan C5): the library (`libraryOf`, interfaces through `describeComponent`;
   `componentLookup`, which the content check takes components from), `listComponents`, `getComponent`, `createComponent`,
@@ -180,15 +179,14 @@ manifest parts of SHADE it fills, its API and read models, and its tests. Paths 
   of a page as a designer, and holds a content editor to texts and to the locks (C6)" in `e2e/editor-settings-and-styles.spec.ts`.
 - `server/starters/` (editor plan C5b; `library.ts`, `account.ts`, `helpers.ts`): the starter components as data (`STARTERS`, built per site by
   `buildStarter`: texts in its languages, labels in the admin's, grid breakpoints by its starting point, List and Cards
-  by `sourceShape` from their data source, Form by `formShape` from a published form and its translations, C5c; the account
+  by `sourceShape` from their data source, C5c; the account
   starters `sign-in`, `sign-up`, `reset-password` and `my-account` with `ACCOUNT_WORDS` and `ACCOUNT_PAGES`, their link
   properties to each other's pages, layout plan step 2),
-  `starterList`, `starterKey` (`form-<title>`); `shared/starters.ts` (`StarterInfo`, `AddStarterInput` with `source`
-  and `form`). `server/starters/service.ts`'s `listStarters` and `addStarter` (with the components their slots take,
+  `starterList`, `starterKey` (`list-<source>`); `shared/starters.ts` (`StarterInfo`, `AddStarterInput` with `source`
+  and `item`). `server/starters/service.ts`'s `listStarters` and `addStarter` (with the components their slots take,
   their own styles and their variants' classes, checked by `validateStyles` as a whole, in one transaction), at
-  `GET /components/starters` and `POST /components/starters/:name`. A component's tree and a page's publish check
-  their `sendForm` actions with `treeFormLookup` (`server/bindings.ts`, C5c); `editorData` gives `page` (`PAGE_TYPE`, the site's
-  languages as its sample) and the published forms (`listPublishedForms`, for whoever may read forms).
+  `GET /components/starters` and `POST /components/starters/:name`. `editorData` gives `page` (`PAGE_TYPE`, the site's
+  languages as its sample). The Form starter is the forms plugin's, given with a pick (below).
 - Starters other plugins give (SHADE decision 0009, the plugins' starter components): the manifest's
   `accepts: { starters: ContributedStarters }` (`shared/starters.ts`: `ContributedStarter`, a component as data with
   `{ $t: key }` texts (keys in the giving plugin's `locales/<language>.json`), its own styles and classes). `server/starters/given.ts`'s `givenStarters` (from `pluginContributions`;
@@ -197,7 +195,12 @@ manifest parts of SHADE it fills, its API and read models, and its tests. Paths 
   `server/starters/service.ts`'s `listStarters` lists them with `plugin` and `description`; `addStarter` adds one with the
   ones it `requires` (`addGivenStarter`): its input parsed by `ComponentInput`, its tree checked as any component's
   with no embeds allowed, its styles refused as invalid (not a bug) when they don't pass. A component's client islands
-  call plugins' visitor routes, checked with `findVisitorRoute`; `editorData`'s `routes` carry each route's `answer`,
+  call plugins' visitor routes, checked with `findVisitorRoute`. A given starter may declare one `pick` (SHADE decision
+  0053 point 4): an item of one of its giver's data sources (`pick.source`), which `listStarterPicks` lists by title
+  (`GET /components/starters/:name/pick`, with whether the library has it already) and `addStarter` takes as `item`:
+  the item becomes the default of its source property `pick.prop` (`{ source, parameters: { [pick.parameter]: id } }`)
+  and the starter is added once per item, named by `pickedName` (`forms-form-contact`). The forms plugin's Form starter
+  is its first user; `editorData`'s `routes` carry each route's `answer`,
   and the editor types answer states with it (`statesOf`, `islandScope` and `scopeAt` take the routes).
   `IslandState.vue` edits a route's answer state (its route) and **Keep in the browser**; `ActionsEditor.vue` a route
   call's address values, its answer state and its status.
@@ -386,7 +389,7 @@ build token, `POST /builds/report`. Its pages, navigation, footer and posts use 
 - `test/server/given-starters.test.ts`: starters other plugins give (listed with their plugin, in the admin's language,
   none from a plugin that is off or named otherwise; added as ordinary components with their texts in the site's
   languages, their variant classes and their route calls checked; never with an embed; not while the route they call
-  is gone).
+  is gone; with a pick, asking for one of the giver's items, added once per item, the item as its property's default).
 - `test/server/items.test.ts`: item templates and item pages; a template bound to its item (the item page's `entry`, a
   page's field refused on a template and an item's on a page).
 - `test/server/redirects.test.ts`: hand-made redirects, no chains or loops, moved pages and items, a switched-off plugin's
@@ -415,10 +418,10 @@ build token, `POST /builds/report`. Its pages, navigation, footer and posts use 
   alone and on a page with its header, its draft checked with its own elements named, its animations (a designer's,
   on the site from its next publish, gone with their node), a part alone on the canvas.
 - `test/server/mcp.test.ts`: its MCP tools, moved from SHADE's `tools.test.ts`.
-- `test/server/bindings.test.ts`: what a tree's bindings, loops and forms may name, moved from SHADE's `sources.test.ts`
-  and `forms.test.ts` (7 November 2026): an Each's and a component instance's source and its settings, bindings to
-  the entry, the site and a source's items (an item template's item), islands (the visitor in a server island, state
-  and actions in a client island, a route no plugin has), and the published forms a tree sends to.
+- `test/server/bindings.test.ts`: what a tree's bindings and loops may name, moved from SHADE's `sources.test.ts`
+  (7 November 2026): an Each's and a component instance's source and its settings, bindings to the entry, the site
+  and a source's items (an item template's item), and islands (the visitor in a server island, state and actions in a
+  client island, a route no plugin has).
 - `test/server/trees.test.ts`: the content check, moved from SHADE's `tree-field.test.ts` (7 November 2026): elements and
   text in the site's languages, saved and published as checked, empty and migrated trees, scripts and unknown
   components and bindings refused, the library's components, embeds and who may add them, builders and content
