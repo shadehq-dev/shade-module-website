@@ -141,11 +141,13 @@ manifest parts of SHADE it fills, its API and read models, and its tests. Paths 
   `SITE_EXPRESSION_TYPE` and `VISITOR_EXPRESSION_TYPE`); `eachSourceIssues(tree, base)`, the data sources its Each nodes and component instances
   name, looked up with core's `findDataSource` and checked with `dataSourceParameterIssues`. Tests:
   `test/server/bindings.test.ts`.
-- `server/components.ts` (editor plan C5): the library (`libraryOf`, interfaces through `describeComponent`;
+- `server/components.ts` (editor plan C5): the library (`libraryOf`, interfaces through `describeComponent`, each when
+  first asked for;
   `componentLookup`, which the content check takes components from), `listComponents`, `getComponent`, `createComponent`,
   `updateComponent` (refused while what it removes is used: `componentUses`, a page's working copy, live version or a
-  version waiting, and other components), `deleteComponent`, `componentsForTree` (what a published page carries: the
-  components it uses, transitively, with their nodes with local styles), `componentMedia`; `shared/components.ts`
+  version waiting, and other components), `deleteComponent`, `componentsForTrees` (what a published page carries: the
+  components its tree, header and footer use, transitively, with their nodes with local styles, from one read of the
+  library), `componentMedia`; `shared/components.ts`
   (`ComponentInput`, `ComponentKey`, `LibraryEntry`, `ComponentUse`). `server/preview.ts`'s `createComponentCanvasLink`
   and `server/read.ts`'s component canvas (`component:<name>` as the token's subject, on a page that hosts it).
   `server/styles.ts` keeps local styles under `component-<name>` in `website_component_styles`. Embeds (C5b): the

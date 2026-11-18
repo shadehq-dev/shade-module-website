@@ -24,7 +24,7 @@ import {
 import { emptyTree, NodeTree, type InteractionInfo } from '@shadestack/tree'
 import { PAGES, PARTS } from '../shared/collections.ts'
 import { websitePages, websiteParts } from './collections.generated.sql.ts'
-import { componentChanged, componentsForTree } from './components.ts'
+import { componentChanged, componentsForTrees } from './components.ts'
 import { partShownIds, PART_TREE, readStyleSheet, shownNodeIds } from './styles.ts'
 import {
   websiteComponentInteractions,
@@ -212,7 +212,7 @@ export const partInteractionsSaveCheck: SaveCheck = async (tx, { id, data }) => 
  * Null for none.
  */
 export async function interactionsOfPage(db: DbOrTx, pageId: string, tree: NodeTree): Promise<PageInteractions | null> {
-  const components = await componentsForTree(db, tree)
+  const components = await componentsForTrees(db, [tree])
   const trees = new Map<string, NodeTree>([[pageId, tree], ...Object.entries(components).map(([name, component]) => [`${COMPONENT_TREE}${name}`, component.tree] as const)])
   const site = await readInteractions(db, [...trees.keys()])
   for (const [treeId, list] of Object.entries(site.trees)) {

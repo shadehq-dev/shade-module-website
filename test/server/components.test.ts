@@ -144,6 +144,24 @@ describe('the component library', () => {
     expect((await site.read<PublishedPage>('/canvas', { token: link.token })).component).toMatchObject({ name: 'card' })
   })
 
+  it('gives a page the components of its own tree and of its header together, reading the library once', async () => {
+    const badge = card({ label: 'Badge', tree: { version: 2, nodes: [{ id: 'root', type: 'element', tag: 'span', children: [text('badge-text', literal('Nieuw'))] }] } as never, props: {}, slots: {}, variants: {} })
+    await createComponent(admin(), 'badge', badge)
+    await createComponent(admin(), 'card', card())
+    const header = await createEntry(admin(), PARTS, { data: { title: 'Kop', kind: 'header', default: true, content: { version: 2, nodes: [{ id: 'badge', type: 'component', component: 'badge', props: {} }] } } })
+    await publishEntry(admin(), PARTS, header.id, {})
+    await pageWith([instance()])
+    const client = (site.test.db as unknown as { $client: { options: { debug?: unknown } } }).$client
+    let libraryReads = 0
+    client.options.debug = (_connection: number, query: string) => {
+      if (/from "website_components"(?! where)/.test(query)) libraryReads++
+    }
+    const published = await site.read<PublishedPage>('/pages/by-slug', { slug: 'kaarten' })
+    client.options.debug = undefined
+    expect(Object.keys(published.components).sort()).toEqual(['badge', 'card'])
+    expect(libraryReads).toBe(1)
+  })
+
   it('counts headers and footers as users, their live version too', async () => {
     await createComponent(admin(), 'card', card())
     const header = await createEntry(admin(), PARTS, { data: { title: 'Kop', kind: 'header', content: { version: 2, nodes: [instance()] } } })
