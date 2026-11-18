@@ -1,6 +1,8 @@
-import { getEntry, getEntryVersion, isShadeError, type ServiceContext } from '@shadestack/plugin-sdk/server'
+import { assertCan, getEntryVersion, type ServiceContext } from '@shadestack/plugin-sdk/server'
+import { eq } from 'drizzle-orm'
 import type * as z from 'zod'
 import { FOOTER, NAVIGATION } from '../shared/collections.ts'
+import { websiteFooter, websiteNavigation } from './collections.generated.sql.ts'
 import { FooterContent, NavigationContent } from '../shared/layout.ts'
 
 /*
@@ -14,7 +16,7 @@ import { FooterContent, NavigationContent } from '../shared/layout.ts'
 
 export type LayoutPart = 'navigation' | 'footer'
 
-const SLUGS: Record<LayoutPart, string> = { navigation: NAVIGATION, footer: FOOTER }
+const SLUGS = { navigation: NAVIGATION, footer: FOOTER } as const
 const SCHEMAS = { navigation: NavigationContent, footer: FooterContent } as const
 
 export type LayoutContent<K extends LayoutPart> = z.infer<(typeof SCHEMAS)[K]>
@@ -45,15 +47,12 @@ export function toLayoutContent<K extends LayoutPart>(part: K, data: Data): Layo
  */
 export async function getPublishedLayout<K extends LayoutPart>(ctx: ServiceContext, part: K, locale?: string): Promise<LayoutContent<K>> {
   const slug = SLUGS[part]
-  const empty = SCHEMAS[part].parse({}) as LayoutContent<K>
-  let publishedVersionId: string | null
-  try {
-    publishedVersionId = (await getEntry(ctx, slug, '1')).meta.publishedVersionId
-  } catch (error) {
-    if (isShadeError(error) && error.code === 'NOT_FOUND') return empty
-    throw error
-  }
-  if (!publishedVersionId) return empty
-  const version = await getEntryVersion(ctx, slug, '1', publishedVersionId, locale ? { locale } : {})
+  assertCan(ctx.actor, `collections.${slug}.read`)
+  // Only the published version's id from the singleton's row: the draft (`getEntry`) is never shown here.
+  const [row] = part === 'navigation'
+    ? await ctx.db.select({ publishedVersionId: websiteNavigation.publishedVersionId }).from(websiteNavigation).where(eq(websiteNavigation.id, 1))
+    : await ctx.db.select({ publishedVersionId: websiteFooter.publishedVersionId }).from(websiteFooter).where(eq(websiteFooter.id, 1))
+  if (!row?.publishedVersionId) return SCHEMAS[part].parse({}) as LayoutContent<K>
+  const version = await getEntryVersion(ctx, slug, '1', row.publishedVersionId, locale ? { locale } : {})
   return toLayoutContent(part, version.data)
 }
