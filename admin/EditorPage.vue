@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { slugify } from '@shadestack/plugin-sdk/shared'
 import { childrenIn, createNodeId, findNode, idsIn, insertNode, isWidgetName, mayChangeField, removeNode, updateNode, walkNodes, WIDGETS, type ComponentInterface, type EditorRole, type ListName, type NodePatch, type NodeTree, type TreeNode, type TreeRules, type WidgetName } from '@shadestack/tree'
 import { validateTreeInteractions, type Interaction } from '@shadestack/interactions'
 import { emptyStyleSheet, type StyleSheet } from '@shadestack/styles'
