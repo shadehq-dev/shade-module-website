@@ -102,7 +102,7 @@ manifest parts of SHADE it fills, its API and read models, and its tests. Paths 
 - `plugin.ts`: the manifest. `uses` (`content.read`, `media.read`, its collections' `read`), settings `previewUrl` and
   `buildHookUrl` (a secret), its collections and their `db.collectionTables`, `saveChecks`, `publishChecks` and
   `publishPrechecks` (the accessibility check's run in a worker thread, before the publish's transaction) for
-  pages, `threadTasks` (`accessibility`: that run, in its thread), `paths`, `read`, `rebuild`, `mediaUsers`, `adminFrames`, `on` (`paths.addresses.moved`, `plugins.plugin.switched`, with the `subscribe` capability), the `cache` capability (the site data's navigation, footer and links), `mcp`,
+  pages, `threadTasks` (`accessibility`: that run, in its thread), `paths`, `read`, `rebuild`, `links` (its theme for SHADE's own page of a signed link), `mediaUsers`, `adminFrames`, `on` (`paths.addresses.moved`, `plugins.plugin.switched`, with the `subscribe` capability), the `cache` capability (the site data's navigation, footer and links), `mcp`,
   `server.routes`, `admin` (pages, the visual editor's page, its sidebar group, two dashboard widgets, the editor's and
   the accessibility panel) and its
   `permissions` (`WEBSITE_ACTIONS`, editors' grants).
@@ -326,6 +326,7 @@ Each through `@shadestack/plugin-sdk` ([Writing a plugin](https://docs.shadehq.d
 | `createPreviewToken`, `readPreviewToken` | `shade/features/preview/server/preview.ts` | preview links of pages, the theme and the layout |
 | `adminFrames` | `shade/features/plugin-manager/server/admin-parts.ts` | framing the Preview address |
 | `mediaUsers` | `shade/features/media/server/manifest.ts` | the theme's web fonts |
+| `links` | `shade/business/codes/server/manifest.ts` | the theme of SHADE's link page (`themeStyles`, as `/theme.css` gives it) |
 | `plugins.plugin.switched` | `shade/features/plugin-manager/server/plugins.ts` | redirects of a switched-off plugin's item pages |
 | `threadTasks`, `runThreadTask`, `reportError` | `shade/kernel/plugins/thread-tasks.ts`, the API's thread entry (`apps/api/src/threads/task-thread.ts`) | the accessibility check (`@shadestack/a11y`) in a worker thread with its budget |
 | `mcp` | `shade/features/ai/server/mcp` | its page tools |

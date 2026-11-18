@@ -1,18 +1,18 @@
 {
   "$comment": "Generated from shade-brand/tokens.json by shade-brand/scripts/generate.mjs. Do not edit; change the tokens and regenerate.",
   "colors": {
-    "primary": "#000000",
+    "primary": "#171717",
     "primaryContrast": "#ffffff",
     "secondary": "#525252",
     "accent": "#737373",
     "background": "#ffffff",
     "surface": "#f5f5f5",
-    "text": "#171717",
-    "muted": "#525252",
+    "text": "#404040",
+    "muted": "#666666",
     "border": "#e5e5e5"
   },
   "darkColors": {
-    "primary": "#ffffff",
+    "primary": "#fafafa",
     "primaryContrast": "#171717",
     "secondary": "#d4d4d4",
     "accent": "#737373",
@@ -20,7 +20,7 @@
     "surface": "#171717",
     "text": "#f5f5f5",
     "muted": "#a1a1a1",
-    "border": "#404040"
+    "border": "#2e2e2e"
   },
   "fonts": {
     "heading": "\"Geist\", ui-sans-serif, system-ui, sans-serif",
@@ -28,5 +28,24 @@
     "mono": "\"Geist Mono\", ui-monospace, SFMono-Regular, Menlo, monospace"
   },
   "spacingUnit": 4,
-  "radius": 8
+  "radius": 16,
+  "radii": {
+    "pill": 9999,
+    "field": 12,
+    "panel": 16
+  },
+  "effects": {
+    "ghost": "#d4d4d4",
+    "lit": "#171717",
+    "glow": "#1717170f",
+    "scrim": "#0a0a0a66"
+  },
+  "darkEffects": {
+    "ghost": "#262626",
+    "lit": "#fafafa",
+    "glow": "#fafafa14",
+    "scrim": "#0a0a0ab3"
+  },
+  "focusOffset": 3,
+  "mode": "dark"
 }

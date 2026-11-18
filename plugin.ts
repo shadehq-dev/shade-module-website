@@ -14,7 +14,7 @@ import { websiteTools } from './server/mcp.ts'
 import { pageSaveCheck, templatePublishCheck } from './server/pages.ts'
 import { itemAddresses, itemPaths, pageAddresses } from './server/paths.ts'
 import { previewOrigins } from './server/preview.ts'
-import { getCanvasPage, getPreviewPage, getPublicLayout, getPublicPage, listPublicPages, listPublicRedirects, siteParts, stylesCss, themeCss } from './server/read.ts'
+import { getCanvasPage, getPreviewPage, getPublicLayout, getPublicPage, listPublicPages, listPublicRedirects, siteParts, stylesCss, themeCss, themeStyles } from './server/read.ts'
 import { followMoves, followPluginSwitch } from './server/redirects.ts'
 import { routes } from './server/routes.ts'
 import { LAYOUT_SOURCES } from './server/layout-sources.ts'
@@ -165,6 +165,8 @@ export default definePlugin({
   // The site's own build hook, with each rebuild, each call kept as one of its builds in core's log of build hooks
   // (swept and purged there: Settings, Data retention, the build hook log).
   rebuild: siteRebuild(),
+  // SHADE's own page for a signed link (an appointment's cancel link) takes the site's theme, so it looks like the site.
+  links: { theme: ctx => themeStyles(ctx) },
   mediaUsers: themeMediaUses,
   adminFrames: previewOrigins,
 
