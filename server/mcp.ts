@@ -3,6 +3,7 @@ import {
   Id,
   ListQuery,
   validation,
+  defineMcpTool,
   type PluginMcpTool,
   type ServiceContext
 } from '@shadestack/plugin-sdk/server'
@@ -74,17 +75,10 @@ async function editDraft(ctx: ServiceContext, pageId: string, note: string, edit
   return { pageId: page.id, draftVersionId: version.id }
 }
 
-/** A tool, safe for the AI: its action is granted to `ai` by the collection's `access.ai` (core checks it at load). */
-function tool<I extends z.ZodObject>(spec: { name: string, description: string, action: string, readOnly: boolean, destructive?: boolean, input: I, handler: (ctx: ServiceContext, input: z.output<I>) => Promise<unknown> }): PluginMcpTool {
-  // Kept: core parses the input with `spec.input` before it calls the handler, which TypeScript can't relate to the
-  // SDK's one handler type for every tool.
-  return { spec: spec as unknown as PluginMcpTool['spec'], exposure: 'safe-for-ai' }
-}
-
 const TREE_FORMAT = 'Content is a node tree { version: 2, nodes }. An element is { id, type: "element", tag, attributes?: { <name>: { kind: "literal", value } }, classes?: [class ids], children?: [nodes] }; a text is { id, type: "text", value: { kind: "literal", value: { <language>: "text" } } }, with the site\'s default language always. Ids are letters, digits, dashes and underscores, starting with a letter, unique in the page. Tags and attributes are HTML\'s, from an allow-list (no script, style, iframe or on* attributes); a link\'s href is a path on the site or an http(s), mailto or tel address. A component instance is { id, type: "component", component: <name from website_list_components>, props?: { <property>: { kind: "literal", value } }, variant?: <variant>, slots?: { <slot>: [nodes] } }; text properties take { <language>: "text" } as their value.'
 
 export const websiteTools: PluginMcpTool[] = [
-  tool({
+  defineMcpTool({
     name: 'website_list_pages',
     description: 'List the website\'s pages with title, slug, status and whether they have unpublished changes. Use search to filter by title.',
     action: 'collections.website-pages.read',
@@ -95,7 +89,7 @@ export const websiteTools: PluginMcpTool[] = [
       return { ...result, items: result.items.map(page => ({ id: page.id, title: page.title, slug: page.slug, status: page.status, hasUnpublishedChanges: page.hasUnpublishedChanges })) }
     }
   }),
-  tool({
+  defineMcpTool({
     name: 'website_get_page',
     description: `Get a page with its current draft content. ${TREE_FORMAT} Call this before editing a page. With \`locale\` (one of the site's other languages), \`untranslated\` lists the texts that have nothing in that language yet ({ nodeId, attribute? }).`,
     action: 'collections.website-pages.read',
@@ -118,7 +112,7 @@ export const websiteTools: PluginMcpTool[] = [
       }
     }
   }),
-  tool({
+  defineMcpTool({
     name: 'website_get_layout',
     description: 'Get the website\'s published navigation and footer, for context (read-only; the AI cannot edit the layout).',
     action: 'collections.website-navigation.read',
@@ -129,7 +123,7 @@ export const websiteTools: PluginMcpTool[] = [
       return { navigation, footer }
     }
   }),
-  tool({
+  defineMcpTool({
     name: 'website_create_draft_page',
     description: `Create a new unpublished page. A human must review and publish it. Slugs are lowercase words separated by dashes. ${TREE_FORMAT}`,
     action: 'collections.website-pages.create',
@@ -140,7 +134,7 @@ export const websiteTools: PluginMcpTool[] = [
       return { pageId: page.id, slug: page.slug, status: page.status, draftVersionId: page.draft?.id ?? null }
     }
   }),
-  tool({
+  defineMcpTool({
     name: 'website_add_node',
     description: `Add an element or a text, with what it holds, to a page draft. ${TREE_FORMAT}`,
     action: 'collections.website-pages.update',
@@ -152,7 +146,7 @@ export const websiteTools: PluginMcpTool[] = [
       return { ...saved, nodeId: input.node.id }
     }
   }),
-  tool({
+  defineMcpTool({
     name: 'website_update_node',
     description: 'Change one node of a page draft: an element\'s tag, attributes or classes (each given replaces the old one), or a text\'s value. What it holds stays.',
     action: 'collections.website-pages.update',
@@ -164,7 +158,7 @@ export const websiteTools: PluginMcpTool[] = [
       return { ...saved, nodeId: input.nodeId }
     }
   }),
-  tool({
+  defineMcpTool({
     name: 'website_move_node',
     description: 'Move a node (with what it holds) to another position in the same page draft.',
     action: 'collections.website-pages.update',
@@ -175,7 +169,7 @@ export const websiteTools: PluginMcpTool[] = [
       return { ...saved, nodeId: input.nodeId }
     }
   }),
-  tool({
+  defineMcpTool({
     name: 'website_remove_node_from_draft',
     description: 'Remove a node (and what it holds) from a page draft. The published page is unaffected, and history keeps the old version.',
     action: 'collections.website-pages.update',
@@ -184,7 +178,7 @@ export const websiteTools: PluginMcpTool[] = [
     input: z.object({ pageId: Id, nodeId: NodeId, baseVersionId }),
     handler: async (ctx, input) => editDraft(ctx, input.pageId, 'AI removed part of the page', tree => removeNode(tree, input.nodeId), input.baseVersionId)
   }),
-  tool({
+  defineMcpTool({
     name: 'website_list_components',
     description: 'List the site\'s component library: each component\'s name (what an instance\'s `component` names), label, properties (type, required, choices), slots and variants. Add an instance with website_add_node; fill its slots with a position whose list is slot:<name>.',
     action: 'website.components.read',
@@ -198,7 +192,7 @@ export const websiteTools: PluginMcpTool[] = [
       variants: Object.keys(component.variants)
     }))
   }),
-  tool({
+  defineMcpTool({
     name: 'website_get_styles',
     description: 'Get the site\'s styles for styling a page: its classes (id and name, for an element\'s classes), breakpoints, colour and size variables (by name, for { kind: "var", name }), and the page\'s elements\' own styles by node id. Changing styles changes the site\'s look once a page is published.',
     action: 'website.styles.read',
@@ -215,7 +209,7 @@ export const websiteTools: PluginMcpTool[] = [
       }
     }
   }),
-  tool({
+  defineMcpTool({
     name: 'website_set_element_style',
     description: 'Set (or with null remove) one element\'s own styles on a page: { rules: [{ breakpoint?, state?, declarations: { <css property>: <typed value> } }] }, values typed as { kind: "length", value, unit }, { kind: "color", hex }, { kind: "keyword", value }, { kind: "var", name } and so on. The element must be in the page\'s saved draft. Refused with the reason when a value or property isn\'t allowed. Goes live with the next publish.',
     action: 'website.styles.update',
@@ -231,7 +225,7 @@ export const websiteTools: PluginMcpTool[] = [
       return { pageId: input.pageId, nodeId: input.nodeId, style: saved.local?.[input.pageId]?.[input.nodeId] ?? null }
     }
   }),
-  tool({
+  defineMcpTool({
     name: 'website_get_animations',
     description: 'Get a page\'s animations (decision 0015): each { id, label?, trigger: { on: "load" | "inView" | "hover" | "click" | "scrollProgress" | "action", node? }, targets: [node ids], animation: { kind: "keyframes", keyframes: [{ opacity?, translateX?, translateY?, scale?, rotate?, blur?, color?, backgroundColor? }], timing: { duration, delay?, easing?, iterations? (1–10 or "infinite"), direction? } } or { kind: "timeline", steps }, scope?, reducedMotion? }.',
     action: 'website.styles.read',
@@ -239,7 +233,7 @@ export const websiteTools: PluginMcpTool[] = [
     input: z.object({ pageId: Id }),
     handler: async (ctx, input) => getTreeInteractions(ctx, input.pageId)
   }),
-  tool({
+  defineMcpTool({
     name: 'website_set_animations',
     description: 'Replace a page\'s animations with `animations` (as website_get_animations gives them), checked against the page\'s saved draft and the site\'s styles: what starts by itself runs at most 5 seconds unless it repeats forever ("infinite": on hover, or on load, inView or action only when the page has a shade:pause-motion widget), nothing flashes more than 3 times a second, clicks only on buttons and links. Refused with the reasons. Goes live with the next publish.',
     action: 'website.styles.update',
@@ -247,7 +241,7 @@ export const websiteTools: PluginMcpTool[] = [
     input: z.object({ pageId: Id, animations: z.array(z.unknown()).max(512) }),
     handler: async (ctx, input) => ({ pageId: input.pageId, animations: await saveTreeInteractions(ctx, input.pageId, { interactions: input.animations }) })
   }),
-  tool({
+  defineMcpTool({
     name: 'website_translate_texts',
     description: 'Translate texts of a page draft into another of the site\'s languages: each { nodeId, attribute?, text } gives a text node (no attribute) or a text attribute such as an image\'s alt its text in that language; other texts and languages keep theirs. Read the page with website_get_page and `locale` first.',
     action: 'collections.website-pages.update',

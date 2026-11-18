@@ -1,3 +1,4 @@
+import { slugify } from '@shadestack/plugin-sdk/shared'
 import {
   CLASS_ID,
   isObjectMember,
@@ -89,7 +90,7 @@ export function withBase(sheet: StyleSheet, base: StyleSheet['base']): StyleShee
 /** An id for `label` that `pattern` takes (`Tablet wide` is `tablet-wide`), numbered when `taken` has it. */
 export function keyFor(label: string, taken: Iterable<string>, pattern: RegExp = KEY, fallback = 'item'): string {
   const max = pattern === VARIABLE_NAME ? 60 : 28
-  let base = label.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, max)
+  let base = slugify(label, max)
   if (!/^[a-z]/.test(base)) base = `${fallback}${base ? `-${base}` : ''}`.slice(0, max)
   if (isObjectMember(base)) base = `${fallback}-${base}`
   const used = new Set(taken)

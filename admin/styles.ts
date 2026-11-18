@@ -1,3 +1,4 @@
+import { slugify } from '@shadestack/plugin-sdk/shared'
 import {
   ABSOLUTE_UNITS,
   AREA_NAME,
@@ -97,7 +98,7 @@ export function withDeclaration(sheet: StyleSheet, source: StyleSource, context:
  * `button-primary`), never under SHADE's prefixes (`shade-`, `site-`), and numbered when the sheet has it already.
  */
 export function classIdFor(sheet: StyleSheet, name: string): string {
-  let base = name.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 56) || 'class'
+  let base = slugify(name, 56) || 'class'
   if (isReserved(base, RESERVED_CLASS_PREFIXES) || isObjectMember(base)) base = `c-${base}`
   const taken = new Set(sheet.classes.map(item => item.id))
   let id = base

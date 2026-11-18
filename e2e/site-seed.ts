@@ -1,8 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
-import { eq } from 'drizzle-orm'
 import { PREVIEW_FILE } from '@shadestack/e2e/site-paths'
 import { createEntry, listMedia, listPublishedForms, publishEntry, readSiteSettings, saveEntry, uploadMedia, type ServiceContext } from '@shadestack/plugin-sdk/server'
-import { pluginContext, tables } from '@shadestack/plugin-sdk/testing'
+import { pluginContext, setPluginSettings } from '@shadestack/plugin-sdk/testing'
 import { FOOTER, NAVIGATION, PAGES, PARTS, POSTS } from '../shared/collections.ts'
 import { createComponent, getComponent } from '../server/components.ts'
 import { addStarter, listStarters } from '../server/starters/index.ts'
@@ -59,7 +58,7 @@ export async function seedSite(seed: ServiceContext): Promise<void> {
   // The plugin's own services, as its routes run them: a context made for it.
   const ctx = pluginContext(seed, 'website')
   const { siteUrl } = await readSiteSettings(ctx.db)
-  await ctx.db.update(tables.plugins).set({ settings: { previewUrl: siteUrl } }).where(eq(tables.plugins.name, 'website'))
+  await setPluginSettings(ctx.db, 'website', { previewUrl: siteUrl })
 
   const picture = { mediaId: await mediaNamed(ctx, 'sky.png') }
   // A self-hosted web font (a stand-in file with the WOFF2 signature): the build copies it into the site.
