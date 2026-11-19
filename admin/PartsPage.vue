@@ -105,9 +105,7 @@ async function remove(part: Part) {
     </template>
 
     <template #body>
-      <p class="max-w-3xl text-sm text-muted">
-        {{ t('website.parts.intro') }}
-      </p>
+      <PageHeader :lead="t('website.parts.intro')" />
       <UAlert v-if="error" color="error" variant="subtle" :description="apiErrorMessage(error)" />
       <UEmpty
         v-else-if="!data.items.length"

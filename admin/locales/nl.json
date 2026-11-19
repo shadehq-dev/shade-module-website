@@ -49,6 +49,7 @@
     },
     "theme": {
       "title": "Thema",
+      "lead": "De kleuren, lettertypen, maten en hoeken van de site, met de homepagina ernaast die elke wijziging volgt. Opslaan bewaart ze en bouwt de site opnieuw.",
       "saved": "Thema opgeslagen",
       "saveFailed": "Het thema kon niet worden opgeslagen",
       "conflict": {

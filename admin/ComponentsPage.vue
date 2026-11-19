@@ -135,9 +135,7 @@ async function addStarter(starter: StarterInfo, chosen?: string) {
     </template>
 
     <template #body>
-      <p class="max-w-3xl text-sm text-muted">
-        {{ t('website.components.intro') }}
-      </p>
+      <PageHeader :lead="t('website.components.intro')" />
       <UAlert v-if="error" color="error" variant="subtle" :description="apiErrorMessage(error)" />
       <UEmpty v-else-if="!data.length" icon="i-lucide-component" :title="t('website.components.empty')" :description="manage ? t('website.components.emptyHelp') : undefined" />
       <ul v-else class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

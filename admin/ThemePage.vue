@@ -274,6 +274,7 @@ useEventListener(window, 'message', (event: MessageEvent) => {
             :actions="[{ label: t('website.theme.conflict.reload'), color: 'warning', variant: 'solid', onClick: reload }]"
             data-testid="website-theme-conflict"
           />
+          <PageHeader :lead="t('website.theme.lead')" />
           <!-- The live preview is beside the form from lg; narrower, there is no room for it. -->
           <UAlert
             class="shrink-0 lg:hidden"
