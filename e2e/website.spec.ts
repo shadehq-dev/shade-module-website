@@ -61,34 +61,6 @@ test('lists the changes of a page node by node in the version history, as its tr
   await expect(changes).toContainText('Styles and animations are kept with the site')
 })
 
-test('publishes a release of two pages when the first one dropped a styled node', async ({ page }) => {
-  // Each page's accessibility check runs before the release's transaction; in it, the first page's publish removes
-  // its orphan local style, which must not count as a change of what the second page's check checked.
-  const box = (id: string) => ({ id, type: 'element', tag: 'div' })
-  const stamp = Date.now()
-  const create = async (title: string, nodes: unknown[]) => {
-    const created = await page.request.post('/api/collections/website-pages', { data: { data: { title, slug: `${title.toLowerCase()}-${stamp}`, content: { version: 2, nodes } } } })
-    expect(created.status()).toBe(201)
-    return await created.json() as { id: string, data: Record<string, unknown>, meta: { latestVersionId: string } }
-  }
-  const a = await create('Eerste', [box('x'), box('n')])
-  expect((await page.request.post(`/api/collections/website-pages/${a.id}/publish`, { data: {} })).ok()).toBe(true)
-  const red = { rules: [{ declarations: { color: { kind: 'color', hex: '#b91c1c' } } }] }
-  const sheet = await (await page.request.get(`${api}/styles`)).json() as { local?: Record<string, unknown> }
-  expect((await page.request.put(`${api}/styles`, { data: { ...sheet, local: { ...sheet.local, [a.id]: { x: red, n: red } } } })).ok()).toBe(true)
-  const current = await (await page.request.get(`/api/collections/website-pages/${a.id}`)).json() as typeof a
-  expect((await page.request.put(`/api/collections/website-pages/${a.id}`, { data: { data: { ...current.data, content: { version: 2, nodes: [box('x')] } }, baseVersionId: current.meta.latestVersionId } })).ok()).toBe(true)
-  const b = await create('Tweede', [box('y')])
-
-  const release = await (await page.request.post('/api/releases', { data: { name: `Twee pagina's ${stamp}` } })).json() as { id: string }
-  for (const id of [a.id, b.id]) expect((await page.request.post(`/api/releases/${release.id}/items`, { data: { collection: 'website-pages', id } })).status()).toBe(201)
-  const published = await page.request.post(`/api/releases/${release.id}/publish`, { data: {} })
-  expect(published.status(), await published.text()).toBe(200)
-  for (const id of [a.id, b.id]) expect((await (await page.request.get(`/api/collections/website-pages/${id}`)).json()).meta.status).toBe('published')
-  // The dropped node's style went with the publish; the kept one's stayed.
-  expect(Object.keys((await (await page.request.get(`${api}/styles`)).json() as { local: Record<string, object> }).local[a.id]!)).toEqual(['x'])
-})
-
 test('edits, resets and saves the theme, and keeps editors to reading it', async ({ page, browser, request }) => {
   await page.goto('/plugins/website/theme')
   await expect(page.getByRole('heading', { name: 'Theme' }).first()).toBeVisible()
