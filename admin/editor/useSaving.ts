@@ -55,7 +55,6 @@ export interface SavingOptions {
   dirty: Readable<boolean>
   /** The slots a component's tree places, in order. */
   placedSlots: Readable<string[]>
-  mayPublish: Readable<boolean>
   showing: Writable<ShownVersion | null>
   selected: Writable<Set<string>>
   sendChange: (operations: CanvasOperation[] | null) => void
@@ -79,7 +78,7 @@ export function useSaving(options: SavingOptions) {
   const {
     id, componentName, isComponent, isPart, collection, editable, entry, component, refreshEntry, refreshLibrary, treeId,
     saved, draft, savedSheet, sheet, styleRevision, savedInteractions, interactions, savedMeta, meta, metaOf,
-    treeDirty, stylesDirty, interactionsDirty, metaDirty, dirty, placedSlots, mayPublish, showing, selected, sendChange, resetHistory,
+    treeDirty, stylesDirty, interactionsDirty, metaDirty, dirty, placedSlots, showing, selected, sendChange, resetHistory,
     t, toast, confirm, apiErrorOf, errorMessage
   } = options
   const saving = ref(false)
@@ -190,7 +189,7 @@ export function useSaving(options: SavingOptions) {
   const checks = useTemplateRef<InstanceType<typeof DraftAccessibility>>('checks')
 
   /**
-   * Saves what is unsaved, then publishes the draft, or sends it for review. A refused publish opens Accessibility; so
+   * Saves what is unsaved, then publishes the draft. A refused publish opens Accessibility; so
    * does one with warnings, which never stop it (decision 0016), listing them with their elements.
    */
   async function publish() {
@@ -210,16 +209,10 @@ export function useSaving(options: SavingOptions) {
     refusal.value = []
     published.value = null
     try {
-      if (mayPublish.value) {
-        await $fetch(`/api/collections/${collection.value}/${id.value}/publish`, { method: 'POST', body: {} })
-        toast.add({ title: isPart.value ? t('website.parts.published') : t('website.publish.published'), color: 'success' })
-        await refreshEntry()
-        await listWarnings()
-      } else {
-        await $fetch('/api/reviews', { method: 'POST', body: { collection: collection.value, id: id.value } })
-        toast.add({ title: t('website.publish.submitted'), color: 'success' })
-        await refreshEntry()
-      }
+      await $fetch(`/api/collections/${collection.value}/${id.value}/publish`, { method: 'POST', body: {} })
+      toast.add({ title: isPart.value ? t('website.parts.published') : t('website.publish.published'), color: 'success' })
+      await refreshEntry()
+      await listWarnings()
     } catch (error) {
       const problem = apiErrorOf(error)
       if (problem?.code === 'VALIDATION' && problem.issues?.length) {

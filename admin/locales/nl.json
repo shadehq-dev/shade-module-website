@@ -1432,9 +1432,7 @@
     },
     "publish": {
       "publish": "Publiceren",
-      "submit": "Ter beoordeling sturen",
       "published": "Pagina gepubliceerd",
-      "submitted": "Ter beoordeling gestuurd",
       "failed": "De pagina kon niet worden gepubliceerd",
       "publishChanges": "Wijzigingen publiceren",
       "upToDate": "Gepubliceerd",

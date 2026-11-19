@@ -66,8 +66,8 @@ import { LINK_CLASS, viewportsOf, withLinkClass } from './styles'
  * styles), previewed on the canvas (`play`), and saved first, against the draft tree, so the page's islands may play
  * one the same save adds.
  *
- * A page, header or footer is published from here too (editor plan C8): Publish saves first and publishes the draft,
- * or, for whoever may not publish, Submit for review sends it to a reviewer. A refused publish opens Accessibility with
+ * A page, header or footer is published from here too (editor plan C8): Publish saves first and publishes the draft;
+ * what other plugins add beside it (Submit for review, Schedule: the editorial plugin) is SHADE's entry-action slot. A refused publish opens Accessibility with
  * what it said; there the check runs on the draft (a header or footer alone, as its publish checks it) and an issue
  * selects its element. History lists the page's versions with what
  * changed since each, outlines it on the canvas, shows a version there instead of the draft (read-only meanwhile)
@@ -589,18 +589,17 @@ const { allowed, onDrop } = useDragAndDrop({ editable, draft, rules, slotsOf, fi
 // ─── saving, publishing and history (C8) ────────────────────────────────────────────────────────
 
 const mayPublish = computed(() => !isComponent.value && can(`collections.${collection.value}.publish`))
-const mayReview = computed(() => !isComponent.value && !mayPublish.value && can(`collections.${collection.value}.update`))
 /**
  * Where the page stands, as SHADE's entry editor says it (UI review 5d): Publish (a draft), Publish changes (live, with
  * newer changes saved or typed), or Published (live and up to date: nothing to publish).
  */
 const live = computed(() => entry.value?.meta.status === 'published')
 const upToDate = computed(() => live.value && !dirty.value && !entry.value?.meta.hasUnpublishedChanges)
-const publishLabel = computed(() => (!mayPublish.value ? t('website.publish.submit') : upToDate.value ? t('website.publish.upToDate') : live.value ? t('website.publish.publishChanges') : t('website.publish.publish')))
+const publishLabel = computed(() => (upToDate.value ? t('website.publish.upToDate') : live.value ? t('website.publish.publishChanges') : t('website.publish.publish')))
 const { saving, conflict, publishing, sheetOpen, refusal, published, checks, save, publish, showVersion, restored, reload } = useSaving({
   id, componentName, isComponent, isPart, collection, editable, entry, component, refreshEntry, refreshLibrary, treeId,
   saved, draft, savedSheet, sheet, styleRevision, savedInteractions, interactions, savedMeta, meta, metaOf,
-  treeDirty, stylesDirty, interactionsDirty, metaDirty, dirty, placedSlots, mayPublish, showing, selected, sendChange, resetHistory,
+  treeDirty, stylesDirty, interactionsDirty, metaDirty, dirty, placedSlots, showing, selected, sendChange, resetHistory,
   t, toast, confirm, apiErrorOf, errorMessage: apiErrorMessage
 })
 
@@ -813,22 +812,34 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
         <UDropdownMenu v-if="!isComponent && !isPart" :items="[[{ label: t('website.editor.openForm'), icon: 'i-lucide-file-pen', to: `/collections/${PAGES}/${id}` }]]" :content="{ align: 'end' }">
           <UButton icon="i-lucide-ellipsis-vertical" color="neutral" variant="ghost" size="sm" :aria-label="t('website.editor.menu.more')" :title="t('website.editor.menu.more')" data-testid="website-editor-more" />
         </UDropdownMenu>
+        <!-- What other plugins add next to Publish (SHADE's entry actions, decision 0053 point 5): Submit for review and
+             Schedule come from the editorial plugin. -->
+        <PluginEntrySlots
+          v-if="!isComponent && entry && !showing"
+          kind="entry-action"
+          :collection="collection"
+          :drafts="true"
+          :entry="entry"
+          :can-publish="mayPublish"
+          :dirty="dirty"
+          @changed="refreshEntry"
+        />
         <UButton
           v-if="editable"
           :label="t('website.common.save')"
           :disabled="!dirty"
           :loading="saving"
           size="sm"
-          :variant="mayPublish || mayReview ? 'outline' : 'solid'"
+          :variant="mayPublish ? 'outline' : 'solid'"
           data-testid="website-editor-save"
           @click="save"
         />
         <UButton
-          v-if="(mayPublish || mayReview) && !showing"
+          v-if="mayPublish && !showing"
           :label="publishLabel"
-          :icon="!mayPublish ? 'i-lucide-send' : upToDate ? 'i-lucide-check' : 'i-lucide-globe'"
+          :icon="upToDate ? 'i-lucide-check' : 'i-lucide-globe'"
           :loading="publishing"
-          :disabled="mayPublish && upToDate"
+          :disabled="upToDate"
           size="sm"
           data-testid="website-editor-publish"
           @click="publish"

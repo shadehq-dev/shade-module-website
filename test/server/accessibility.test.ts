@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { and, eq } from 'drizzle-orm'
 import { createEntry, publishEntry, tables } from '@shadestack/plugin-sdk/testing'
-import { getEntry, saveEntry, type ServiceContext } from '@shadestack/plugin-sdk/server'
+import { getEntry, publishMany, saveEntry, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import { emptyStyleSheet } from '@shadestack/styles'
 import { PAGES } from '../../shared/collections.ts'
 import { accessibilityPrecheck, accessibilityPublishCheck, accessibilityWarnings, checkDraftAccessibility } from '../../server/accessibility.ts'
@@ -217,8 +217,25 @@ describe('the accessibility check on publish', () => {
     await expect(accessibilityPublishCheck(site.test.db, { ...entry, prechecked }, admin())).rejects.toMatchObject({ code: 'CONFLICT' })
   })
 
+  it('publishes two pages together when the first one dropped a styled node (publishMany, as a release does)', async () => {
+    // Each page's check runs before the one transaction; in it, the first page's publish removes its orphan local
+    // style, which must not count as a change of what the second page's check checked.
+    const red = { rules: [{ declarations: { color: { kind: 'color', hex: '#b91c1c' } } }] }
+    const first = await createEntry(admin(), PAGES, { data: { title: 'Eerste', slug: 'eerste', content: content([{ ...spacer, id: 'x' }, { ...spacer, id: 'n' }]) } })
+    await publishEntry(admin(), PAGES, first.id, {})
+    await saveLatestStyles(admin(), { ...emptyStyleSheet(), local: { [first.id]: { x: red, n: red } } } as never)
+    // Saving the styles makes the version that carries them: the draft builds on that one.
+    const styled = await getEntry(admin(), PAGES, first.id)
+    await saveEntry(admin(), PAGES, first.id, { data: { ...styled.data, content: content([{ ...spacer, id: 'x' }]) }, baseVersionId: styled.meta.latestVersionId })
+    const second = await createEntry(admin(), PAGES, { data: { title: 'Tweede', slug: 'tweede', content: content() } })
+    await publishMany(admin(), [first, second].map(entry => ({ key: entry.id, collection: PAGES, id: entry.id, action: 'publish' as const })))
+    expect([await published(first.id), await published(second.id)]).toEqual(['published', 'published'])
+    const kept = await site.test.db.select({ nodeId: websiteLocalStyles.nodeId }).from(websiteLocalStyles).where(eq(websiteLocalStyles.treeId, first.id))
+    expect(kept.map(row => row.nodeId)).toEqual(['x'])
+  })
+
   it('refuses with VALIDATION and writes the error log when core\'s own route publishes, not only the plugin\'s code', async () => {
-    // The entry routes, releases, schedules and reviews publish with core's context, never one made for the plugin.
+    // The entry routes and other plugins' publishes (publishMany) run with core's context, never one made for the plugin.
     const created = await page()
     const timeout = { run: async () => ({ status: 'timeout' as const, timeoutMs: 30_000 }) }
     await expect(publishEntry(site.core('editor', { threadTasks: timeout }), PAGES, created.id, {})).rejects.toMatchObject({

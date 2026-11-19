@@ -1,7 +1,7 @@
 import { eq, sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createEntry, publishEntry, setCustomRoles, tables } from '@shadestack/plugin-sdk/testing'
-import { deleteEntry, getEntry, saveEntry, SYSTEM_ACTOR_ID } from '@shadestack/plugin-sdk/server'
+import { definePlugin, deleteEntry, getEntry, saveEntry, SYSTEM_ACTOR_ID } from '@shadestack/plugin-sdk/server'
 import { emptyStyleSheet, treeHook, type StyleSheet } from '@shadestack/styles'
 import { PAGES, PARTS } from '../../shared/collections.ts'
 import { saveTreeInteractions } from '../../server/interactions.ts'
@@ -120,45 +120,39 @@ describe('the site\'s styles', () => {
     expect(await css()).not.toContain(`[data-s="${treeHook(a.id)}:x"]`)
   })
 
-  it('keeps the local styles of a node a version waiting to be published has (a review, a release, a schedule), until nothing holds it', async () => {
+  it('keeps the local styles of a node a version waiting to be published has (another plugin keeps it: a review, a release, a schedule), until nothing holds it', async () => {
+    // What waits is another plugin's (the editorial plugin's reviews, releases and schedules); a fixture holds it here.
+    const held = new Set<string>()
+    const holder = definePlugin({
+      name: 'holder',
+      version: '0.1.0',
+      shade: '^0.1.0',
+      description: 'Holds versions for the test.',
+      keptVersions: () => sql`select unnest(string_to_array(${[...held].join(',')}, ',')) as v`
+    })
+    await site.drop()
+    site = await websiteTest({ plugins: [holder] })
     const css = async () => (await site.read<Response>('/styles.css')).text()
-    const holders = {
-      review: async (pageId: string, versionId: string) => {
-        const [row] = await site.test.db.insert(tables.reviewRequests).values({ collection: PAGES, entryId: pageId, versionId }).returning()
-        return () => site.test.db.update(tables.reviewRequests).set({ status: 'approved' }).where(eq(tables.reviewRequests.id, row!.id))
-      },
-      release: async (pageId: string, versionId: string) => {
-        const [release] = await site.test.db.insert(tables.releases).values({ name: 'Spring' }).returning()
-        await site.test.db.insert(tables.releaseEntries).values({ releaseId: release!.id, collection: PAGES, entryId: pageId, versionId })
-        return () => site.test.db.update(tables.releases).set({ status: 'published' }).where(eq(tables.releases.id, release!.id))
-      },
-      schedule: async (pageId: string, versionId: string) => {
-        const [row] = await site.test.db.insert(tables.scheduledPublications).values({ targetType: 'entry', collection: PAGES, targetId: pageId, action: 'publish', versionId, runAt: new Date(Date.now() + 3_600_000) }).returning()
-        return () => site.test.db.update(tables.scheduledPublications).set({ status: 'done' }).where(eq(tables.scheduledPublications.id, row!.id))
-      }
-    }
-    for (const [kind, hold] of Object.entries(holders)) {
-      const page = await createEntry(admin(), PAGES, { data: { title: kind, slug: kind, content: { version: 2, nodes: [spacer('x')] } } })
-      await publishEntry(admin(), PAGES, page.id, {})
-      // V2 adds n, styled (the styles' save makes the version that carries them), and waits to be published.
-      await saveEntry(admin(), PAGES, page.id, { data: { ...page.data, content: { version: 2, nodes: [spacer('x'), spacer('n')] } }, baseVersionId: page.meta.latestVersionId })
-      await saveLatestStyles(admin(), sheet(page.id, ['x', 'n']))
-      const v2 = await getEntry(admin(), PAGES, page.id)
-      const done = await hold(page.id, v2.meta.latestVersionId!)
-      // A later draft V3 drops n: n is in neither the working copy nor the live version, but V2 still has it.
-      const v3 = await saveEntry(admin(), PAGES, page.id, { data: { ...v2.data, content: { version: 2, nodes: [spacer('x')] } }, baseVersionId: v2.meta.latestVersionId })
-      expect(await localNodes(page.id), kind).toEqual(['n', 'x'])
-      // Saving the (whole) sheet keeps them too.
-      await saveLatestStyles(admin(), sheet(page.id, ['x', 'n']))
-      expect(await localNodes(page.id), kind).toEqual(['n', 'x'])
-      // V2 goes live with n styled.
-      await publishEntry(admin(), PAGES, page.id, { versionId: v2.meta.latestVersionId! })
-      await done()
-      expect(await css(), kind).toContain(`[data-s="${treeHook(page.id)}:n"]`)
-      // Once V3 is published and nothing waits with n, its styles go.
-      await publishEntry(admin(), PAGES, page.id, { versionId: v3.meta.latestVersionId! })
-      expect(await localNodes(page.id), kind).toEqual(['x'])
-    }
+    const page = await createEntry(admin(), PAGES, { data: { title: 'Held', slug: 'held', content: { version: 2, nodes: [spacer('x')] } } })
+    await publishEntry(admin(), PAGES, page.id, {})
+    // V2 adds n, styled (the styles' save makes the version that carries them), and waits to be published.
+    await saveEntry(admin(), PAGES, page.id, { data: { ...page.data, content: { version: 2, nodes: [spacer('x'), spacer('n')] } }, baseVersionId: page.meta.latestVersionId })
+    await saveLatestStyles(admin(), sheet(page.id, ['x', 'n']))
+    const v2 = await getEntry(admin(), PAGES, page.id)
+    held.add(v2.meta.latestVersionId!.toLowerCase())
+    // A later draft V3 drops n: n is in neither the working copy nor the live version, but V2 still has it.
+    const v3 = await saveEntry(admin(), PAGES, page.id, { data: { ...v2.data, content: { version: 2, nodes: [spacer('x')] } }, baseVersionId: v2.meta.latestVersionId })
+    expect(await localNodes(page.id)).toEqual(['n', 'x'])
+    // Saving the (whole) sheet keeps them too.
+    await saveLatestStyles(admin(), sheet(page.id, ['x', 'n']))
+    expect(await localNodes(page.id)).toEqual(['n', 'x'])
+    // V2 goes live with n styled.
+    await publishEntry(admin(), PAGES, page.id, { versionId: v2.meta.latestVersionId! })
+    held.clear()
+    expect(await css()).toContain(`[data-s="${treeHook(page.id)}:n"]`)
+    // Once V3 is published and nothing waits with n, its styles go.
+    await publishEntry(admin(), PAGES, page.id, { versionId: v3.meta.latestVersionId! })
+    expect(await localNodes(page.id)).toEqual(['x'])
   })
 
   it('stores no local styles of nodes a page doesn\'t have, so a stale sheet never reattaches them to a new node', async () => {
