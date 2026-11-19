@@ -16,7 +16,7 @@ import type { StyleSheet } from '@shadestack/styles'
 import { PAGES, pages, parts } from '../shared/collections.ts'
 import { PART_TREE, readStyleSheet } from './styles.ts'
 import { treeTypes } from './bindings.ts'
-import { componentLookup, componentsForTree } from './components.ts'
+import { componentLookup, componentsForTrees } from './components.ts'
 import { shownPartTree } from './parts.ts'
 import { pageInteractionLookup, partInteractionLookup } from './interactions.ts'
 import { websiteAccessibility } from './website.sql.ts'
@@ -101,7 +101,7 @@ async function inputOf(db: DbOrTx, collection: string, id: string, data: Record<
   const components: Record<string, { tree?: NodeTree, code?: boolean, treeId?: string, defaults?: Record<string, unknown>, variants?: unknown, defaultVariant?: string }> = {}
   // The library components they use, those they use included, with their own tree ids (`component-<name>`, C5).
   for (const part of trees) {
-    for (const [name, used] of Object.entries(await componentsForTree(db, part.tree))) {
+    for (const [name, used] of Object.entries(await componentsForTrees(db, [part.tree]))) {
       components[name] = { tree: used.tree, treeId: `component-${name}`, defaults: used.defaults, variants: used.variants, ...(used.defaultVariant ? { defaultVariant: used.defaultVariant } : {}) }
     }
   }

@@ -79,29 +79,29 @@ export const entryOf = (row: Row): LibraryEntry => {
 // ─── the library as instances are checked and rendered against it ───────────────────────────────
 
 /**
- * Every component's full interface (`describeComponent` over its tree, through the components it uses), by name. A
- * component that places itself, or one it uses, gets no interface of its own beyond what is stored: the tree check
- * refuses the loop.
+ * The library as it is now: its rows by name, and each component's full interface (`describeComponent` over its tree,
+ * through the components it uses), described when first asked for: a page asks for the few it uses, not the whole
+ * library (G2a, 19 November 2026). A component that places itself, or one it uses, gets no interface of its own beyond
+ * what is stored: the tree check refuses the loop.
  */
-export async function libraryOf(db: DbOrTx): Promise<Map<string, { row: Row, interface: ComponentInterface }>> {
-  const rows = await db.select().from(websiteComponents)
-  const byName = new Map(rows.map(row => [row.name, row]))
+async function libraryOf(db: DbOrTx): Promise<{ rows: Map<string, Row>, describe: ComponentLookup }> {
+  const rows = new Map((await db.select().from(websiteComponents)).map(row => [row.name, row]))
   const described = new Map<string, ComponentInterface>()
   const describing = new Set<string>()
-  const lookup: ComponentLookup = (name) => {
-    const row = byName.get(name)
+  const describe: ComponentLookup = (name) => {
+    const row = rows.get(name)
     if (!row) return undefined
     const done = described.get(name)
     if (done) return done
     const own = { ...row.interface, variants: Object.keys(row.variants ?? {}) } as ComponentInterface
     if (describing.has(name)) return own
     describing.add(name)
-    const full = { ...own, ...describeComponent(row.tree, { components: lookup }) } as ComponentInterface
+    const full = { ...own, ...describeComponent(row.tree, { components: describe }) } as ComponentInterface
     describing.delete(name)
     described.set(name, full)
     return full
   }
-  return new Map(rows.map(row => [row.name, { row, interface: lookup(row.name)! }]))
+  return { rows, describe }
 }
 
 /**
@@ -110,29 +110,30 @@ export async function libraryOf(db: DbOrTx): Promise<Map<string, { row: Row, int
  */
 export async function componentLookup(db: DbOrTx): Promise<ComponentLookup> {
   const library = await libraryOf(db)
-  return name => name.startsWith('shade:') ? WIDGETS[name as WidgetName] : library.get(name)?.interface
+  return name => name.startsWith('shade:') ? WIDGETS[name as WidgetName] : library.describe(name)
 }
 
-
 /**
- * The library components `tree` uses, those they use included, as a published page gives them to the renderer, with
- * their nodes that have local styles. `all`: the whole library (the editor's canvas, where any may be added).
+ * The library components `trees` use, those they use included, as a published page gives them to the renderer, with
+ * their nodes that have local styles: one read of the library for a page and its header and footer. `all`: the whole
+ * library (the editor's canvas, where any may be added).
  */
-export async function componentsForTree(db: DbOrTx, tree: NodeTree, all = false): Promise<Record<string, PublishedComponent>> {
+export async function componentsForTrees(db: DbOrTx, trees: readonly NodeTree[], all = false): Promise<Record<string, PublishedComponent>> {
   const library = await libraryOf(db)
-  const wanted = new Set<string>(all ? library.keys() : [])
-  const stack = [...instancesIn(tree.nodes)]
+  const wanted = new Set<string>(all ? library.rows.keys() : [])
+  const stack = trees.flatMap(tree => [...instancesIn(tree.nodes)])
   while (stack.length) {
     const name = stack.pop()!
-    if (wanted.has(name) || !library.has(name)) continue
+    if (wanted.has(name) || !library.rows.has(name)) continue
     wanted.add(name)
-    stack.push(...instancesIn(library.get(name)!.row.tree.nodes))
+    stack.push(...instancesIn(library.rows.get(name)!.tree.nodes))
   }
   if (!wanted.size) return {}
   const styled = await db.select({ component: websiteComponentStyles.component, nodeId: websiteComponentStyles.nodeId }).from(websiteComponentStyles).where(inArray(websiteComponentStyles.component, [...wanted]))
   const out: Record<string, PublishedComponent> = {}
   for (const name of [...wanted].sort()) {
-    const { row, interface: ui } = library.get(name)!
+    const row = library.rows.get(name)!
+    const ui = library.describe(name)!
     out[name] = {
       tree: row.tree,
       interface: { ...ui },

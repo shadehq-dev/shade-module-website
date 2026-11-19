@@ -31,7 +31,7 @@ import { eq } from 'drizzle-orm'
 import { FOOTER, NAVIGATION, PAGES, pages } from '../shared/collections.ts'
 import { bindableValues } from '../shared/bindings.ts'
 import { websitePagesVersions, websiteParts } from './collections.generated.sql.ts'
-import { componentMedia, componentsForTree } from './components.ts'
+import { componentMedia, componentsForTrees } from './components.ts'
 import { interactionsOfPage, publishedInteractions } from './interactions.ts'
 import { websiteComponents, websiteComponentStyles } from './website.sql.ts'
 import { getPublishedLayout } from './layout.ts'
@@ -163,7 +163,7 @@ export async function getPublicLayout(ctx: ServiceContext, locale?: string) {
   const header = await partFor(ctx, 'header', null, other)
   const footer = await partFor(ctx, 'footer', null, other)
   const trees = [...(header ? [header.tree] : []), ...(footer ? [footer.tree] : [])]
-  const components = Object.assign({}, ...await Promise.all(trees.map(one => componentsForTree(ctx.db, one, false)))) as Awaited<ReturnType<typeof componentsForTree>>
+  const components = await componentsForTrees(ctx.db, trees)
   const media = await getPublicMediaById(ctx, [...trees.flatMap(one => findMediaReferences(one).map(ref => ref.mediaId)), ...componentMedia(components)], other)
   return { locale: code, header, footer, components, media, links: await linksIn(ctx, await pathIndex(ctx.db, languages), trees, code) }
 }
@@ -285,7 +285,7 @@ async function resolvePage(ctx: ServiceContext, settings: SiteSettings, index: P
   const footer = canvas ? null : await partFor(ctx, 'footer', data.layout as never, other)
   const trees = [tree, ...(header ? [header.tree] : []), ...(footer ? [footer.tree] : [])]
   // The library components the trees use (editor plan C5); on the canvas, the whole library, as any may be added.
-  const components = Object.assign({}, ...await Promise.all(trees.map(one => componentsForTree(ctx.db, one, canvas)))) as Awaited<ReturnType<typeof componentsForTree>>
+  const components = await componentsForTrees(ctx.db, trees, canvas)
   const media = {
     ...item?.media,
     ...await getPublicMediaById(ctx, [...trees.flatMap(one => findMediaReferences(one).map(ref => ref.mediaId)), ...componentMedia(components), ...(imageId ? [imageId] : [])], other)
