@@ -328,7 +328,7 @@ describe('the site data\'s reads', () => {
     // The first read fills the cache (outside a request the settings row is read again in each read; once in the API).
     const cold = await statements(() => publicSite(reader(), 'en'))
     expect(cold.length).toBeLessThanOrEqual(42)
-    // From then on: core's own reads (settings, user accounts, consent, the reader's read-only transaction), the
+    // From then on: core's own reads (settings, accounts, consent, the reader's read-only transaction), the
     // cache capability's check, the theme and its font file.
     const warm = await statements(async () => expect(await publicSite(reader(), 'en')).toEqual(uncached))
     expect(warm.length).toBeLessThanOrEqual(13)

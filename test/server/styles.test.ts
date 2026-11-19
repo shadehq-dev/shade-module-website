@@ -126,7 +126,7 @@ describe('the site\'s styles', () => {
       },
       release: async (pageId: string, versionId: string) => {
         const [release] = await site.test.db.insert(tables.releases).values({ name: 'Spring' }).returning()
-        await site.test.db.insert(tables.releaseItems).values({ releaseId: release!.id, collection: PAGES, entryId: pageId, versionId })
+        await site.test.db.insert(tables.releaseEntries).values({ releaseId: release!.id, collection: PAGES, entryId: pageId, versionId })
         return () => site.test.db.update(tables.releases).set({ status: 'published' }).where(eq(tables.releases.id, release!.id))
       },
       schedule: async (pageId: string, versionId: string) => {

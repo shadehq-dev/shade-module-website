@@ -162,7 +162,7 @@ describe('the component library', () => {
     expect(libraryReads).toBe(1)
   })
 
-  it('counts headers and footers as users, their live version too', async () => {
+  it('counts headers and footers as accounts, their live version too', async () => {
     await createComponent(admin(), 'card', card())
     const header = await createEntry(admin(), PARTS, { data: { title: 'Kop', kind: 'header', content: { version: 2, nodes: [instance()] } } })
     const published = await publishEntry(admin(), PARTS, header.id, {})

@@ -77,13 +77,13 @@ describe('the site\'s builds', () => {
     expect(calls).toEqual(['http://shade-site:8081/rebuild?token=geheim'])
 
     // Any other path into the server's own network is refused, and logged as a failed build.
-    await webhook('http://shade-api:4000/api/users')
+    await webhook('http://shade-api:4000/api/accounts')
     await expect(rebuild(site.ctx(), { reasons: ['publish again'], requestedById: null })).rejects.toThrow()
     expect(calls).toHaveLength(1)
     const rows = await builds()
     expect(rows.find(row => row.reasons[0] === 'publish again')).toMatchObject({ status: 'failed', error: 'The website plugin does not have the network capability for http://shade-api:4000 (https only)' })
     // Over https too: the address is inside the server's network.
-    await webhook('https://shade-api:4000/api/users')
+    await webhook('https://shade-api:4000/api/accounts')
     await expect(rebuild(site.ctx(), { reasons: ['and again'], requestedById: null })).rejects.toThrow()
     expect((await builds()).find(row => row.reasons[0] === 'and again')).toMatchObject({ status: 'failed', error: "The website plugin does not have the network capability for https://shade-api:4000 (it points into the server's own network)" })
     expect(calls).toHaveLength(1)

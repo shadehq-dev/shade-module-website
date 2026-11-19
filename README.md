@@ -387,7 +387,7 @@ build token, `POST /builds/report`. Its pages, navigation, footer and posts use 
   with My appointments and My orders when the appointments and commerce plugins are on), `/sign-up` and
   `/reset-password`, in Dutch and English, hidden from search engines.
 - `e2e/site-seed.ts` adds every starter other plugins give and puts each on a page of its own at `/<name>`, with its
-  defaults, published, for those plugins' site tests (`/appointments-booking`, `/appointments-staff`).
+  defaults, published, for those plugins' site tests (`/appointments-booking`, `/appointments-host`).
 - `test/server/given-starters.test.ts`: starters other plugins give (listed with their plugin, in the admin's language,
   none from a plugin that is off or named otherwise; added as ordinary components with their texts in the site's
   languages, their variant classes and their route calls checked; never with an embed; not while the route they call

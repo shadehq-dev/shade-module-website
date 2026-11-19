@@ -361,10 +361,10 @@ const modeItems = computed(() => [{ label: t('website.data.fixed'), value: 'fixe
               @update:model-value="(status: string) => replaceAction(on, Number(index), { ...action, status })"
             />
           </UFormField>
-          <UFormField :label="t('website.data.accountUser')" :help="t('website.data.accountUserHelp')">
+          <UFormField :label="t('website.data.accountAccount')" :help="t('website.data.accountAccountHelp')">
             <USelect
               :model-value="toSelect(action.user)"
-              :items="withNone(t('website.data.accountNoUser'), namesOf(accountStates))"
+              :items="withNone(t('website.data.accountNoAccount'), namesOf(accountStates))"
               :disabled="!editable"
               size="sm"
               class="w-full"
