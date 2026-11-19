@@ -2,7 +2,7 @@ import { eq, sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createEntry, publishEntry, setCustomRoles, tables } from '@shadestack/plugin-sdk/testing'
 import { deleteEntry, getEntry, saveEntry, SYSTEM_ACTOR_ID } from '@shadestack/plugin-sdk/server'
-import { emptyStyleSheet, type StyleSheet } from '@shadestack/styles'
+import { emptyStyleSheet, treeHook, type StyleSheet } from '@shadestack/styles'
 import { PAGES, PARTS } from '../../shared/collections.ts'
 import { saveTreeInteractions } from '../../server/interactions.ts'
 import { compileStylesPublishCheck, getStyles, saveStyles } from '../../server/styles.ts'
@@ -100,7 +100,7 @@ describe('the site\'s styles', () => {
     await saveLatestStyles(admin(), sheet(a.id, ['x', 'y']))
     await publishEntry(admin(), PAGES, a.id, {})
     const css = async () => (await site.read<Response>('/styles.css')).text()
-    expect(await css()).toContain(`[data-shade-style="${a.id}:x"]`)
+    expect(await css()).toContain(`[data-s="${treeHook(a.id)}:x"]`)
 
     // A draft of A without x (what the AI's website_remove_block_from_draft does): the live page still renders x.
     const live = await getEntry(admin(), PAGES, a.id)
@@ -108,7 +108,7 @@ describe('the site\'s styles', () => {
     expect(await localNodes()).toEqual(['x', 'y'])
     // Another page's publish compiles the whole sheet: x's styling stays on the live site.
     await publishEntry(admin(), PAGES, b.id, {})
-    expect(await css()).toContain(`[data-shade-style="${a.id}:x"]`)
+    expect(await css()).toContain(`[data-s="${treeHook(a.id)}:x"]`)
     // Going back to the live content keeps them too.
     const back = await saveEntry(admin(), PAGES, a.id, { data: live.data, baseVersionId: draft.meta.latestVersionId })
     expect(await localNodes()).toEqual(['x', 'y'])
@@ -117,7 +117,7 @@ describe('the site\'s styles', () => {
     await saveEntry(admin(), PAGES, a.id, { data: { ...back.data, content: { version: 2, nodes: [spacer('y')] } }, baseVersionId: back.meta.latestVersionId })
     await publishEntry(admin(), PAGES, a.id, {})
     expect(await localNodes()).toEqual(['y'])
-    expect(await css()).not.toContain(`[data-shade-style="${a.id}:x"]`)
+    expect(await css()).not.toContain(`[data-s="${treeHook(a.id)}:x"]`)
   })
 
   it('keeps the local styles of a node a version waiting to be published has (a review, a release, a schedule), until nothing holds it', async () => {
@@ -154,7 +154,7 @@ describe('the site\'s styles', () => {
       // V2 goes live with n styled.
       await publishEntry(admin(), PAGES, page.id, { versionId: v2.meta.latestVersionId! })
       await done()
-      expect(await css(), kind).toContain(`[data-shade-style="${page.id}:n"]`)
+      expect(await css(), kind).toContain(`[data-s="${treeHook(page.id)}:n"]`)
       // Once V3 is published and nothing waits with n, its styles go.
       await publishEntry(admin(), PAGES, page.id, { versionId: v3.meta.latestVersionId! })
       expect(await localNodes(page.id), kind).toEqual(['x'])
@@ -202,7 +202,9 @@ describe('the site\'s styles', () => {
     await publishEntry(admin(), PAGES, page.id, {})
     const css = await (await site.read<Response>('/styles.css')).text()
     expect(css).toContain('.note{color:var(--color-primary)}')
-    expect(css).toContain(`[data-shade-style="${page.id}:a"]{color:#b91c1c}`)
+    expect(css).toContain(`[data-s="${treeHook(page.id)}:a"]{color:#b91c1c}`)
+    // Without the theme's variables: a frontend writes them from the current theme (HT1).
+    expect(css).not.toContain('--color-primary:')
 
     // Styles stored past the gate (written to the table directly) that don't validate: the publish is refused, by the
     // accessibility check, which runs before the styles compile and can't check contrast without them; and the compile
