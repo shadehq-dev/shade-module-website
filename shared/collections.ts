@@ -13,6 +13,12 @@ import type { NodeTree } from '@shadestack/tree'
  */
 const content = { kind: 'json', name: 'content', label: 'Content', check: 'website:tree', valueType: jsonValueType<NodeTree>('NodeTree', '@shadestack/tree') } as const
 
+/**
+ * A mark of the page's or part's own styles and animations as this version saw them (`website:design`,
+ * server/design.ts): they go live with a version that carries the current mark, and only then. Never edited by hand.
+ */
+const design = { kind: 'json', name: 'design', label: 'Own styles and animations', check: 'website:design', help: 'Changes when its own styles or animations change, so they go live with it.' } as const
+
 /** The site's pages: each lives at its slug (the empty slug is the home page), in every language (decision 0005). */
 export const pages = defineCollection({
   slug: 'website-pages',
@@ -35,6 +41,7 @@ export const pages = defineCollection({
       ]
     },
     content,
+    design,
     // Its header and footer (the site's header and footer as trees, Dimitri, 30 October 2026): the default one of each
     // unless it picks another, or none.
     {
@@ -89,7 +96,8 @@ export const parts = defineCollection({
     { kind: 'text', name: 'title', label: 'Name', required: true, maxLength: 120 },
     { kind: 'select', name: 'kind', label: 'Kind', required: true, options: [{ label: 'Header', value: 'header' }, { label: 'Footer', value: 'footer' }] },
     { kind: 'toggle', name: 'default', label: 'Default', help: 'Shown on every page that picks no other.' },
-    content
+    content,
+    design
   ],
   // One default header and one default footer, held by the database (partSaveCheck says which one it is first).
   indexes: [{ fields: ['kind'], unique: true, where: { default: true } }],

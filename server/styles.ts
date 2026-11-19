@@ -5,6 +5,7 @@ import {
   can,
   conflict,
   getPublicMediaById,
+  inTransaction,
   normalizeUuid,
   recordAudit,
   teamMemberIdOf,
@@ -23,7 +24,19 @@ import { PAGES } from '../shared/collections.ts'
 import type { SavedStyleSheet } from '../shared/styles.ts'
 import { websitePages, websitePagesVersions, websiteParts, websitePartsVersions } from './collections.generated.sql.ts'
 import { readThemeTokens } from './theme.ts'
-import { websiteComponentInteractions, websiteComponents, websiteComponentStyles, websiteLocalStyles, websitePageInteractions, websitePartInteractions, websitePartStyles, websiteStyles } from './website.sql.ts'
+import { designIsCurrent, markDesign } from './design.ts'
+import {
+  websiteComponentInteractions,
+  websiteComponents,
+  websiteComponentStyles,
+  websiteLocalStyles,
+  websitePageInteractions,
+  websitePartInteractions,
+  websitePartStyles,
+  websitePublishedLocalStyles,
+  websitePublishedPartStyles,
+  websiteStyles
+} from './website.sql.ts'
 
 /** The tree id a component's own nodes' local styles are kept under (editor plan C5): `component-<name>`. */
 const COMPONENT_TREE = 'component-'
@@ -42,7 +55,13 @@ export const PART_TREE = 'part-'
  *   the live site or off a version about to go live, and a new node given a removed node's id never gets them back.
  *   Publishing a page removes those its new published version dropped that nothing else has; saving the styles stores none of nodes that are gone; deleting a
  *   page removes all of its own (on delete cascade).
- * - Publishing a page runs `compileStyles` over the whole sheet and keeps the CSS it gives (`website_styles.compiled_css`).
+ * - Publishing a page or a header or footer runs `compileStyles` over the whole sheet and keeps the CSS it gives
+ *   (`website_styles.compiled_css`). The sheet it compiles holds each page's and part's own styles as that page or part
+ *   last published them (`website_published_local_styles`, `website_published_part_styles`), so a change of one page's
+ *   own styles reaches the site only when that page is published (WS-AI U1, server/design.ts): its publish copies them
+ *   there when the version published carries their mark. A save of the styles that changes a page's or part's own
+ *   styles saves a new version of it (`markDesign`). Classes, variables, breakpoints and components' own styles are the
+ *   site's design, live with the next publish of anything.
  * - A node's `styles` lock (editor plan C6, decision 0022) keeps its own styles: only a designer
  *   (`website.pages.design`) changes the local styles of a node of a page, header or footer that is locked in its working copy.
  */
@@ -50,13 +69,16 @@ export const PART_TREE = 'part-'
 const ROW_ID = 1
 export const THEME_COLLECTION = 'theme'
 
-/** The whole sheet as validation and the compiler see it: the theme's variables first, then the stored sheet, then every local style. */
-export async function readStyleSheet(db: DbOrTx): Promise<StyleSheet> {
+/**
+ * The whole sheet as validation and the compiler see it: the theme's variables first, then the stored sheet, then every
+ * local style: pages' and parts' as they are being edited, or with `published` as their last publish put them live.
+ */
+export async function readStyleSheet(db: DbOrTx, published = false): Promise<StyleSheet> {
   const [[row], pageStyles, componentStyles, partStyles, theme] = await Promise.all([
     db.select().from(websiteStyles).where(eq(websiteStyles.id, ROW_ID)),
-    db.select().from(websiteLocalStyles),
+    db.select().from(published ? websitePublishedLocalStyles : websiteLocalStyles),
     db.select().from(websiteComponentStyles),
-    db.select().from(websitePartStyles),
+    db.select().from(published ? websitePublishedPartStyles : websitePartStyles),
     readThemeTokens(db)
   ])
   const stored = row?.sheet ?? emptyStyleSheet()
@@ -111,7 +133,8 @@ export async function getStyles(ctx: ServiceContext): Promise<SavedStyleSheet> {
  *   yet), else VALIDATION. When someone saved the styles since, CONFLICT and nothing changes, since this replaces the
  *   whole sheet. The row is locked for the check, so two saves never both pass it.
  * - In one transaction: the sheet, and every local style replaced. Audited `website.styles.update`. Nothing goes live
- *   until a page is published, which compiles the styles.
+ *   until a page is published, which compiles the styles. A page or part whose own styles changed gets a new version
+ *   with their mark (`markDesign`, which needs its collection's update action), so they go live only with it.
  */
 export async function saveStyles(ctx: ServiceContext, input: unknown): Promise<SavedStyleSheet> {
   assertCan(ctx.actor, 'website.styles.update')
@@ -126,7 +149,8 @@ export async function saveStyles(ctx: ServiceContext, input: unknown): Promise<S
   if (!result.ok) throw validation('Invalid styles', result.issues.map(issue => ({ path: issue.path, message: issue.message })))
   const { local, ...sheet } = result.styles
   const trees = Object.keys(local ?? {})
-  await ctx.db.transaction(async (tx) => {
+  await inTransaction(ctx, async (txCtx) => {
+    const tx = txCtx.db
     // The starting point turns what every breakpoint means around: it changes only while no rule is set at one.
     const [current] = await tx.select({ sheet: websiteStyles.sheet, updatedAt: websiteStyles.updatedAt }).from(websiteStyles).where(eq(websiteStyles.id, ROW_ID)).for('update')
     if (revisionOf(current) !== revision) throw conflict('The styles of the site were changed by someone else since you read them: read them again and redo the change')
@@ -165,6 +189,7 @@ export async function saveStyles(ctx: ServiceContext, input: unknown): Promise<S
       for (const orphan of orphansOf(tree, Object.keys(nodes), shown)) delete nodes[orphan]
     }
     if (!can(ctx.actor, 'website.pages.design')) await assertStyleLocksKept(tx, local ?? {})
+    const changed = await changedOwnStyles(tx, local ?? {})
     const stored = { ...sheet, variables: sheet.variables.filter(collection => collection.id !== THEME_COLLECTION) }
     await tx.insert(websiteStyles).values({ id: ROW_ID, sheet: stored, updatedBy: teamMemberIdOf(ctx) })
       .onConflictDoUpdate({ target: websiteStyles.id, set: { sheet: stored, updatedBy: teamMemberIdOf(ctx), updatedAt: new Date() } })
@@ -179,8 +204,28 @@ export async function saveStyles(ctx: ServiceContext, input: unknown): Promise<S
     for (let at = 0; at < componentRows.length; at += 500) await tx.insert(websiteComponentStyles).values(componentRows.slice(at, at + 500))
     for (let at = 0; at < partRows.length; at += 500) await tx.insert(websitePartStyles).values(partRows.slice(at, at + 500))
     await recordAudit(tx, ctx, { action: 'website.styles.update', targetType: 'styles', summary: 'Changed the site\'s styles', meta: { classes: sheet.classes.length, localStyles: rows.length } })
+    await markDesign(txCtx, changed, 'Changed its own styles')
   })
   return getStyles(ctx)
+}
+
+/**
+ * The pages and parts whose own styles `local` (every local style as it will be stored) changes from those stored:
+ * each gets a new version with their mark (`markDesign`).
+ */
+async function changedOwnStyles(tx: DbOrTx, local: Record<string, Record<string, unknown>>): Promise<({ page: string } | { part: string })[]> {
+  const before = new Map<string, Record<string, unknown>>()
+  const add = (key: string, nodeId: string, style: unknown) => {
+    const nodes = before.get(key) ?? {}
+    nodes[nodeId] = style
+    before.set(key, nodes)
+  }
+  for (const row of await tx.select().from(websiteLocalStyles)) add(row.treeId, row.nodeId, row.style)
+  for (const row of await tx.select().from(websitePartStyles)) add(`${PART_TREE}${row.part}`, row.nodeId, row.style)
+  const keys = new Set([...before.keys(), ...Object.keys(local)].filter(key => !key.startsWith(COMPONENT_TREE)))
+  return [...keys]
+    .filter(key => canonical(before.get(key) ?? {}) !== canonical(local[key] ?? {}))
+    .map(key => (key.startsWith(PART_TREE) ? { part: key.slice(PART_TREE.length) } : { page: key }))
 }
 
 /**
@@ -225,9 +270,13 @@ export async function partShownIds(tx: DbOrTx, partId: string, given: { working?
   return ids
 }
 
-/** The ids of a header's or footer's nodes that have local styles, by its tree id `part-<id>`, as a published part carries them. */
-export async function partStyledNodes(db: DbOrTx, partId: string, tree: unknown): Promise<string[]> {
-  const rows = await db.select({ nodeId: websitePartStyles.nodeId }).from(websitePartStyles).where(eq(websitePartStyles.part, partId))
+/**
+ * The ids of a header's or footer's nodes that have local styles, by its tree id `part-<id>`, as a published part
+ * carries them: those its last publish put live, or with `working` those being edited (`localStyledNodes`).
+ */
+export async function partStyledNodes(db: DbOrTx, partId: string, tree: unknown, working = false): Promise<string[]> {
+  const table = working ? websitePartStyles : websitePublishedPartStyles
+  const rows = await db.select({ nodeId: table.nodeId }).from(table).where(eq(table.part, partId))
   if (!rows.length) return []
   const shown = idsIn(asNodeTree(tree).nodes, new Set<string>())
   return rows.map(row => row.nodeId).filter(nodeId => shown.has(nodeId)).sort()
@@ -330,7 +379,29 @@ export const partLocalStylesSaveCheck: SaveCheck = async (tx, { id, data }) => {
 export const compileStylesPublishCheck: PublishCheck = async (tx, { id, data }, ctx) => {
   await lockStyleSheet(tx)
   await removeOrphanStyles(tx, id, await shownNodeIds(tx, id, { published: data.content }))
-  const sheet = await readStyleSheet(tx)
+  // Its own styles go live with a version that carries their mark; an older one keeps those it last published (U1).
+  if (await designIsCurrent(tx, { page: id }, data)) {
+    const rows = await tx.select().from(websiteLocalStyles).where(eq(websiteLocalStyles.treeId, id))
+    await tx.delete(websitePublishedLocalStyles).where(eq(websitePublishedLocalStyles.treeId, id))
+    if (rows.length) await tx.insert(websitePublishedLocalStyles).values(rows)
+  }
+  return compileInto(tx, ctx)
+}
+
+/** Publishing a header or footer: as a page's (`compileStylesPublishCheck`), with its own styles. */
+export const partCompileStylesPublishCheck: PublishCheck = async (tx, { id, data }, ctx) => {
+  await lockStyleSheet(tx)
+  if (await designIsCurrent(tx, { part: id }, data)) {
+    const rows = await tx.select().from(websitePartStyles).where(eq(websitePartStyles.part, id))
+    await tx.delete(websitePublishedPartStyles).where(eq(websitePublishedPartStyles.part, id))
+    if (rows.length) await tx.insert(websitePublishedPartStyles).values(rows)
+  }
+  return compileInto(tx, ctx)
+}
+
+/** Compiles the published sheet and keeps its CSS for the site; the issues when it doesn't compile. */
+async function compileInto(tx: DbOrTx, ctx: ServiceContext): Promise<{ path: string, message: string }[]> {
+  const sheet = await readStyleSheet(tx, true)
   const imageIds = new Set<string>()
   JSON.stringify(sheet, (key, value: unknown) => {
     if (key === 'mediaId' && typeof value === 'string') imageIds.add(value)
@@ -346,10 +417,12 @@ export const compileStylesPublishCheck: PublishCheck = async (tx, { id, data }, 
 
 /**
  * The ids of `tree`'s nodes that have local styles, by the page's id as their tree id: what a published page carries
- * (`localStyles`), so the renderer marks them for the compiled CSS.
+ * (`localStyles`), so the renderer marks them for the compiled CSS: those its last publish put live, or with `working`
+ * (a preview, the editor's canvas) those being edited.
  */
-export async function localStyledNodes(db: DbOrTx, pageId: string, tree: unknown): Promise<string[]> {
-  const rows = await db.select({ nodeId: websiteLocalStyles.nodeId }).from(websiteLocalStyles).where(eq(websiteLocalStyles.treeId, pageId))
+export async function localStyledNodes(db: DbOrTx, pageId: string, tree: unknown, working = false): Promise<string[]> {
+  const table = working ? websiteLocalStyles : websitePublishedLocalStyles
+  const rows = await db.select({ nodeId: table.nodeId }).from(table).where(eq(table.treeId, pageId))
   if (!rows.length) return []
   const shown = idsIn(asNodeTree(tree).nodes, new Set<string>())
   return rows.map(row => row.nodeId).filter(nodeId => shown.has(nodeId)).sort()

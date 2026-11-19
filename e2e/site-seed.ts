@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { PREVIEW_FILE } from '@shadestack/e2e/site-paths'
-import { createEntry, listMedia, publishEntry, readSiteSettings, saveEntry, uploadMedia, type ServiceContext } from '@shadestack/plugin-sdk/server'
+import { createEntry, getEntry, listMedia, publishEntry, readSiteSettings, saveEntry, uploadMedia, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import { pluginContext, setPluginSettings } from '@shadestack/plugin-sdk/testing'
 import { FOOTER, NAVIGATION, PAGES, PARTS, POSTS } from '../shared/collections.ts'
 import type { LibraryEntry } from '../shared/components.ts'
@@ -151,7 +151,9 @@ export async function seedSite(seed: ServiceContext): Promise<void> {
     classes: [...sheet.classes, { id: 'lead', name: 'Lead', rules: [{ declarations: { 'font-size': { kind: 'length', value: 1.25, unit: 'rem' } } }] }],
     local: { ...sheet.local, [home.id]: { 'story-title': { rules: [{ declarations: { color: { kind: 'color', hex: '#0b6e4f' } } }] } } }
   })
-  const homeEn = await saveEntry(ctx, PAGES, home.id, { data: { title: 'Welcome' }, baseVersionId: home.meta.latestVersionId, locale: 'en' })
+  // The own styles are a new version of the page (WS-AI U1): the translation starts from it.
+  const styled = await getEntry(ctx, PAGES, home.id)
+  const homeEn = await saveEntry(ctx, PAGES, home.id, { data: { title: 'Welcome' }, baseVersionId: styled.meta.latestVersionId, locale: 'en' })
   await publishEntry(ctx, PAGES, home.id, { versionId: homeEn.meta.latestVersionId! } as never)
 
   const notFound = await createEntry(ctx, PAGES, { data: { title: 'Niet gevonden', slug: '404', content: tree(
@@ -274,7 +276,9 @@ export async function seedSite(seed: ServiceContext): Promise<void> {
   const newsTree = news.data.content as { nodes: { id: string, children?: { id: string, events?: { on: string, actions: unknown[] }[] }[] }[] }
   const button = newsTree.nodes.find(node => node.id === 'news-more')!.children!.find(node => node.id === 'news-more-button')!
   button.events![0]!.actions.push({ action: 'playInteraction', interaction: 'wave' })
-  await saveEntry(ctx, PAGES, news.id, { data: { ...news.data, content: newsTree }, baseVersionId: news.meta.latestVersionId })
+  // The animations are a new version of the page (WS-AI U1): the island's save starts from it.
+  const animated = await getEntry(ctx, PAGES, news.id)
+  await saveEntry(ctx, PAGES, news.id, { data: { ...animated.data, content: newsTree }, baseVersionId: animated.meta.latestVersionId })
   await publishEntry(ctx, PAGES, news.id, {})
   // The posts' item template: each post's own page shows its title and its own address.
   const postTemplate = await createEntry(ctx, PAGES, { data: { title: 'Bericht', slug: 'sjabloon-bericht', templateFor: POSTS, itemPath: 'berichten', content: tree(

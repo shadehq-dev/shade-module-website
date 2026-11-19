@@ -56,5 +56,7 @@
   "Website": "Website",
   "X": "X",
   "YouTube": "YouTube",
-  "{year} is replaced with the current year.": "{year} wordt vervangen door het huidige jaar."
+  "{year} is replaced with the current year.": "{year} wordt vervangen door het huidige jaar.",
+  "Own styles and animations": "Eigen stijlen en animaties",
+  "Changes when its own styles or animations change, so they go live with it.": "Verandert als de eigen stijlen of animaties veranderen, zodat ze ermee live gaan."
 }
