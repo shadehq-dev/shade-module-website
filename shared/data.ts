@@ -29,7 +29,7 @@ export interface EditorData {
    * The user and public routes of the plugins that are on, which a client island may call, with what each says it
    * answers (`answer`), which an answer state keeps.
    */
-  routes: { plugin: string, method: RouteMethod, path: string, auth: 'user' | 'public', answer?: ScopeState['answer'] }[]
+  routes: { plugin: string, method: RouteMethod, path: string, auth: 'account' | 'public', answer?: ScopeState['answer'] }[]
 }
 
 /** At most this many items of a source are shown as live values. */

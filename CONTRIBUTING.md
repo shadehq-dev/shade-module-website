@@ -57,7 +57,7 @@ A change to `shared/collections.ts` runs `pnpm collections`, and a change to `se
 - One pull request does one thing, with its tests.
 - The working rules are in [AGENTS.md](AGENTS.md) and [engineering-principles.md](engineering-principles.md).
 - The plugin uses SHADE only through `@shadestack/plugin-sdk`.
-- A change to what users can do comes with a pull request in
+- A change to what accounts can do comes with a pull request in
   [`shade-docs`](https://github.com/shadehq-dev/shade-docs) that updates its page. The two link each other.
 - No new dependency without asking in the issue first.
 
