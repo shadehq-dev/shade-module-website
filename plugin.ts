@@ -18,7 +18,8 @@ import { getCanvasPage, getPreviewPage, getPublicLayout, getPublicPage, listPubl
 import { followMoves, followPluginSwitch } from './server/redirects.ts'
 import { routes } from './server/routes.ts'
 import { LAYOUT_SOURCES } from './server/layout-sources.ts'
-import { compileStylesPublishCheck, localStylesSaveCheck, partLocalStylesSaveCheck } from './server/styles.ts'
+import { designCheck } from './server/design.ts'
+import { compileStylesPublishCheck, localStylesSaveCheck, partCompileStylesPublishCheck, partLocalStylesSaveCheck } from './server/styles.ts'
 import { themeMediaUses } from './server/theme.ts'
 import { treeCheck, treeComponentsSaveCheck } from './server/trees.ts'
 import { websiteTables } from './server/website.sql.ts'
@@ -111,12 +112,13 @@ export default definePlugin({
   // A page's and a header's or footer's content (the json field `website:tree`, server/trees.ts): a node tree of the
   // component library's components (editor plan C5), raw HTML embeds only from whoever may manage them (rule 1), what
   // each editor role may change (C6, decision 0022), the entry's own interactions (C7) and media of the right types.
-  fieldChecks: { tree: treeCheck },
+  // A page's and a part's `design` (`website:design`, server/design.ts): the mark of its own styles and animations.
+  fieldChecks: { tree: treeCheck, design: designCheck },
   // The styles compile last: they lock the styles' one row, so only once the page passed its other checks. Its
   // interactions are kept for the site as it is published (C7).
   publishChecks: {
     [PAGES]: allPublishChecks(templatePublishCheck, accessibilityPublishCheck, interactionsPublishCheck, compileStylesPublishCheck),
-    [PARTS]: allPublishChecks(partAccessibilityPublishCheck, partInteractionsPublishCheck, compileStylesPublishCheck)
+    [PARTS]: allPublishChecks(partAccessibilityPublishCheck, partInteractionsPublishCheck, partCompileStylesPublishCheck)
   },
   // The accessibility check's worker run, before the publish's transaction: it holds no lock or connection while it runs.
   publishPrechecks: { [PAGES]: accessibilityPrecheck, [PARTS]: partAccessibilityPrecheck },
@@ -157,7 +159,7 @@ export default definePlugin({
       },
       { path: '/redirects', summary: 'Every redirect', handler: ctx => listPublicRedirects(ctx) },
       { path: '/theme.css', summary: 'The theme as CSS variables, with the web fonts (text/css)', handler: ctx => themeCss(ctx) },
-      { path: '/styles.css', summary: 'The site\'s styles as the last publish compiled them (text/css)', handler: ctx => stylesCss(ctx) }
+      { path: '/styles.css', summary: 'The site\'s styles as the last publish compiled them, without the theme\'s variables (text/css)', handler: ctx => stylesCss(ctx) }
     ],
     site: { keys: ['theme', 'fontFaces', 'navigation', 'footer', 'links'], read: siteParts }
   },

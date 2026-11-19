@@ -59,6 +59,9 @@ describe('the website\'s read models', () => {
     const home = await publishedPage('Welkom', '', [hero('h1', 'Welkom bij Voorbeeld')])
     const sheet = await getStyles(admin())
     await saveStyles(admin(), { ...sheet, local: { [home.id]: { 'h1-title': { rules: [{ declarations: { color: { kind: 'color', hex: '#0b6e4f' } } }] } } } })
+    // Its own styles reach the site with the page's next publish (WS-AI U1), not before.
+    expect((await site.read<PublishedPage>('/pages/by-slug', { slug: '' })).localStyles).toEqual([])
+    await publishEntry(admin(), PAGES, home.id, {})
     const page = await site.read<PublishedPage>('/pages/by-slug', { slug: '' })
     expect(page.localStyles).toEqual(['h1-title'])
   })

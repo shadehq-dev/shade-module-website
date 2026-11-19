@@ -7,7 +7,7 @@ import { findNode, type TreeNode } from '@shadestack/tree'
 import website from '../../plugin.ts'
 import { PAGES } from '../../shared/collections.ts'
 import { createComponent } from '../../server/components.ts'
-import { websiteTools } from '../../server/mcp.ts'
+import { nodePath, websiteTools } from '../../server/mcp.ts'
 import { createPage, getPage, saveDraft } from '../../server/pages.ts'
 import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
 
@@ -35,6 +35,8 @@ describe('the website\'s MCP tools (static)', () => {
       'website_move_node',
       'website_remove_node_from_draft',
       'website_list_components',
+      'website_list_starters',
+      'website_get_site',
       'website_get_styles',
       'website_set_element_style',
       'website_get_animations',
@@ -50,6 +52,23 @@ describe('the website\'s MCP tools (static)', () => {
     }
     // Only removing a node is destructive, so the AI client asks first.
     expect(websiteTools.filter(tool => tool.spec.destructive).map(tool => tool.spec.name)).toEqual(['website_remove_node_from_draft'])
+  })
+
+  it('refuses a key a tool doesn\'t know instead of dropping it', () => {
+    const create = websiteTools.find(tool => tool.spec.name === 'website_create_draft_page')!.spec
+    expect(() => create.input.parse({ title: 'Over', slug: 'over', seo: { description: 'x' } })).toThrow(/seo/)
+    const update = websiteTools.find(tool => tool.spec.name === 'website_update_node')!.spec
+    expect(() => update.input.parse({ pageId: '00000000-0000-4000-8000-000000000000', nodeId: 'a', changes: { text: 'x' } })).toThrow(/text/)
+  })
+
+  it('names the node an issue is about, from its path into the page\'s data', () => {
+    const tree = { version: 2, nodes: [{ id: 'hero', type: 'element', tag: 'section', children: [heading('title', 'Titel')] }, { id: 'c1', type: 'component', component: 'card', slots: { body: [heading('inside', 'Binnen')] } }] } as unknown as NodeTree
+    expect(nodePath(tree, 'data.content.nodes.0.children.0.children.0.value.value.en')).toBe('node title-text: value.value.en')
+    expect(nodePath(tree, 'data.content.nodes.0.tag')).toBe('node hero: tag')
+    expect(nodePath(tree, 'data.content.nodes.1.slots.body.0')).toBe('node inside')
+    // A path that isn't into the content, or past the tree, stays as it was.
+    expect(nodePath(tree, 'data.title')).toBe('data.title')
+    expect(nodePath(tree, 'data.content.nodes.7.tag')).toBe('data.content.nodes.7.tag')
   })
 })
 
@@ -196,11 +215,41 @@ describe('the website\'s MCP tools', () => {
     expect(instance.slots?.body?.map(node => node.id)).toEqual(['inside'])
   })
 
-  it('styles an element and animates a page, which go live with the next publish (C8)', async () => {
+  it('gives the site\'s languages and what styles may set, so a first write needs no guessing', async () => {
+    const site = await call('website_get_site', {}) as { languages: { default: string, others: string[] }, breakpoints: unknown[], properties: Record<string, string> }
+    expect(site.languages).toEqual({ default: 'nl', others: ['en', 'de'] })
+    expect(site.breakpoints).toMatchObject([{ id: 'tablet' }, { id: 'desktop' }])
+    expect(site.properties['row-gap']).toMatch(/length .*%.*var of size/)
+    expect(site.properties['grid-template-columns']).toMatch(/tracks/)
+    expect(site.properties).not.toHaveProperty('gap')
+  })
+
+  it('refuses a style for a node the draft lacks, and names the node of a refused text', async () => {
+    const page = await pageWithHeadings()
+    const style = { rules: [{ declarations: { color: { kind: 'color', hex: '#b91c1c' } } }] }
+    await expect(call('website_set_element_style', { pageId: page.id, nodeId: 'ghost', style })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'nodeId', message: expect.stringMatching(/no node "ghost"/) }] })
+    // A refused declaration names the node and the property, not the sheet's path.
+    const gap = { rules: [{ declarations: { gap: { kind: 'length', value: 1, unit: 'rem' } } }] }
+    await expect(call('website_set_element_style', { pageId: page.id, nodeId: 'one', style: gap })).rejects.toMatchObject({ code: 'VALIDATION', issues: [expect.objectContaining({ path: 'one.rules.0.declarations.gap' })] })
+    // Text in a language the site lacks: the issue names the text node it is in.
+    const french = { id: 'fr', type: 'element', tag: 'p', children: [text('fr-text', { nl: 'Hallo', fr: 'Bonjour' })] }
+    await expect(call('website_add_node', { pageId: page.id, node: french, position: { parentId: null, index: 0 } })).rejects.toMatchObject({ code: 'VALIDATION', issues: [expect.objectContaining({ path: expect.stringMatching(/^node fr-text: /) })] })
+  })
+
+  it('refuses a form that would send nothing, and names the starters an admin can add', async () => {
+    const page = await pageWithHeadings()
+    const form = { id: 'contact', type: 'element', tag: 'form', children: [{ id: 'send', type: 'element', tag: 'button', children: [text('send-text', { nl: 'Verstuur' })] }] }
+    await expect(call('website_add_node', { pageId: page.id, node: form, position: { parentId: null, index: 0 } })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'node contact', message: expect.stringMatching(/website_list_starters/) }] })
+    await expect(call('website_create_draft_page', { title: 'Contact', slug: 'contact', content: { version: 2, nodes: [form] } })).rejects.toMatchObject({ code: 'VALIDATION' })
+    const starters = await call('website_list_starters', {}) as { name: string, added?: boolean }[]
+    expect(starters).toEqual(expect.arrayContaining([expect.objectContaining({ name: 'hero', added: false })]))
+  })
+
+  it('styles an element and animates a page, which go live when the page is published (C8)', async () => {
     const page = await pageWithHeadings()
     const style = { rules: [{ declarations: { color: { kind: 'color', hex: '#b91c1c' } } }] }
     expect(await call('website_set_element_style', { pageId: page.id, nodeId: 'one', style })).toMatchObject({ nodeId: 'one', style })
-    expect(await call('website_get_styles', { pageId: page.id })).toMatchObject({ ownStyles: { one: style }, breakpoints: [{ id: 'tablet' }, { id: 'desktop' }] })
+    expect(await call('website_get_styles', { pageId: page.id })).toMatchObject({ pageId: page.id, ownStyles: { one: style } })
     expect(await call('website_set_element_style', { pageId: page.id, nodeId: 'one', style: null })).toMatchObject({ style: null })
 
     const fade = { id: 'in', trigger: { on: 'load' }, targets: ['one'], animation: { kind: 'keyframes', keyframes: [{ opacity: { kind: 'number', value: 0 } }, { opacity: { kind: 'number', value: 1 } }], timing: { duration: { kind: 'time', value: 400, unit: 'ms' } } } }

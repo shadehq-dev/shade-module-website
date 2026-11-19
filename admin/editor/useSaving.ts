@@ -125,6 +125,9 @@ export function useSaving(options: SavingOptions) {
         const stored = await $fetch<Interaction[]>(`/api/plugins/website/interactions/${treeId.value}`, { method: 'PUT', body: { interactions: sent, tree: draft.value, ...base } })
         savedInteractions.value = stored
         if (interactions.value === sent) interactions.value = stored
+        // A page's or part's changed animations are a new version of it (they go live only with it): the tree's save
+        // below starts from that version.
+        if (!isComponent.value) await refreshEntry()
       }
       step = 'tree'
       if (isComponent.value && (treeDirty.value || metaDirty.value) && meta.value) {
@@ -157,6 +160,8 @@ export function useSaving(options: SavingOptions) {
         savedSheet.value = stored
         styleRevision.value = revision
         if (sheet.value === sent) sheet.value = stored
+        // Changed own styles are a new version of the page or part: the next save starts from it.
+        if (!isComponent.value) await refreshEntry()
       }
       toast.add({ title: isComponent.value ? t('website.editor.componentSaved') : t('website.editor.saved'), color: 'success' })
     } catch (error) {

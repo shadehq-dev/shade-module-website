@@ -92,7 +92,7 @@ function add() {
           <USelect :model-value="typeOf(declared)" :items="typeItems" :disabled="!editable" :aria-label="t('website.data.stateType', { name })" size="xs" class="w-24" :ui="{ content: 'min-w-fit' }" @update:model-value="(type: StateType) => setType(name, type)" />
           <UTooltip v-if="keepable(declared)" :text="t('website.data.keptHelp')">
             <USwitch
-              :model-value="declared.kept === true"
+              :model-value="!!declared.kept"
               :label="t('website.data.keptShort')"
               size="xs"
               :disabled="!editable"

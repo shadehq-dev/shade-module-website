@@ -36,6 +36,7 @@ export const websitePages = pgTable('website_pages', {
   seoNoindex: boolean('seo_noindex').notNull().default(false),
   seoCanonical: text('seo_canonical'),
   content: jsonb('content').$type<NodeTree>(),
+  design: jsonb('design'),
   layoutHeaderId: uuid('layout_header_id').references((): AnyPgColumn => websiteParts.id, { onDelete: 'restrict' }),
   layoutNoHeader: boolean('layout_no_header').notNull().default(false),
   layoutFooterId: uuid('layout_footer_id').references((): AnyPgColumn => websiteParts.id, { onDelete: 'restrict' }),
@@ -78,6 +79,7 @@ export const websitePagesVersions = pgTable('website_pages_versions', {
   seoNoindex: boolean('seo_noindex').notNull().default(false),
   seoCanonical: text('seo_canonical'),
   content: jsonb('content').$type<NodeTree>(),
+  design: jsonb('design'),
   layoutHeaderId: uuid('layout_header_id').references((): AnyPgColumn => websiteParts.id, { onDelete: 'set null' }),
   layoutNoHeader: boolean('layout_no_header').notNull().default(false),
   layoutFooterId: uuid('layout_footer_id').references((): AnyPgColumn => websiteParts.id, { onDelete: 'set null' }),
@@ -483,6 +485,7 @@ export const websiteParts = pgTable('website_parts', {
   kind: text('kind'),
   default: boolean('default').notNull().default(false),
   content: jsonb('content').$type<NodeTree>(),
+  design: jsonb('design'),
   ...publishingColumns((): AnyPgColumn => websitePartsVersions.id),
   ...auditColumns()
 }, t => [
@@ -509,7 +512,8 @@ export const websitePartsVersions = pgTable('website_parts_versions', {
   title: text('title'),
   kind: text('kind'),
   default: boolean('default').notNull().default(false),
-  content: jsonb('content').$type<NodeTree>()
+  content: jsonb('content').$type<NodeTree>(),
+  design: jsonb('design')
 }, t => [
   index('website_parts_versions_kind_when_default_idx').on(t.kind).where(sql`${t.default} = true`),
   index('website_parts_versions_parent_idx').on(t.parentId, t.versionCreatedAt)

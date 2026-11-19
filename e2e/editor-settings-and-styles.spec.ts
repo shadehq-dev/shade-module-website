@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { treeHook } from '@shadestack/styles'
 import { expectAccessible } from '@shadestack/e2e/a11y'
 import { settings, openEditor, standIn } from './editor-helpers.ts'
 import { createTeamMember, signIn } from '@shadestack/e2e/helpers'
@@ -114,7 +115,7 @@ test('styles the selected element: its own styles and a class, at a breakpoint, 
     const colour = colourRow.getByRole('textbox', { name: 'Colour' })
     await colour.fill('#ff0000')
     await colour.press('Tab')
-    await expect.poll(css).toContain(`[data-shade-style="${id}:title"]{color:#ff0000}`)
+    await expect.poll(css).toContain(`[data-s="${treeHook(id)}:title"]{color:#ff0000}`)
     // Undone and done again, with the canvas following (the shortcuts work outside the panel's fields).
     await row('title').click()
     await page.keyboard.press('Control+z')
@@ -175,7 +176,7 @@ test('styles a checked state with a radial gradient and a width that subtracts a
     const second = widthRow.getByRole('spinbutton', { name: 'Width: second size' })
     await second.fill('96')
     await second.press('Tab')
-    await expect.poll(css).toContain(`[data-shade-style="${id}:sec"]{width:calc(100% - 96px)}`)
+    await expect.poll(css).toContain(`[data-s="${treeHook(id)}:sec"]{width:calc(100% - 96px)}`)
 
     // Padding, linked: one number sets every side, as one change.
     await find.fill('Padding')
@@ -210,7 +211,7 @@ test('styles a checked state with a radial gradient and a width that subtracts a
     const imageRow = panel.getByTestId('website-style-background-image')
     await imageRow.getByRole('button', { name: 'Image or gradient: Kind of value' }).click()
     await page.getByRole('menuitem', { name: 'Radial gradient' }).click()
-    await expect.poll(css).toContain(`[data-shade-style="${id}:sec"]:where(:checked,:has(:checked)){background-image:radial-gradient(circle,#ffffff,#000000)}`)
+    await expect.poll(css).toContain(`[data-s="${treeHook(id)}:sec"]:where(:checked,:has(:checked)){background-image:radial-gradient(circle,#ffffff,#000000)}`)
     const at = imageRow.getByRole('spinbutton', { name: 'Colour 1 at' })
     await at.fill('1')
     await at.press('Tab')
