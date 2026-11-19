@@ -2,11 +2,11 @@
 
 # Website
 
-A SHADE plugin (`website`): a client's website, edited in SHADE's admin and read by the site over the read API.
+A SHADE plugin (`website`): a business's website, edited in SHADE's admin and read by the site over the read API.
 Pages, the navigation and footer around them, posts with pages of their own, the theme and the site's styles,
 redirects, the site's builds and its Preview address (decision 0013). It uses SHADE through `@shadestack/plugin-sdk`
 and the website editor's packages (`@shadestack/tree`, `styles`, `expressions`, `render`, `interactions`, `a11y`, which
-core doesn't depend on), and works with SHADE `^0.1.0`. A new instance has none; install it for clients with a site.
+core doesn't depend on), and works with SHADE `^0.1.0`. A new instance has none; install it for a business with a site.
 
 Its package, `@shadestack/plugin-website`, has a version line of its own (`versioning: 'own'`, `CHANGELOG.md`; SHADE
 decisions 0009 point 7 and 0013 point 20) and gives other plugins the website editor's SDK:
@@ -568,7 +568,7 @@ Facts the guide used to give, kept here for developers.
 
 Apache-2.0, like SHADE: see `LICENSE` and `NOTICE`.
 
-The name SHADE and its logo belong to RG Digital and are not covered by the licence: see [TRADEMARKS.md](https://github.com/shadehq-dev/shade/blob/main/TRADEMARKS.md).
+RG Digital made the name SHADE and its logo. See [TRADEMARKS.md](https://github.com/shadehq-dev/shade/blob/main/TRADEMARKS.md).
 
 ## Releasing
 
@@ -583,6 +583,8 @@ admin (SHADE decision 0007). The package is built and signed on the machine that
 pnpm package                                         # dist/website-<version>.shade-plugin.json
 pnpm exec shade-plugin sign dist/website-<version>.shade-plugin.json --name <key name> --key <private key file>
 ```
+
+Anyone can build this plugin from its source and sign it with a key of their own; an instance trusts the keys its operator sets in `SHADE_TRUSTED_PLUGIN_KEYS`, or an admin approves the package.
 
 ### npm
 
