@@ -162,7 +162,11 @@ manifest parts of SHADE it fills, its API and read models, and its tests. Paths 
   spec `e2e/editor-canvas.spec.ts` (C8). MCP (`server/mcp.ts`): `website_list_components`, components in
   `website_add_node` and `website_update_node` (properties, variant, slots by `list: slot:<name>`),
   `website_get_styles`, `website_set_element_style`, `website_get_animations`, `website_set_animations`; the `ai` role
-  holds `website.components.read`, `website.styles.read` and `website.styles.update`.
+  holds `website.components.read`, `website.styles.read` and `website.styles.update`. Since the AI-native review
+  (WS-AI): `website_get_site` (the languages, and the style properties with what each takes, `takes`),
+  `website_list_starters` (read-only), every input strict (an unknown key is refused), a refused tree naming its node
+  (`nodePath`), a style refused for a node the draft lacks, and a form outside a client island refused
+  (`assertFormsCanSend`: it would send nothing).
   Interactions (C7, decision 0015): `server/interactions.ts` keeps each tree's (`website_page_interactions`,
   `website_component_interactions`) checked with `validateTreeInteractions` against the tree (the editor's draft when
   it sends one) and the styles (`saveTreeInteractions`, `GET`/`PUT /api/plugins/website/interactions/:tree`;

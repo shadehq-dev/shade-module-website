@@ -1,16 +1,20 @@
 import {
   conflict,
   Id,
+  isShadeError,
   ListQuery,
+  readSiteSettings,
   validation,
   defineMcpTool,
   type PluginMcpTool,
   type ServiceContext
 } from '@shadestack/plugin-sdk/server'
-import { insertNode, moveNode, removeNode, TreeOperationError, updateNode, type NodePatch, type NodeTree, type Position } from '@shadestack/tree'
+import { PROPERTIES, type PropertySpec } from '@shadestack/styles'
+import { findNode, insertNode, moveNode, removeNode, TreeOperationError, updateNode, walkNodes, type NodePatch, type NodeTree, type Position } from '@shadestack/tree'
 import * as z from 'zod'
 import { CreatePageInput, PageStatus } from '../shared/pages.ts'
 import { listComponents } from './components.ts'
+import { listStarters } from './starters/index.ts'
 import { getTreeInteractions, saveTreeInteractions } from './interactions.ts'
 import { getPublishedLayout } from './layout.ts'
 import { createPage, getPage, listPages, saveDraft, translatePageTexts, untranslatedTexts } from './pages.ts'
@@ -32,7 +36,7 @@ import { getStyles, saveStyles } from './styles.ts'
 
 const NodeId = z.string().regex(/^[A-Za-z][\w-]{0,63}$/).describe('A node id from website_get_page')
 
-const position = z.object({
+const position = z.strictObject({
   parentId: NodeId.nullable().describe('The element (or component instance) to put it in, or null for the top level of the page'),
   list: z.string().regex(/^(children|slot:[A-Za-z][\w-]{0,63})$/).optional().describe('In a component instance, which slot: slot:<name> (default children)'),
   index: z.number().int().min(0).describe('Position among the siblings, 0 = first')
@@ -42,9 +46,9 @@ const baseVersionId = Id.optional().describe('The draftVersionId from website_ge
 
 /**
  * What `website_update_node` may change: an element's tag, attributes and classes, a text's value, or a component
- * instance's properties and variant.
+ * instance's properties and variant. Strict, as every tool's input: a key it doesn't know is refused, never dropped.
  */
-const NodeChanges = z.object({
+const NodeChanges = z.strictObject({
   tag: z.string().max(20).optional(),
   attributes: z.record(z.string(), z.unknown()).optional(),
   classes: z.array(z.string()).max(64).optional(),
@@ -71,11 +75,92 @@ async function editDraft(ctx: ServiceContext, pageId: string, note: string, edit
     if (error instanceof TreeOperationError) throw validation(error.message)
     throw error
   }
-  const version = await saveDraft(ctx, page.id, { content, baseVersionId: page.draft?.id ?? null, note })
+  assertFormsCanSend(content)
+  const version = await byNode(content, () => saveDraft(ctx, page.id, { content, baseVersionId: page.draft?.id ?? null, note }))
   return { pageId: page.id, draftVersionId: version.id }
 }
 
-const TREE_FORMAT = 'Content is a node tree { version: 2, nodes }. An element is { id, type: "element", tag, attributes?: { <name>: { kind: "literal", value } }, classes?: [class ids], children?: [nodes] }; a text is { id, type: "text", value: { kind: "literal", value: { <language>: "text" } } }, with the site\'s default language always. Ids are letters, digits, dashes and underscores, starting with a letter, unique in the page. Tags and attributes are HTML\'s, from an allow-list (no script, style, iframe or on* attributes); a link\'s href is a path on the site or an http(s), mailto or tel address. A component instance is { id, type: "component", component: <name from website_list_components>, props?: { <property>: { kind: "literal", value } }, variant?: <variant>, slots?: { <slot>: [nodes] } }; text properties take { <language>: "text" } as their value.'
+/**
+ * Refuses (VALIDATION) a form outside a client island: the allow-list gives a form no `action`, so only an island's
+ * `submitForm` or `callRoute` sends one, and a form anywhere else does nothing on the site. A form the AI places comes
+ * from the library (an instance of a form component, whose tree is the component's own), so this names that way.
+ */
+export function assertFormsCanSend(tree: NodeTree): void {
+  const stray: string[] = []
+  walkNodes(tree, (node) => {
+    if (node.type === 'island') return false
+    if (node.type === 'element' && node.tag === 'form') stray.push(node.id)
+  })
+  if (stray.length) {
+    throw validation('A form here would send nothing', stray.map(id => ({ path: `node ${id}`, message: 'A form outside a client island sends nothing. Use a form component from website_list_components; when there is none, website_list_starters names the Form starter an admin adds to the library' })))
+  }
+}
+
+/**
+ * Runs `save` and names, in a VALIDATION error about `tree` (paths such as `data.content.nodes.0.children.2.value`), the
+ * node each issue is about (`node hero-title: value`), which is what the AI sent and can act on.
+ */
+async function byNode<T>(tree: NodeTree, save: () => Promise<T>): Promise<T> {
+  try {
+    return await save()
+  } catch (error) {
+    if (!isShadeError(error) || error.code !== 'VALIDATION' || !error.issues) throw error
+    throw validation(error.message, error.issues.map(issue => ({ ...issue, path: nodePath(tree, issue.path) })))
+  }
+}
+
+/** `path` into a page's data (`data.content.nodes.0.children.2.value.value.en`) as the node it ends in and the rest. */
+export function nodePath(tree: NodeTree, path: string): string {
+  const parts = path.split('.')
+  if (parts[0] !== 'data' || parts[1] !== 'content' || parts[2] !== 'nodes') return path
+  let list: unknown = tree.nodes
+  let node: { id?: unknown } | undefined
+  let at = 3
+  while (Array.isArray(list) && /^\d+$/.test(parts[at] ?? '')) {
+    node = list[Number(parts[at])] as { id?: unknown } | undefined
+    at++
+    if (!node) break
+    const name = parts[at]
+    // A child list (`children`, `empty`, `fallback`) or a slot (`slots.<name>`) of this node.
+    if (name === 'slots') {
+      list = (node as { slots?: Record<string, unknown> }).slots?.[parts[at + 1] ?? '']
+      at += 2
+    } else if (name !== undefined && Array.isArray((node as Record<string, unknown>)[name])) {
+      list = (node as Record<string, unknown>)[name]
+      at++
+    } else break
+  }
+  if (typeof node?.id !== 'string') return path
+  const rest = parts.slice(at).join('.')
+  return rest ? `node ${node.id}: ${rest}` : `node ${node.id}`
+}
+
+/** Runs `save`, with the paths of its VALIDATION issues that start with `prefix` starting with `replacement` instead. */
+async function withPaths<T>(prefix: string, replacement: string, save: () => Promise<T>): Promise<T> {
+  try {
+    return await save()
+  } catch (error) {
+    if (!isShadeError(error) || error.code !== 'VALIDATION' || !error.issues) throw error
+    throw validation(error.message, error.issues.map(issue => ({ ...issue, path: issue.path.startsWith(prefix) ? `${replacement}${issue.path.slice(prefix.length)}` : issue.path })))
+  }
+}
+
+/** What a style property takes, in a line (`website_get_site`): its keywords, units, ranges and value kinds. */
+export function takes(spec: PropertySpec): string {
+  const parts: string[] = []
+  if (spec.keywords?.length) parts.push(`keyword ${spec.keywords.join('|')}`)
+  if (spec.length) parts.push(`length ${spec.length.units.join('|')}${spec.length.min !== undefined ? ` min ${spec.length.min}` : ''}${spec.length.max !== undefined ? ` max ${spec.length.max}` : ''}`)
+  if (spec.number) parts.push(`number${spec.number.integer ? ' (whole)' : ''}${spec.number.min !== undefined ? ` min ${spec.number.min}` : ''}${spec.number.max !== undefined ? ` max ${spec.number.max}` : ''}`)
+  const kinds = ['fluid', 'calc', 'color', 'angle', 'time', 'font', 'shadow', 'textShadow', 'image', 'gradient', 'tracks', 'placement', 'areas', 'area', 'filter', 'clip', 'ratio', 'string'] as const
+  for (const kind of kinds) if (spec[kind]) parts.push(kind)
+  if (spec.vars?.length) parts.push(`var of ${spec.vars.join('|')}`)
+  if (spec.list) parts.push(`or a list of up to ${spec.list.max}`)
+  return parts.join('; ')
+}
+
+const VALUE_KINDS = 'Values are typed, never CSS text: { kind: "keyword", value }, { kind: "length", value, unit }, { kind: "number", value }, { kind: "color", hex: "#rrggbb" }, { kind: "var", name }, { kind: "fluid", min: <length>, max: <length> }, { kind: "calc", left: <length>, operator: "+" | "-", right: <length> }, { kind: "angle", value, unit: "deg" }, { kind: "time", value, unit: "ms" | "s" }, { kind: "font", families: [names] }, { kind: "tracks", repeat?: <count> | "auto-fill" | "auto-fit", tracks: [<length> | { kind: "minmax", min, max }] }, { kind: "placement", start?, end?, span? }, { kind: "ratio", width, height }, { kind: "list", items: [values] }. Only longhands: row-gap and column-gap, not gap; margin-top, not margin.'
+
+const TREE_FORMAT = 'Content is a node tree { version: 2, nodes }. An element is { id, type: "element", tag, attributes?: { <name>: { kind: "literal", value } }, classes?: [class ids], children?: [nodes] }; a text is { id, type: "text", value: { kind: "literal", value: { <language>: "text" } } }, always with the site\'s default language (website_get_site names the languages). Ids are letters, digits, dashes and underscores, starting with a letter, unique in the page. Tags and attributes are HTML\'s, from an allow-list (no script, style, iframe or on* attributes); a link\'s href is a path on the site or an http(s), mailto or tel address. A component instance is { id, type: "component", component: <name from website_list_components>, props?: { <property>: { kind: "literal", value } }, variant?: <variant>, slots?: { <slot>: [nodes] } }; text properties take { <language>: "text" } as their value.'
 
 export const websiteTools: PluginMcpTool[] = [
   defineMcpTool({
@@ -83,7 +168,7 @@ export const websiteTools: PluginMcpTool[] = [
     description: 'List the website\'s pages with title, slug, status and whether they have unpublished changes. Use search to filter by title.',
     action: 'collections.website-pages.read',
     readOnly: true,
-    input: ListQuery.pick({ search: true, page: true, perPage: true }).extend({ status: PageStatus.optional() }),
+    input: ListQuery.pick({ search: true, page: true, perPage: true }).extend({ status: PageStatus.optional() }).strict(),
     handler: async (ctx, input) => {
       const result = await listPages(ctx, input)
       return { ...result, items: result.items.map(page => ({ id: page.id, title: page.title, slug: page.slug, status: page.status, hasUnpublishedChanges: page.hasUnpublishedChanges })) }
@@ -94,7 +179,7 @@ export const websiteTools: PluginMcpTool[] = [
     description: `Get a page with its current draft content. ${TREE_FORMAT} Call this before editing a page. With \`locale\` (one of the site's other languages), \`untranslated\` lists the texts that have nothing in that language yet ({ nodeId, attribute? }).`,
     action: 'collections.website-pages.read',
     readOnly: true,
-    input: z.object({ pageId: Id, locale: z.string().max(10).optional() }),
+    input: z.strictObject({ pageId: Id, locale: z.string().max(10).optional() }),
     handler: async (ctx, input) => {
       const page = await getPage(ctx, input.pageId)
       const content = page.draft?.content ?? { version: 2, nodes: [] }
@@ -117,7 +202,7 @@ export const websiteTools: PluginMcpTool[] = [
     description: 'Get the website\'s published navigation and footer, for context (read-only; the AI cannot edit the layout).',
     action: 'collections.website-navigation.read',
     readOnly: true,
-    input: z.object({}),
+    input: z.strictObject({}),
     handler: async (ctx) => {
       const [navigation, footer] = await Promise.all([getPublishedLayout(ctx, 'navigation'), getPublishedLayout(ctx, 'footer')])
       return { navigation, footer }
@@ -128,9 +213,11 @@ export const websiteTools: PluginMcpTool[] = [
     description: `Create a new unpublished page. A human must review and publish it. Slugs are lowercase words separated by dashes. ${TREE_FORMAT}`,
     action: 'collections.website-pages.create',
     readOnly: false,
-    input: CreatePageInput.pick({ title: true, slug: true, content: true }),
+    input: CreatePageInput.pick({ title: true, slug: true, content: true }).strict(),
     handler: async (ctx, input) => {
-      const page = await createPage(ctx, input)
+      const content = (input.content ?? { version: 2, nodes: [] }) as NodeTree
+      if (input.content) assertFormsCanSend(content)
+      const page = await byNode(content, () => createPage(ctx, input))
       return { pageId: page.id, slug: page.slug, status: page.status, draftVersionId: page.draft?.id ?? null }
     }
   }),
@@ -139,7 +226,7 @@ export const websiteTools: PluginMcpTool[] = [
     description: `Add an element or a text, with what it holds, to a page draft. ${TREE_FORMAT}`,
     action: 'collections.website-pages.update',
     readOnly: false,
-    input: z.object({ pageId: Id, node: z.record(z.string(), z.unknown()), position, baseVersionId }),
+    input: z.strictObject({ pageId: Id, node: z.record(z.string(), z.unknown()), position, baseVersionId }),
     handler: async (ctx, input) => {
       // insertNode parses the node (TreeOperationError for a wrong one), as for every caller.
       const saved = await editDraft(ctx, input.pageId, 'AI added to the page', tree => insertNode(tree, input.node, input.position as Position), input.baseVersionId)
@@ -148,10 +235,10 @@ export const websiteTools: PluginMcpTool[] = [
   }),
   defineMcpTool({
     name: 'website_update_node',
-    description: 'Change one node of a page draft: an element\'s tag, attributes or classes (each given replaces the old one), or a text\'s value. What it holds stays.',
+    description: 'Change one node of a page draft: an element\'s tag, attributes or classes (each given replaces the old one), a text\'s value (the whole value, every language: { kind: "literal", value: { <language>: "text" } }), or a component instance\'s props or variant. What it holds stays.',
     action: 'collections.website-pages.update',
     readOnly: false,
-    input: z.object({ pageId: Id, nodeId: NodeId, changes: NodeChanges, baseVersionId }),
+    input: z.strictObject({ pageId: Id, nodeId: NodeId, changes: NodeChanges, baseVersionId }),
     handler: async (ctx, input) => {
       const patch = Object.fromEntries(Object.entries(input.changes).filter(([, value]) => value !== undefined)) as NodePatch
       const saved = await editDraft(ctx, input.pageId, 'AI changed the page', tree => updateNode(tree, input.nodeId, patch), input.baseVersionId)
@@ -163,7 +250,7 @@ export const websiteTools: PluginMcpTool[] = [
     description: 'Move a node (with what it holds) to another position in the same page draft.',
     action: 'collections.website-pages.update',
     readOnly: false,
-    input: z.object({ pageId: Id, nodeId: NodeId, position, baseVersionId }),
+    input: z.strictObject({ pageId: Id, nodeId: NodeId, position, baseVersionId }),
     handler: async (ctx, input) => {
       const saved = await editDraft(ctx, input.pageId, 'AI moved part of the page', tree => moveNode(tree, input.nodeId, input.position as Position), input.baseVersionId)
       return { ...saved, nodeId: input.nodeId }
@@ -175,7 +262,7 @@ export const websiteTools: PluginMcpTool[] = [
     action: 'collections.website-pages.update',
     readOnly: false,
     destructive: true,
-    input: z.object({ pageId: Id, nodeId: NodeId, baseVersionId }),
+    input: z.strictObject({ pageId: Id, nodeId: NodeId, baseVersionId }),
     handler: async (ctx, input) => editDraft(ctx, input.pageId, 'AI removed part of the page', tree => removeNode(tree, input.nodeId), input.baseVersionId)
   }),
   defineMcpTool({
@@ -183,7 +270,7 @@ export const websiteTools: PluginMcpTool[] = [
     description: 'List the site\'s component library: each component\'s name (what an instance\'s `component` names), label, properties (type, required, choices), slots and variants. Add an instance with website_add_node; fill its slots with a position whose list is slot:<name>.',
     action: 'website.components.read',
     readOnly: true,
-    input: z.object({}),
+    input: z.strictObject({}),
     handler: async (ctx) => (await listComponents(ctx)).map(component => ({
       name: component.name,
       label: component.label,
@@ -193,63 +280,94 @@ export const websiteTools: PluginMcpTool[] = [
     }))
   }),
   defineMcpTool({
-    name: 'website_get_styles',
-    description: 'Get the site\'s styles for styling a page: its classes (id and name, for an element\'s classes), breakpoints, colour and size variables (by name, for { kind: "var", name }), and the page\'s elements\' own styles by node id. Changing styles changes the site\'s look once a page is published.',
+    name: 'website_list_starters',
+    description: 'List the starters an admin can add to the component library (read-only: adding one is an admin\'s), with whether the library has each already. A page\'s form comes from one: another plugin\'s Form starter, added once per form. When a component you need is missing, name its starter to the person.',
+    action: 'website.components.read',
+    readOnly: true,
+    input: z.strictObject({}),
+    handler: async (ctx) => (await listStarters(ctx, 'en')).map(starter => ({
+      name: starter.name,
+      label: starter.label,
+      ...(starter.added !== undefined ? { added: starter.added } : {}),
+      ...(starter.pick ? { addedOncePer: starter.pick.label } : {}),
+      ...(starter.source ? { addedOncePerDataSource: true } : {})
+    }))
+  }),
+  defineMcpTool({
+    name: 'website_get_site',
+    description: `Get what writing a page needs to know of the site: its languages (texts always have the default one), and its styles: the starting point (mobile-first or desktop-first), breakpoints, classes (id and name, for an element's classes), variables (by name, for { kind: "var", name }) and the CSS properties an element's own styles may set, each with the values it takes. ${VALUE_KINDS} Call this once before building.`,
     action: 'website.styles.read',
     readOnly: true,
-    input: z.object({ pageId: Id }),
-    handler: async (ctx, input) => {
-      const sheet = await getStyles(ctx)
+    input: z.strictObject({}),
+    handler: async (ctx) => {
+      const [{ languages }, sheet] = await Promise.all([readSiteSettings(ctx.db), getStyles(ctx)])
       return {
+        languages: { default: languages.default, others: languages.others.map(other => other.code) },
         base: sheet.base,
         breakpoints: sheet.breakpoints,
         classes: sheet.classes.map(item => ({ id: item.id, name: item.name })),
         variables: sheet.variables.flatMap(collection => collection.variables.map(variable => ({ name: variable.name, type: variable.type }))),
-        ownStyles: sheet.local?.[input.pageId] ?? {}
+        properties: Object.fromEntries(Object.entries(PROPERTIES).map(([name, spec]) => [name, takes(spec)]))
       }
     }
   }),
   defineMcpTool({
+    name: 'website_get_styles',
+    description: 'Get a page\'s elements\' own styles, by node id. The site\'s classes, variables, breakpoints and properties are in website_get_site.',
+    action: 'website.styles.read',
+    readOnly: true,
+    input: z.strictObject({ pageId: Id }),
+    handler: async (ctx, input) => {
+      const page = await getPage(ctx, input.pageId)
+      const sheet = await getStyles(ctx)
+      return { pageId: page.id, ownStyles: sheet.local?.[page.id] ?? {} }
+    }
+  }),
+  defineMcpTool({
     name: 'website_set_element_style',
-    description: 'Set (or with null remove) one element\'s own styles on a page: { rules: [{ breakpoint?, state?, declarations: { <css property>: <typed value> } }] }, values typed as { kind: "length", value, unit }, { kind: "color", hex }, { kind: "keyword", value }, { kind: "var", name } and so on. The element must be in the page\'s saved draft. Refused with the reason when a value or property isn\'t allowed. Goes live with the next publish.',
+    description: 'Set (or with null remove) one element\'s own styles on a page: { rules: [{ breakpoint?, state?, declarations: { <css property>: <typed value> } }] }, a breakpoint by its id. The properties and the values each takes are in website_get_site. The element must be in the page\'s saved draft. Refused with the reason when a value or property isn\'t allowed. Goes live when the page is published.',
     action: 'website.styles.update',
     readOnly: false,
-    input: z.object({ pageId: Id, nodeId: NodeId, style: z.record(z.string(), z.unknown()).nullable() }),
+    input: z.strictObject({ pageId: Id, nodeId: NodeId, style: z.record(z.string(), z.unknown()).nullable() }),
     handler: async (ctx, input) => {
+      if (input.style !== null) {
+        const { draft } = await getPage(ctx, input.pageId)
+        if (!draft || !findNode(draft.content, input.nodeId)) throw validation('Invalid input', [{ path: 'nodeId', message: `The page's draft has no node "${input.nodeId}": add it first, or call website_get_page for its nodes` }])
+      }
       const sheet = await getStyles(ctx)
       const page = { ...sheet.local?.[input.pageId] }
       if (input.style === null) delete page[input.nodeId]
       else page[input.nodeId] = input.style as never
       // The revision it read goes back, so a save by someone else meanwhile is a CONFLICT, which is the answer.
-      const saved = await saveStyles(ctx, { ...sheet, local: { ...sheet.local, [input.pageId]: page } })
+      const saved = await withPaths(`local.${input.pageId}.`, '', () => saveStyles(ctx, { ...sheet, local: { ...sheet.local, [input.pageId]: page } }))
       return { pageId: input.pageId, nodeId: input.nodeId, style: saved.local?.[input.pageId]?.[input.nodeId] ?? null }
     }
   }),
   defineMcpTool({
     name: 'website_get_animations',
-    description: 'Get a page\'s animations (decision 0015): each { id, label?, trigger: { on: "load" | "inView" | "hover" | "click" | "scrollProgress" | "action", node? }, targets: [node ids], animation: { kind: "keyframes", keyframes: [{ opacity?, translateX?, translateY?, scale?, rotate?, blur?, color?, backgroundColor? }], timing: { duration, delay?, easing?, iterations? (1–10 or "infinite"), direction? } } or { kind: "timeline", steps }, scope?, reducedMotion? }.',
+    description: 'Get a page\'s animations (decision 0015). Each is { id, label?, trigger, targets: [node ids], animation, scope?, reducedMotion? }. trigger: { on: "load" } | { on: "action" } | { on: "hover", node } | { on: "click", node, toggle? } (buttons and links only) | { on: "inView", node, threshold: 0–1, once? } | { on: "scrollProgress", node?, start: 0–1, end: 0–1 }. animation: { kind: "keyframes", keyframes, timing } or { kind: "timeline", steps: [{ targets?, at?: <time>, keyframes, timing }] }. A keyframe is { offset?: 0–1, opacity?: <number>, translateX?: <length>, translateY?: <length>, scale?: <number>, rotate?: <angle>, blur?: <length>, color?: <colour var>, backgroundColor?: <colour var> }, typed as styles are: { kind: "number", value }, { kind: "length", value, unit }, { kind: "angle", value, unit: "deg" }, { kind: "var", name }. timing: { duration: { kind: "time", value, unit: "ms" | "s" }, delay?: <time>, easing?, iterations?: 1–10 | "infinite", direction? }. Example: { id: "in", trigger: { on: "inView", node: "features", threshold: 0.2 }, targets: ["features"], animation: { kind: "keyframes", keyframes: [{ opacity: { kind: "number", value: 0 } }, { opacity: { kind: "number", value: 1 } }], timing: { duration: { kind: "time", value: 400, unit: "ms" } } } }.',
     action: 'website.styles.read',
     readOnly: true,
-    input: z.object({ pageId: Id }),
+    input: z.strictObject({ pageId: Id }),
     handler: async (ctx, input) => getTreeInteractions(ctx, input.pageId)
   }),
   defineMcpTool({
     name: 'website_set_animations',
-    description: 'Replace a page\'s animations with `animations` (as website_get_animations gives them), checked against the page\'s saved draft and the site\'s styles: what starts by itself runs at most 5 seconds unless it repeats forever ("infinite": on hover, or on load, inView or action only when the page has a shade:pause-motion widget), nothing flashes more than 3 times a second, clicks only on buttons and links. Refused with the reasons. Goes live with the next publish.',
+    description: 'Replace a page\'s animations with `animations` (as website_get_animations gives them), checked against the page\'s saved draft and the site\'s styles: what starts by itself runs at most 5 seconds unless it repeats forever ("infinite": on hover, or on load, inView or action only when the page has a shade:pause-motion widget), nothing flashes more than 3 times a second, clicks only on buttons and links. Refused with the reasons. Goes live when the page is published.',
     action: 'website.styles.update',
     readOnly: false,
-    input: z.object({ pageId: Id, animations: z.array(z.unknown()).max(512) }),
-    handler: async (ctx, input) => ({ pageId: input.pageId, animations: await saveTreeInteractions(ctx, input.pageId, { interactions: input.animations }) })
+    input: z.strictObject({ pageId: Id, animations: z.array(z.unknown()).max(512) }),
+    handler: async (ctx, input) => ({ pageId: input.pageId, animations: await withPaths(`trees.${input.pageId}.`, 'animations.', () => saveTreeInteractions(ctx, input.pageId, { interactions: input.animations })) })
   }),
   defineMcpTool({
     name: 'website_translate_texts',
     description: 'Translate texts of a page draft into another of the site\'s languages: each { nodeId, attribute?, text } gives a text node (no attribute) or a text attribute such as an image\'s alt its text in that language; other texts and languages keep theirs. Read the page with website_get_page and `locale` first.',
     action: 'collections.website-pages.update',
     readOnly: false,
-    input: z.object({
+    input: z.strictObject({
       pageId: Id,
       locale: z.string().max(10),
-      texts: z.array(z.object({ nodeId: NodeId, attribute: z.string().max(40).optional(), text: z.string().max(10_000) })).min(1).max(500),
+      texts: z.array(z.strictObject({ nodeId: NodeId, attribute: z.string().max(40).optional(), text: z.string().max(10_000) })).min(1).max(500),
       baseVersionId
     }),
     handler: async (ctx, input) => {
