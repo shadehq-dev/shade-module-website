@@ -224,7 +224,9 @@ describe('the accessibility check on publish', () => {
     const first = await createEntry(admin(), PAGES, { data: { title: 'Eerste', slug: 'eerste', content: content([{ ...spacer, id: 'x' }, { ...spacer, id: 'n' }]) } })
     await publishEntry(admin(), PAGES, first.id, {})
     await saveLatestStyles(admin(), { ...emptyStyleSheet(), local: { [first.id]: { x: red, n: red } } } as never)
-    await saveEntry(admin(), PAGES, first.id, { data: { ...first.data, content: content([{ ...spacer, id: 'x' }]) }, baseVersionId: first.meta.latestVersionId })
+    // Saving the styles makes the version that carries them: the draft builds on that one.
+    const styled = await getEntry(admin(), PAGES, first.id)
+    await saveEntry(admin(), PAGES, first.id, { data: { ...styled.data, content: content([{ ...spacer, id: 'x' }]) }, baseVersionId: styled.meta.latestVersionId })
     const second = await createEntry(admin(), PAGES, { data: { title: 'Tweede', slug: 'tweede', content: content() } })
     await publishMany(admin(), [first, second].map(entry => ({ key: entry.id, collection: PAGES, id: entry.id, action: 'publish' as const })))
     expect([await published(first.id), await published(second.id)]).toEqual(['published', 'published'])
