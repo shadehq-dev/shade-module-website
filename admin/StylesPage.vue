@@ -234,9 +234,7 @@ const valueOf = (variable: Variable, mode: Mode): StyleValue => variable.values[
           :actions="[{ label: t('website.siteStyles.conflict.reload'), color: 'warning', variant: 'solid', onClick: reload }]"
           data-testid="website-styles-conflict"
         />
-        <p class="text-sm text-muted">
-          {{ t('website.siteStyles.intro') }}
-        </p>
+        <PageHeader :lead="t('website.siteStyles.intro')" />
         <UAlert
           v-if="blocked"
           color="warning"

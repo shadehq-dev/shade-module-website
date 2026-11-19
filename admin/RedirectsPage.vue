@@ -154,9 +154,7 @@ const columns = computed(() => [
     </template>
 
     <template #body>
-      <p class="text-sm text-muted">
-        {{ t('website.redirects.intro') }}
-      </p>
+      <PageHeader :lead="t('website.redirects.intro')" />
       <UAlert v-if="error" color="error" variant="subtle" :description="apiErrorMessage(error)" />
       <UTable v-else :data="data.items" :columns="columns">
         <template #empty>

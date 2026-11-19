@@ -5,7 +5,7 @@ import type { Build } from '../shared/builds'
 
 /** A cell of the table: its row's build. */
 type Cell = { row: { original: Build } }
-import { onItsWay, STATE_STYLE, stateOf } from './build-state'
+import { onItsWay, STATE_TONES, stateOf } from './build-state'
 
 /**
  * The site's builds (decision 0013): every call of its build hook, newest first, why it was asked for and what the
@@ -18,7 +18,7 @@ const can = useCan()
 const toast = useToast()
 useSeoMeta({ title: () => t('website.builds.title') })
 
-const UBadge = resolveComponent('UBadge')
+const StatusBadge = resolveComponent('StatusBadge')
 const RelativeTime = resolveComponent('RelativeTime')
 
 const { list: data, page, refresh } = useApiList<Build>('/api/plugins/website/builds', { perPage: 25 })
@@ -51,7 +51,7 @@ const columns = computed(() => [
     header: t('website.builds.title'),
     cell: ({ row }: Cell) => {
       const state = stateOf(row.original)
-      return h(UBadge, { variant: 'subtle', color: 'neutral', icon: STATE_STYLE[state].icon, class: STATE_STYLE[state].class }, () => t(`website.buildState.${state}`))
+      return h(StatusBadge, { status: state, tones: STATE_TONES, label: t(`website.buildState.${state}`) })
     }
   },
   { id: 'reasons', header: t('website.builds.reasons'), cell: ({ row }: Cell) => h('span', { class: 'text-muted' }, row.original.reasons.join(', ')) },
@@ -89,9 +89,7 @@ const columns = computed(() => [
     </template>
 
     <template #body>
-      <p class="text-sm text-muted">
-        {{ t('website.builds.intro') }}
-      </p>
+      <PageHeader :lead="t('website.builds.intro')" />
       <UTable :data="data.items" :columns="columns" data-testid="build-log">
         <template #empty>
           <UEmpty icon="i-lucide-rocket" :title="t('website.buildState.empty')" :description="t('website.buildState.emptyHelp')" variant="naked" :actions="[{ label: t('website.buildState.openPlugins'), to: '/plugins', color: 'neutral', variant: 'outline' }]" />

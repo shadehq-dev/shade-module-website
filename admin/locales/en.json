@@ -49,6 +49,7 @@
     },
     "theme": {
       "title": "Theme",
+      "lead": "The site's colours, fonts, sizes and corner radii, with the home page beside them following every change. Saving stores them and rebuilds the site.",
       "saved": "Theme saved",
       "saveFailed": "Could not save the theme",
       "conflict": {
