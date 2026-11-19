@@ -101,7 +101,7 @@ function accountLink(id: string, page: keyof typeof ACCOUNT_PAGES, words: Words,
   return el(id, 'a', [wordsOf(`${id}-text`, say(words))], { href: bound(`props.${page}`) })
 }
 
-/** An account starter's island: reads the account on load (into `status`, and `user` when it keeps who is signed in). */
+/** An account starter's island: reads the account on load (into `status`, and `account` when it keeps who is signed in). */
 function accountIsland(prefix: string, state: Record<string, unknown>, onLoad: unknown[], children: TreeNode[], local: Record<string, LocalStyle>): TreeNode {
   local[`${prefix}-root`] = style({ ...stack('space-6'), 'max-width': rem(32) })
   return {
@@ -186,15 +186,15 @@ export const ACCOUNT_STARTERS: readonly Starter[] = [
       return {
         input: {
           label: label(t('starters.sign-in.label')),
-          tree: tree(accountIsland('sign-in', { user: { type: 'account', initial: literal(null) } }, [{ action: 'account', step: 'session', status: 'status', user: 'user' }], [
+          tree: tree(accountIsland('sign-in', { account: { type: 'account', initial: literal(null) } }, [{ action: 'account', step: 'session', status: 'status', account: 'account' }], [
             when('sign-in-unavailable', 'state.status == \'unavailable\'', [accountParagraph('sign-in-unavailable-text', W.unavailable, say)]),
             // Only for someone signed out: the account page shows this beside My account, which shows the rest.
-            when('sign-in-out', '(state.user.email ?? \'\') == \'\' && state.status != \'unavailable\'', [
+            when('sign-in-out', '(state.account.email ?? \'\') == \'\' && state.status != \'unavailable\'', [
               accountHeading('sign-in-title', 'h2', W.signIn, say),
               accountForm('sign-in', [
                 accountField('sign-in', 'email', 'email', say, W.email, { autocomplete: 'email' }, local),
                 accountField('sign-in', 'password', 'password', say, W.password, { autocomplete: 'current-password' }, local)
-              ], W.signIn, [{ action: 'account', step: 'signIn', status: 'status', user: 'user' }, { action: 'navigate', to: bound('props.account') }], say, local),
+              ], W.signIn, [{ action: 'account', step: 'signIn', status: 'status', account: 'account' }, { action: 'navigate', to: bound('props.account') }], say, local),
               accountStatus('sign-in', { sending: W.sending, wrong: W.wrong, notConfirmed: W.notConfirmed, tooMany: W.tooMany, failed: W.failed, linkExpired: W.linkExpired }, say, local),
               el('sign-in-links', 'p', [accountLink('sign-in-forgot', 'forgot', W.forgot, say, local), wordsOf('sign-in-or', say(t('starters.sign-in.text'))), accountLink('sign-in-sign-up', 'signUp', W.noAccount, say, local)])
             ])
@@ -318,19 +318,19 @@ export const ACCOUNT_STARTERS: readonly Starter[] = [
       return {
         input: {
           label: label(t('starters.my-account.label')),
-          tree: tree(accountIsland('my-account', { user: { type: 'account', initial: literal(null) } }, [{ action: 'account', step: 'session', status: 'status', user: 'user' }], [
+          tree: tree(accountIsland('my-account', { account: { type: 'account', initial: literal(null) } }, [{ action: 'account', step: 'session', status: 'status', account: 'account' }], [
             when('my-account-unavailable', 'state.status == \'unavailable\'', [accountParagraph('my-account-unavailable-text', W.unavailable, say)]),
             // Only for someone signed in: the account page shows Sign in beside it for everyone else.
-            ifElse('my-account-in', '(state.user.email ?? \'\') != \'\'', [
+            ifElse('my-account-in', '(state.account.email ?? \'\') != \'\'', [
               accountHeading('my-account-title', 'h2', W.myAccount, say),
               el('my-account-who', 'p', [
                 wordsOf('my-account-who-text', say(t('starters.my-account.signed-in-as'))),
-                el('my-account-name', 'strong', [show('my-account-name-text', 'state.user.name ?? \'\'')]),
+                el('my-account-name', 'strong', [show('my-account-name-text', 'state.account.name ?? \'\'')]),
                 wordsOf('my-account-email-open', say(t('starters.my-account.text'))),
-                show('my-account-email-text', 'state.user.email ?? \'\''),
+                show('my-account-email-text', 'state.account.email ?? \'\''),
                 wordsOf('my-account-email-close', say(t('starters.my-account.text-2')))
               ]),
-              { ...el('my-account-sign-out', 'button', [wordsOf('my-account-sign-out-text', say(W.signOut))], { type: literal('button') }), events: [{ on: 'click', actions: [{ action: 'account', step: 'signOut', status: 'status', user: 'user' }, { action: 'navigate', to: bound('props.signedOut') }] }] } as TreeNode,
+              { ...el('my-account-sign-out', 'button', [wordsOf('my-account-sign-out-text', say(W.signOut))], { type: literal('button') }), events: [{ on: 'click', actions: [{ action: 'account', step: 'signOut', status: 'status', account: 'account' }, { action: 'navigate', to: bound('props.signedOut') }] }] } as TreeNode,
               el('my-account-data', 'p', [
                 { ...el('my-account-download', 'button', [wordsOf('my-account-download-text', say(W.download))], { type: literal('button') }), events: [{ on: 'click', actions: [{ action: 'account', step: 'downloadData', status: 'status' }] }] } as TreeNode,
                 el('my-account-download-help', 'small', [wordsOf('my-account-download-help-text', say(W.downloadHelp))])
@@ -338,7 +338,7 @@ export const ACCOUNT_STARTERS: readonly Starter[] = [
               el('my-account-delete', 'section', [
                 accountHeading('my-account-delete-title', 'h3', W.deleteTitle, say),
                 accountParagraph('my-account-delete-help', W.deleteHelp, say),
-                accountForm('my-account-delete', [accountField('my-account-delete', 'password', 'password', say, W.password, { autocomplete: 'current-password' }, local)], W.delete, [{ action: 'account', step: 'deleteAccount', status: 'status', user: 'user' }], say, local, true)
+                accountForm('my-account-delete', [accountField('my-account-delete', 'password', 'password', say, W.password, { autocomplete: 'current-password' }, local)], W.delete, [{ action: 'account', step: 'deleteAccount', status: 'status', account: 'account' }], say, local, true)
               ]),
               accountStatus('my-account', { sending: W.sending, downloaded: W.downloaded, wrong: W.wrongPassword, tooMany: W.tooMany, failed: W.failed }, say, local)
             ], [accountStatus('my-account-after', { deleted: W.deleted }, say, local)])

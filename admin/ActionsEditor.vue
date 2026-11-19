@@ -114,8 +114,8 @@ function startOf(kind: Kind): Action {
       return { action: 'copyText', text: text ? path('state', text.name) : { type: 'literal', value: '' } as Expression }
     }
     case 'account': {
-      const user = accountStates.value[0]
-      return { action: 'account', step: 'session', status: textStates.value[0]!.name, ...(user ? { user: user.name } : {}) }
+      const account = accountStates.value[0]
+      return { action: 'account', step: 'session', status: textStates.value[0]!.name, ...(account ? { account: account.name } : {}) }
     }
   }
 }
@@ -172,7 +172,7 @@ function setStep(on: EventName, index: number, action: Extract<Action, { action:
 }
 /** The form a step sends: the one its element is on or in (`''`), or one of the island's by its id. */
 const accountFormItems = computed(() => withNone(t('website.data.sendsThisForm'), forms.value.map((form: string) => ({ label: t('website.data.sendsFormNamed', { form }), value: form }))))
-function setAccountPart(on: EventName, index: number, action: Extract<Action, { action: 'account' }>, part: 'user' | 'form', value: string) {
+function setAccountPart(on: EventName, index: number, action: Extract<Action, { action: 'account' }>, part: 'account' | 'form', value: string) {
   const rest = { ...action }
   delete rest[part]
   replaceAction(on, index, value ? { ...rest, [part]: value } : rest)
@@ -363,12 +363,12 @@ const modeItems = computed(() => [{ label: t('website.data.fixed'), value: 'fixe
           </UFormField>
           <UFormField :label="t('website.data.accountAccount')" :help="t('website.data.accountAccountHelp')">
             <USelect
-              :model-value="toSelect(action.user)"
+              :model-value="toSelect(action.account)"
               :items="withNone(t('website.data.accountNoAccount'), namesOf(accountStates))"
               :disabled="!editable"
               size="sm"
               class="w-full"
-              @update:model-value="(user: string) => setAccountPart(on, Number(index), action, 'user', fromSelect(user))"
+              @update:model-value="(account: string) => setAccountPart(on, Number(index), action, 'account', fromSelect(account))"
             />
           </UFormField>
         </template>
