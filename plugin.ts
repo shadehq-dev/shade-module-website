@@ -159,7 +159,7 @@ export default definePlugin({
       },
       { path: '/redirects', summary: 'Every redirect', handler: ctx => listPublicRedirects(ctx) },
       { path: '/theme.css', summary: 'The theme as CSS variables, with the web fonts (text/css)', handler: ctx => themeCss(ctx) },
-      { path: '/styles.css', summary: 'The site\'s styles as the last publish compiled them (text/css)', handler: ctx => stylesCss(ctx) }
+      { path: '/styles.css', summary: 'The site\'s styles as the last publish compiled them, without the theme\'s variables (text/css)', handler: ctx => stylesCss(ctx) }
     ],
     site: { keys: ['theme', 'fontFaces', 'navigation', 'footer', 'links'], read: siteParts }
   },

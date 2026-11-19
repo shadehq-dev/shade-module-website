@@ -408,7 +408,8 @@ async function compileInto(tx: DbOrTx, ctx: ServiceContext): Promise<{ path: str
     return value
   })
   const media = imageIds.size ? await getPublicMediaById(actAsPlugin(withDb(ctx, tx)), [...imageIds]) : {}
-  const result = compileStyles(sheet, { resolveMedia: id => (media as Record<string, { url: string }>)[id]?.url ?? null })
+  // The theme's variables are left out: the site writes them once, from the current theme (`themeToCss`).
+  const result = compileStyles(sheet, { resolveMedia: id => (media as Record<string, { url: string }>)[id]?.url ?? null, omitCollections: [THEME_COLLECTION] })
   if (!result.ok) return result.issues.slice(0, 20).map(issue => ({ path: `styles.${issue.path}`, message: `The site's styles don't compile: ${issue.message}` }))
   await tx.insert(websiteStyles).values({ id: ROW_ID, sheet: emptyStyleSheet(), compiledCss: result.css, compiledAt: new Date() })
     .onConflictDoUpdate({ target: websiteStyles.id, set: { compiledCss: result.css, compiledAt: new Date() } })
@@ -428,7 +429,7 @@ export async function localStyledNodes(db: DbOrTx, pageId: string, tree: unknown
   return rows.map(row => row.nodeId).filter(nodeId => shown.has(nodeId)).sort()
 }
 
-/** The CSS the last publish compiled, for the read API (`/styles.css`). */
+/** The CSS the last publish compiled, without the theme's variables, for the read API (`/styles.css`). */
 export async function compiledStylesCss(db: DbOrTx): Promise<string> {
   const [row] = await db.select({ css: websiteStyles.compiledCss }).from(websiteStyles).where(eq(websiteStyles.id, ROW_ID))
   return row?.css ?? ''

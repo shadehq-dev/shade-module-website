@@ -178,7 +178,7 @@ test('gives the site its redirects, its theme and its styles', async ({ page }) 
   expect(await primary()).toBe(DEFAULT_DARK_COLORS.primary)
   await page.evaluate(() => document.documentElement.setAttribute('data-shade-mode', 'light'))
   expect(await primary()).toBe(DEFAULT_THEME.colors.primary)
-  // The styles the last publish compiled (decision 0015): one file every page links, named by its content.
+  // The styles the last publish compiled (decision 0015): one file every page links, after the theme, named by its content.
   const link = page.locator('link[rel="stylesheet"][href^="/styles/"]')
   await expect(link).toHaveCount(1)
   await expect(page.locator('style[data-shade-styles]')).toHaveCount(0)
