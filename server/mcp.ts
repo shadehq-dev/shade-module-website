@@ -135,6 +135,11 @@ export function nodePath(tree: NodeTree, path: string): string {
   return rest ? `node ${node.id}: ${rest}` : `node ${node.id}`
 }
 
+/** The page's latest draft version, after a change of its own styles or animations made one. */
+async function draftVersionOf(ctx: ServiceContext, pageId: string): Promise<string | null> {
+  return (await getPage(ctx, pageId)).draft?.id ?? null
+}
+
 /** Runs `save`, with the paths of its VALIDATION issues that start with `prefix` starting with `replacement` instead. */
 async function withPaths<T>(prefix: string, replacement: string, save: () => Promise<T>): Promise<T> {
   try {
@@ -325,7 +330,7 @@ export const websiteTools: PluginMcpTool[] = [
   }),
   defineMcpTool({
     name: 'website_set_element_style',
-    description: 'Set (or with null remove) one element\'s own styles on a page: { rules: [{ breakpoint?, state?, declarations: { <css property>: <typed value> } }] }, a breakpoint by its id. The properties and the values each takes are in website_get_site. The element must be in the page\'s saved draft. Refused with the reason when a value or property isn\'t allowed. Goes live when the page is published.',
+    description: 'Set (or with null remove) one element\'s own styles on a page: { rules: [{ breakpoint?, state?, declarations: { <css property>: <typed value> } }] }, a breakpoint by its id. The properties and the values each takes are in website_get_site. The element must be in the page\'s saved draft. Refused with the reason when a value or property isn\'t allowed. A change is a new draft version of the page (use the draftVersionId it gives back) and goes live when the page is published.',
     action: 'website.styles.update',
     readOnly: false,
     input: z.strictObject({ pageId: Id, nodeId: NodeId, style: z.record(z.string(), z.unknown()).nullable() }),
@@ -340,7 +345,7 @@ export const websiteTools: PluginMcpTool[] = [
       else page[input.nodeId] = input.style as never
       // The revision it read goes back, so a save by someone else meanwhile is a CONFLICT, which is the answer.
       const saved = await withPaths(`local.${input.pageId}.`, '', () => saveStyles(ctx, { ...sheet, local: { ...sheet.local, [input.pageId]: page } }))
-      return { pageId: input.pageId, nodeId: input.nodeId, style: saved.local?.[input.pageId]?.[input.nodeId] ?? null }
+      return { pageId: input.pageId, nodeId: input.nodeId, style: saved.local?.[input.pageId]?.[input.nodeId] ?? null, draftVersionId: await draftVersionOf(ctx, input.pageId) }
     }
   }),
   defineMcpTool({
@@ -353,11 +358,14 @@ export const websiteTools: PluginMcpTool[] = [
   }),
   defineMcpTool({
     name: 'website_set_animations',
-    description: 'Replace a page\'s animations with `animations` (as website_get_animations gives them), checked against the page\'s saved draft and the site\'s styles: what starts by itself runs at most 5 seconds unless it repeats forever ("infinite": on hover, or on load, inView or action only when the page has a shade:pause-motion widget), nothing flashes more than 3 times a second, clicks only on buttons and links. Refused with the reasons. Goes live when the page is published.',
+    description: 'Replace a page\'s animations with `animations` (as website_get_animations gives them), checked against the page\'s saved draft and the site\'s styles: what starts by itself runs at most 5 seconds unless it repeats forever ("infinite": on hover, or on load, inView or action only when the page has a shade:pause-motion widget), nothing flashes more than 3 times a second, clicks only on buttons and links. Refused with the reasons. A change is a new draft version of the page (use the draftVersionId it gives back) and goes live when the page is published.',
     action: 'website.styles.update',
     readOnly: false,
     input: z.strictObject({ pageId: Id, animations: z.array(z.unknown()).max(512) }),
-    handler: async (ctx, input) => ({ pageId: input.pageId, animations: await withPaths(`trees.${input.pageId}.`, 'animations.', () => saveTreeInteractions(ctx, input.pageId, { interactions: input.animations })) })
+    handler: async (ctx, input) => {
+      const animations = await withPaths(`trees.${input.pageId}.`, 'animations.', () => saveTreeInteractions(ctx, input.pageId, { interactions: input.animations }))
+      return { pageId: input.pageId, animations, draftVersionId: await draftVersionOf(ctx, input.pageId) }
+    }
   }),
   defineMcpTool({
     name: 'website_translate_texts',

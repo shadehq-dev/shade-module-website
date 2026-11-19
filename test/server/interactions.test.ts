@@ -99,8 +99,10 @@ describe('the site\'s interactions', () => {
     const page = await createEntry(admin(), PAGES, { data: { title: 'Welkom', slug: '', content: tree(heading()) } })
     const save = () => getEntry(admin(), PAGES, page.id).then(entry => saveEntry(admin(), PAGES, page.id, { data: { ...entry.data, content: island }, baseVersionId: entry.meta.latestVersionId }))
     expect(await issuesOf(save())).toEqual(['The page has no interaction wave'])
-    await saveTreeInteractions(admin(), page.id, { interactions: [fade('wave', 'h')], tree: island })
-    expect(await issuesOf(save())).toEqual(['The page has no interaction wave'])
+    // Saved with the editor's draft, the animations make a version of the page with it (WS-AI U1): one the island can't
+    // play refuses the whole save, and nothing is stored.
+    expect(await issuesOf(saveTreeInteractions(admin(), page.id, { interactions: [fade('wave', 'h')], tree: island }))).toEqual(['The page has no interaction wave'])
+    expect(await getTreeInteractions(admin(), page.id)).toEqual([])
     await saveTreeInteractions(admin(), page.id, { interactions: [fade('wave', 'h', { trigger: { on: 'action' } })], tree: island })
     expect(await issuesOf(save())).toEqual([])
   })
@@ -164,7 +166,7 @@ describe('the site\'s interactions', () => {
     expect(await getTreeInteractions(admin(), page.id)).toEqual([])
   })
 
-  it('saved while a page save drops nodes are kept when they name nodes the page still shows (W3)', async () => {
+  it('saved while a page save drops nodes make a version of the page, so that save is refused and drops nothing (W3, U1)', async () => {
     const page = await createEntry(admin(), PAGES, { data: { title: 'Welkom', slug: '', content: tree(heading(), heading('gone')) } })
     await saveTreeInteractions(admin(), page.id, { interactions: [fade('old', 'gone')] })
     const read = (await getEntry(admin(), PAGES, page.id)).meta.latestVersionId
@@ -175,8 +177,8 @@ describe('the site\'s interactions', () => {
     const saving = saveEntry(admin(), PAGES, page.id, { data: { title: 'Welkom', slug: '', content: tree(heading()) }, baseVersionId: read })
     await untilWaiting(site.test.db, 2, saving)
     await release()
-    expect(await Promise.all([outcomeOf(animating), outcomeOf(saving)])).toEqual(['ok', 'ok'])
-    // The page's save tidied the list as the animations' save left it: the new one stays, the dropped node's goes.
-    expect((await getTreeInteractions(admin(), page.id)).map(item => item.id)).toEqual(['in'])
+    // The changed animations are a new version of the page (WS-AI U1): the save from the version read before is a CONFLICT.
+    expect(await Promise.all([outcomeOf(animating), outcomeOf(saving)])).toEqual(['ok', 'CONFLICT'])
+    expect((await getTreeInteractions(admin(), page.id)).map(item => item.id)).toEqual(['old', 'in'])
   })
 })

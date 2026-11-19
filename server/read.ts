@@ -313,7 +313,7 @@ async function resolvePage(ctx: ServiceContext, settings: SiteSettings, index: P
       canonical: seo.canonical || `${settings.siteUrl}${path === '/' ? '' : path}`
     },
     tree,
-    localStyles: await localStyledNodes(ctx.db, pageId, tree),
+    localStyles: await localStyledNodes(ctx.db, pageId, tree, preview),
     // Its interactions (editor plan C7): as its last publish kept them, a preview's from the draft, the canvas's none
     // (the editor plays them there).
     interactions: canvas ? null : preview ? await interactionsOfPage(ctx.db, pageId, tree) : await publishedInteractions(ctx.db, pageId),
@@ -427,7 +427,7 @@ async function partCanvas(ctx: ServiceContext, settings: SiteSettings, index: Pa
     ...host,
     tree,
     part: `${PART_TREE}${row.id}`,
-    localStyles: await partStyledNodes(ctx.db, row.id, tree),
+    localStyles: await partStyledNodes(ctx.db, row.id, tree, true),
     media: { ...host.media, ...media },
     links: { ...host.links, ...await linksIn(ctx, index, [tree], locale) }
   }

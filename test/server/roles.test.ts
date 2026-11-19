@@ -37,7 +37,7 @@ describe('roles and locks on pages', () => {
 
   it('checks the content of pages, headers and footers itself, and makes admins, editors and the AI designers', () => {
     // Headers and footers are designed and built as pages are: one check holds both to the roles.
-    expect(Object.keys(website.fieldChecks ?? {})).toEqual(['tree'])
+    expect(Object.keys(website.fieldChecks ?? {})).toEqual(['tree', 'design'])
     const contents = (website.collections ?? []).filter(one => one.slug === PAGES || one.slug === PARTS).map(one => one.fields.find(field => field.name === 'content'))
     expect(contents).toEqual([expect.objectContaining({ kind: 'json', check: 'website:tree' }), expect.objectContaining({ kind: 'json', check: 'website:tree' })])
     expect(website.permissions?.grants?.editor).toEqual(expect.arrayContaining(['website.pages.design', 'website.pages.build']))

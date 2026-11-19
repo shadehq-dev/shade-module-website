@@ -2,6 +2,7 @@ import { eq, inArray } from 'drizzle-orm'
 import {
   assertCan,
   conflict,
+  inTransaction,
   notFound,
   recordAudit,
   teamMemberIdOf,
@@ -25,6 +26,7 @@ import { emptyTree, NodeTree, type InteractionInfo } from '@shadestack/tree'
 import { PAGES, PARTS } from '../shared/collections.ts'
 import { websitePages, websiteParts } from './collections.generated.sql.ts'
 import { componentChanged, componentsForTrees } from './components.ts'
+import { designIsCurrent, markDesign } from './design.ts'
 import { partShownIds, PART_TREE, readStyleSheet, shownNodeIds } from './styles.ts'
 import {
   websiteComponentInteractions,
@@ -122,7 +124,8 @@ async function storedTree(db: DbOrTx, treeId: string, lock = false): Promise<{ t
  * null for none), CONFLICT when someone saved another since, so a save the page's own save would refuse stores nothing;
  * with a component's `input.revision` (its `updatedAt` as read), CONFLICT (`website.errors.componentChanged`) when
  * someone changed the component since. The page's, part's or component's row is locked first (W2, W3): a save of it
- * running at that moment is waited for and then seen, and its tidying of the animations sees these.
+ * running at that moment is waited for and then seen, and its tidying of the animations sees these. A page's or part's
+ * changed animations save a new version of it with their mark (`markDesign`), so they go live only with it (WS-AI U1).
  */
 export async function saveTreeInteractions(ctx: ServiceContext, treeId: string, input: unknown): Promise<Interaction[]> {
   assertCan(ctx.actor, 'website.styles.update')
@@ -136,7 +139,8 @@ export async function saveTreeInteractions(ctx: ServiceContext, treeId: string, 
     throw validation('Invalid interactions', [{ path: 'baseVersionId', message: 'Not a version id' }])
   }
   if (body.revision !== undefined && typeof body.revision !== 'string') throw validation('Invalid interactions', [{ path: 'revision', message: 'Not a revision' }])
-  return ctx.db.transaction(async (tx) => {
+  return inTransaction(ctx, async (txCtx) => {
+    const tx = txCtx.db
     const { tree: stored, revision } = await storedTree(tx, treeId, true)
     if (body.baseVersionId !== undefined && !('component' in tree) && revision !== body.baseVersionId) {
       throw conflict('The page was saved by someone else since you opened it: read it again before saving its animations')
@@ -168,6 +172,7 @@ export async function saveTreeInteractions(ctx: ServiceContext, treeId: string, 
       summary: `Changed the animations of ${'component' in tree ? `the component ${tree.component}` : 'part' in tree ? 'a header or footer' : 'a page'}`,
       meta: { interactions: result.interactions.length }
     })
+    if (!('component' in tree)) await markDesign(txCtx, [tree], 'Changed its animations', body.tree === undefined ? undefined : against)
     return result.interactions
   })
 }
@@ -222,8 +227,12 @@ export async function interactionsOfPage(db: DbOrTx, pageId: string, tree: NodeT
   return pageInteractions(site, [...trees.keys()], await readStyleSheet(db))
 }
 
-/** Publishing a page keeps what its published version shows of its interactions, for the site; none: no row. */
+/**
+ * Publishing a page keeps what its published version shows of its interactions, for the site; none: no row. A version
+ * that doesn't carry the current mark of its animations (an older one) keeps those the page last published (U1).
+ */
 export const interactionsPublishCheck: PublishCheck = async (tx, { id, data }) => {
+  if (!await designIsCurrent(tx, { page: id }, data)) return []
   const page = await interactionsOfPage(tx, id, NodeTree.safeParse(data.content).data ?? { version: 2, nodes: [] } as NodeTree)
   if (!page) {
     await tx.delete(websitePublishedInteractions).where(eq(websitePublishedInteractions.pageId, id))
@@ -237,6 +246,7 @@ export const interactionsPublishCheck: PublishCheck = async (tx, { id, data }) =
 
 /** Publishing a header or footer: as a page's (`interactionsPublishCheck`), kept for every page that shows it. */
 export const partInteractionsPublishCheck: PublishCheck = async (tx, { id, data }) => {
+  if (!await designIsCurrent(tx, { part: id }, data)) return []
   const page = await interactionsOfPage(tx, `${PART_TREE}${id}`, NodeTree.safeParse(data.content).data ?? { version: 2, nodes: [] } as NodeTree)
   if (!page) {
     await tx.delete(websitePublishedPartInteractions).where(eq(websitePublishedPartInteractions.part, id))

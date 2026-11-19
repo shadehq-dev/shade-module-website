@@ -108,6 +108,27 @@ export const websitePartStyles = pgTable('website_part_styles', {
   primaryKey({ columns: [t.part, t.nodeId] })
 ])
 
+/**
+ * A page's own styles as its last publish put them live (WS-AI U1): the compiled CSS takes pages' own styles from
+ * here, so a change in `website_local_styles` reaches the site only when its page is published (server/design.ts).
+ */
+export const websitePublishedLocalStyles = pgTable('website_published_local_styles', {
+  treeId: uuid('tree_id').notNull().references(() => websitePages.id, { onDelete: 'cascade' }),
+  nodeId: text('node_id').notNull(),
+  style: jsonb('style').$type<{ rules: unknown[] }>().notNull()
+}, t => [
+  primaryKey({ columns: [t.treeId, t.nodeId] })
+])
+
+/** A header's or footer's own styles as its last publish put them live, as a page's are (`website_published_local_styles`). */
+export const websitePublishedPartStyles = pgTable('website_published_part_styles', {
+  part: uuid('part').notNull().references(() => websiteParts.id, { onDelete: 'cascade' }),
+  nodeId: text('node_id').notNull(),
+  style: jsonb('style').$type<{ rules: unknown[] }>().notNull()
+}, t => [
+  primaryKey({ columns: [t.part, t.nodeId] })
+])
+
 /** Redirects of the site (decision 0013). One per old path. */
 export const websiteRedirects = pgTable('website_redirects', {
   id: id(),
@@ -193,6 +214,8 @@ export const websiteTables = {
   websiteComponents,
   websiteComponentStyles,
   websitePartStyles,
+  websitePublishedLocalStyles,
+  websitePublishedPartStyles,
   websiteRedirects,
   websiteAccessibility,
   websitePageInteractions,

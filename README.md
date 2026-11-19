@@ -167,6 +167,12 @@ manifest parts of SHADE it fills, its API and read models, and its tests. Paths 
   `website_list_starters` (read-only), every input strict (an unknown key is refused), a refused tree naming its node
   (`nodePath`), a style refused for a node the draft lacks, and a form outside a client island refused
   (`assertFormsCanSend`: it would send nothing).
+  Own styles and animations go live with their page (WS-AI U1, `server/design.ts`): a page's and a part's `design`
+  field (`website:design`) carries a mark of them (`designMark`); a save of the styles or the animations that changes
+  it saves a new version of the page or part (`markDesign`; with the editor's draft for animations), and the publish
+  checks copy them live (`website_published_local_styles`, `website_published_part_styles`, the published
+  interactions) only for a version carrying the current mark (`designIsCurrent`). The compiled CSS reads the published
+  copies; previews and the canvas mark the working ones. Tests: `test/server/design.test.ts`.
   Interactions (C7, decision 0015): `server/interactions.ts` keeps each tree's (`website_page_interactions`,
   `website_component_interactions`) checked with `validateTreeInteractions` against the tree (the editor's draft when
   it sends one) and the styles (`saveTreeInteractions`, `GET`/`PUT /api/plugins/website/interactions/:tree`;
