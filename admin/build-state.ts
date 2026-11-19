@@ -15,6 +15,15 @@ export const STATE_STYLE = {
   buildFailed: { class: 'text-error', icon: 'i-lucide-circle-alert' }
 } as const
 
+/** Each state's tone, for the Builds screen's `StatusBadge` (admin patterns). */
+export const STATE_TONES = {
+  pending: 'warning',
+  sent: 'info',
+  built: 'success',
+  failed: 'error',
+  buildFailed: 'error'
+} as const
+
 /** How long a sent build is watched for the builder's report; a builder that never reports is not polled forever. */
 export const REPORT_WAIT_MS = 15 * 60_000
 
