@@ -335,12 +335,6 @@ export function segmentedKeywords(spec: ValueSpec, icons: Readonly<Record<string
   return !spec.list && keywordsOnly && keywords.length > 1 && keywords.length <= max ? keywords : null
 }
 
-/** The spec of a property, for one value of a list: the same kinds, not a list. */
-export function itemSpec(spec: PropertySpec): ValueSpec {
-  const { list: _list, position: _position, ...rest } = spec
-  return rest
-}
-
 /**
  * A grid area's name as typed (`Header ` is `header`): the name, null for none (empty, or `.`, an empty cell), or
  * undefined when it can't be a name (`@shadestack/styles`' `AREA_NAME`, and none CSS reads as a keyword).

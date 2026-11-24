@@ -10,4 +10,3 @@ export const GoogleFontInput = z.object({
   family: z.string().trim().min(1).max(60).regex(/^[A-Za-z0-9 ]+$/, { message: 'Letters, digits and spaces only' }),
   italic: z.boolean().default(false)
 })
-export type GoogleFontInput = z.infer<typeof GoogleFontInput>

@@ -40,4 +40,3 @@ export const CreateRedirectInput = z.object({
 export type CreateRedirectInput = z.infer<typeof CreateRedirectInput>
 
 export const RedirectListQuery = ListQuery.pick({ page: true, perPage: true, search: true })
-export type RedirectListQuery = z.infer<typeof RedirectListQuery>

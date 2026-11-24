@@ -12,7 +12,6 @@ import * as z from 'zod'
  * Whether a published page has newer unpublished edits is `hasUnpublishedChanges`, not a status.
  */
 export const PageStatus = z.enum(['draft', 'published'])
-export type PageStatus = z.infer<typeof PageStatus>
 
 export const PageSeo = z.object({
   /** Overrides the page title in `<title>`; the site settings' title template still applies. */
@@ -36,7 +35,6 @@ export const PageTemplate = z.object({
   /** Where the items live: `nieuws` → `/nieuws/<slug>`. */
   path: Slug.min(1, 'Required')
 })
-export type PageTemplate = z.infer<typeof PageTemplate>
 
 export const Page = z.object({
   id: Id,
@@ -83,7 +81,6 @@ export const CreatePageInput = z.object({
   /** Initial content: a node tree. Validated with `validateTree`. */
   content: PageContentInput.default({ version: 2, nodes: [] })
 })
-export type CreatePageInput = z.infer<typeof CreatePageInput>
 
 export const PageListQuery = z.object({
   search: z.string().trim().max(200).optional(),
@@ -91,4 +88,3 @@ export const PageListQuery = z.object({
   page: z.coerce.number().int().min(1).default(1),
   perPage: z.coerce.number().int().min(1).max(100).default(25)
 })
-export type PageListQuery = z.infer<typeof PageListQuery>

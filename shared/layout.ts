@@ -15,7 +15,6 @@ export const NavigationItem = NavLink.extend({
   /** One level of dropdown children. */
   children: z.array(NavLink).max(20).default([])
 })
-export type NavigationItem = z.infer<typeof NavigationItem>
 
 export const NavigationContent = z.object({
   items: z.array(NavigationItem).max(12).default([]),

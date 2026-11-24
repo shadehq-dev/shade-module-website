@@ -6,9 +6,7 @@ import { BuildHookDelivery, ReportBuildHookInput } from '@shadestack/plugin-sdk/
  */
 
 /** One build: a call of the site's build hook, and what the builder reported back. */
-export const Build = BuildHookDelivery
 export type Build = BuildHookDelivery
 
 /** The builder's report of one build: whether it succeeded, and when it started (builds sent before it count). */
 export const ReportBuildInput = ReportBuildHookInput
-export type ReportBuildInput = ReportBuildHookInput
