@@ -27,7 +27,6 @@ export const WebFont = z.object({
   weight: z.enum(['variable', 'normal', 'bold']).default('variable'),
   style: z.enum(['normal', 'italic']).default('normal')
 })
-export type WebFont = z.infer<typeof WebFont>
 
 /** The theme's colours: one set for the light look, and the same set for the dark one when the site has it. */
 export const ThemeColors = z.object({

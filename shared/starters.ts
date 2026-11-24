@@ -35,7 +35,6 @@ export const AddStarterInput = z.strictObject({
   source: SourceName.optional(),
   item: z.string().trim().min(1).max(100).optional()
 })
-export type AddStarterInput = z.input<typeof AddStarterInput>
 
 /** A text: its key in the giving plugin's locale files (`locales/<language>.json`), written `{ $t: 'starters.cart.title' }`. */
 const Words = z.strictObject({ $t: z.string().min(1).max(200).regex(/^[A-Za-z0-9._-]+$/, 'A text key such as starters.cart.title') })
