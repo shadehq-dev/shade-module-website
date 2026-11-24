@@ -71,4 +71,5 @@ jobs:
         if: github.event_name == 'push' || inputs.publish
         run: pnpm --dir plugins/website release --publish
         env:
+          NPM_CONFIG_PROVENANCE: 'true'
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
