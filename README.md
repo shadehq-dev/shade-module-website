@@ -30,7 +30,7 @@ The two entries moved here from SHADE's plugin SDK on 7 November 2026 (step 7 of
 editor's engine out of core). Tests: `test/sdk/index.test.ts`, `test/sdk/testing.test.ts`.
 
 Until October 2026 this was part of SHADE's core (`shade/features/pages`, `layout`, `redirects`, the theme in
-`settings`, the deploys in `publishing`); decision 0013 made it a plugin. Earlier history is in SHADE's repository.
+`settings`, the deploys in `content-delivery`); decision 0013 made it a plugin. Earlier history is in SHADE's repository.
 The old visual editor was not moved; the new visual editor (SHADE's website editor plan, track C) is built here:
 pages, headers, footers and components are trees of HTML elements and components, edited over the real site.
 
@@ -331,13 +331,13 @@ Each through `@shadestack/plugin-sdk` ([Writing a plugin](https://docs.shadehq.d
 
 | Manifest part or service | In SHADE | Used for |
 | --- | --- | --- |
-| `read` (read models, site data) | `shade/features/publishing/server/read-api.ts`, `manifest.ts` | pages, preview, redirects, `theme.css`, `styles.css`; `theme`, `navigation`, `footer`, … |
+| `read` (read models, site data) | `shade/features/content-delivery/server/read-api.ts`, `manifest.ts` | pages, preview, redirects, `theme.css`, `styles.css`; `theme`, `navigation`, `footer`, … |
 | `paths`, `paths.addresses.moved` | `shade/features/paths/server` | where pages and items live; redirects for moved ones |
 | `fieldChecks` (`check`, `empty`, `changes`) on a json field | `shade/features/entries/server/field-checks.ts` | `website:tree`: the trees of pages, headers and footers checked on every write, and what changed in them for the version history |
 | `saveChecks`, `publishChecks`, `publishPrechecks` | `shade/features/entries/server/save-checks.ts`, `publish-checks.ts` | page rules, local styles, compiling styles, accessibility (its worker run before the transaction) |
-| `versionsAwaitingPublish` | `shade/features/publishing/server/waiting.ts` | keeping the local styles of versions in a release, a schedule or a review |
-| `rebuild`, `requestRebuild` | `shade/features/publishing/server/rebuild.ts`, `rebuild-trigger.ts` | the site's webhook and builds |
-| `callBuildHook`, `listBuildHooks`, `reportBuildHooks` | `shade/features/plugin-manager/server/build-hooks.ts`, `shade/features/publishing/server/build-hooks.ts` | the site's builds, in SHADE's one log of build hooks |
+| `versionsAwaitingPublish` | `shade/features/content-delivery/server/waiting.ts` | keeping the local styles of versions in a release, a schedule or a review |
+| `rebuild`, `requestRebuild` | `shade/features/content-delivery/server/rebuild.ts`, `rebuild-trigger.ts` | the site's webhook and builds |
+| `callBuildHook`, `listBuildHooks`, `reportBuildHooks` | `shade/features/plugin-manager/server/build-hooks.ts`, `shade/features/content-delivery/server/build-hooks.ts` | the site's builds, in SHADE's one log of build hooks |
 | `createPreviewToken`, `readPreviewToken` | `shade/features/preview/server/preview.ts` | preview links of pages, the theme and the layout |
 | `adminFrames` | `shade/features/plugin-manager/server/admin-parts.ts` | framing the Preview address |
 | `mediaUsers` | `shade/features/media/server/manifest.ts` | the theme's web fonts |
