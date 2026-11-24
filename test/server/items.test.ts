@@ -12,7 +12,7 @@ import type { PublishedPage } from '@shadestack/render/published'
 
 /*
  * Item templates and item pages (decision 0013): a page marked as a collection's template gives each of
- * its published items a page of its own. Moved from core's publishing/server/items.test.ts. A template's tree binds
+ * its published items a page of its own. Moved from core's content-delivery/server/items.test.ts. A template's tree binds
  * to the item it is shown for: its `entry` is the item (its fields, `id` and `path`), checked when it is saved and
  * published, and given to the site on each item page.
  */

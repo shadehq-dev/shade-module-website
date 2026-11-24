@@ -167,13 +167,13 @@ describe('the site\'s builds', () => {
     const builder = site.ctx('editor', { actor: { id: SYSTEM_ACTOR_ID, role: 'editor', name: 'Site build', token: { kind: 'build' as const, actions: [] } }, via: 'api' })
     const [target] = await site.test.db.insert(tables.purgeTargets).values({ name: 'Site CDN', fronts: 'site', driver: 'cloudflare', cdnId: '0123456789abcdef0123456789abcdef', tokenSealed: site.ctx().vault!.seal('cf-token-only-cache-purge-0123456789') }).returning()
     const waiting = async () => (await site.test.db.select().from(tables.purgeTargets).where(eq(tables.purgeTargets.id, target!.id)))[0]!.pending
-    const jobs = async () => (await site.test.db.select().from(tables.queueOutbox).where(eq(tables.queueOutbox.queue, 'publishing.purge'))).length
+    const jobs = async () => (await site.test.db.select().from(tables.queueOutbox).where(eq(tables.queueOutbox.queue, 'content-delivery.purge'))).length
 
     await reportBuild(builder, { ok: false, error: 'astro build exited with 1', startedAt: new Date().toISOString() })
     await runQueuedJobs(site.ctx())
     expect(await waiting()).toBeNull()
     expect(await jobs()).toBe(0)
-    // A build that succeeded is the event publishing.build.succeeded, which the purge hears on the worker (decision 0051).
+    // A build that succeeded is the event content-delivery.build.succeeded, which the purge hears on the worker (decision 0051).
     await reportBuild(builder, { ok: true, startedAt: new Date().toISOString() })
     await runQueuedJobs(site.ctx())
     expect(await waiting()).toEqual({ everything: true })

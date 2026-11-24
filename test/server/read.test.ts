@@ -12,7 +12,7 @@ import type { PublishedPage } from '@shadestack/render/published'
 
 /*
  * The website's read models (decision 0013): the pages, the site data's layout and theme, previews; read as the read
- * API serves them (a read token, the plugin's reader). Moved from core's publishing/server/public.test.ts.
+ * API serves them (a read token, the plugin's reader). Moved from core's content-delivery/server/public.test.ts.
  */
 describe('the website\'s read models', () => {
   let site: WebsiteTest
