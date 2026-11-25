@@ -5,7 +5,7 @@ import { getEntry, saveEntry, SYSTEM_ACTOR_ID, type ShadeError } from '@shadesta
 import { emptyStyleSheet } from '@shadestack/styles'
 import { PAGES, PARTS } from '../../shared/collections.ts'
 import { createComponent, getComponent, updateComponent } from '../../server/components.ts'
-import { getTreeInteractions, saveTreeInteractions } from '../../server/interactions.ts'
+import { getTreeInteractions, publishedPartInteractions, saveTreeInteractions } from '../../server/interactions.ts'
 import { saveLatestStyles } from '../testing/styles.ts'
 import { holdLock, outcomeOf, untilWaiting } from '@shadestack/plugin-sdk/testing'
 import { updateLatestComponent } from '../testing/components.ts'
@@ -91,6 +91,24 @@ describe('the site\'s interactions', () => {
     await saveEntry(admin(), PAGES, page.id, { data: { ...draft.data, title: 'Hallo' }, baseVersionId: draft.meta.latestVersionId })
     expect((await getTreeInteractions(admin(), page.id)).map(item => item.id)).toEqual(['a'])
     expect((await site.read<PublishedPage>('/pages/by-slug', { slug: '' })).interactions).toMatchObject({ interactions: [{ id: 'a' }] })
+  })
+
+  it('go when a saved header no longer shows their nodes, and are kept for its pages when it is published', async () => {
+    const part = await createEntry(admin(), PARTS, { data: { title: 'Kop', kind: 'header', content: tree(heading(), heading('b')) } })
+    const treeId = `part-${part.id}`
+    await saveTreeInteractions(admin(), treeId, { interactions: [fade('a'), fade('b', 'b')] })
+    const published = await publishEntry(admin(), PARTS, part.id, {})
+    expect(await publishedPartInteractions(site.test.db, part.id)).toMatchObject({ interactions: [{ tree: treeId, id: 'a' }, { tree: treeId, id: 'b' }] })
+
+    // A draft without b keeps b's animation while the live header shows b.
+    const entry = await getEntry(admin(), PARTS, part.id)
+    const draft = await saveEntry(admin(), PARTS, part.id, { data: { ...entry.data, content: tree(heading()) }, baseVersionId: published.meta.latestVersionId })
+    expect((await getTreeInteractions(admin(), treeId)).map(item => item.id)).toEqual(['a', 'b'])
+    // Published without b, the next save lets it go.
+    await publishEntry(admin(), PARTS, part.id, {})
+    await saveEntry(admin(), PARTS, part.id, { data: { ...draft.data, title: 'Hoofd' }, baseVersionId: draft.meta.latestVersionId })
+    expect((await getTreeInteractions(admin(), treeId)).map(item => item.id)).toEqual(['a'])
+    expect(await publishedPartInteractions(site.test.db, part.id)).toMatchObject({ interactions: [{ id: 'a' }] })
   })
 
   it('are played by the page\'s islands only once saved, and only those an action plays', async () => {
