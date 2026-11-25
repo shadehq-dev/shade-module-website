@@ -8,14 +8,10 @@ and the plugin's `shade` range) and what changed for plugins built on its SDK (`
 
 Not released yet.
 
-- **Decorative (hidden from screen readers)** in an element's Accessibility settings (25 November 2026): a switch that
-  sets `aria-hidden="true"` or takes it out, with a hint that its words must show somewhere visible on the page too.
-  The accessibility check already refuses it on anything that takes focus; the MCP tools could set it before.
-- 3D transforms in the style panel and the Motion tab (25 November 2026, experimental): under Effects, **Perspective**,
-  **Perspective origin** (once a perspective is set), **Children in 3D** and **Back side**; **Rotate** takes an angle or,
-  as **About an axis**, an axis (x, y or z) and an angle; **Move** takes a third value, a depth, which starts at 0px.
-  The Motion tab's states gain **Move closer**, **Tilt** and **Swing** (`translateZ`, `rotateX`, `rotateY`).
-  `website_get_site` describes the axis and the depth, and the animation tools list the new keyframe parts.
+- **Decorative (hidden from screen readers)** under an element's Accessibility (25 November 2026): sets `aria-hidden`.
+- 3D transforms (25 November 2026, experimental): **Perspective**, **Perspective origin**, **Children in 3D** and
+  **Back side** under Effects; **Rotate** about an axis and **Move** with a depth; **Move closer**, **Tilt** and
+  **Swing** in the Motion tab; described by the MCP tools.
 - A text outline in the style panel (25 November 2026, experimental): **Text outline** and **Text outline colour**
   under Text, beside the text colour (the colour shows once a width is set); `website_get_site` lists
   `text-stroke-width` and `text-stroke-color` for the MCP style tools, marked "experimental: may change", as it now
