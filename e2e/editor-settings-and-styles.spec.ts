@@ -38,6 +38,16 @@ test('changes the selected element\'s settings: its tag, a link\'s address or pa
     await expect(row('title')).toContainText('Heading 1')
     await expect.poll(updates).toContainEqual({ op: 'update', id: 'title', patch: expect.objectContaining({ tag: 'h1' }) })
 
+    // Decorative: hidden from screen readers, with what that asks of the page below the switch; set, then cleared.
+    await settingsPanel.getByTestId('website-settings-accessibility').locator('summary').click()
+    const hidden = settingsPanel.getByTestId('website-setting-aria-hidden')
+    await expect(hidden).toContainText('Show its words somewhere visible on the page too')
+    await hidden.getByRole('switch').click()
+    await expect.poll(updates).toContainEqual({ op: 'update', id: 'title', patch: expect.objectContaining({ attributes: { 'aria-hidden': { kind: 'literal', value: 'true' } } }) })
+    await expect(settingsPanel.getByTestId('website-settings-accessibility')).toHaveAttribute('open', '')
+    await hidden.getByRole('switch').click()
+    await expect.poll(updates).toContainEqual({ op: 'update', id: 'title', patch: expect.objectContaining({ attributes: {} }) })
+
     // The link's address, from the link picker.
     await row('more').click()
     const link = page.getByTestId('website-link-href')
@@ -84,6 +94,7 @@ test('changes the selected element\'s settings: its tag, a link\'s address or pa
 })
 
 test('styles the selected element: its own styles and a class, at a breakpoint, with where each value comes from (C3)', async ({ page }) => {
+  test.setTimeout(60_000)
   const { site, server } = await standIn()
   // The site's styles are shared by every page: put back as they were.
   const before = await (await page.request.get('/api/plugins/website/styles')).json() as Record<string, unknown>
@@ -130,6 +141,17 @@ test('styles the selected element: its own styles and a class, at a breakpoint, 
     await outline.press('Tab')
     await expect.poll(css).toContain(`[data-s="${treeHook(id)}:title"]{color:#ff0000;-webkit-text-stroke-width:2px}`)
     await expect(panel.getByTestId('website-style-text-stroke-color')).toBeVisible()
+    // A turn about an axis (3D): its axis as buttons, then its angle; the perspective's origin shows once a
+    // perspective is set.
+    await panel.getByText('Effects', { exact: true }).click()
+    await expect(panel.getByTestId('website-style-perspective-origin')).toHaveCount(0)
+    const turn = panel.getByTestId('website-style-rotate')
+    await turn.getByRole('button', { name: 'Rotate: Kind of value' }).click()
+    await page.getByRole('menuitem', { name: 'About an axis' }).click()
+    await expect.poll(css).toContain('-webkit-text-stroke-width:2px;rotate:x 0deg}')
+    await turn.getByRole('group', { name: 'Rotate, value 1' }).getByRole('button', { name: 'y' }).click()
+    await expect.poll(css).toContain('rotate:y 0deg}')
+    await expect(turn.getByRole('button', { name: 'Add a value' })).toHaveCount(0)
 
     // A new class, made by typing its name: the element gets it, and changes go to it.
     await page.getByRole('button', { name: 'Add a class, or type a new name' }).click()
@@ -154,7 +176,7 @@ test('styles the selected element: its own styles and a class, at a breakpoint, 
     await expect(page.getByText('Page saved as a new draft').first()).toBeVisible()
     const stored = await (await page.request.get('/api/plugins/website/styles')).json() as { classes: { id: string, rules: unknown[] }[], local?: Record<string, Record<string, unknown>> }
     expect(stored.classes.find(item => item.id === 'big-title')?.rules).toEqual([{ declarations: { 'font-size': { kind: 'length', value: 40, unit: 'px' } } }])
-    expect(stored.local?.[id]?.title).toEqual({ rules: [{ declarations: { 'color': { kind: 'color', hex: '#ff0000' }, 'text-stroke-width': { kind: 'length', value: 2, unit: 'px' } } }] })
+    expect(stored.local?.[id]?.title).toEqual({ rules: [{ declarations: { 'color': { kind: 'color', hex: '#ff0000' }, 'text-stroke-width': { kind: 'length', value: 2, unit: 'px' }, 'rotate': { kind: 'list', items: [{ kind: 'keyword', value: 'y' }, { kind: 'angle', value: 0, unit: 'deg' }] } } }] })
 
     await expectAccessible(page)
   } finally {

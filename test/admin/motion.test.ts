@@ -39,6 +39,15 @@ describe('the Motion tab', () => {
     expect(changed([slide], slide.id, item => ({ ...item, label: 'Up' }))[0]!.label).toBe('Up')
   })
 
+  it('tilts, swings and moves closer in degrees and pixels, which the editor saves', () => {
+    const tilt = withState(withState(withState(newInteraction('fadeIn', 'a', [], 'Tilt'), 1, 'rotateX', partValue('rotateX', 55)), 1, 'translateZ', partValue('translateZ', 120)), 0, 'rotateY', partValue('rotateY', -10))
+    expect(isFromTo(tilt) && tilt.animation.keyframes[1]).toMatchObject({ rotateX: { kind: 'angle', value: 55, unit: 'deg' }, translateZ: { kind: 'length', value: 120, unit: 'px' } })
+    expect(usedParts(tilt)).toEqual(['opacity', 'translateZ', 'rotateX', 'rotateY'])
+    expect(validateTreeInteractions('page-1', [tilt], { trees: () => tree, styles }).ok).toBe(true)
+    // One axis per state: a tilt and a swing in one state are refused, as the panel's check shows.
+    expect(validateTreeInteractions('page-1', [withState(tilt, 1, 'rotateY', partValue('rotateY', 5))], { trees: () => tree, styles }).ok).toBe(false)
+  })
+
   it('keeps "Repeat forever" where the new trigger can repeat forever, and drops it where it cannot', () => {
     const spin = newInteraction('spin', 'a', [], 'Spin')
     const forever = { ...spin, animation: { ...spin.animation, timing: { ...(spin.animation as { timing: object }).timing, iterations: 'infinite' } } } as typeof spin

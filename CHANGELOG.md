@@ -8,6 +8,10 @@ and the plugin's `shade` range) and what changed for plugins built on its SDK (`
 
 Not released yet.
 
+- **Decorative (hidden from screen readers)** under an element's Accessibility (25 November 2026): sets `aria-hidden`.
+- 3D transforms (25 November 2026, experimental): **Perspective**, **Perspective origin**, **Children in 3D** and
+  **Back side** under Effects; **Rotate** about an axis and **Move** with a depth; **Move closer**, **Tilt** and
+  **Swing** in the Motion tab; described by the MCP tools.
 - A text outline in the style panel (25 November 2026, experimental): **Text outline** and **Text outline colour**
   under Text, beside the text colour (the colour shows once a width is set); `website_get_site` lists
   `text-stroke-width` and `text-stroke-color` for the MCP style tools, marked "experimental: may change", as it now

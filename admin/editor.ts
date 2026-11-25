@@ -556,7 +556,7 @@ export const tagChoices = (tag: string): readonly string[] => TAG_FAMILIES.find(
 /** The attributes the settings panel offers for `tag`: its own, then an id, a title, an accessible name and whether it is the current one. */
 export function attributesOf(tag: string): [string, AttributeSpec][] {
   const own = Object.entries(tagSpec(tag)?.attributes ?? {})
-  const global = (['id', 'title', 'aria-label', 'aria-current'] as const).map(name => [name, GLOBAL_ATTRIBUTES[name]!] as [string, AttributeSpec])
+  const global = (['id', 'title', 'aria-label', 'aria-hidden', 'aria-current'] as const).map(name => [name, GLOBAL_ATTRIBUTES[name]!] as [string, AttributeSpec])
   return [...own, ...global]
 }
 
@@ -607,11 +607,18 @@ export interface MenuItem {
 
 /** Where an attribute's field is in the settings: most in the main list; the rarely used ones in a closed section. */
 const SETTING_SECTIONS: Readonly<Record<string, 'accessibility' | 'advanced'>> = {
-  'aria-label': 'accessibility', 'aria-current': 'accessibility', 'aria-pressed': 'accessibility', 'role': 'accessibility',
+  'aria-label': 'accessibility', 'aria-hidden': 'accessibility', 'aria-current': 'accessibility', 'aria-pressed': 'accessibility', 'role': 'accessibility',
   'id': 'advanced', 'title': 'advanced', 'rel': 'advanced', 'hreflang': 'advanced', 'download': 'advanced', 'loading': 'advanced',
   'decoding': 'advanced', 'sizes': 'advanced', 'autocomplete': 'advanced', 'headers': 'advanced', 'scope': 'advanced', 'abbr': 'advanced',
   'media': 'advanced', 'cite': 'advanced'
 }
+
+/**
+ * The one value of an attribute that is on or off (`aria-hidden="true"`): a list of one fixed value, shown as a switch
+ * that sets it or takes it out. Null for any other attribute.
+ */
+export const flagOf = (spec: AttributeSpec): string | null =>
+  spec.kind === 'enum' && spec.values.length === 1 && !spec.bindable ? spec.values[0]! : null
 
 /** The section an attribute's field goes in. */
 export const settingSection = (name: string): 'main' | 'accessibility' | 'advanced' => SETTING_SECTIONS[name] ?? 'main'

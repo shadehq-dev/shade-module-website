@@ -398,6 +398,7 @@
         "id": "Anker (id)",
         "title": "Tooltip",
         "aria-label": "Naam voor schermlezers",
+        "aria-hidden": "Decoratief (verborgen voor schermlezers)",
         "width": "Breedte",
         "height": "Hoogte",
         "loading": "Laden",
@@ -478,6 +479,9 @@
         "moveIn": "Naar binnen",
         "delete": "Verwijderen",
         "more": "Meer"
+      },
+      "help": {
+        "aria-hidden": "Schermlezers slaan het over, met alles erin. Toon de woorden ook ergens zichtbaar op de pagina, en zet er geen links, knoppen of velden in."
       },
       "values": {
         "target": {
@@ -566,6 +570,7 @@
       "kind": "Soort waarde",
       "kinds": {
         "list": "Meerdere waarden",
+        "axis": "Om een as",
         "keyword": "Trefwoord",
         "length": "Vast",
         "calc": "Berekend (maat ± maat)",
@@ -848,6 +853,10 @@
         "scroll-padding-left": "Vastklikmarge links",
         "text-shadow": "Tekstschaduw",
         "transform-origin": "Draaipunt",
+        "perspective": "Perspectief",
+        "perspective-origin": "Perspectiefpunt",
+        "transform-style": "Kinderen in 3D",
+        "backface-visibility": "Achterkant",
         "filter": "Filter",
         "backdrop-filter": "Filter op de achtergrond",
         "mix-blend-mode": "Mengen",
@@ -1359,8 +1368,11 @@
         "opacity": "Dekking (0–1)",
         "translateX": "Opzij (px)",
         "translateY": "Omlaag (px)",
+        "translateZ": "Naar voren (px)",
         "scale": "Grootte (1 is normaal)",
         "rotate": "Draaien (graden)",
+        "rotateX": "Kantelen (graden)",
+        "rotateY": "Zwenken (graden)",
         "blur": "Vervagen (px)",
         "color": "Tekstkleur",
         "backgroundColor": "Achtergrond"

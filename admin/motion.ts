@@ -13,7 +13,7 @@ export const PRESETS = ['fadeIn', 'slideUp', 'slideIn', 'grow', 'spin', 'blurIn'
 export type Preset = typeof PRESETS[number]
 
 /** The parts of a state the panel edits, in order. */
-export const STATE_PARTS = ['opacity', 'translateX', 'translateY', 'scale', 'rotate', 'blur', 'color', 'backgroundColor'] as const
+export const STATE_PARTS = ['opacity', 'translateX', 'translateY', 'translateZ', 'scale', 'rotate', 'rotateX', 'rotateY', 'blur', 'color', 'backgroundColor'] as const
 export type StatePart = typeof STATE_PARTS[number]
 
 /** The triggers the panel offers, in order. */
@@ -126,9 +126,12 @@ export function partValue(part: StatePart, value: number): InteractionKeyframe[S
   switch (part) {
     case 'opacity':
     case 'scale': return num(value)
-    case 'rotate': return deg(value)
+    case 'rotate':
+    case 'rotateX':
+    case 'rotateY': return deg(value)
     case 'translateX':
     case 'translateY':
+    case 'translateZ':
     case 'blur': return px(value)
     default: return undefined
   }

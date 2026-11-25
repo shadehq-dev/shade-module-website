@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { emptyStyleSheet, PROPERTIES, propertySpec, STATES, validateStyles, type StyleSheet, type StyleSource, type StyleValue } from '@shadestack/styles'
 import en from '../../admin/locales/en.json'
 import nl from '../../admin/locales/nl.json'
-import { applies, areaNameOf, classIdFor, describeValue, entriesOf, GROUPS, KEYWORD_ICONS, propertiesIn, ruleFor, segmentedKeywords, SIDE_SETS, startingValue, stepped, typedNumber, unitGroups, valueChoices, viewportsOf, withClassName, withContainer, withDeclaration, withLinkClass, withNewClass, LINK_CLASS, type RuleContext } from '../../admin/styles.ts'
+import { applies, areaNameOf, choicesOf, classIdFor, describeValue, entriesOf, GROUPS, itemSpecOf, KEYWORD_ICONS, nextItem, propertiesIn, ruleFor, segmentedKeywords, SIDE_SETS, startingList, startingValue, stepped, typedNumber, unitGroups, valueChoices, viewportsOf, withClassName, withContainer, withDeclaration, withLinkClass, withNewClass, LINK_CLASS, type RuleContext } from '../../admin/styles.ts'
 import { variablesFor } from '../testing/style-variables.ts'
 
 const base: RuleContext = { breakpoint: null, container: null, state: null, pseudo: null }
@@ -176,6 +176,41 @@ describe('the value controls', () => {
     for (const [property, icons] of Object.entries(KEYWORD_ICONS)) {
       expect(propertySpec(property)!.keywords).toEqual(expect.arrayContaining(Object.keys(icons)))
     }
+  })
+})
+
+describe('3D transforms in the panel', () => {
+  const rotate = propertySpec('rotate')!
+  const translate = propertySpec('translate')!
+
+  it('offers a turn as an angle or about an axis, starting about x by 0 degrees, and its two items typed by place', () => {
+    expect(choicesOf(rotate)).toEqual(['angle', 'list', 'keyword'])
+    expect(choicesOf(translate)).toEqual(['list', 'keyword'])
+    const start = startingList(rotate)!
+    expect(start).toEqual({ kind: 'list', items: [{ kind: 'keyword', value: 'x' }, { kind: 'angle', value: 0, unit: 'deg' }] })
+    expect(itemSpecOf(rotate, 0)).toEqual({ keywords: ['x', 'y', 'z'] })
+    expect(itemSpecOf(rotate, 1)).toEqual({ angle: true })
+    // What it starts from is valid as it is.
+    expect(validateStyles({ ...emptyStyleSheet(), classes: [{ id: 'tilt', name: 'Tilt', rules: [{ declarations: { rotate: start } }] }] }).ok).toBe(true)
+  })
+
+  it('adds a depth of 0px as the third value of a move, never a percentage, and nothing past it', () => {
+    const items = [{ kind: 'length', value: -50, unit: '%' }, { kind: 'length', value: 0, unit: 'px' }] as const
+    expect(nextItem(translate, [...items])).toEqual({ kind: 'length', value: 0, unit: 'px' })
+    expect(itemSpecOf(translate, 2)).toEqual({ length: translate.depth })
+    expect(itemSpecOf(translate, 2).length!.units).not.toContain('%')
+    expect(itemSpecOf(translate, 0).length!.units).toContain('%')
+    expect(itemSpecOf(translate, 0)).not.toHaveProperty('depth')
+    expect(validateStyles({ ...emptyStyleSheet(), classes: [{ id: 'near', name: 'Near', rules: [{ declarations: { translate: { kind: 'list', items: [...items, nextItem(translate, [...items])] } } }] }] }).ok).toBe(true)
+  })
+
+  it('lists the perspective, its origin, children in 3D and the back side with the effects; the origin with a perspective', () => {
+    expect(propertiesIn('effects')).toEqual(expect.arrayContaining(['perspective', 'perspective-origin', 'transform-style', 'backface-visibility']))
+    expect(applies('perspective-origin', () => undefined)).toBe(false)
+    expect(applies('perspective-origin', name => (name === 'perspective' ? { kind: 'length', value: 1200, unit: 'px' } : undefined))).toBe(true)
+    expect(applies('perspective-origin', name => (name === 'perspective' ? { kind: 'keyword', value: 'none' } : undefined))).toBe(false)
+    expect(segmentedKeywords(propertySpec('transform-style')!)).toEqual(['flat', 'preserve-3d'])
+    expect(segmentedKeywords(propertySpec('backface-visibility')!)).toEqual(['visible', 'hidden'])
   })
 })
 

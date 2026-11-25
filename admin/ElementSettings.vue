@@ -2,7 +2,7 @@
 import { isBinding, type Binding, type Expression, type NodePatch, type TreeNode, type Value } from '@shadestack/tree'
 import type { AttributeSpec } from '@shadestack/tree/html'
 import { attributeType, formulaOf } from './bindings'
-import { attributesOf, settingSection, tagChoices } from './editor'
+import { attributesOf, flagOf, settingSection, tagChoices } from './editor'
 import { mediaFileField } from './media-files'
 import SegmentedButtons from './SegmentedButtons.vue'
 import { attributeItems, fromSelect, toSelect } from './select-none'
@@ -189,6 +189,19 @@ function withLink(name: string, link: Link | null): NodePatch {
                   @change="commitAttribute(name, spec)"
                 />
               </div>
+            </UFormField>
+            <!-- An attribute that is on or off (aria-hidden): a switch, with what it asks of the page below it. -->
+            <UFormField
+              v-else-if="flagOf(spec) !== null"
+              :label="label(name)"
+              :help="te(`website.editor.help.${name}`) ? t(`website.editor.help.${name}`) : undefined"
+              :data-testid="`website-setting-${name}`"
+            >
+              <USwitch
+                :model-value="literalOf(element.attributes?.[name]) === flagOf(spec)"
+                :disabled="off(`attributes.${name}`)"
+                @update:model-value="(on: boolean) => emit('change', withAttribute(name, on ? flagOf(spec)! : undefined))"
+              />
             </UFormField>
             <UFormField v-else-if="spec.kind === 'boolean'" :label="label(name)">
               <USwitch
