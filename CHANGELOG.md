@@ -8,11 +8,14 @@ and the plugin's `shade` range) and what changed for plugins built on its SDK (`
 
 Not released yet.
 
+- The SDK entry names what it hands over (25 November 2026): the tree builders `binary`, `bound`, `call`, `each`, `el`, `formula`, `lit`, `literal`, `not`, `on`, `path`,
+  `show`, `slot`, `tree`, `use`, `when`, `words` and the style builders `ch`, `columns`, `fit`, `kw`, `num`, `pct`, `px`, `radius`, `rem`, `row`, `sides`, `stack`,
+  `style`, `v`, instead of every export of `@shadestack/tree/build` and `@shadestack/styles/build`; `em` and `fr` are no longer handed over.
 - Copying (25 November 2026): a page can be duplicated from the editor's menu and over MCP (`website_duplicate_page`), keeping
   every language's title, address and SEO, its own styles and animations; copied and pasted elements keep their own
   styles, and `website_duplicate_node` copies one in a page or into another; "Make component" is done by the server
   (`POST /components/:name/make`), and the AI makes components with `website_make_component` (its role holds
-  `website.components.manage`, 26 November 2026).
+  `website.components.manage`, 25 November 2026).
 - Structured data per page (25 November 2026): a `structuredData` group on pages with typed presets (article, breadcrumb,
   frequently asked questions, software application), written as JSON-LD in `PublishedSeo.structuredData`, and the MCP
   tool `website_set_structured_data`; `website_get_page` returns them.
