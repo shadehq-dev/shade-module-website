@@ -1,4 +1,5 @@
 import { and, eq, inArray } from 'drizzle-orm'
+import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import {
   actAsPlugin,
   assertCan,
@@ -270,17 +271,34 @@ export async function partShownIds(tx: DbOrTx, partId: string, given: { working?
   return ids
 }
 
+/** Where local styles are kept: a page's, or a header's or footer's, by the column that names the tree. */
+interface StylesSide {
+  working: typeof websiteLocalStyles | typeof websitePartStyles
+  published: typeof websitePublishedLocalStyles | typeof websitePublishedPartStyles
+  column: AnyPgColumn
+  publishedColumn: AnyPgColumn
+}
+
+const PAGE_STYLES: StylesSide = { working: websiteLocalStyles, published: websitePublishedLocalStyles, column: websiteLocalStyles.treeId, publishedColumn: websitePublishedLocalStyles.treeId }
+const PART_STYLES: StylesSide = { working: websitePartStyles, published: websitePublishedPartStyles, column: websitePartStyles.part, publishedColumn: websitePublishedPartStyles.part }
+
 /**
- * The ids of a header's or footer's nodes that have local styles, by its tree id `part-<id>`, as a published part
- * carries them: those its last publish put live, or with `working` those being edited (`localStyledNodes`).
+ * The ids of `tree`'s nodes that have local styles, as a published tree carries them: those its last publish put
+ * live, or with `working` those being edited.
  */
-export async function partStyledNodes(db: DbOrTx, partId: string, tree: unknown, working = false): Promise<string[]> {
-  const table = working ? websitePartStyles : websitePublishedPartStyles
-  const rows = await db.select({ nodeId: table.nodeId }).from(table).where(eq(table.part, partId))
+async function styledNodesOf(db: DbOrTx, side: StylesSide, id: string, tree: unknown, working: boolean): Promise<string[]> {
+  const table = working ? side.working : side.published
+  const rows = await db.select({ nodeId: table.nodeId }).from(table).where(eq((working ? side.column : side.publishedColumn), id))
   if (!rows.length) return []
   const shown = idsIn(asNodeTree(tree).nodes, new Set<string>())
   return rows.map(row => row.nodeId).filter(nodeId => shown.has(nodeId)).sort()
 }
+
+/**
+ * The ids of a header's or footer's nodes that have local styles, by its tree id `part-<id>`, as a published part
+ * carries them: those its last publish put live, or with `working` those being edited (`localStyledNodes`).
+ */
+export const partStyledNodes = (db: DbOrTx, partId: string, tree: unknown, working = false): Promise<string[]> => styledNodesOf(db, PART_STYLES, partId, tree, working)
 
 /** A JSON value as text with its keys in order, so two copies compare equal whatever order they were stored in. */
 const canonical = (value: unknown): string => JSON.stringify(value, (_key, item: unknown) =>
@@ -376,28 +394,22 @@ export const partLocalStylesSaveCheck: SaveCheck = async (tx, { id, data }) => {
  * page's checks, after the accessibility check's slow work (its precheck), so publishes wait on each other only for
  * the compile.
  */
-export const compileStylesPublishCheck: PublishCheck = async (tx, { id, data }, ctx) => {
+const compileStylesCheckOf = (side: StylesSide, design: (id: string) => { page: string } | { part: string }, prune: boolean): PublishCheck => async (tx, { id, data }, ctx) => {
   await lockStyleSheet(tx)
-  await removeOrphanStyles(tx, id, await shownNodeIds(tx, id, { published: data.content }))
+  if (prune) await removeOrphanStyles(tx, id, await shownNodeIds(tx, id, { published: data.content }))
   // Its own styles go live with a version that carries their mark; an older one keeps those it last published (U1).
-  if (await designIsCurrent(tx, { page: id }, data)) {
-    const rows = await tx.select().from(websiteLocalStyles).where(eq(websiteLocalStyles.treeId, id))
-    await tx.delete(websitePublishedLocalStyles).where(eq(websitePublishedLocalStyles.treeId, id))
-    if (rows.length) await tx.insert(websitePublishedLocalStyles).values(rows)
+  if (await designIsCurrent(tx, design(id), data)) {
+    const rows = await tx.select().from(side.working).where(eq(side.column, id))
+    await tx.delete(side.published).where(eq(side.publishedColumn, id))
+    if (rows.length) await tx.insert(side.published).values(rows as (typeof side.published.$inferInsert)[])
   }
   return compileInto(tx, ctx)
 }
 
+export const compileStylesPublishCheck = compileStylesCheckOf(PAGE_STYLES, page => ({ page }), true)
+
 /** Publishing a header or footer: as a page's (`compileStylesPublishCheck`), with its own styles. */
-export const partCompileStylesPublishCheck: PublishCheck = async (tx, { id, data }, ctx) => {
-  await lockStyleSheet(tx)
-  if (await designIsCurrent(tx, { part: id }, data)) {
-    const rows = await tx.select().from(websitePartStyles).where(eq(websitePartStyles.part, id))
-    await tx.delete(websitePublishedPartStyles).where(eq(websitePublishedPartStyles.part, id))
-    if (rows.length) await tx.insert(websitePublishedPartStyles).values(rows)
-  }
-  return compileInto(tx, ctx)
-}
+export const partCompileStylesPublishCheck = compileStylesCheckOf(PART_STYLES, part => ({ part }), false)
 
 /** Compiles the published sheet and keeps its CSS for the site; the issues when it doesn't compile. */
 async function compileInto(tx: DbOrTx, ctx: ServiceContext): Promise<{ path: string, message: string }[]> {
@@ -421,13 +433,7 @@ async function compileInto(tx: DbOrTx, ctx: ServiceContext): Promise<{ path: str
  * (`localStyles`), so the renderer marks them for the compiled CSS: those its last publish put live, or with `working`
  * (a preview, the editor's canvas) those being edited.
  */
-export async function localStyledNodes(db: DbOrTx, pageId: string, tree: unknown, working = false): Promise<string[]> {
-  const table = working ? websiteLocalStyles : websitePublishedLocalStyles
-  const rows = await db.select({ nodeId: table.nodeId }).from(table).where(eq(table.treeId, pageId))
-  if (!rows.length) return []
-  const shown = idsIn(asNodeTree(tree).nodes, new Set<string>())
-  return rows.map(row => row.nodeId).filter(nodeId => shown.has(nodeId)).sort()
-}
+export const localStyledNodes = (db: DbOrTx, pageId: string, tree: unknown, working = false): Promise<string[]> => styledNodesOf(db, PAGE_STYLES, pageId, tree, working)
 
 /** The CSS the last publish compiled, without the theme's variables, for the read API (`/styles.css`). */
 export async function compiledStylesCss(db: DbOrTx): Promise<string> {

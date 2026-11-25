@@ -1,4 +1,5 @@
 import { eq, inArray } from 'drizzle-orm'
+import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import {
   assertCan,
   conflict,
@@ -182,34 +183,64 @@ const keptOf = (list: readonly Interaction[], shown: ReadonlySet<string>) => lis
   ('node' in interaction.trigger && interaction.trigger.node !== undefined ? [interaction.trigger.node] : []).concat(interaction.targets).every(node => shown.has(node)))
 
 /**
- * Saving a page: its interactions that name nodes in neither the version being saved, the published one nor one
- * waiting to be published (`shownNodeIds`) go, in the save's transaction, so a new node given a removed node's id never
- * picks one up and a draft never takes motion off the live site.
+ * What differs between a page's interactions and a header's or footer's: the tables and their key columns (`key` and
+ * `publishedKey` name the property the id is stored under), the id the design mark is looked up by, the tree id the
+ * interactions are read under and the nodes the tree still shows.
  */
-export const interactionsSaveCheck: SaveCheck = async (tx, { id, data }) => {
-  if (!id) return []
-  // Locked: an animations' save that started before this one locked the page (W3) is committed by now, and seen.
-  const [row] = await tx.select({ interactions: websitePageInteractions.interactions }).from(websitePageInteractions).where(eq(websitePageInteractions.pageId, id)).for('update')
-  if (!row) return []
-  const list = row.interactions as Interaction[]
-  const kept = keptOf(list, await shownNodeIds(tx, id, { working: data.content }))
-  if (kept.length !== list.length) await tx.update(websitePageInteractions).set({ interactions: kept }).where(eq(websitePageInteractions.pageId, id))
-  return []
+interface InteractionsSide {
+  table: typeof websitePageInteractions | typeof websitePartInteractions
+  published: typeof websitePublishedInteractions | typeof websitePublishedPartInteractions
+  key: 'pageId' | 'part'
+  column: AnyPgColumn
+  publishedColumn: AnyPgColumn
+  design: (id: string) => { page: string } | { part: string }
+  treeId: (id: string) => string
+  shown: (tx: DbOrTx, id: string, given: { working?: unknown }) => Promise<Set<string>>
+}
+
+const PAGE_SIDE: InteractionsSide = {
+  table: websitePageInteractions,
+  published: websitePublishedInteractions,
+  key: 'pageId',
+  column: websitePageInteractions.pageId,
+  publishedColumn: websitePublishedInteractions.pageId,
+  design: page => ({ page }),
+  treeId: id => id,
+  shown: shownNodeIds
+}
+
+const PART_SIDE: InteractionsSide = {
+  table: websitePartInteractions,
+  published: websitePublishedPartInteractions,
+  key: 'part',
+  column: websitePartInteractions.part,
+  publishedColumn: websitePublishedPartInteractions.part,
+  design: part => ({ part }),
+  treeId: id => `${PART_TREE}${id}`,
+  shown: partShownIds
 }
 
 /**
- * A header's or footer's save: as a page's (`interactionsSaveCheck`), against the nodes its working copy and published
- * version show.
+ * A save: the interactions that name nodes in neither the version being saved, the published one nor one waiting to
+ * be published (`shown`) go, in the save's transaction, so a new node given a removed node's id never picks one up and
+ * a draft never takes motion off the live site.
  */
-export const partInteractionsSaveCheck: SaveCheck = async (tx, { id, data }) => {
+const saveCheckOf = (side: InteractionsSide): SaveCheck => async (tx, { id, data }) => {
   if (!id) return []
-  const [row] = await tx.select({ interactions: websitePartInteractions.interactions }).from(websitePartInteractions).where(eq(websitePartInteractions.part, id)).for('update')
+  // Locked: an animations' save that started before this one locked the page (W3) is committed by now, and seen.
+  const [row] = await tx.select({ interactions: side.table.interactions }).from(side.table).where(eq(side.column, id)).for('update')
   if (!row) return []
   const list = row.interactions as Interaction[]
-  const kept = keptOf(list, await partShownIds(tx, id, { working: data.content }))
-  if (kept.length !== list.length) await tx.update(websitePartInteractions).set({ interactions: kept }).where(eq(websitePartInteractions.part, id))
+  const kept = keptOf(list, await side.shown(tx, id, { working: data.content }))
+  if (kept.length !== list.length) await tx.update(side.table).set({ interactions: kept }).where(eq(side.column, id))
   return []
 }
+
+/** Saving a page, against the nodes its working copy, its published version and one waiting to be published show. */
+export const interactionsSaveCheck = saveCheckOf(PAGE_SIDE)
+
+/** A header's or footer's save: as a page's (`interactionsSaveCheck`), against the nodes its working copy and published version show. */
+export const partInteractionsSaveCheck = saveCheckOf(PART_SIDE)
 
 /**
  * What a page (or a header or footer, by its tree id `part-<id>`) shows of its interactions and its components'
@@ -228,47 +259,38 @@ export async function interactionsOfPage(db: DbOrTx, pageId: string, tree: NodeT
 }
 
 /**
- * Publishing a page keeps what its published version shows of its interactions, for the site; none: no row. A version
- * that doesn't carry the current mark of its animations (an older one) keeps those the page last published (U1).
+ * Publishing keeps what the published version shows of its interactions, for the site; none: no row. A version that
+ * doesn't carry the current mark of its animations (an older one) keeps those last published (U1).
  */
-export const interactionsPublishCheck: PublishCheck = async (tx, { id, data }) => {
-  if (!await designIsCurrent(tx, { page: id }, data)) return []
-  const page = await interactionsOfPage(tx, id, NodeTree.safeParse(data.content).data ?? { version: 2, nodes: [] } as NodeTree)
+const publishCheckOf = (side: InteractionsSide): PublishCheck => async (tx, { id, data }) => {
+  if (!await designIsCurrent(tx, side.design(id), data)) return []
+  const page = await interactionsOfPage(tx, side.treeId(id), NodeTree.safeParse(data.content).data ?? { version: 2, nodes: [] } as NodeTree)
   if (!page) {
-    await tx.delete(websitePublishedInteractions).where(eq(websitePublishedInteractions.pageId, id))
+    await tx.delete(side.published).where(eq(side.publishedColumn, id))
     return []
   }
   const now = new Date()
-  await tx.insert(websitePublishedInteractions).values({ pageId: id, page, publishedAt: now })
-    .onConflictDoUpdate({ target: websitePublishedInteractions.pageId, set: { page, publishedAt: now } })
+  await tx.insert(side.published).values({ [side.key]: id, page, publishedAt: now } as typeof side.published.$inferInsert)
+    .onConflictDoUpdate({ target: side.publishedColumn, set: { page, publishedAt: now } })
   return []
 }
 
+/** Publishing a page keeps what its published version shows of its interactions, for the site. */
+export const interactionsPublishCheck = publishCheckOf(PAGE_SIDE)
+
 /** Publishing a header or footer: as a page's (`interactionsPublishCheck`), kept for every page that shows it. */
-export const partInteractionsPublishCheck: PublishCheck = async (tx, { id, data }) => {
-  if (!await designIsCurrent(tx, { part: id }, data)) return []
-  const page = await interactionsOfPage(tx, `${PART_TREE}${id}`, NodeTree.safeParse(data.content).data ?? { version: 2, nodes: [] } as NodeTree)
-  if (!page) {
-    await tx.delete(websitePublishedPartInteractions).where(eq(websitePublishedPartInteractions.part, id))
-    return []
-  }
-  const now = new Date()
-  await tx.insert(websitePublishedPartInteractions).values({ part: id, page, publishedAt: now })
-    .onConflictDoUpdate({ target: websitePublishedPartInteractions.part, set: { page, publishedAt: now } })
-  return []
+export const partInteractionsPublishCheck = publishCheckOf(PART_SIDE)
+
+const publishedOf = async (db: DbOrTx, side: InteractionsSide, id: string): Promise<unknown> => {
+  const [row] = await db.select({ page: side.published.page }).from(side.published).where(eq(side.publishedColumn, id))
+  return row?.page ?? null
 }
 
 /** The interactions a header's or footer's last publish kept, or null. */
-export async function publishedPartInteractions(db: DbOrTx, partId: string): Promise<unknown> {
-  const [row] = await db.select({ page: websitePublishedPartInteractions.page }).from(websitePublishedPartInteractions).where(eq(websitePublishedPartInteractions.part, partId))
-  return row?.page ?? null
-}
+export const publishedPartInteractions = (db: DbOrTx, partId: string): Promise<unknown> => publishedOf(db, PART_SIDE, partId)
 
 /** The interactions a page's last publish kept, or null. */
-export async function publishedInteractions(db: DbOrTx, pageId: string): Promise<unknown> {
-  const [row] = await db.select({ page: websitePublishedInteractions.page }).from(websitePublishedInteractions).where(eq(websitePublishedInteractions.pageId, pageId))
-  return row?.page ?? null
-}
+export const publishedInteractions = (db: DbOrTx, pageId: string): Promise<unknown> => publishedOf(db, PAGE_SIDE, pageId)
 
 /**
  * What an island's `playInteraction` on page `entryId` may play (the content check's, `server/trees.ts`): the page's own
