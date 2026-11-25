@@ -391,7 +391,7 @@ function previewInteraction(interaction: Interaction) {
   send({ type: 'play', interactions: played })
 }
 
-const { placeFor, firstList, insertAll, remove, duplicate, move, moveSelected } = useArranging({ change, draft, selected, currentList, rules, slotsOf, t })
+const { placeFor, firstList, insertAll, remove, duplicate, move, moveSelected } = useArranging({ change, draft, selected, currentList, rules, slotsOf, sheet, treeId, stylesEditable, t })
 
 /** A change from the style panel to the styles alone. */
 function changeStyles(next: StyleSheet) {
@@ -482,10 +482,11 @@ async function makeComponent() {
   making.value = true
   try {
     const name = makeName.value
-    await $fetch(`/api/plugins/website/components/${name}`, { method: 'POST', body: { label: makeLabel.value.trim(), tree: { version: 2, nodes: chosen.nodes } } })
+    // The server makes the component of the nodes in the draft as it is now and gives back the tree with an instance.
+    const made = await $fetch<{ tree: NodeTree, instanceId: string, moved: string[] }>(`/api/plugins/website/components/${name}/make`, { method: 'POST', body: { label: makeLabel.value.trim(), tree: draft.value, nodeIds: chosen.nodes.map(node => node.id) } })
     await refreshLibrary()
     makeOpen.value = false
-    const moved = idsIn(chosen.nodes)
+    const moved = new Set(made.moved)
     const own = sheet.value.local?.[treeId.value] ?? {}
     const styled = Object.fromEntries(Object.entries(own).filter(([nodeId]) => moved.has(nodeId)))
     const local = { ...sheet.value.local }
@@ -493,17 +494,12 @@ async function makeComponent() {
       local[treeId.value] = Object.fromEntries(Object.entries(own).filter(([nodeId]) => !moved.has(nodeId)))
       local[`component-${name}`] = styled
     }
-    change((tree) => {
-      const instance: TreeNode = { id: createNodeId(), type: 'component', component: name }
-      let next = chosen.nodes.reduce((at, node) => removeNode(at, node.id), tree)
-      next = insertNode(next, instance, { parentId: chosen.parentId, list: chosen.list, index: chosen.index }, rules.value)
-      return {
-        tree: next,
-        operations: [...chosen.nodes.map(node => ({ op: 'remove' as const, id: node.id })), insertOperation(next, instance.id)],
-        select: [instance.id],
-        ...(Object.keys(styled).length ? { sheet: { ...sheet.value, local } } : {})
-      }
-    })
+    change(() => ({
+      tree: made.tree,
+      operations: [...chosen.nodes.map(node => ({ op: 'remove' as const, id: node.id })), insertOperation(made.tree, made.instanceId)],
+      select: [made.instanceId],
+      ...(Object.keys(styled).length ? { sheet: { ...sheet.value, local } } : {})
+    }))
     toast.add({ title: t('website.editor.made', { component: makeLabel.value.trim() }), color: 'success' })
   } catch (error) {
     toast.add({ title: t('website.editor.makeFailed'), description: apiErrorMessage(error), color: 'error' })
@@ -512,9 +508,42 @@ async function makeComponent() {
   }
 }
 
+// ─── duplicating the page (WS1) ─────────────────────────────────────────────────────────────────
+
+const duplicateOpen = ref(false)
+const duplicateTitle = ref('')
+const duplicateSlug = ref('')
+const duplicating = ref(false)
+const canDuplicate = computed(() => !isComponent.value && !isPart.value && can(`collections.${PAGES}.create`) && !entry.value?.data.templateFor)
+/** The same rules as the server's: `-copy` on the slug's last part, ` (copy)` after the title; it checks the slug is free. */
+function openDuplicate() {
+  duplicateTitle.value = `${entry.value?.data.title ?? ''} (copy)`
+  duplicateSlug.value = ''
+  duplicateOpen.value = true
+}
+
+/** Copies the page as a draft with every language and opens the copy in the editor; an empty slug takes the rule's. */
+async function duplicatePage() {
+  if (!duplicateTitle.value.trim()) return
+  duplicating.value = true
+  try {
+    const copy = await $fetch<{ id: string }>(`/api/plugins/website/pages/${id.value}/duplicate`, {
+      method: 'POST',
+      body: { title: duplicateTitle.value.trim(), ...(duplicateSlug.value.trim() ? { slug: duplicateSlug.value.trim() } : {}) }
+    })
+    duplicateOpen.value = false
+    toast.add({ title: t('website.editor.duplicatedPage'), color: 'success' })
+    await navigateTo(`/plugins/website/pages/${copy.id}/edit`)
+  } catch (error) {
+    toast.add({ title: t('website.editor.duplicatePageFailed'), description: apiErrorMessage(error), color: 'error' })
+  } finally {
+    duplicating.value = false
+  }
+}
+
 // ─── the clipboard ───────────────────────────────────────────────────────────────────────────────
 
-const { copy, cut, paste } = useClipboard({ draft, selected, remove, insertAll, t, toast })
+const { copy, cut, paste } = useClipboard({ draft, selected, remove, insertAll, sheet, treeId, t, toast })
 
 // ─── adding elements ─────────────────────────────────────────────────────────────────────────────
 
@@ -809,7 +838,7 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
           data-testid="website-editor-a11y"
           @click="sheetOpen = sheetOpen === 'a11y' ? null : 'a11y'"
         />
-        <UDropdownMenu v-if="!isComponent && !isPart" :items="[[{ label: t('website.editor.openForm'), icon: 'i-lucide-file-pen', to: `/collections/${PAGES}/${id}` }]]" :content="{ align: 'end' }">
+        <UDropdownMenu v-if="!isComponent && !isPart" :items="[[{ label: t('website.editor.openForm'), icon: 'i-lucide-file-pen', to: `/collections/${PAGES}/${id}` }, ...(canDuplicate ? [{ label: t('website.editor.duplicatePage'), icon: 'i-lucide-copy-plus', onSelect: openDuplicate }] : [])]]" :content="{ align: 'end' }">
           <UButton icon="i-lucide-ellipsis-vertical" color="neutral" variant="ghost" size="sm" :aria-label="t('website.editor.menu.more')" :title="t('website.editor.menu.more')" data-testid="website-editor-more" />
         </UDropdownMenu>
         <!-- What other plugins add next to Publish (SHADE's entry actions, decision 0053 point 5): Submit for review and
@@ -1132,6 +1161,22 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
         </template>
       </div>
       <ElementPicker v-model:open="pickerOpen" :allowed="pickable" :extra="extraKinds" @pick="onPick" />
+      <UModal v-model:open="duplicateOpen" :title="t('website.editor.duplicatePage')" :description="t('website.editor.duplicatePageHelp')">
+        <template #body>
+          <form class="flex flex-col gap-4" @submit.prevent="duplicatePage">
+            <UFormField :label="t('website.editor.duplicateTitle')" required>
+              <UInput v-model="duplicateTitle" class="w-full" autofocus data-testid="website-duplicate-title" />
+            </UFormField>
+            <UFormField :label="t('website.editor.duplicateSlug')" :help="t('website.editor.duplicateSlugHelp')">
+              <UInput v-model="duplicateSlug" class="w-full font-mono" data-testid="website-duplicate-slug" />
+            </UFormField>
+            <div class="flex justify-end gap-2">
+              <UButton :label="t('website.common.cancel')" color="neutral" variant="ghost" @click="duplicateOpen = false" />
+              <UButton type="submit" :label="t('website.editor.duplicatePage')" :loading="duplicating" :disabled="!duplicateTitle.trim()" data-testid="website-duplicate-submit" />
+            </div>
+          </form>
+        </template>
+      </UModal>
       <UModal v-model:open="makeOpen" :title="t('website.editor.makeComponent')" :description="t('website.editor.makeHelp')">
         <template #body>
           <form class="flex flex-col gap-4" @submit.prevent="makeComponent">

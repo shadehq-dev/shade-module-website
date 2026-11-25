@@ -91,3 +91,14 @@ export const PageListQuery = z.object({
   page: z.coerce.number().int().min(1).default(1),
   perPage: z.coerce.number().int().min(1).max(100).default(25)
 })
+
+/**
+ * Copying a page (WS1): a new draft with the page's content, SEO, styles and every language's texts. The new title and
+ * slug are the default language's; without them the title gets " (copy)" and the slug `-copy` on its last part. Another
+ * language's title and slug may be given too (`translations`, by language code), else they follow the same rule.
+ */
+export const DuplicatePageInput = z.strictObject({
+  title: z.string().trim().min(1).max(200).optional(),
+  slug: Slug.optional(),
+  translations: z.record(z.string().max(10), z.strictObject({ title: z.string().trim().min(1).max(200).optional(), slug: Slug.optional() })).optional()
+})

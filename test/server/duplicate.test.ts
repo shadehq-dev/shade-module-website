@@ -1,0 +1,135 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { createEntry, publishEntry } from '@shadestack/plugin-sdk/testing'
+import { getEntry, saveEntry, type ServiceContext } from '@shadestack/plugin-sdk/server'
+import { findNode, type NodeTree, type TreeNode } from '@shadestack/tree'
+import { PAGES } from '../../shared/collections.ts'
+import { getComponent, makeComponent } from '../../server/components.ts'
+import { copySlug, duplicatePage } from '../../server/duplicate.ts'
+import { saveTreeInteractions } from '../../server/interactions.ts'
+import { websiteTools } from '../../server/mcp.ts'
+import { getPage } from '../../server/pages.ts'
+import { getStyles, saveStyles } from '../../server/styles.ts'
+import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
+
+const text = (id: string, nl: string, en?: string) => ({ id, type: 'text', value: { kind: 'literal', value: { nl, ...(en ? { en } : {}) } } })
+const section = (id: string, nl: string, en?: string) => ({ id, type: 'element', tag: 'section', children: [{ id: `${id}-title`, type: 'element', tag: 'h2', children: [text(`${id}-text`, nl, en)] }] })
+const tree = (...nodes: unknown[]) => ({ version: 2, nodes }) as unknown as NodeTree
+const ink = { rules: [{ declarations: { color: { kind: 'color', hex: '#0b6e4f' } } }] }
+
+describe('the slug of a copy', () => {
+  it('puts -copy on the last part, then counts', () => {
+    expect(copySlug('over-ons', new Set())).toBe('over-ons-copy')
+    expect(copySlug('vergelijk/a', new Set())).toBe('vergelijk/a-copy')
+    expect(copySlug('over-ons', new Set(['over-ons-copy']))).toBe('over-ons-copy-2')
+    expect(copySlug('over-ons', new Set(['over-ons-copy', 'over-ons-copy-2']))).toBe('over-ons-copy-3')
+    expect(copySlug('', new Set())).toBe('copy')
+    expect(copySlug('a/b', new Set(['a/b-copy']))).toBe('a/b-copy-2')
+  })
+})
+
+describe('copying pages and nodes', () => {
+  let site: WebsiteTest
+  beforeEach(async () => {
+    site = await websiteTest()
+  })
+  afterEach(async () => {
+    await site.drop()
+  })
+  const admin = (): ServiceContext => site.ctx('admin')
+  const call = (name: string, input: Record<string, unknown>) => {
+    const tool = websiteTools.find(candidate => candidate.spec.name === name)!.spec
+    return tool.handler(admin(), tool.input.parse(input) as never) as Promise<Record<string, unknown>>
+  }
+
+  /** A page in Dutch and English, with a FAQ, an own style on its section and an animation. */
+  async function comparison(slug = 'vergelijk/a') {
+    const page = await createEntry(admin(), PAGES, {
+      data: {
+        title: 'Vergelijk A',
+        slug,
+        seo: { title: 'A tegen B', description: 'Een vergelijking.' },
+        structuredData: { breadcrumb: true, faq: [{ question: 'Welke is sneller?', answer: 'A.' }] },
+        content: tree(section('hero', 'Welkom', 'Welcome'), section('other', 'Anders'))
+      }
+    })
+    const faqId = ((await getEntry(admin(), PAGES, page.id)).data.structuredData as { faq: { id: string }[] }).faq[0]!.id
+    await saveEntry(admin(), PAGES, page.id, {
+      data: { title: 'Compare A', slug: slug.replace('vergelijk', 'compare'), seo: { title: 'A versus B' }, structuredData: { faq: [{ id: faqId, question: 'Which is faster?', answer: 'A.' }] } },
+      baseVersionId: (await getEntry(admin(), PAGES, page.id)).meta.latestVersionId,
+      locale: 'en'
+    })
+    const sheet = await getStyles(admin())
+    await saveStyles(admin(), { ...sheet, local: { ...sheet.local, [page.id]: { hero: ink } } })
+    await saveTreeInteractions(admin(), page.id, { interactions: [{ id: 'fade', trigger: { on: 'load' }, targets: ['hero'], animation: { kind: 'keyframes', keyframes: [{ opacity: { kind: 'number', value: 0 } }, { opacity: { kind: 'number', value: 1 } }], timing: { duration: { kind: 'time', value: 300, unit: 'ms' } } } }] })
+    return page
+  }
+
+  it('copies a page as a draft with every language, its styles and its animations, the language pair kept', async () => {
+    const source = await comparison()
+    await publishEntry(admin(), PAGES, source.id, {})
+    const copy = await duplicatePage(admin(), source.id, {})
+    expect(copy).toMatchObject({ title: 'Vergelijk A (copy)', slug: 'vergelijk/a-copy', status: 'draft', seo: { title: 'A tegen B', description: 'Een vergelijking.' }, structuredData: { breadcrumb: true, faq: [{ question: 'Welke is sneller?', answer: 'A.' }] } })
+    expect(copy.draft!.content.nodes.map(node => node.id)).toEqual(['hero', 'other'])
+    const english = await getEntry(admin(), PAGES, copy.id, { locale: 'en' })
+    expect(english.data).toMatchObject({ title: 'Compare A (copy)', slug: 'compare/a-copy', seo: { title: 'A versus B' }, structuredData: { faq: [{ question: 'Which is faster?' }] } })
+    expect((await getStyles(admin())).local?.[copy.id]).toEqual({ hero: ink })
+    // The original is as it was, and a second copy counts.
+    expect(await getPage(admin(), source.id)).toMatchObject({ slug: 'vergelijk/a', status: 'published' })
+    expect((await duplicatePage(admin(), source.id, {})).slug).toBe('vergelijk/a-copy-2')
+    expect((await getEntry(admin(), PAGES, (await duplicatePage(admin(), source.id, {})).id, { locale: 'en' })).data.slug).toBe('compare/a-copy-3')
+  })
+
+  it('takes the title and slugs it is given, per language, and refuses a language the site lacks', async () => {
+    const source = await comparison()
+    const copy = await duplicatePage(admin(), source.id, { title: 'Vergelijk C', slug: 'vergelijk/c', translations: { en: { title: 'Compare C', slug: 'compare/c' } } })
+    expect(copy).toMatchObject({ title: 'Vergelijk C', slug: 'vergelijk/c' })
+    expect((await getEntry(admin(), PAGES, copy.id, { locale: 'en' })).data).toMatchObject({ title: 'Compare C', slug: 'compare/c' })
+    await expect(duplicatePage(admin(), source.id, { translations: { zz: { title: 'Zzz' } } })).rejects.toMatchObject({ code: 'VALIDATION' })
+  })
+
+  it('makes a home page copy a page called copy, and refuses an item template', async () => {
+    const home = await createEntry(admin(), PAGES, { data: { title: 'Welkom', slug: '', content: tree() } })
+    expect((await duplicatePage(admin(), home.id, {})).slug).toBe('copy')
+    const template = await createEntry(admin(), PAGES, { data: { title: 'Bericht', slug: 'bericht', templateFor: 'website-posts', itemPath: 'berichten', content: tree() } })
+    await expect(duplicatePage(admin(), template.id, {})).rejects.toMatchObject({ code: 'VALIDATION' })
+  })
+
+  it('copies a node with its own styles, in the page or into another, over MCP', async () => {
+    const source = await comparison()
+    const target = await createEntry(admin(), PAGES, { data: { title: 'Doel', slug: 'doel', content: tree(section('first', 'Eerst')) } })
+    const draftId = (await getPage(admin(), source.id)).draft!.id
+    const inPage = await call('website_duplicate_node', { pageId: source.id, nodeId: 'hero', baseVersionId: draftId }) as { nodeId: string }
+    const nodes = (await getPage(admin(), source.id)).draft!.content.nodes
+    expect(nodes.map(node => node.id)).toEqual(['hero', inPage.nodeId, 'other'])
+    expect(inPage.nodeId).not.toBe('hero')
+    expect((await getStyles(admin())).local?.[source.id]).toMatchObject({ hero: ink, [inPage.nodeId]: ink })
+    // The copy's children have new ids too.
+    const copied = findNode((await getPage(admin(), source.id)).draft!.content, inPage.nodeId)!.node as TreeNode & { children: { id: string }[] }
+    expect(copied.children[0]!.id).not.toBe('hero-title')
+
+    const across = await call('website_duplicate_node', { pageId: source.id, nodeId: 'hero', toPageId: target.id, position: { parentId: null, index: 0 } }) as { nodeId: string }
+    expect((await getPage(admin(), target.id)).draft!.content.nodes.map(node => node.id)).toEqual([across.nodeId, 'first'])
+    expect((await getStyles(admin())).local?.[target.id]).toEqual({ [across.nodeId]: ink })
+    // The old draft id is refused after a change, and another page needs a position.
+    await expect(call('website_duplicate_node', { pageId: source.id, nodeId: 'hero', baseVersionId: draftId })).rejects.toMatchObject({ code: 'CONFLICT' })
+    await expect(call('website_duplicate_node', { pageId: source.id, nodeId: 'hero', toPageId: target.id })).rejects.toMatchObject({ code: 'VALIDATION' })
+  })
+
+  it('makes a component of nodes next to each other, with an instance in their place and the ids that moved', async () => {
+    const source = await comparison()
+    const content = (await getPage(admin(), source.id)).draft!.content
+    const made = await makeComponent(admin(), 'kop', { label: 'Kop', tree: content, nodeIds: ['hero'] })
+    expect(made.tree.nodes).toMatchObject([{ id: made.instanceId, type: 'component', component: 'kop' }, { id: 'other' }])
+    expect(new Set(made.moved)).toEqual(new Set(['hero', 'hero-title', 'hero-text']))
+    expect((await getComponent(admin(), 'kop')).tree.nodes.map(node => node.id)).toEqual(['hero'])
+    // Nodes that aren't next to each other, and a name that is taken, are refused.
+    await expect(makeComponent(admin(), 'twee', { label: 'Twee', tree: content, nodeIds: ['other', 'nope'] })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(makeComponent(admin(), 'kop', { label: 'Kop', tree: content, nodeIds: ['other'] })).rejects.toMatchObject({ code: 'CONFLICT' })
+  })
+
+  it('copies a page over MCP, unpublished', async () => {
+    const source = await comparison()
+    const done = await call('website_duplicate_page', { pageId: source.id, title: 'Vergelijk D', slug: 'vergelijk/d' })
+    expect(done).toMatchObject({ slug: 'vergelijk/d', title: 'Vergelijk D', status: 'draft' })
+  })
+})

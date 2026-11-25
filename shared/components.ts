@@ -57,3 +57,10 @@ export interface ComponentUse {
   variants: string[]
 }
 
+
+/** What the editor and the tools send to make a component of nodes of a page (WS1): the tree they are in and their ids. */
+export const MakeComponentInput = z.strictObject({
+  label: Label,
+  tree: z.unknown(),
+  nodeIds: z.array(z.string().regex(/^[A-Za-z][\w-]{0,63}$/)).min(1).max(100)
+})

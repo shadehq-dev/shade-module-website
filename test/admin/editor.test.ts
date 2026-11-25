@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { emptyStyleSheet } from '@shadestack/styles'
 import { createExpressionChecker, findNode, insertNode, SCHEMA_VERSION, updateNode, validateTree, WIDGETS, type NodeTree, type TreeNode, type WidgetName } from '@shadestack/tree'
-import { attributesOf, clipboardText, ELEMENT_KINDS, History, insertOperation, listOfRow, moveOperation, moveTarget, nodesFromClipboard, outline, rangeOf, rowIcon, rowSummary, settingSection, tagChoices, textOf, topSelected, updateOperation, widgetEntries, withNewIds } from '../../admin/editor.ts'
+import { attributesOf, clipboardText, ELEMENT_KINDS, History, insertOperation, listOfRow, moveOperation, moveTarget, nodesFromClipboard, outline, stylesFromClipboard, rangeOf, rowIcon, rowSummary, settingSection, tagChoices, textOf, topSelected, updateOperation, widgetEntries, withNewIds } from '../../admin/editor.ts'
+import { ownStylesOf, withCopiedStyles } from '../../shared/copying.ts'
 import en from '../../admin/locales/en.json'
 import nl from '../../admin/locales/nl.json'
 
@@ -295,5 +297,30 @@ describe('the settings\' sections', () => {
     expect(settingSection('hreflang')).toBe('advanced')
     // Every attribute a link takes has a place, and its address stays first in sight.
     expect(attributesOf('a').map(([name]) => settingSection(name))).toContain('main')
+  })
+})
+
+describe('copying nodes with their own styles (WS1)', () => {
+  const ink = { rules: [{ declarations: { color: { kind: 'color', hex: '#0b6e4f' } } }] } as never
+  const sheet = (local: Record<string, Record<string, unknown>>) => ({ ...emptyStyleSheet(), local }) as never
+
+  it('gives each copy the own styles of its original, by the ids the copy took', () => {
+    const copied = new Map<string, string>()
+    const copy = withNewIds({ id: 'a', type: 'element', tag: 'section', children: [{ id: 'b', type: 'element', tag: 'p', children: [] }] }, copied) as TreeNode
+    expect([...copied.keys()].sort()).toEqual(['a', 'b'])
+    const styled = withCopiedStyles(sheet({ page: { a: ink } }), 'page', { a: ink }, copied)!
+    expect(Object.keys(styled.local!.page!).sort()).toEqual([copied.get('a')!, 'a'].sort())
+    expect(copy.id).toBe(copied.get('a'))
+    // Nothing styled: nothing changes.
+    expect(withCopiedStyles(sheet({}), 'page', {}, copied)).toBeUndefined()
+  })
+
+  it('takes only the styles of the copied nodes, and carries them on the clipboard', () => {
+    expect(ownStylesOf({ a: ink, b: ink, c: ink }, new Set(['a', 'c']))).toEqual({ a: ink, c: ink })
+    const text = clipboardText([{ id: 'a', type: 'element', tag: 'hr' } as TreeNode], { a: ink })
+    expect(stylesFromClipboard(text)).toEqual({ a: ink })
+    expect(nodesFromClipboard(text)).toHaveLength(1)
+    expect(stylesFromClipboard(clipboardText([{ id: 'a', type: 'element', tag: 'hr' } as TreeNode]))).toEqual({})
+    expect(stylesFromClipboard('not json')).toEqual({})
   })
 })

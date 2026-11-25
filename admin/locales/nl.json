@@ -489,7 +489,14 @@
           "submit": "Versturen",
           "reset": "Wissen"
         }
-      }
+      },
+      "duplicatePage": "Pagina dupliceren",
+      "duplicatePageHelp": "Maakt een nieuwe, niet gepubliceerde pagina met de inhoud, stijlen en teksten van deze pagina in alle talen.",
+      "duplicateTitle": "Titel van de kopie",
+      "duplicateSlug": "Adres van de kopie",
+      "duplicateSlugHelp": "Laat leeg om \"-copy\" aan het adres toe te voegen, in elke taal die een eigen adres heeft.",
+      "duplicatedPage": "De pagina is gedupliceerd",
+      "duplicatePageFailed": "De pagina kon niet gedupliceerd worden"
     },
     "styles": {
       "tab": "Stijl",
