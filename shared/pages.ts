@@ -1,6 +1,7 @@
 import type { NodeTree } from '@shadestack/tree'
 import { Id, ImageValue, Slug, Timestamp } from '@shadestack/plugin-sdk/shared'
 import * as z from 'zod'
+import { PageStructuredData } from './structured-data.ts'
 
 /*
  * The shapes of a page as the plugin's own tools see it (its MCP tools, decision 0013). Pages are entries of the
@@ -42,6 +43,8 @@ export const Page = z.object({
   title: z.string(),
   status: PageStatus,
   seo: PageSeo,
+  /** The presets of the page's structured data (JSON-LD); what is left out is off. */
+  structuredData: PageStructuredData,
   template: PageTemplate.nullable(),
   publishedVersionId: Id.nullable(),
   latestVersionId: Id.nullable(),

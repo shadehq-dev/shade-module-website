@@ -35,6 +35,14 @@ export const websitePages = pgTable('website_pages', {
   seoImageId: uuid('seo_image_id').references(() => media.id, { onDelete: 'restrict' }),
   seoNoindex: boolean('seo_noindex').notNull().default(false),
   seoCanonical: text('seo_canonical'),
+  structuredDataArticle: boolean('structured_data_article').notNull().default(false),
+  structuredDataArticleAuthor: text('structured_data_article_author'),
+  structuredDataBreadcrumb: boolean('structured_data_breadcrumb').notNull().default(false),
+  structuredDataApplication: boolean('structured_data_application').notNull().default(false),
+  structuredDataApplicationCategory: text('structured_data_application_category'),
+  structuredDataApplicationSystem: text('structured_data_application_system'),
+  structuredDataApplicationPriceCents: integer('structured_data_application_price_cents'),
+  structuredDataApplicationCurrency: text('structured_data_application_currency'),
   content: jsonb('content').$type<NodeTree>(),
   design: jsonb('design'),
   layoutHeaderId: uuid('layout_header_id').references((): AnyPgColumn => websiteParts.id, { onDelete: 'restrict' }),
@@ -51,7 +59,9 @@ export const websitePages = pgTable('website_pages', {
   uniqueIndex('website_pages_template_for_unique').on(t.templateFor),
   index('website_pages_status_idx').on(t.status),
   index('website_pages_updated_at_idx').on(t.updatedAt),
-  uniqueIndex('website_pages_published_version_unique').on(t.publishedVersionId).where(sql`${t.publishedVersionId} is not null`)
+  uniqueIndex('website_pages_published_version_unique').on(t.publishedVersionId).where(sql`${t.publishedVersionId} is not null`),
+  check('website_pages_structured_data_application_category_check', sql`${t.structuredDataApplicationCategory} in ('BusinessApplication', 'DeveloperApplication', 'MultimediaApplication', 'UtilitiesApplication', 'WebApplication')`),
+  check('website_pages_structured_data_application_currency_check', sql`${t.structuredDataApplicationCurrency} in ('EUR', 'GBP', 'USD')`)
 ])
 
 export const websitePagesLocales = pgTable('website_pages_locales', {
@@ -61,11 +71,32 @@ export const websitePagesLocales = pgTable('website_pages_locales', {
   slug: text('slug'),
   seoTitle: text('seo_title'),
   seoDescription: text('seo_description'),
+  structuredDataArticleAuthor: text('structured_data_article_author'),
   itemPath: text('item_path')
 }, t => [
   foreignKey({ name: 'website_pages_locales_parent_fk', columns: [t.parentId], foreignColumns: [websitePages.id] }).onDelete('cascade'),
   uniqueIndex('website_pages_locales_parent_locale_unique').on(t.parentId, t.locale),
   uniqueIndex('website_pages_locales_locale_slug_unique').on(t.locale, t.slug)
+])
+
+export const websitePagesStructuredDataFaq = pgTable('website_pages_structured_data_faq', {
+  ...childColumns(),
+  parentId: uuid('parent_id').notNull(),
+  question: text('question'),
+  answer: text('answer')
+}, t => [
+  foreignKey({ name: 'website_pages_structured_data_faq_parent_fk', columns: [t.parentId], foreignColumns: [websitePages.id] }).onDelete('cascade'),
+  index('website_pages_structured_data_faq_parent_idx').on(t.parentId, t.position)
+])
+
+export const websitePagesStructuredDataFaqLocales = pgTable('website_pages_structured_data_faq_locales', {
+  ...localeColumns(),
+  parentId: uuid('parent_id').notNull(),
+  question: text('question'),
+  answer: text('answer')
+}, t => [
+  foreignKey({ name: 'website_pages_structured_data_faq_locales_parent_fk', columns: [t.parentId], foreignColumns: [websitePagesStructuredDataFaq.id] }).onDelete('cascade'),
+  uniqueIndex('website_pages_structured_data_faq_locales_parent_locale_unique').on(t.parentId, t.locale)
 ])
 
 export const websitePagesVersions = pgTable('website_pages_versions', {
@@ -78,6 +109,14 @@ export const websitePagesVersions = pgTable('website_pages_versions', {
   seoImageId: uuid('seo_image_id').references(() => media.id, { onDelete: 'set null' }),
   seoNoindex: boolean('seo_noindex').notNull().default(false),
   seoCanonical: text('seo_canonical'),
+  structuredDataArticle: boolean('structured_data_article').notNull().default(false),
+  structuredDataArticleAuthor: text('structured_data_article_author'),
+  structuredDataBreadcrumb: boolean('structured_data_breadcrumb').notNull().default(false),
+  structuredDataApplication: boolean('structured_data_application').notNull().default(false),
+  structuredDataApplicationCategory: text('structured_data_application_category'),
+  structuredDataApplicationSystem: text('structured_data_application_system'),
+  structuredDataApplicationPriceCents: integer('structured_data_application_price_cents'),
+  structuredDataApplicationCurrency: text('structured_data_application_currency'),
   content: jsonb('content').$type<NodeTree>(),
   design: jsonb('design'),
   layoutHeaderId: uuid('layout_header_id').references((): AnyPgColumn => websiteParts.id, { onDelete: 'set null' }),
@@ -100,12 +139,33 @@ export const websitePagesVersionsLocales = pgTable('website_pages_versions_local
   slug: text('slug'),
   seoTitle: text('seo_title'),
   seoDescription: text('seo_description'),
+  structuredDataArticleAuthor: text('structured_data_article_author'),
   itemPath: text('item_path')
 }, t => [
   foreignKey({ name: 'website_pages_versions_locales_parent_fk', columns: [t.parentId], foreignColumns: [websitePagesVersions.id] }).onDelete('cascade'),
   uniqueIndex('website_pages_versions_locales_parent_locale_unique').on(t.parentId, t.locale),
   index('website_pages_versions_locales_locale_title_idx').on(t.locale, t.title),
   index('website_pages_versions_locales_locale_slug_idx').on(t.locale, t.slug)
+])
+
+export const websitePagesVersionsStructuredDataFaq = pgTable('website_pages_versions_structured_data_faq', {
+  ...childColumns(),
+  parentId: uuid('parent_id').notNull(),
+  question: text('question'),
+  answer: text('answer')
+}, t => [
+  foreignKey({ name: 'website_pages_versions_structured_data_faq_parent_fk', columns: [t.parentId], foreignColumns: [websitePagesVersions.id] }).onDelete('cascade'),
+  index('website_pages_versions_structured_data_faq_parent_idx').on(t.parentId, t.position)
+])
+
+export const websitePagesVersionsStructuredDataFaqLocales = pgTable('website_pages_versions_structured_data_faq_locales', {
+  ...localeColumns(),
+  parentId: uuid('parent_id').notNull(),
+  question: text('question'),
+  answer: text('answer')
+}, t => [
+  foreignKey({ name: 'website_pages_versions_structured_data_faq_locales_parent_fk', columns: [t.parentId], foreignColumns: [websitePagesVersionsStructuredDataFaq.id] }).onDelete('cascade'),
+  uniqueIndex('website_pages_versions_structured_data_faq_locales_par_59701fdf').on(t.parentId, t.locale)
 ])
 
 // ─── website-navigation (singleton) ───────────────────────────────────────────────────────────────
@@ -538,10 +598,10 @@ export const collectionTables = {
   'website-pages': {
     main: websitePages,
     versions: websitePagesVersions,
-    children: {},
-    versionChildren: {},
-    locales: { '': websitePagesLocales },
-    versionLocales: { '': websitePagesVersionsLocales }
+    children: { 'structuredData.faq': websitePagesStructuredDataFaq },
+    versionChildren: { 'structuredData.faq': websitePagesVersionsStructuredDataFaq },
+    locales: { '': websitePagesLocales, 'structuredData.faq': websitePagesStructuredDataFaqLocales },
+    versionLocales: { '': websitePagesVersionsLocales, 'structuredData.faq': websitePagesVersionsStructuredDataFaqLocales }
   },
   'website-navigation': {
     main: websiteNavigation,

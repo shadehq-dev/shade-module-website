@@ -40,6 +40,56 @@ export const pages = defineCollection({
         { kind: 'url', name: 'canonical', label: 'Canonical URL' }
       ]
     },
+    // Structured data for search engines (JSON-LD): typed presets built from the page's own fields, never free JSON.
+    // At most one of each; `server/structured-data.ts` writes them.
+    {
+      kind: 'group',
+      name: 'structuredData',
+      label: 'Structured data',
+      help: 'Helps search engines understand the page. Only describe what the page itself shows.',
+      fields: [
+        { kind: 'toggle', name: 'article', label: 'Article', help: 'The page is an article: its title, description, image and dates are used.' },
+        { kind: 'text', name: 'articleAuthor', label: 'Article author', maxLength: 120, help: 'Empty: the site name.' },
+        { kind: 'toggle', name: 'breadcrumb', label: 'Breadcrumb', help: 'The pages above this one in its address, from the home page down.' },
+        {
+          kind: 'repeater',
+          name: 'faq',
+          label: 'Frequently asked questions',
+          help: 'Every question and answer must also be visible on the page.',
+          max: 20,
+          itemLabel: 'question',
+          addLabel: 'Add question',
+          fields: [
+            { kind: 'text', name: 'question', label: 'Question', required: true, maxLength: 300 },
+            { kind: 'textarea', name: 'answer', label: 'Answer', required: true, maxLength: 1000 }
+          ]
+        },
+        { kind: 'toggle', name: 'application', label: 'Software application', help: 'The page presents a piece of software: its title, description and image are used.' },
+        {
+          kind: 'select',
+          name: 'applicationCategory',
+          label: 'Application category',
+          translatable: false,
+          options: [
+            { label: 'Business', value: 'BusinessApplication' },
+            { label: 'Developer tool', value: 'DeveloperApplication' },
+            { label: 'Multimedia', value: 'MultimediaApplication' },
+            { label: 'Utility', value: 'UtilitiesApplication' },
+            { label: 'Web', value: 'WebApplication' }
+          ]
+        },
+        { kind: 'text', name: 'applicationSystem', label: 'Operating system', maxLength: 120, translatable: false, help: 'For example "Linux, macOS, Windows". Empty for a web application.' },
+        { kind: 'money', name: 'applicationPriceCents', label: 'Price', min: 0, help: 'Empty for no price; 0 for free.' },
+        {
+          kind: 'select',
+          name: 'applicationCurrency',
+          label: 'Currency',
+          translatable: false,
+          defaultValue: 'EUR',
+          options: [{ label: 'Euro', value: 'EUR' }, { label: 'Pound sterling', value: 'GBP' }, { label: 'US dollar', value: 'USD' }]
+        }
+      ]
+    },
     content,
     design,
     // Its header and footer (the site's header and footer as trees, Dimitri, 30 October 2026): the default one of each

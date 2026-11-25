@@ -28,6 +28,7 @@ describe('the website\'s MCP tools (static)', () => {
     expect(websiteTools.map(tool => tool.spec.name)).toEqual([
       'website_list_pages',
       'website_get_page',
+      'website_set_structured_data',
       'website_get_layout',
       'website_create_draft_page',
       'website_add_node',

@@ -45,6 +45,17 @@ test('builds a page using a library component: its property, its slot, its varia
   await expect(page.getByRole('heading', { level: 2, name: 'Our workshops' })).toBeVisible()
 })
 
+test('writes a page\'s structured data presets as JSON-LD beside the site\'s own', async ({ page }) => {
+  await page.goto('/over-ons')
+  const written = await page.locator('script[type="application/ld+json"]').evaluateAll(scripts => scripts.map(script => JSON.parse(script.textContent ?? '{}') as Record<string, unknown>))
+  expect(written.map(item => item['@type'])).toEqual(['WebSite', 'Organization', 'Article', 'FAQPage'])
+  expect(written[2]).toMatchObject({ headline: 'Over ons', inLanguage: 'nl', author: { '@type': 'Person', name: 'Sanne de Vries' }, mainEntityOfPage: { '@id': expect.stringMatching(/\/over-ons$/) } })
+  expect(written[3]).toMatchObject({ mainEntity: [{ '@type': 'Question', name: 'Waar zitten jullie?', acceptedAnswer: { text: 'In drie werkplaatsen.' } }] })
+  // A page without presets carries the two of the site only.
+  await page.goto('/')
+  expect(await page.locator('script[type="application/ld+json"]').count()).toBe(2)
+})
+
 test('builds a page with a starter component and embedded HTML (editor plan C5b)', async ({ page }) => {
   await page.goto('/over-ons')
   // The Call to action starter as a banner: its headline and button from the page, its look from its own styles and class.

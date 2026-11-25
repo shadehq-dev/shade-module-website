@@ -25,6 +25,7 @@ import { asNodeTree, emptyTree, findNode, TreeOperationError, updateNode, walkNo
 import type * as z from 'zod'
 import { PAGES } from '../shared/collections.ts'
 import { CreatePageInput, PageListQuery, type Page, type PageDraft, type PageSeo, type PageSummary, type PageWithDraft } from '../shared/pages.ts'
+import { groupOf, PageStructuredData, presetsOf, type StructuredDataGroup } from '../shared/structured-data.ts'
 import { websitePages, websitePagesVersions } from './collections.generated.sql.ts'
 
 /*
@@ -40,6 +41,7 @@ interface PageData {
   title: string | null
   slug: string | null
   seo: { title: string | null, description: string | null, image: { mediaId: string } | null, noindex: boolean, canonical: string | null } | null
+  structuredData: StructuredDataGroup | null
   content: unknown
   templateFor: string | null
   itemPath: string | null
@@ -66,6 +68,7 @@ export function toPage(entry: Entry): Page {
     title: data.title ?? '',
     status: entry.meta.status,
     seo: toSeo(data.seo),
+    structuredData: presetsOf(data.structuredData),
     template: data.templateFor ? { collection: data.templateFor, path: data.itemPath ?? '' } : null,
     publishedVersionId: entry.meta.publishedVersionId,
     latestVersionId: entry.meta.latestVersionId,
@@ -107,6 +110,18 @@ export async function createPage(ctx: ServiceContext, input: z.input<typeof Crea
   const { title, slug, seo, content } = parseInput(CreatePageInput, input)
   const data = { title, slug, seo: { title: seo?.title ?? null, description: seo?.description ?? null, image: seo?.image ?? null, noindex: seo?.noindex ?? false, canonical: seo?.canonical ?? null }, content }
   return withDraft(ctx, await createEntry(ctx, PAGES, { data }))
+}
+
+/**
+ * Replaces a page's structured data presets as a new version of its draft, from the draft `baseVersionId` (CONFLICT
+ * when someone saved in between). Permission `collections.website-pages.update`.
+ */
+export async function setStructuredData(ctx: ServiceContext, id: string, input: { structuredData: z.input<typeof PageStructuredData>, baseVersionId: string | null }): Promise<PageDraft> {
+  const presets = parseInput(PageStructuredData, input.structuredData)
+  const current = await getEntry(ctx, PAGES, id)
+  const saved = await saveEntry(ctx, PAGES, current.id, { data: { ...current.data, structuredData: groupOf(presets) }, baseVersionId: input.baseVersionId, note: 'AI changed the structured data' })
+  const version = await getEntryVersion(ctx, PAGES, saved.id, saved.meta.latestVersionId!)
+  return { id: version.id, content: treeOf(version.data.content), data: version.data, createdAt: version.createdAt }
 }
 
 /**
@@ -220,6 +235,8 @@ export function itemPathsOverlap(a: string, b: string): boolean {
  */
 export const pageSaveCheck: SaveCheck = async (tx, { id, data }, ctx) => {
   const issues: { path: string, message: string }[] = []
+  const structured = data.structuredData as StructuredDataGroup | null | undefined
+  if (structured?.application && !structured.applicationCategory) issues.push({ path: 'structuredData.applicationCategory', message: 'A software application needs its category' })
   const slug = typeof data.slug === 'string' ? segmentsOf(data.slug) : []
   const isTemplate = typeof data.templateFor === 'string' && !!data.templateFor
   if (slug.length > 1 || isTemplate) await lockKey(withDb(ctx, tx), 'item-paths')

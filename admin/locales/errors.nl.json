@@ -53,5 +53,6 @@
   "There are more redirects than a site build takes": "Er zijn meer doorverwijzingen dan een sitebuild aankan",
   "A form here would send nothing": "Een formulier hier zou niets versturen",
   "A form outside a client island sends nothing. Use a form component from website_list_components; when there is none, website_list_starters names the Form starter an admin adds to the library": "Een formulier buiten een client-eiland verstuurt niets. Gebruik een formuliercomponent uit website_list_components; is er geen, dan noemt website_list_starters de Formulier-starter die een beheerder aan de bibliotheek toevoegt",
-  "Not a mark of the own styles and animations": "Geen kenmerk van de eigen stijlen en animaties"
+  "Not a mark of the own styles and animations": "Geen kenmerk van de eigen stijlen en animaties",
+  "A software application needs its category": "Een softwaretoepassing heeft een categorie nodig"
 }

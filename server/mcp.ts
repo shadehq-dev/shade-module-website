@@ -13,11 +13,12 @@ import { PROPERTIES, type PropertySpec } from '@shadestack/styles'
 import { findNode, insertNode, moveNode, removeNode, TreeOperationError, updateNode, walkNodes, type NodePatch, type NodeTree, type Position } from '@shadestack/tree'
 import * as z from 'zod'
 import { CreatePageInput, PageStatus } from '../shared/pages.ts'
+import { PageStructuredData } from '../shared/structured-data.ts'
 import { listComponents } from './components.ts'
 import { listStarters } from './starters/index.ts'
 import { getTreeInteractions, saveTreeInteractions } from './interactions.ts'
 import { getPublishedLayout } from './layout.ts'
-import { createPage, getPage, listPages, saveDraft, translatePageTexts, untranslatedTexts } from './pages.ts'
+import { createPage, getPage, listPages, saveDraft, setStructuredData, translatePageTexts, untranslatedTexts } from './pages.ts'
 import { getStyles, saveStyles } from './styles.ts'
 
 /*
@@ -194,12 +195,28 @@ export const websiteTools: PluginMcpTool[] = [
         slug: page.slug,
         status: page.status,
         seo: page.seo,
+        structuredData: page.structuredData,
         hasUnpublishedChanges: page.hasUnpublishedChanges,
         // Pass this back as `baseVersionId` to the write tools: they refuse when the draft changed since.
         draftVersionId: page.draft?.id ?? null,
         content,
         ...(input.locale ? { locale: input.locale, untranslated: untranslatedTexts(content, input.locale) } : {})
       }
+    }
+  }),
+  defineMcpTool({
+    name: 'website_set_structured_data',
+    description: 'Set the structured data (schema.org JSON-LD) of a page: typed presets built from fields of the page itself, never free JSON. Replaces all presets, so pass every one the page should have; a preset left out is off. article: the page is an article (its title, description, image and dates are used; author names a person, else the site name). breadcrumb: true for the trail of pages above it. faq: up to 20 questions with answers, which must also be visible on the page. application: a piece of software, with its category and optionally operating system and price (amount 0 is free). Saves to the draft; a person publishes.',
+    action: 'collections.website-pages.update',
+    readOnly: false,
+    input: z.strictObject({ pageId: Id, structuredData: PageStructuredData, baseVersionId }),
+    handler: async (ctx, input) => {
+      const page = await getPage(ctx, input.pageId)
+      if (input.baseVersionId && input.baseVersionId.toLowerCase() !== (page.draft?.id ?? null)) {
+        throw conflict('The page changed since you read it: call website_get_page again and redo the edit on the current draft')
+      }
+      const saved = await setStructuredData(ctx, page.id, { structuredData: input.structuredData, baseVersionId: page.draft?.id ?? null })
+      return { pageId: page.id, draftVersionId: saved.id }
     }
   }),
   defineMcpTool({

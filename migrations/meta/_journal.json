@@ -29,6 +29,13 @@
       "when": 1795095008021,
       "tag": "0003_website_published_own_styles",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795612891387,
+      "tag": "0004_website_structured_data",
+      "breakpoints": true
     }
   ]
 }
