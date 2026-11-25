@@ -1,9 +1,7 @@
 import { and, asc, eq, inArray, isNotNull } from 'drizzle-orm'
 import {
   getCollection,
-  getPublicEntry,
   isAvailable,
-  isShadeError,
   languagesOf,
   listPublishedSummaries,
   pathOf,
@@ -224,19 +222,6 @@ export const itemAddresses: AddressSource = {
     if (entry.collection === PAGES) return [...templates.values()].some(template => template.pageId === entry.id) ? null : []
     const template = templates.get(entry.collection)
     return template ? templateAddresses(ctx, languages, template, [entry.id]) : []
-  }
-}
-
-/**
- * A linked item as the public sees it in a language (`locale` none for the default), or null when it isn't public there
- * (NOT_FOUND: the link is then plain text). Anything else, a database that fails, is thrown, never taken for a missing link.
- */
-export async function publicItem(ctx: ServiceContext, collection: string, id: string, locale: string | undefined): Promise<PublishedEntry | null> {
-  try {
-    return await getPublicEntry(ctx, collection, id, locale ? { locale } : {})
-  } catch (error) {
-    if (isShadeError(error) && error.code === 'NOT_FOUND') return null
-    throw error
   }
 }
 

@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { emptyStyleSheet, PROPERTIES, propertySpec, STATES, validateStyles, type StyleSheet, type StyleSource, type StyleValue } from '@shadestack/styles'
 import en from '../../admin/locales/en.json'
 import nl from '../../admin/locales/nl.json'
-import { applies, areaNameOf, classIdFor, describeValue, entriesOf, GROUPS, KEYWORD_ICONS, propertiesIn, ruleFor, segmentedKeywords, SIDE_SETS, startingValue, stepped, typedNumber, unitGroups, valueChoices, variablesFor, viewportsOf, withClassName, withContainer, withDeclaration, withLinkClass, withNewClass, LINK_CLASS, type RuleContext } from '../../admin/styles.ts'
+import { applies, areaNameOf, classIdFor, describeValue, entriesOf, GROUPS, KEYWORD_ICONS, propertiesIn, ruleFor, segmentedKeywords, SIDE_SETS, startingValue, stepped, typedNumber, unitGroups, valueChoices, viewportsOf, withClassName, withContainer, withDeclaration, withLinkClass, withNewClass, LINK_CLASS, type RuleContext } from '../../admin/styles.ts'
+import { variablesFor } from '../testing/style-variables.ts'
 
 const base: RuleContext = { breakpoint: null, container: null, state: null, pseudo: null }
 const local: StyleSource = { kind: 'local', treeId: 'page-1', nodeId: 'title' }

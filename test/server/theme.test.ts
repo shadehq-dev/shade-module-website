@@ -5,7 +5,7 @@ import { sql } from 'drizzle-orm'
 import { saveLatestStyles } from '../testing/styles.ts'
 import { holdLock, outcomeOf, untilWaiting } from '@shadestack/plugin-sdk/testing'
 import { updateLatestTheme } from '../testing/theme.ts'
-import { getTheme, themeDefaultVariables, themeMediaUses, updateTheme } from '../../server/theme.ts'
+import { getTheme, themeMediaUses, updateTheme } from '../../server/theme.ts'
 import { publicSite, websiteTest, type WebsiteTest } from '../testing/test-support.ts'
 import { websiteTheme } from '../../server/website.sql.ts'
 import { DEFAULT_THEME } from '../../shared/theme.ts'
@@ -51,14 +51,6 @@ describe('the theme', () => {
     await updateLatestTheme(site.ctx('admin'), { ...DEFAULT_THEME, webFonts: [{ family: 'Inter', mediaId: font!.id, weight: 'variable', style: 'normal' }] })
     expect(await themeMediaUses(site.test.db, font!.id)).toEqual([{ title: 'Theme', locations: ['webFonts.Inter'] }])
     expect(await themeMediaUses(site.test.db, image!.id)).toEqual([])
-  })
-
-  // Decision 0013 (B3, 0015): the theme's tokens are the editor's default variables.
-  it('gives its tokens as the default variables of the site\'s styles', async () => {
-    await updateLatestTheme(site.ctx('admin'), { ...DEFAULT_THEME, colors: { ...DEFAULT_THEME.colors, primary: '#123456' } })
-    const variables = await themeDefaultVariables(site.test.db)
-    expect(variables.id).toBe('theme')
-    expect(variables.variables.find(variable => variable.name === 'color-primary')?.values.light).toEqual({ kind: 'color', hex: '#123456' })
   })
 
   it('is saved against the revision it was read at: a form opened before another admin saved is a CONFLICT (W7)', async () => {

@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createEntry, createTestDatabase, publishEntry, resolveDataSource } from '@shadestack/plugin-sdk/testing'
 import { deleteEntry, getEntry, languagesOf, readSiteSettings, saveEntry, type PublishedPageSummary, type ShadeError } from '@shadestack/plugin-sdk/server'
-import { pathIndex, publicItem } from '../../server/paths.ts'
+import { pathIndex } from '../../server/paths.ts'
 import { linksIn } from '../../server/read.ts'
 import { PAGES, POSTS } from '../../shared/collections.ts'
 import { createPreviewLink } from '../../server/preview.ts'
@@ -67,12 +67,10 @@ describe('item templates', () => {
     const index = await pathIndex(site.test.db, languagesOf(await readSiteSettings(site.test.db)))
     const links = [{ kind: 'entry', collection: POSTS, id: live.id }, { kind: 'entry', collection: POSTS, id: draft.id }]
     expect(await linksIn(admin(), index, [links], 'nl')).toEqual({ [live.id]: '/nieuws/open-dag' })
-    expect(await publicItem(admin(), POSTS, draft.id, undefined)).toBeNull()
 
     const gone = await createTestDatabase()
     await gone.drop()
     await expect(linksIn(site.ctx('admin', { db: gone.db }), index, [links], 'nl')).rejects.toThrow()
-    await expect(publicItem(site.ctx('admin', { db: gone.db }), POSTS, live.id, undefined)).rejects.toThrow()
   })
 
   it('resolves an item page: the template showing the item, with the item\'s SEO', async () => {
