@@ -1,5 +1,6 @@
 import { messages, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import { type StarterWords, t, bound, columns, el, kw, num, radius, show, sides, style, themeBorder, v, when, words } from '../../sdk/index.ts'
+import type { Interaction } from '@shadestack/interactions'
 import type { Declarations, LocalStyle, StyleClass, StyleRule, StyleSheet } from '@shadestack/styles'
 import type { JsonValue, Translated, TreeNode } from '@shadestack/tree'
 import type { ComponentInput } from '../../shared/components.ts'
@@ -47,12 +48,16 @@ export interface SourceShape {
   paths: boolean
 }
 
-/** A starter built for a site: the component, its elements' own styles by node id, and its variants' classes. */
+/**
+ * A starter built for a site: the component, its elements' own styles by node id, its variants' classes, and its
+ * animations, checked as the editor checks them when they are saved.
+ */
 export interface BuiltStarter {
   name: string
   input: ComponentInput
   local: Record<string, LocalStyle>
   classes: StyleClass[]
+  interactions?: Interaction[]
 }
 
 export interface Starter {

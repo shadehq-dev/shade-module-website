@@ -53,6 +53,22 @@
       "empty": "",
       "get-in-touch": "Get in touch"
     },
+    "pinned-scene": {
+      "label": "Pinned scene",
+      "timeline": "Scene: tilt and part the layers",
+      "what-the-scroll-shows": "Say here what the scroll shows: the layers on the right tilt back and come apart as visitors scroll.",
+      "text": "Text",
+      "layer-1": "Top layer",
+      "layer-2": "Middle layer",
+      "layer-3": "Bottom layer",
+      "layer-1-slot": "Top layer",
+      "layer-2-slot": "Middle layer",
+      "layer-3-slot": "Bottom layer",
+      "screens-2": "Two screens long",
+      "screens-3": "Three screens long",
+      "screens-4": "Four screens long",
+      "screens-5": "Five screens long"
+    },
     "call-to-action": {
       "label": "Call to action",
       "headline": "Headline",

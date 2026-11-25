@@ -53,6 +53,22 @@
       "empty": "",
       "get-in-touch": "Neem contact op"
     },
+    "pinned-scene": {
+      "label": "Vastgezette scène",
+      "timeline": "Scène: lagen kantelen en uit elkaar",
+      "what-the-scroll-shows": "Zeg hier wat het scrollen laat zien: de lagen rechts kantelen naar achteren en gaan uit elkaar terwijl bezoekers scrollen.",
+      "text": "Tekst",
+      "layer-1": "Bovenste laag",
+      "layer-2": "Middelste laag",
+      "layer-3": "Onderste laag",
+      "layer-1-slot": "Bovenste laag",
+      "layer-2-slot": "Middelste laag",
+      "layer-3-slot": "Onderste laag",
+      "screens-2": "Twee schermen lang",
+      "screens-3": "Drie schermen lang",
+      "screens-4": "Vier schermen lang",
+      "screens-5": "Vijf schermen lang"
+    },
     "call-to-action": {
       "label": "Oproep",
       "headline": "Kop",

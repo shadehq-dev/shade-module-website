@@ -5,6 +5,7 @@ import type { Translated, TreeNode } from '@shadestack/tree'
 import type { StarterInfo } from '../../shared/starters.ts'
 import { type BuildContext, type BuiltStarter, type SourceShape, type Starter, type WordsResolver, button, gridRules, introProps, itemLink, klass, sayDoc, text } from './helpers.ts'
 import { ACCOUNT_STARTERS } from './account.ts'
+import { SCENE_STARTERS } from './scene.ts'
 
 
 /*
@@ -606,7 +607,7 @@ const INTERACTIVE_STARTERS: readonly Starter[] = [
 ]
 
 /** Every starter, in the order the Components screen lists them. */
-export const STARTERS: readonly Starter[] = [...PAGE_STARTERS, ...ACCOUNT_STARTERS, ...INTERACTIVE_STARTERS]
+export const STARTERS: readonly Starter[] = [...PAGE_STARTERS, ...SCENE_STARTERS, ...ACCOUNT_STARTERS, ...INTERACTIVE_STARTERS]
 
 // ─── for the service ─────────────────────────────────────────────────────────────────────────────────────────────
 

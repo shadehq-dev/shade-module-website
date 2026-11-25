@@ -28,6 +28,7 @@
   "The page's components, styles or languages changed while it was being checked: publish it again": "De componenten, stijlen of talen van de pagina zijn gewijzigd terwijl de pagina werd gecontroleerd: publiceer hem opnieuw",
   "The starter can't be added": "Het startcomponent kan niet worden toegevoegd",
   "The starter's styles are invalid": "De stijlen van het startcomponent kloppen niet",
+  "The starter's animations are invalid": "De animaties van het startcomponent kloppen niet",
   "The starting point (desktop-first or mobile-first) can change only while no style is set at a breakpoint": "Het uitgangspunt (desktop eerst of mobiel eerst) kan alleen veranderen zolang er geen stijl bij een breekpunt is ingesteld",
   "There is no Preview address: set it in the website plugin's settings to see a live preview": "Er is geen voorbeeldadres: stel het in bij de instellingen van de websiteplugin om een live voorbeeld te zien",
   "There is no such item to show": "Dat item bestaat niet",
