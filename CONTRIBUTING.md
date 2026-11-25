@@ -1,6 +1,6 @@
 # Contributing to the website plugin
 
-Thanks for helping. This repository is the Website plugin for SHADE: a client's pages, navigation, posts, theme,
+Thanks for helping. This repository is the Website plugin for SHADE: a business's pages, navigation, posts, theme,
 redirects and the visual editor, edited in SHADE's admin. What it does is in the [README](README.md).
 
 ## Issues
