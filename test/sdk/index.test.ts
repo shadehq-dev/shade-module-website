@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import * as sdk from '../../sdk/index.ts'
 import { asFlag, binary, call, el, lit, not, path, show, when, words, introHead, labelledField, t, outcomes, routeCall, stateIs, themeBorder, themeButton, themeControl, themeHeading, themeIntroStyles } from '../../sdk/index.ts'
 
 /*
@@ -52,5 +53,15 @@ describe('the starter helpers', () => {
     const styles = themeIntroStyles('grid')
     expect(Object.keys(styles)).toEqual(['grid-head', 'grid-headline', 'grid-intro'])
     expect(JSON.stringify(styles['grid-headline'])).toBe(JSON.stringify({ rules: [{ declarations: themeHeading('text-3xl') }] }))
+  })
+})
+
+describe('the SDK entry', () => {
+  it('exports named lists of builders, not whole entries of the kit', () => {
+    const builders = ['binary', 'bound', 'call', 'each', 'el', 'formula', 'lit', 'literal', 'not', 'on', 'path', 'show', 'slot', 'tree', 'use', 'when', 'words', 'ch', 'columns', 'fit', 'kw', 'num', 'pct', 'px', 'radius', 'rem', 'row', 'sides', 'stack', 'style', 'v']
+    expect(Object.keys(sdk)).toEqual(expect.arrayContaining(builders))
+    expect(sdk).not.toHaveProperty('em')
+    expect(sdk).not.toHaveProperty('fr')
+    expect(sdk).not.toHaveProperty('compile')
   })
 })

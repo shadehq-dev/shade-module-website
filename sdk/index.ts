@@ -16,8 +16,10 @@ import type { bound, literal } from '@shadestack/tree/build'
 import { binary, call, el, lit, not, path, show, when, words } from '@shadestack/tree/build'
 import { kw, num, px, radius, rem, sides, stack, style, v } from '@shadestack/styles/build'
 
-export * from '@shadestack/tree/build'
-export * from '@shadestack/styles/build'
+// What plugins, starters and docs import, as named lists (step 4, F6): a name is added when something outside this
+// package imports it from here or the SDK docs name it, not before.
+export { binary, bound, call, each, el, formula, lit, literal, not, on, path, show, slot, tree, use, when, words } from '@shadestack/tree/build'
+export { ch, columns, fit, kw, num, pct, px, radius, rem, row, sides, stack, style, v } from '@shadestack/styles/build'
 /** A node tree, as this plugin keeps one in a json field (SHADE decision 0014), and one of its nodes. */
 export type { NodeTree, TreeNode } from '@shadestack/tree'
 /**
