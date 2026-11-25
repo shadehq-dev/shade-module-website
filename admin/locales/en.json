@@ -777,6 +777,8 @@
         "line-height": "Line height",
         "letter-spacing": "Letter spacing",
         "color": "Colour",
+        "text-stroke-width": "Text outline",
+        "text-stroke-color": "Text outline colour",
         "text-align": "Align",
         "text-transform": "Capitals",
         "text-decoration-line": "Decoration",

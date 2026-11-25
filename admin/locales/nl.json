@@ -777,6 +777,8 @@
         "line-height": "Regelhoogte",
         "letter-spacing": "Letterafstand",
         "color": "Kleur",
+        "text-stroke-width": "Tekstcontour",
+        "text-stroke-color": "Kleur tekstcontour",
         "text-align": "Uitlijning",
         "text-transform": "Hoofdletters",
         "text-decoration-line": "Versiering",
