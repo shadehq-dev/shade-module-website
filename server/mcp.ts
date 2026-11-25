@@ -155,7 +155,7 @@ async function withPaths<T>(prefix: string, replacement: string, save: () => Pro
   }
 }
 
-/** What a style property takes, in a line (`website_get_site`): its keywords, units, ranges and value kinds. */
+/** What a style property takes, in a line (`website_get_site`): its keywords, units, ranges and value kinds, and whether it is experimental. */
 export function takes(spec: PropertySpec): string {
   const parts: string[] = []
   if (spec.keywords?.length) parts.push(`keyword ${spec.keywords.join('|')}`)
@@ -165,6 +165,7 @@ export function takes(spec: PropertySpec): string {
   for (const kind of kinds) if (spec[kind]) parts.push(kind)
   if (spec.vars?.length) parts.push(`var of ${spec.vars.join('|')}`)
   if (spec.list) parts.push(`or a list of up to ${spec.list.max}`)
+  if (spec.experimental) parts.push('experimental: may change')
   return parts.join('; ')
 }
 

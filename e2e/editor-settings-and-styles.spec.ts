@@ -122,6 +122,14 @@ test('styles the selected element: its own styles and a class, at a breakpoint, 
     await expect.poll(css).not.toContain('#ff0000')
     await page.keyboard.press('Control+Shift+z')
     await expect.poll(css).toContain('color:#ff0000')
+    // The text outline sits beside the colour; its colour is listed once it has a width, and the canvas gets the
+    // prefixed property CSS knows it by.
+    await expect(panel.getByTestId('website-style-text-stroke-color')).toHaveCount(0)
+    const outline = panel.getByTestId('website-style-text-stroke-width').getByRole('spinbutton', { name: 'Text outline' })
+    await outline.fill('2')
+    await outline.press('Tab')
+    await expect.poll(css).toContain(`[data-s="${treeHook(id)}:title"]{color:#ff0000;-webkit-text-stroke-width:2px}`)
+    await expect(panel.getByTestId('website-style-text-stroke-color')).toBeVisible()
 
     // A new class, made by typing its name: the element gets it, and changes go to it.
     await page.getByRole('button', { name: 'Add a class, or type a new name' }).click()
@@ -146,7 +154,7 @@ test('styles the selected element: its own styles and a class, at a breakpoint, 
     await expect(page.getByText('Page saved as a new draft').first()).toBeVisible()
     const stored = await (await page.request.get('/api/plugins/website/styles')).json() as { classes: { id: string, rules: unknown[] }[], local?: Record<string, Record<string, unknown>> }
     expect(stored.classes.find(item => item.id === 'big-title')?.rules).toEqual([{ declarations: { 'font-size': { kind: 'length', value: 40, unit: 'px' } } }])
-    expect(stored.local?.[id]?.title).toEqual({ rules: [{ declarations: { color: { kind: 'color', hex: '#ff0000' } } }] })
+    expect(stored.local?.[id]?.title).toEqual({ rules: [{ declarations: { 'color': { kind: 'color', hex: '#ff0000' }, 'text-stroke-width': { kind: 'length', value: 2, unit: 'px' } } }] })
 
     await expectAccessible(page)
   } finally {

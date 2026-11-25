@@ -226,6 +226,10 @@ describe('the website\'s MCP tools', () => {
     expect(site.properties['row-gap']).toMatch(/length .*%.*var of size/)
     expect(site.properties['grid-template-columns']).toMatch(/tracks/)
     expect(site.properties).not.toHaveProperty('gap')
+    // The text outline, beside the text colour: pixels from 0 to 8 or a size variable, and a colour; both experimental.
+    expect(site.properties['text-stroke-width']).toBe('length px min 0 max 8; var of size; experimental: may change')
+    expect(site.properties['text-stroke-color']).toBe('keyword transparent|currentcolor; color; var of color; experimental: may change')
+    expect(Object.keys(site.properties).slice(Object.keys(site.properties).indexOf('color'), Object.keys(site.properties).indexOf('color') + 3)).toEqual(['color', 'text-stroke-width', 'text-stroke-color'])
   })
 
   it('refuses a style for a node the draft lacks, and names the node of a refused text', async () => {
@@ -233,6 +237,9 @@ describe('the website\'s MCP tools', () => {
     const style = { rules: [{ declarations: { color: { kind: 'color', hex: '#b91c1c' } } }] }
     await expect(call('website_set_element_style', { pageId: page.id, nodeId: 'ghost', style })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'nodeId', message: expect.stringMatching(/no node "ghost"/) }] })
     // A refused declaration names the node and the property, not the sheet's path.
+    // A text outline past 8px is refused, with the property named.
+    const thick = { rules: [{ declarations: { 'color': { kind: 'keyword', value: 'transparent' }, 'text-stroke-width': { kind: 'length', value: 9, unit: 'px' } } }] }
+    await expect(call('website_set_element_style', { pageId: page.id, nodeId: 'one', style: thick })).rejects.toMatchObject({ code: 'VALIDATION', issues: [expect.objectContaining({ path: 'one.rules.0.declarations.text-stroke-width.value', message: 'A number from 0 to 8' })] })
     const gap = { rules: [{ declarations: { gap: { kind: 'length', value: 1, unit: 'rem' } } }] }
     await expect(call('website_set_element_style', { pageId: page.id, nodeId: 'one', style: gap })).rejects.toMatchObject({ code: 'VALIDATION', issues: [expect.objectContaining({ path: 'one.rules.0.declarations.gap' })] })
     // Text in a language the site lacks: the issue names the text node it is in.
@@ -254,6 +261,9 @@ describe('the website\'s MCP tools', () => {
     const style = { rules: [{ declarations: { color: { kind: 'color', hex: '#b91c1c' } } }] }
     expect(await call('website_set_element_style', { pageId: page.id, nodeId: 'one', style })).toMatchObject({ nodeId: 'one', style })
     expect(await call('website_get_styles', { pageId: page.id })).toMatchObject({ pageId: page.id, ownStyles: { one: style } })
+    // An outline as an assistant sets it: a transparent fill with a 2px outline in a hex colour.
+    const outlined = { rules: [{ declarations: { 'color': { kind: 'keyword', value: 'transparent' }, 'text-stroke-width': { kind: 'length', value: 2, unit: 'px' }, 'text-stroke-color': { kind: 'color', hex: '#111111' } } }] }
+    expect(await call('website_set_element_style', { pageId: page.id, nodeId: 'one', style: outlined })).toMatchObject({ nodeId: 'one', style: outlined })
     expect(await call('website_set_element_style', { pageId: page.id, nodeId: 'one', style: null })).toMatchObject({ style: null })
 
     const fade = { id: 'in', trigger: { on: 'load' }, targets: ['one'], animation: { kind: 'keyframes', keyframes: [{ opacity: { kind: 'number', value: 0 } }, { opacity: { kind: 'number', value: 1 } }], timing: { duration: { kind: 'time', value: 400, unit: 'ms' } } } }

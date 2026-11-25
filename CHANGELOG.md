@@ -8,6 +8,10 @@ and the plugin's `shade` range) and what changed for plugins built on its SDK (`
 
 Not released yet.
 
+- A text outline in the style panel (25 November 2026, experimental): **Text outline** and **Text outline colour**
+  under Text, beside the text colour (the colour shows once a width is set); `website_get_site` lists
+  `text-stroke-width` and `text-stroke-color` for the MCP style tools, marked "experimental: may change", as it now
+  marks every experimental property.
 - The SDK entry names what it hands over (25 November 2026): the tree builders `binary`, `bound`, `call`, `each`, `el`, `formula`, `lit`, `literal`, `not`, `on`, `path`,
   `show`, `slot`, `tree`, `use`, `when`, `words` and the style builders `ch`, `columns`, `fit`, `kw`, `num`, `pct`, `px`, `radius`, `rem`, `row`, `sides`, `stack`,
   `style`, `v`, instead of every export of `@shadestack/tree/build` and `@shadestack/styles/build`; `em` and `fr` are no longer handed over.

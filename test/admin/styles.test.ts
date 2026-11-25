@@ -208,6 +208,9 @@ describe('sides and what applies', () => {
     expect(applies('top', values({ position: keyword('sticky') }))).toBe(true)
     expect(applies('text-decoration-color', values({ 'text-decoration-line': keyword('none') }))).toBe(false)
     expect(applies('text-decoration-color', values({ 'text-decoration-line': keyword('underline') }))).toBe(true)
+    // A text outline's colour needs its width.
+    expect(applies('text-stroke-color', values({}))).toBe(false)
+    expect(applies('text-stroke-color', values({ 'text-stroke-width': { kind: 'length', value: 2, unit: 'px' } }))).toBe(true)
     // An item's own flex properties, and anything not listed, always apply.
     expect(applies('flex-grow', block)).toBe(true)
     expect(applies('opacity', block)).toBe(true)

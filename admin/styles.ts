@@ -423,8 +423,9 @@ const GRID = ['grid', 'inline-grid']
 /**
  * Whether a property does anything given the values that apply to the element (`valueOf`, what the panel shows):
  * a flex container's properties on flex, a grid's on grid, the alignment and gaps on either, the insets on a
- * positioned element, the decoration's details with a decoration, a background image's size and place with one, the
- * column rule with columns, an outline's colour and offset with an outline, a transition's timing with a transition.
+ * positioned element, the decoration's details with a decoration, a text outline's colour with its width, a background
+ * image's size and place with one, the column rule with columns, an outline's colour and offset with an outline, a
+ * transition's timing with a transition.
  * What isn't listed always applies; an item's own flex or grid properties too (the panel doesn't know the parent).
  */
 export function applies(property: string, valueOf: (property: string) => StyleValue | null | undefined): boolean {
@@ -454,6 +455,8 @@ export function applies(property: string, valueOf: (property: string) => StyleVa
     case 'bottom':
     case 'left':
       return !!valueOf('position') && keywordOf(valueOf('position')) !== 'static'
+    case 'text-stroke-color':
+      return set('text-stroke-width')
     case 'text-decoration-color':
     case 'text-decoration-style':
     case 'text-decoration-thickness':
