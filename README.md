@@ -237,7 +237,7 @@ manifest parts of SHADE it fills, its API and read models, and its tests. Paths 
   styles the page reads: the sheet's global parts and the local styles of its own tree and its components'), `server/redirects.ts` (`followMoves`, `followPluginSwitch`), `server/builds.ts`
   (`siteRebuild`; `callBuildHook`, the webhook POSTed with `pluginFetch` and `allowInternal: 'rebuild'`; `reportBuild`, `rebuildNow`), `server/preview.ts` (preview links, the canvas link `createCanvasLink`, `previewOrigins`),
   `server/mcp.ts` (its MCP tools: pages node by node, `website_add_node`, `website_update_node`, `website_move_node`,
-  `website_remove_node_from_draft`, `website_translate_texts`), `server/data.ts` (the editor's data, editor plan
+  `website_remove_node_from_draft`, `website_translate_texts`, `website_set_structured_data`), `server/data.ts` (the editor's data, editor plan
   C4a: `editorData`, the types bindings are checked with (the visitor's too), the data sources, the site's values and
   the routes client islands may call (C4b); `sampleItems`, a
   source's first items as live values; `GET /api/plugins/website/data` and `/data/items`; `shared/data.ts`),
@@ -477,6 +477,13 @@ new header built in the editor, faded in from its Motion tab, checked in Accessi
 
 Facts the guide used to give, kept here for developers.
 
+- Structured data (WS3): a page's `structuredData` group (`shared/collections.ts`: article, breadcrumb, a FAQ repeater,
+  software application) holds typed presets, never JSON; `shared/structured-data.ts` converts between the stored
+  group and the nested presets the MCP tools use (`presetsOf`, `groupOf`), and `server/structured-data.ts` writes the
+  JSON-LD objects (`structuredDataOf`, the breadcrumb trail `breadcrumbsOf`) from the presets and the page's own
+  fields. `resolvePage` puts them in `PublishedSeo.structuredData` (`@shadestack/render`); the site's layout and the
+  starters hand them to `headData`, which checks and escapes them. Item pages have none. A software application
+  without a category is refused on save (`pageSaveCheck`).
 - Page editor top bar is `VisualToolbar.vue`; autosave is in `useEditor.ts` (a save 2 seconds after each change;
   changes during a running save are saved next; leaving or closing saves pending changes first). The conflict dialog's
   **Copy my content** copies the tree as JSON to the clipboard.

@@ -8,6 +8,9 @@ and the plugin's `shade` range) and what changed for plugins built on its SDK (`
 
 Not released yet.
 
+- Structured data per page (25 November 2026): a `structuredData` group on pages with typed presets (article, breadcrumb,
+  frequently asked questions, software application), written as JSON-LD in `PublishedSeo.structuredData`, and the MCP
+  tool `website_set_structured_data`; `website_get_page` returns them.
 - A new site's theme starts from SHADE's own look (17 November 2026): the colours, fonts, spacing and radius of
   `shared/shade-theme.website.json`, generated from SHADE's brand tokens, instead of blue on white with system fonts;
   switching dark mode on gives the default colours SHADE's dark ones (`DEFAULT_DARK_COLORS`).

@@ -38,6 +38,7 @@ import { getPublishedLayout } from './layout.ts'
 import { partFor } from './parts.ts'
 import { itemLinkPaths, itemSlug, itemTemplates, itemTitle, pathIn, pathIndex, type ItemTemplate, type PathIndex } from './paths.ts'
 import { listPublicRedirects } from './redirects.ts'
+import { breadcrumbsOf, structuredDataOf } from './structured-data.ts'
 import { compiledStylesCss, localStyledNodes, partStyledNodes, PART_TREE } from './styles.ts'
 import { readThemeTokens } from './theme.ts'
 import { sourceItemValue, type PublishedPage } from '@shadestack/render/published'
@@ -297,6 +298,27 @@ async function resolvePage(ctx: ServiceContext, settings: SiteSettings, index: P
   }
   const title = item ? itemTitle(entry!) : (data.title as string | null) ?? ''
   const published = index.pages.get(pageId)
+  // A draft in preview has no publication yet: its version's time stands in. Item pages: the item's.
+  const publishedAt = entry && !preview ? entry.publishedAt : published ? toIso(published.publishedAt) : version.createdAt
+  const updatedAt = entry && !preview ? entry.updatedAt : published ? toIso(published.updatedAt) : version.createdAt
+  const description = seo.description || settingsIn(settings, locale).description
+  const siteName = settingsIn(settings, locale).siteName
+  // Its structured data (WS3): the presets of a page's own, from its own fields; item pages have none.
+  const structuredData = item
+    ? []
+    : structuredDataOf({
+        group: data.structuredData as never,
+        locale,
+        siteUrl: settings.siteUrl,
+        siteName,
+        path,
+        title: seo.title || title,
+        description,
+        imageUrl: imageId ? media[imageId]?.url ?? null : null,
+        publishedAt,
+        updatedAt,
+        crumbs: breadcrumbsOf(index, locale, slug, title, path, siteName)
+      })
   return {
     id: pageId,
     locale,
@@ -307,10 +329,11 @@ async function resolvePage(ctx: ServiceContext, settings: SiteSettings, index: P
     seo: {
       // The page's language's template and description, else the default language's (known issue 3.7).
       title: settingsIn(settings, locale).titleTemplate.replace('%s', seo.title || title),
-      description: seo.description || settingsIn(settings, locale).description,
+      description,
       image: imageId ? media[imageId] ?? null : null,
       noindex: preview || !!seo.noindex,
-      canonical: seo.canonical || `${settings.siteUrl}${path === '/' ? '' : path}`
+      canonical: seo.canonical || `${settings.siteUrl}${path === '/' ? '' : path}`,
+      ...(structuredData.length ? { structuredData } : {})
     },
     tree,
     localStyles: await localStyledNodes(ctx.db, pageId, tree, preview),
@@ -325,9 +348,8 @@ async function resolvePage(ctx: ServiceContext, settings: SiteSettings, index: P
     media,
     links: { ...item?.links, ...await linksIn(ctx, index, trees, locale) },
     ...(item ? { item } : {}),
-    // A draft in preview has no publication yet: its version's time stands in. Item pages: the item's.
-    publishedAt: entry && !preview ? entry.publishedAt : published ? toIso(published.publishedAt) : version.createdAt,
-    updatedAt: entry && !preview ? entry.updatedAt : published ? toIso(published.updatedAt) : version.createdAt
+    publishedAt,
+    updatedAt
   }
 }
 

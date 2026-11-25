@@ -12,6 +12,7 @@ import { saveTreeInteractions } from '../server/interactions.ts'
 import { createRedirect } from '../server/redirects.ts'
 import { getStyles, saveStyles } from '../server/styles.ts'
 import { getTheme, updateTheme } from '../server/theme.ts'
+import { groupOf } from '../shared/structured-data.ts'
 import { DEFAULT_DARK_COLORS } from '../shared/theme.ts'
 
 /*
@@ -95,7 +96,7 @@ export async function seedSite(seed: ServiceContext): Promise<void> {
   await addStarter(ctx, 'search', { locale: 'nl' })
   // A video behind the visitor's consent for its provider (SHADE decision 0018 point 6).
   await addStarter(ctx, 'video-or-map', { locale: 'nl' })
-  const about = await createEntry(ctx, PAGES, { data: { title: 'Over ons', slug: 'over-ons', content: tree(
+  const about = await createEntry(ctx, PAGES, { data: { title: 'Over ons', slug: 'over-ons', structuredData: groupOf({ article: { author: 'Sanne de Vries' }, faq: [{ question: 'Waar zitten jullie?', answer: 'In drie werkplaatsen.' }] }), content: tree(
     element('about-title', 'h1', [text('about-title-text', 'Over ons', 'About us')]),
     element('about-text', 'p', [text('about-text-text', 'Wij zijn Voorbeeld.', 'We are Example.')]),
     {
