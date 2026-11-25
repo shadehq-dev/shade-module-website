@@ -1,4 +1,5 @@
 import {
+  assertCan,
   conflict,
   Id,
   isShadeError,
@@ -10,13 +11,14 @@ import {
   type ServiceContext
 } from '@shadestack/plugin-sdk/server'
 import { PROPERTIES, type PropertySpec } from '@shadestack/styles'
-import { findNode, insertNode, moveNode, removeNode, TreeOperationError, updateNode, walkNodes, type NodePatch, type NodeTree, type Position, type TreeNode } from '@shadestack/tree'
+import { findNode, idsIn, insertNode, moveNode, removeNode, TreeOperationError, updateNode, walkNodes, type NodePatch, type NodeTree, type Position, type TreeNode } from '@shadestack/tree'
 import * as z from 'zod'
-import { withNewIds } from '../shared/copying.ts'
+import { ComponentKey } from '../shared/components.ts'
+import { componentSelection, withNewIds } from '../shared/copying.ts'
 import { CreatePageInput, DuplicatePageInput, PageStatus } from '../shared/pages.ts'
 import { PageStructuredData } from '../shared/structured-data.ts'
-import { listComponents } from './components.ts'
-import { copyOwnStyles, duplicatePage } from './duplicate.ts'
+import { listComponents, makeComponent } from './components.ts'
+import { copyOwnStyles, duplicatePage, moveOwnStyles, ownStyledAmong } from './duplicate.ts'
 import { listStarters } from './starters/index.ts'
 import { getTreeInteractions, saveTreeInteractions } from './interactions.ts'
 import { getPublishedLayout } from './layout.ts'
@@ -301,6 +303,28 @@ export const websiteTools: PluginMcpTool[] = [
       const saved = await editDraft(ctx, target, 'AI copied part of a page', tree => insertNode(tree, copy, where), target === input.pageId ? source.draft?.id : undefined)
       await copyOwnStyles(ctx, input.pageId, target, ids)
       return { ...saved, nodeId: copy.id }
+    }
+  }),
+  defineMcpTool({
+    name: 'website_make_component',
+    description: 'Save nodes of a page draft, next to each other in one list, as a new library component (their ids and own styles kept) and put an instance of it in their place. The name is lowercase words with dashes (price-card). Refused when the name is taken; the component is then in the library for every page.',
+    action: 'website.components.manage',
+    readOnly: false,
+    input: z.strictObject({ pageId: Id, nodeIds: z.array(NodeId).min(1).max(100), name: ComponentKey, label: z.string().trim().min(1).max(80), baseVersionId }),
+    handler: async (ctx, input) => {
+      const page = await getPage(ctx, input.pageId)
+      if (input.baseVersionId && input.baseVersionId.toLowerCase() !== (page.draft?.id ?? null)) {
+        throw conflict('The page changed since you read it: call website_get_page again and redo the edit on the current draft')
+      }
+      if (!page.draft) throw validation('Invalid input', [{ path: 'pageId', message: 'The page has no draft yet' }])
+      // Own styles go with the nodes: refused before anything is made when the caller may not move them.
+      const chosen = componentSelection(page.draft.content, input.nodeIds)
+      if (chosen && (await ownStyledAmong(ctx, input.pageId, idsIn(chosen.nodes))).length) assertCan(ctx.actor, 'website.styles.update')
+      const made = await makeComponent(ctx, input.name, { label: input.label, tree: page.draft.content, nodeIds: input.nodeIds })
+      // The styles move first, while the nodes are still in the page's draft: saving the draft drops the styles of nodes it lacks.
+      await moveOwnStyles(ctx, input.pageId, input.name, new Set(made.moved))
+      const saved = await editDraft(ctx, input.pageId, 'AI made a component', () => made.tree, (await getPage(ctx, input.pageId)).draft?.id)
+      return { ...saved, component: input.name, instanceId: made.instanceId }
     }
   }),
   defineMcpTool({

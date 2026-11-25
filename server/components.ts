@@ -420,7 +420,7 @@ export async function listComponentUses(ctx: ServiceContext, name: string): Prom
 }
 
 /**
- * Makes a component of nodes of a tree (WS1: the editor's "Make component"):
+ * Makes a component of nodes of a tree (WS1: the editor's "Make component" and the MCP tool `website_make_component`):
  * the nodes, next to each other in one list, become the new component's tree with their ids kept, and an instance of it
  * takes their place. Returns the tree with the instance, its id, and the ids that moved (their own styles go with them,
  * which the caller does: the editor in its draft of the styles, the tool in the stored ones). Permission

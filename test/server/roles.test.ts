@@ -41,7 +41,7 @@ describe('roles and locks on pages', () => {
     const contents = (website.collections ?? []).filter(one => one.slug === PAGES || one.slug === PARTS).map(one => one.fields.find(field => field.name === 'content'))
     expect(contents).toEqual([expect.objectContaining({ kind: 'json', check: 'website:tree' }), expect.objectContaining({ kind: 'json', check: 'website:tree' })])
     expect(website.permissions?.grants?.editor).toEqual(expect.arrayContaining(['website.pages.design', 'website.pages.build']))
-    expect(website.permissions?.grants?.ai).toEqual(expect.arrayContaining(['website.pages.design', 'website.pages.build']))
+    expect(website.permissions?.grants?.ai).toEqual(expect.arrayContaining(['website.pages.design', 'website.pages.build', 'website.components.manage']))
   })
 
   it('lets a content editor change texts but not what is on the page, and nobody past a lock but a designer', async () => {

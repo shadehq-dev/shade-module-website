@@ -144,3 +144,24 @@ export async function copyOwnStyles(ctx: ServiceContext, from: string, to: strin
   if (!Object.keys(copied).length) return
   await saveStyles(ctx, { ...sheet, local: { ...sheet.local, [to]: { ...sheet.local?.[to], ...copied } } })
 }
+
+/** The ids of `ids` that have own styles in tree `treeId`; none when the caller may not read styles. */
+export async function ownStyledAmong(ctx: ServiceContext, treeId: string, ids: ReadonlySet<string>): Promise<string[]> {
+  if (!can(ctx.actor, 'website.styles.read')) return []
+  const own = (await getStyles(ctx)).local?.[treeId] ?? {}
+  return [...ids].filter(id => own[id])
+}
+
+/**
+ * Moves the own styles of nodes `moved` from page `pageId` to the new component `name` (its tree id is `component-<name>`),
+ * which has them as its own now. Permission `website.styles.update`, when there is anything to move.
+ */
+export async function moveOwnStyles(ctx: ServiceContext, pageId: string, name: string, moved: ReadonlySet<string>): Promise<void> {
+  const styled = await ownStyledAmong(ctx, pageId, moved)
+  if (!styled.length) return
+  const sheet = await getStyles(ctx)
+  const own = sheet.local?.[pageId] ?? {}
+  const rest = Object.fromEntries(Object.entries(own).filter(([id]) => !moved.has(id)))
+  const taken = Object.fromEntries(styled.map(id => [id, own[id]!]))
+  await saveStyles(ctx, { ...sheet, local: { ...sheet.local, [pageId]: rest, [`component-${name}`]: taken } })
+}

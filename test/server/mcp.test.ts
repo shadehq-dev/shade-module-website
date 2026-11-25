@@ -35,6 +35,7 @@ describe('the website\'s MCP tools (static)', () => {
       'website_update_node',
       'website_move_node',
       'website_duplicate_node',
+      'website_make_component',
       'website_duplicate_page',
       'website_remove_node_from_draft',
       'website_list_components',

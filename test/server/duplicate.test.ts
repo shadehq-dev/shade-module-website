@@ -36,9 +36,10 @@ describe('copying pages and nodes', () => {
     await site.drop()
   })
   const admin = (): ServiceContext => site.ctx('admin')
+  /** Calls a tool as the AI client does (the `ai` role, over MCP): input parsed with the tool's schema first. */
   const call = (name: string, input: Record<string, unknown>) => {
     const tool = websiteTools.find(candidate => candidate.spec.name === name)!.spec
-    return tool.handler(admin(), tool.input.parse(input) as never) as Promise<Record<string, unknown>>
+    return tool.handler(site.ctx('ai', { via: 'mcp' }), tool.input.parse(input) as never) as Promise<Record<string, unknown>>
   }
 
   /** A page in Dutch and English, with a FAQ, an own style on its section and an animation. */
@@ -125,6 +126,22 @@ describe('copying pages and nodes', () => {
     // Nodes that aren't next to each other, and a name that is taken, are refused.
     await expect(makeComponent(admin(), 'twee', { label: 'Twee', tree: content, nodeIds: ['other', 'nope'] })).rejects.toMatchObject({ code: 'VALIDATION' })
     await expect(makeComponent(admin(), 'kop', { label: 'Kop', tree: content, nodeIds: ['other'] })).rejects.toMatchObject({ code: 'CONFLICT' })
+  })
+
+  it('makes a component of nodes over MCP, their own styles going with them', async () => {
+    const source = await comparison()
+    const draftId = (await getPage(admin(), source.id)).draft!.id
+    const made = await call('website_make_component', { pageId: source.id, nodeIds: ['hero'], name: 'kop', label: 'Kop', baseVersionId: draftId }) as { instanceId: string }
+    expect((await getPage(admin(), source.id)).draft!.content.nodes).toMatchObject([{ id: made.instanceId, type: 'component', component: 'kop' }, { id: 'other' }])
+    expect((await getComponent(admin(), 'kop')).tree.nodes.map(node => node.id)).toEqual(['hero'])
+    const local = (await getStyles(admin())).local
+    expect(local?.['component-kop']).toEqual({ hero: ink })
+    expect(local?.[source.id] ?? {}).toEqual({})
+    // Nodes that aren't next to each other, a taken name and a stale draft are refused, and nothing is made.
+    await expect(call('website_make_component', { pageId: source.id, nodeIds: ['other', 'nope'], name: 'twee', label: 'Twee' })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(call('website_make_component', { pageId: source.id, nodeIds: ['other'], name: 'kop', label: 'Kop' })).rejects.toMatchObject({ code: 'CONFLICT' })
+    await expect(call('website_make_component', { pageId: source.id, nodeIds: ['other'], name: 'ander', label: 'Ander', baseVersionId: draftId })).rejects.toMatchObject({ code: 'CONFLICT' })
+    await expect(getComponent(admin(), 'ander')).rejects.toMatchObject({ code: 'NOT_FOUND' })
   })
 
   it('copies a page over MCP, unpublished', async () => {

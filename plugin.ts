@@ -228,8 +228,9 @@ export default definePlugin({
       // styles' changes are the admins'. Editors use components; making and changing them is the admins' (C5). Editors
       // and the AI are designers on pages, as before roles (C6, Dimitri, 29 October 2026): the AI's MCP tools add, move
       // and remove elements in drafts. Custom roles and data tokens make builders and content editors.
-      // The AI's MCP tools also use the component library and change styles and animations (C8, Dimitri, 29 October 2026).
-      ai: ['website.pages.design', 'website.pages.build', 'website.components.read', 'website.styles.read', 'website.styles.update'],
+      // The AI's MCP tools also use the component library and change styles and animations (C8, Dimitri, 29 October 2026), and
+      // make a component of nodes of a page (`website_make_component`, WS1, Dimitri, 26 November 2026).
+      ai: ['website.pages.design', 'website.pages.build', 'website.components.read', 'website.components.manage', 'website.styles.read', 'website.styles.update'],
       editor: ['website.pages.design', 'website.pages.build', 'website.theme.read', 'website.styles.read', 'website.redirects.read', 'website.redirects.manage', 'website.builds.read', 'website.builds.trigger', 'website.components.read']
     }
   }
