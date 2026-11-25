@@ -491,7 +491,9 @@ Facts the guide used to give, kept here for developers.
   and new ids), `componentSelection`, `withCopiedStyles`. `makeComponent` (`server/components.ts`, behind
   `POST /components/:name/make`) makes the component and gives back the tree with the instance, which the editor applies
   as one undoable change. Animations are copied with a page, not with a node (they name nodes and interactions by id).
-  No MCP tool makes a component: the `ai` role has no `website.components.manage`.
+  `website_make_component` is the AI's way to it, so the `ai` role holds `website.components.manage` (26 November 2026); only
+  that tool reaches the action. It moves the nodes' own styles first, while they are still in the page's draft, as saving
+  the draft drops the styles of nodes it lacks.
 - Page editor top bar is `VisualToolbar.vue`; autosave is in `useEditor.ts` (a save 2 seconds after each change;
   changes during a running save are saved next; leaving or closing saves pending changes first). The conflict dialog's
   **Copy my content** copies the tree as JSON to the clipboard.
