@@ -399,6 +399,7 @@
         "id": "Anchor (id)",
         "title": "Tooltip",
         "aria-label": "Name for screen readers",
+        "aria-hidden": "Decorative (hidden from screen readers)",
         "width": "Width",
         "height": "Height",
         "loading": "Loading",
@@ -479,6 +480,9 @@
         "moveIn": "Move in",
         "delete": "Delete",
         "more": "More"
+      },
+      "help": {
+        "aria-hidden": "Screen readers skip it and everything in it. Show its words somewhere visible on the page too, and keep links, buttons and fields out of it."
       },
       "values": {
         "target": {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { emptyStyleSheet } from '@shadestack/styles'
 import { createExpressionChecker, findNode, insertNode, SCHEMA_VERSION, updateNode, validateTree, WIDGETS, type NodeTree, type TreeNode, type WidgetName } from '@shadestack/tree'
-import { attributesOf, clipboardText, ELEMENT_KINDS, History, insertOperation, listOfRow, moveOperation, moveTarget, nodesFromClipboard, outline, stylesFromClipboard, rangeOf, rowIcon, rowSummary, settingSection, tagChoices, textOf, topSelected, updateOperation, widgetEntries, withNewIds } from '../../admin/editor.ts'
+import { attributesOf, clipboardText, ELEMENT_KINDS, flagOf, History, insertOperation, listOfRow, moveOperation, moveTarget, nodesFromClipboard, outline, stylesFromClipboard, rangeOf, rowIcon, rowSummary, settingSection, tagChoices, textOf, topSelected, updateOperation, widgetEntries, withNewIds } from '../../admin/editor.ts'
 import { ownStylesOf, withCopiedStyles } from '../../shared/copying.ts'
 import en from '../../admin/locales/en.json'
 import nl from '../../admin/locales/nl.json'
@@ -297,6 +297,15 @@ describe('the settings\' sections', () => {
     expect(settingSection('hreflang')).toBe('advanced')
     // Every attribute a link takes has a place, and its address stays first in sight.
     expect(attributesOf('a').map(([name]) => settingSection(name))).toContain('main')
+  })
+
+  it('offers Decorative (aria-hidden) on every element, under Accessibility, as a switch that sets it to true or takes it out', () => {
+    for (const tag of ['div', 'p', 'span', 'section', 'h2', 'img']) expect(attributesOf(tag).map(([name]) => name), tag).toContain('aria-hidden')
+    expect(settingSection('aria-hidden')).toBe('accessibility')
+    const hidden = Object.fromEntries(attributesOf('span'))['aria-hidden']!
+    expect(flagOf(hidden)).toBe('true')
+    // Other lists of values stay choices; aria-current, which data may set, among them.
+    for (const [name, spec] of attributesOf('a')) if (name !== 'aria-hidden') expect(flagOf(spec), name).toBeNull()
   })
 })
 

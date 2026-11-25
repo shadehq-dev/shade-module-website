@@ -399,6 +399,7 @@
         "id": "Anker (id)",
         "title": "Tooltip",
         "aria-label": "Naam voor schermlezers",
+        "aria-hidden": "Decoratief (verborgen voor schermlezers)",
         "width": "Breedte",
         "height": "Hoogte",
         "loading": "Laden",
@@ -479,6 +480,9 @@
         "moveIn": "Naar binnen",
         "delete": "Verwijderen",
         "more": "Meer"
+      },
+      "help": {
+        "aria-hidden": "Schermlezers slaan het over, met alles erin. Toon de woorden ook ergens zichtbaar op de pagina, en zet er geen links, knoppen of velden in."
       },
       "values": {
         "target": {

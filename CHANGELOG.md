@@ -8,6 +8,9 @@ and the plugin's `shade` range) and what changed for plugins built on its SDK (`
 
 Not released yet.
 
+- **Decorative (hidden from screen readers)** in an element's Accessibility settings (25 November 2026): a switch that
+  sets `aria-hidden="true"` or takes it out, with a hint that its words must show somewhere visible on the page too.
+  The accessibility check already refuses it on anything that takes focus; the MCP tools could set it before.
 - 3D transforms in the style panel and the Motion tab (25 November 2026, experimental): under Effects, **Perspective**,
   **Perspective origin** (once a perspective is set), **Children in 3D** and **Back side**; **Rotate** takes an angle or,
   as **About an axis**, an axis (x, y or z) and an angle; **Move** takes a third value, a depth, which starts at 0px.

@@ -38,6 +38,16 @@ test('changes the selected element\'s settings: its tag, a link\'s address or pa
     await expect(row('title')).toContainText('Heading 1')
     await expect.poll(updates).toContainEqual({ op: 'update', id: 'title', patch: expect.objectContaining({ tag: 'h1' }) })
 
+    // Decorative: hidden from screen readers, with what that asks of the page below the switch; set, then cleared.
+    await settingsPanel.getByTestId('website-settings-accessibility').locator('summary').click()
+    const hidden = settingsPanel.getByTestId('website-setting-aria-hidden')
+    await expect(hidden).toContainText('Show its words somewhere visible on the page too')
+    await hidden.getByRole('switch').click()
+    await expect.poll(updates).toContainEqual({ op: 'update', id: 'title', patch: { attributes: { 'aria-hidden': { kind: 'literal', value: 'true' } } } })
+    await expect(settingsPanel.getByTestId('website-settings-accessibility')).toHaveAttribute('open', '')
+    await hidden.getByRole('switch').click()
+    await expect.poll(updates).toContainEqual({ op: 'update', id: 'title', patch: { attributes: {} } })
+
     // The link's address, from the link picker.
     await row('more').click()
     const link = page.getByTestId('website-link-href')
