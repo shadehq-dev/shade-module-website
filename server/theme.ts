@@ -13,7 +13,7 @@ import {
   type PluginMediaUse,
   type ServiceContext
 } from '@shadestack/plugin-sdk/server'
-import { consentContrastIssues, themeVariables, type VariableCollection } from '@shadestack/styles'
+import { consentContrastIssues, themeVariables } from '@shadestack/styles'
 import { readStyleSheet, THEME_COLLECTION } from './styles.ts'
 import { websiteStyles, websiteTheme } from './website.sql.ts'
 import { DEFAULT_THEME, ThemeTokens, type SavedTheme } from '../shared/theme.ts'
@@ -125,15 +125,6 @@ export async function updateTheme(ctx: ServiceContext, input: unknown): Promise<
   })
   if (changed.length) requestRebuild(ctx, 'update theme')
   return { ...tokens, revision: saved ? revisionOf({ updatedAt: saved }) : revision }
-}
-
-/**
- * The theme's tokens as the default variables of the editor's styles (decisions 0013, 0015): one collection,
- * `theme`, whose variables (`color-primary`, `text-lg`, `space-4`…) the site's own styles may refer to. Their names
- * are the theme's CSS custom properties, so the theme and the styles share one design.
- */
-export async function themeDefaultVariables(db: DbOrTx): Promise<VariableCollection> {
-  return themeVariables(await readThemeTokens(db))
 }
 
 /** Where the theme uses a media item (its web fonts), for the item's usage (the manifest's `mediaUsers`). */

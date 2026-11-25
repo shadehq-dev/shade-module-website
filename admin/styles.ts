@@ -232,11 +232,6 @@ export function variableChoices(sheet: StyleSheet): VariableChoice[] {
   return sheet.variables.flatMap(collection => collection.variables.map(variable => ({ name: variable.name, type: variable.type, label: variable.label })))
 }
 
-/** The variables of the types `spec` may reference, by name. */
-export function variablesFor(sheet: StyleSheet, spec: ValueSpec): VariableChoice[] {
-  return variableChoices(sheet).filter(variable => spec.vars?.includes(variable.type))
-}
-
 const firstUnit = (spec: ValueSpec): LengthUnit => (spec.length?.units.includes('px') ? 'px' : spec.length?.units[0] ?? 'px')
 const clampTo = (value: number, range: { min?: number | undefined, max?: number | undefined } | undefined) => Math.min(range?.max ?? value, Math.max(range?.min ?? value, value))
 
