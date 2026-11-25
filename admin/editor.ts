@@ -4,6 +4,10 @@ import type { CanvasOperation } from '@shadestack/tree/canvas'
 import type { LibraryEntry } from '../shared/components.ts'
 import { LINK_CLASS } from './styles.ts'
 
+import type { OwnStyles } from '../shared/copying.ts'
+
+export { componentSelection, withNewIds } from '../shared/copying.ts'
+
 /*
  * The website editor's structure (editor plan C2, C3), without Vue or the DOM: the rows of the structure panel, the
  * selection in page order, where a node goes when moved with the keyboard, what a change sends the canvas, the undo
@@ -233,9 +237,19 @@ export class History<T = NodeTree> {
 const CLIPBOARD_KIND = 'shade:nodes'
 const MAX_CLIPBOARD_NODES = 100
 
-/** Copied nodes as clipboard text. */
-export function clipboardText(nodes: readonly TreeNode[]): string {
-  return JSON.stringify({ kind: CLIPBOARD_KIND, v: 1, nodes })
+/** Copied nodes as clipboard text, with their own styles (by node id) so a paste on another page keeps their look. */
+export function clipboardText(nodes: readonly TreeNode[], styles: OwnStyles = {}): string {
+  return JSON.stringify({ kind: CLIPBOARD_KIND, v: 1, nodes, ...(Object.keys(styles).length ? { styles } : {}) })
+}
+
+/** The own styles in clipboard text (by the copied nodes' ids); what the insert and the styles' check take is untrusted. */
+export function stylesFromClipboard(text: string): OwnStyles {
+  try {
+    const { styles } = JSON.parse(text) as { styles?: unknown }
+    return styles && typeof styles === 'object' && !Array.isArray(styles) ? styles as OwnStyles : {}
+  } catch {
+    return {}
+  }
 }
 
 /**
@@ -251,28 +265,6 @@ export function nodesFromClipboard(text: string): unknown[] | null {
   } catch {
     return null
   }
-}
-
-/**
- * A copy of `node` (untrusted: pasted or duplicated) with a new id for it and everything inside it, so it never takes
- * another node's id, or another node's local styles (decision 0015). Not a node: given back as it is, for the insert to
- * refuse.
- */
-export function withNewIds(node: unknown): unknown {
-  if (!node || typeof node !== 'object') return node
-  type Copy = Record<string, unknown>
-  const copy = structuredClone(node) as Copy
-  const stack: Copy[] = [copy]
-  while (stack.length) {
-    const next = stack.pop()!
-    next.id = createNodeId()
-    // The lists the tree's `childLists` walks: a component instance's slots and a slot's fallback too.
-    const slots = next.slots && typeof next.slots === 'object' ? Object.values(next.slots) : []
-    for (const nodes of [next.children, next.then, next.else, next.empty, next.fallback, ...slots]) {
-      if (Array.isArray(nodes)) stack.push(...nodes.filter((child): child is Copy => !!child && typeof child === 'object'))
-    }
-  }
-  return copy
 }
 
 /** A path expression as text (`post.title`), else `…`. */
@@ -394,18 +386,6 @@ export function freeSlotName(taken: readonly string[]): string {
     const name = at === 1 ? 'content' : `content${at}`
     if (!taken.includes(name)) return name
   }
-}
-
-/** The ids of the nodes a selection makes a component of, if they can: siblings in one list, in page order. */
-export function componentSelection(tree: NodeTree, ids: readonly string[]): { parentId: string | null, list: ListName, index: number, nodes: TreeNode[] } | null {
-  const found = ids.map(nodeId => findNode(tree, nodeId))
-  if (!found.length || found.some(item => !item)) return null
-  const first = found[0]!
-  if (found.some(item => item!.parentId !== first.parentId || item!.list !== first.list)) return null
-  const sorted = [...found].sort((a, b) => a!.index - b!.index)
-  // Next to each other: a component replaces them in one place.
-  if (sorted.some((item, at) => item!.index !== sorted[0]!.index + at)) return null
-  return { parentId: first.parentId, list: first.list, index: sorted[0]!.index, nodes: sorted.map(item => item!.node) }
 }
 
 // ─── the element picker ──────────────────────────────────────────────────────────────────────────

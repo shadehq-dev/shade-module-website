@@ -18,9 +18,15 @@ import {
   type ServiceContext
 } from '@shadestack/plugin-sdk/server'
 import {
+  asNodeTree,
   childLists,
+  createNodeId,
   describeComponent,
+  idsIn,
+  insertNode,
   instancesIn,
+  removeNode,
+  TreeOperationError,
   validateComponent,
   walkNodes,
   type ComponentDefinition,
@@ -35,7 +41,8 @@ import {
 } from '@shadestack/tree'
 import { PAGES, PARTS, pages } from '../shared/collections.ts'
 import { INTERACTIONS_VERSION, interactionReferences, type Interaction } from '@shadestack/interactions'
-import { ComponentInput, ComponentKey, type ComponentUse, type LibraryEntry } from '../shared/components.ts'
+import { ComponentInput, ComponentKey, MakeComponentInput, type ComponentUse, type LibraryEntry } from '../shared/components.ts'
+import { componentSelection } from '../shared/copying.ts'
 import { websitePages, websitePagesVersions, websiteParts, websitePartsVersions } from './collections.generated.sql.ts'
 import { websiteComponentInteractions, websiteComponents, websiteComponentStyles, type ComponentLabels } from './website.sql.ts'
 import { treeTypes } from './bindings.ts'
@@ -410,4 +417,29 @@ export async function deleteComponent(ctx: ServiceContext, name: string): Promis
 export async function listComponentUses(ctx: ServiceContext, name: string): Promise<ComponentUse[]> {
   await getComponent(ctx, name)
   return componentUses(ctx.db, name)
+}
+
+/**
+ * Makes a component of nodes of a tree (WS1: the editor's "Make component"):
+ * the nodes, next to each other in one list, become the new component's tree with their ids kept, and an instance of it
+ * takes their place. Returns the tree with the instance, its id, and the ids that moved (their own styles go with them,
+ * which the caller does: the editor in its draft of the styles, the tool in the stored ones). Permission
+ * `website.components.manage`; VALIDATION for nodes that aren't next to each other; CONFLICT when the name is taken.
+ * The page itself is not saved here.
+ */
+export async function makeComponent(ctx: ServiceContext, name: string, raw: unknown): Promise<{ tree: NodeTree, instanceId: string, moved: string[] }> {
+  assertCan(ctx.actor, 'website.components.manage')
+  const input = parseInput(MakeComponentInput, raw)
+  const tree = asNodeTree(input.tree)
+  const chosen = componentSelection(tree, input.nodeIds)
+  if (!chosen) throw validation('Invalid input', [{ path: 'nodeIds', message: 'Elements of the page, next to each other in one list' }])
+  await createComponent(ctx, name, { label: input.label, tree: { version: 2, nodes: chosen.nodes } })
+  const instance = { id: createNodeId(), type: 'component', component: name }
+  try {
+    const without = chosen.nodes.reduce((at, node) => removeNode(at, node.id), tree)
+    return { tree: insertNode(without, instance, { parentId: chosen.parentId, list: chosen.list, index: chosen.index }), instanceId: instance.id, moved: [...idsIn(chosen.nodes)] }
+  } catch (error) {
+    if (error instanceof TreeOperationError) throw validation(error.message)
+    throw error
+  }
 }

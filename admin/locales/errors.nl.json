@@ -54,5 +54,10 @@
   "A form here would send nothing": "Een formulier hier zou niets versturen",
   "A form outside a client island sends nothing. Use a form component from website_list_components; when there is none, website_list_starters names the Form starter an admin adds to the library": "Een formulier buiten een client-eiland verstuurt niets. Gebruik een formuliercomponent uit website_list_components; is er geen, dan noemt website_list_starters de Formulier-starter die een beheerder aan de bibliotheek toevoegt",
   "Not a mark of the own styles and animations": "Geen kenmerk van de eigen stijlen en animaties",
-  "A software application needs its category": "Een softwaretoepassing heeft een categorie nodig"
+  "A software application needs its category": "Een softwaretoepassing heeft een categorie nodig",
+  "A template for item pages can't be copied: a collection has one": "Een sjabloon voor itempagina's kan niet gekopieerd worden: een collectie heeft er één",
+  "Elements of the page, next to each other in one list": "Elementen van de pagina, naast elkaar in één lijst",
+  "Needed to copy into another page": "Nodig om naar een andere pagina te kopiëren",
+  "Not one of the site's other languages": "Geen van de andere talen van de site",
+  "This page is the template for the items of a collection": "Deze pagina is het sjabloon voor de items van een collectie"
 }

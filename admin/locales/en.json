@@ -489,7 +489,14 @@
           "submit": "Submit",
           "reset": "Reset"
         }
-      }
+      },
+      "duplicatePage": "Duplicate page",
+      "duplicatePageHelp": "Makes a new unpublished page with this page's content, styles and texts in every language.",
+      "duplicateTitle": "Title of the copy",
+      "duplicateSlug": "Address of the copy",
+      "duplicateSlugHelp": "Leave empty to add \"-copy\" to the address, in every language that has its own.",
+      "duplicatedPage": "The page was duplicated",
+      "duplicatePageFailed": "The page could not be duplicated"
     },
     "styles": {
       "tab": "Style",

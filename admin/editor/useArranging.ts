@@ -1,4 +1,6 @@
-import { childrenIn, duplicateNode, findNode, insertNode, listNames, moveNode, removeNode, type ListName, type NodeTree, type TreeNode, type TreeRules } from '@shadestack/tree'
+import { childrenIn, findNode, insertNode, listNames, moveNode, removeNode, type ListName, type NodeTree, type TreeNode, type TreeRules } from '@shadestack/tree'
+import type { StyleSheet } from '@shadestack/styles'
+import { withCopiedStyles, type OwnStyles } from '../../shared/copying.ts'
 import { insertOperation, listOfRow, listsOf, moveOperation, moveTarget, outline, topSelected, withNewIds, type MoveDirection, type NodePosition } from '../editor.ts'
 import type { Readable, Translate, Writable } from './context.ts'
 import type { Change } from './useHistory.ts'
@@ -12,12 +14,16 @@ export interface ArrangingOptions {
   rules: Readable<TreeRules>
   /** A component's slots, by its name. */
   slotsOf: (name: string) => string[]
+  /** The styles, the id of the tree and whether they may be changed: a copy takes its nodes' own styles along. */
+  sheet: Readable<StyleSheet>
+  treeId: Readable<string>
+  stylesEditable: Readable<boolean>
   t: Translate
 }
 
 /** Arranging the tree: where new nodes go, and inserting, duplicating, removing and moving them. */
 export function useArranging(options: ArrangingOptions) {
-  const { change, draft, selected, currentList, rules, slotsOf, t } = options
+  const { change, draft, selected, currentList, rules, slotsOf, sheet, treeId, stylesEditable, t } = options
 
   /**
    * Where `nodes` go: at the end of the selected list of an If or an Each; inside the last selected element (or If, or
@@ -52,19 +58,24 @@ export function useArranging(options: ArrangingOptions) {
     return node.type === 'component' ? listsOf(node, slotsOf)[0] : listNames(node)[0]
   }
 
-  /** Inserts `nodes` (new ones, or pasted ones under new ids) where `placeFor` says, and selects them. */
-  function insertAll(nodes: readonly unknown[]) {
+  /**
+   * Inserts `nodes` (new ones, or pasted ones under new ids) where `placeFor` says, and selects them. `styles`: the own
+   * styles the pasted nodes had (by their old ids), which their copies get, when styles may be changed here.
+   */
+  function insertAll(nodes: readonly unknown[], styles: OwnStyles = {}) {
     change((tree) => {
       const position = placeFor(tree, nodes)
       if (!position) throw new Error(t('website.editor.noPlace'))
       const ids: string[] = []
+      const copied = new Map<string, string>()
       let next = tree
       nodes.forEach((given, offset) => {
-        const node = withNewIds(given) as TreeNode
+        const node = withNewIds(given, copied) as TreeNode
         next = insertNode(next, node, { ...position, index: position.index + offset }, rules.value)
         ids.push(node.id)
       })
-      return { tree: next, operations: ids.map(inserted => insertOperation(next, inserted)), select: ids }
+      const withStyles = stylesEditable.value ? withCopiedStyles(sheet.value, treeId.value, styles, copied) : undefined
+      return { tree: next, operations: ids.map(inserted => insertOperation(next, inserted)), select: ids, ...(withStyles ? { sheet: withStyles } : {}) }
     })
   }
 
@@ -79,12 +90,15 @@ export function useArranging(options: ArrangingOptions) {
     change((tree) => {
       let next = tree
       const copies: string[] = []
+      const copied = new Map<string, string>()
       for (const original of topSelected(tree, selected.value)) {
-        const result = duplicateNode(next, original, rules.value)
-        next = result.tree
-        copies.push(result.id)
+        const found = findNode(next, original)!
+        const node = withNewIds(found.node, copied) as TreeNode
+        next = insertNode(next, node, { parentId: found.parentId, list: found.list, index: found.index + 1 }, rules.value)
+        copies.push(node.id)
       }
-      return { tree: next, operations: inPageOrder(next, copies).map(copy => insertOperation(next, copy)), select: copies }
+      const withStyles = stylesEditable.value ? withCopiedStyles(sheet.value, treeId.value, sheet.value.local?.[treeId.value] ?? {}, copied) : undefined
+      return { tree: next, operations: inPageOrder(next, copies).map(copy => insertOperation(next, copy)), select: copies, ...(withStyles ? { sheet: withStyles } : {}) }
     })
   }
 

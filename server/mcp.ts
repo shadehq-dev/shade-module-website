@@ -10,11 +10,13 @@ import {
   type ServiceContext
 } from '@shadestack/plugin-sdk/server'
 import { PROPERTIES, type PropertySpec } from '@shadestack/styles'
-import { findNode, insertNode, moveNode, removeNode, TreeOperationError, updateNode, walkNodes, type NodePatch, type NodeTree, type Position } from '@shadestack/tree'
+import { findNode, insertNode, moveNode, removeNode, TreeOperationError, updateNode, walkNodes, type NodePatch, type NodeTree, type Position, type TreeNode } from '@shadestack/tree'
 import * as z from 'zod'
-import { CreatePageInput, PageStatus } from '../shared/pages.ts'
+import { withNewIds } from '../shared/copying.ts'
+import { CreatePageInput, DuplicatePageInput, PageStatus } from '../shared/pages.ts'
 import { PageStructuredData } from '../shared/structured-data.ts'
 import { listComponents } from './components.ts'
+import { copyOwnStyles, duplicatePage } from './duplicate.ts'
 import { listStarters } from './starters/index.ts'
 import { getTreeInteractions, saveTreeInteractions } from './interactions.ts'
 import { getPublishedLayout } from './layout.ts'
@@ -276,6 +278,41 @@ export const websiteTools: PluginMcpTool[] = [
     handler: async (ctx, input) => {
       const saved = await editDraft(ctx, input.pageId, 'AI moved part of the page', tree => moveNode(tree, input.nodeId, input.position as Position), input.baseVersionId)
       return { ...saved, nodeId: input.nodeId }
+    }
+  }),
+  defineMcpTool({
+    name: 'website_duplicate_node',
+    description: 'Copy a node (with what it holds and its own styles) in a page draft. Without toPageId and position the copy goes right after the original; with them it goes into the draft of that page at that position. Every copied node gets a new id (the result names the copy). Animations are not copied.',
+    action: 'collections.website-pages.update',
+    readOnly: false,
+    input: z.strictObject({ pageId: Id, nodeId: NodeId, toPageId: Id.optional(), position: position.optional(), baseVersionId }),
+    handler: async (ctx, input) => {
+      const source = await getPage(ctx, input.pageId)
+      if (input.baseVersionId && input.baseVersionId.toLowerCase() !== (source.draft?.id ?? null)) {
+        throw conflict('The page changed since you read it: call website_get_page again and redo the edit on the current draft')
+      }
+      const found = source.draft ? findNode(source.draft.content, input.nodeId) : undefined
+      if (!found) throw validation('Invalid input', [{ path: 'nodeId', message: `The page's draft has no node "${input.nodeId}": call website_get_page for its nodes` }])
+      const target = input.toPageId ?? input.pageId
+      if (target !== input.pageId && !input.position) throw validation('Invalid input', [{ path: 'position', message: 'Needed to copy into another page' }])
+      const ids = new Map<string, string>()
+      const copy = withNewIds(found.node, ids) as TreeNode
+      const where = (input.position ?? { parentId: found.parentId, list: found.list, index: found.index + 1 }) as Position
+      const saved = await editDraft(ctx, target, 'AI copied part of a page', tree => insertNode(tree, copy, where), target === input.pageId ? source.draft?.id : undefined)
+      await copyOwnStyles(ctx, input.pageId, target, ids)
+      return { ...saved, nodeId: copy.id }
+    }
+  }),
+  defineMcpTool({
+    name: 'website_duplicate_page',
+    description: 'Copy a page as a new unpublished page: its content, SEO, structured data, header and footer, own styles and animations (when you may change them), and the title, slug and SEO of every language. Without title and slug the copy is called "<title> (copy)" and its slug gets -copy on the last part; a language with its own slug gets the same, so the pair stays a pair (translations: { <language>: { title?, slug? } } sets one). A template for item pages cannot be copied. A human must review and publish it.',
+    action: 'collections.website-pages.create',
+    readOnly: false,
+    input: DuplicatePageInput.extend({ pageId: Id }),
+    handler: async (ctx, input) => {
+      const { pageId, ...rest } = input
+      const page = await duplicatePage(ctx, pageId, rest)
+      return { pageId: page.id, slug: page.slug, title: page.title, status: page.status, draftVersionId: page.draft?.id ?? null }
     }
   }),
   defineMcpTool({

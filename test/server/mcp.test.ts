@@ -34,6 +34,8 @@ describe('the website\'s MCP tools (static)', () => {
       'website_add_node',
       'website_update_node',
       'website_move_node',
+      'website_duplicate_node',
+      'website_duplicate_page',
       'website_remove_node_from_draft',
       'website_list_components',
       'website_list_starters',
@@ -47,7 +49,7 @@ describe('the website\'s MCP tools (static)', () => {
     for (const tool of websiteTools) {
       expect(tool.exposure).toBe('safe-for-ai')
       // The pages' and navigation's collection actions, and since C8 the library's and the styles' (which hold the animations).
-      expect(tool.spec.action).toMatch(/^(collections\.website-(pages|navigation)\.(read|create|update)|website\.components\.read|website\.styles\.(read|update))$/)
+      expect(tool.spec.action).toMatch(/^(collections\.website-(pages|navigation)\.(read|create|update)|website\.components\.(read|manage)|website\.styles\.(read|update))$/)
       // Only reading tools are read-only.
       expect(tool.spec.readOnly).toBe(String(tool.spec.action).endsWith('.read'))
     }

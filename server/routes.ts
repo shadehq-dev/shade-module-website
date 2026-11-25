@@ -4,7 +4,8 @@ import { PAGES, PARTS } from '../shared/collections.ts'
 import { ReportBuildInput } from '../shared/builds.ts'
 import { CreateRedirectInput, RedirectListQuery } from '../shared/redirects.ts'
 import { accessibilityWarnings, checkDraftAccessibility } from './accessibility.ts'
-import { createComponent, deleteComponent, getComponent, listComponents, listComponentUses, updateComponent } from './components.ts'
+import { createComponent, deleteComponent, getComponent, listComponents, listComponentUses, makeComponent, updateComponent } from './components.ts'
+import { duplicatePage } from './duplicate.ts'
 import { addStarter, listStarterPicks, listStarters } from './starters/index.ts'
 import { editorData, sampleItems } from './data.ts'
 import { listBuilds, reportBuild, rebuildNow } from './builds.ts'
@@ -64,6 +65,9 @@ export const routes: PluginRoute[] = [
   },
   // `{ token, url, expiresAt }`: the page on the site's edit route, for the website editor's canvas (decision 0021).
   { method: 'POST', path: '/pages/:id/canvas', handler: (ctx, request) => createCanvasLink(ctx, request.params.id ?? '', parseInput(CanvasInput, request.body ?? {}).locale) },
+
+  // `{ title?, slug? }` → the copy of a page, a new draft (WS1).
+  { method: 'POST', path: '/pages/:id/duplicate', handler: (ctx, request) => duplicatePage(ctx, request.params.id ?? '', request.body ?? {}) },
 
   // ─── pages: the dashboard's overview, a page's accessibility warnings (decision 0016) ───
   {
@@ -126,6 +130,8 @@ export const routes: PluginRoute[] = [
   { method: 'PUT', path: '/components/:name', handler: (ctx, request) => updateComponent(ctx, request.params.name ?? '', request.body) },
   { method: 'DELETE', path: '/components/:name', handler: async (ctx, request) => (await deleteComponent(ctx, request.params.name ?? ''), null) },
   // `{ token, url, expiresAt }`: the component alone on the site's edit route, for the editor's canvas.
+  // `{ label, tree, nodeIds }` → `{ tree, instanceId, moved }`: nodes of the editor's draft become this component (WS1).
+  { method: 'POST', path: '/components/:name/make', handler: (ctx, request) => makeComponent(ctx, request.params.name ?? '', request.body) },
   { method: 'POST', path: '/components/:name/canvas', handler: (ctx, request) => createComponentCanvasLink(ctx, request.params.name ?? '') },
 
   // ─── headers and footers (the site's header and footer as trees) ───
