@@ -176,6 +176,14 @@ export async function seedSite(seed: ServiceContext): Promise<void> {
     }
   ) } })
   await publishEntry(ctx, PAGES, searchPage.id, {})
+  // A scroll scene from its starter, five screens long, between a heading and a closing line.
+  await addStarter(ctx, 'pinned-scene', { locale: 'nl' })
+  const scene = await createEntry(ctx, PAGES, { data: { title: 'Scène', slug: 'scene', content: tree(
+    element('scene-title', 'h1', [text('scene-title-text', 'Hoe een pagina ontstaat')]),
+    { id: 'scene', type: 'component', component: 'pinned-scene', variant: 'five', props: {} },
+    element('scene-after', 'p', [text('scene-after-text', 'En dan staat hij live.')])
+  ) } })
+  await publishEntry(ctx, PAGES, scene.id, {})
   // The account's pages (layout plan step 2), hidden from search engines: signing in, with My account beside it for
   // whoever is signed in; creating an account, where the confirmation email links back; a new password, where the
   // reset email does. Their starters link to each other at /account, /sign-up and /reset-password.

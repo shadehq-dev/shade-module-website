@@ -8,6 +8,9 @@ and the plugin's `shade` range) and what changed for plugins built on its SDK (`
 
 Not released yet.
 
+- The **Pinned scene** starter (25 November 2026): a section two to five screens long whose frame stays on screen while
+  layers tilt and part with the scroll; in order on a phone, at its end at once under reduced motion. Starters may
+  bring animations, checked as the editor checks them.
 - **Decorative (hidden from screen readers)** under an element's Accessibility (25 November 2026): sets `aria-hidden`.
 - 3D transforms (25 November 2026, experimental): **Perspective**, **Perspective origin**, **Children in 3D** and
   **Back side** under Effects; **Rotate** about an axis and **Move** with a depth; **Move closer**, **Tilt** and

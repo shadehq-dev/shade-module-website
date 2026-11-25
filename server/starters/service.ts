@@ -1,11 +1,13 @@
 import { assertCan, conflict, listDataSources, notFound, parseInput, readSiteSettings, recordAudit, resolveDataSource, teamMemberIdOf, validation, type DbOrTx, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import { eq } from 'drizzle-orm'
+import { validateTreeInteractions } from '@shadestack/interactions'
 import { emptyStyleSheet, validateStyles, type StyleSheet } from '@shadestack/styles'
+import type { NodeTree } from '@shadestack/tree'
 import { ComponentInput, type LibraryEntry } from '../../shared/components.ts'
 import { AddStarterInput, type StarterInfo } from '../../shared/starters.ts'
 import { checkedTree, columnsOf, entryOf, type Row } from '../components.ts'
 import { lockStyleSheet, readStyleSheet } from '../styles.ts'
-import { websiteComponents, websiteComponentStyles, websiteStyles } from '../website.sql.ts'
+import { websiteComponentInteractions, websiteComponents, websiteComponentStyles, websiteStyles } from '../website.sql.ts'
 import { type BuiltStarter, wordsResolver } from './helpers.ts'
 import { buildGivenStarter, givenStarterInfo, givenStarters, pickedName, type GivenStarter } from './given.ts'
 import { buildStarter, sourceShape, starterList, starterNamed } from './library.ts'
@@ -76,14 +78,17 @@ async function addGivenStarter(ctx: ServiceContext, given: GivenStarter, locale:
     })
     const added: BuiltStarter[] = [...held, given].map(one => built.get(one.starter.name)!)
     let row: Row | undefined
+    const trees = new Map<string, NodeTree>()
     for (const component of added) {
       const parsed = ComponentInput.safeParse(component.input)
       if (!parsed.success) throw validation('The starter can\'t be added', parsed.error.issues.map(issue => ({ path: issue.path.join('.'), message: issue.message })))
       // Never raw HTML from another plugin: an embed is the admin's own, behind its own permission.
       const tree = await checkedTree(tx, component.name, parsed.data, new Map())
+      trees.set(component.name, tree)
       ;[row] = await tx.insert(websiteComponents).values({ name: component.name, ...columnsOf(parsed.data, tree), updatedBy: teamMemberIdOf(ctx) }).returning()
     }
-    await addStarterStyles(tx, sheet, added, true)
+    const styles = await addStarterStyles(tx, sheet, added, true)
+    await addStarterInteractions(tx, ctx, styles, added, trees, true)
     await recordAudit(tx, ctx, { action: 'website.components.create', targetType: 'component', targetId: name, summary: `Added the starter component ${added.at(-1)!.input.label}`, meta: { starter: given.starter.name, plugin: given.plugin, with: added.slice(0, -1).map(component => component.name), ...(picked ? { item: picked.id } : {}) } })
     return entryOf(row!)
   })
@@ -131,11 +136,14 @@ export async function addStarter(ctx: ServiceContext, name: string, raw: unknown
       built
     ]
     let row: Row | undefined
+    const trees = new Map<string, NodeTree>()
     for (const component of added) {
       const tree = await checkedTree(tx, component.name, component.input, 'any')
+      trees.set(component.name, tree)
       ;[row] = await tx.insert(websiteComponents).values({ name: component.name, ...columnsOf(component.input, tree), updatedBy: teamMemberIdOf(ctx) }).returning()
     }
-    await addStarterStyles(tx, sheet, added)
+    const styles = await addStarterStyles(tx, sheet, added)
+    await addStarterInteractions(tx, ctx, styles, added, trees)
     await recordAudit(tx, ctx, { action: 'website.components.create', targetType: 'component', targetId: built.name, summary: `Added the starter component ${built.input.label}`, meta: { starter: name, with: added.slice(0, -1).map(component => component.name) } })
     return entryOf(row!)
   })
@@ -145,7 +153,7 @@ export async function addStarter(ctx: ServiceContext, name: string, raw: unknown
  * The starters' own styles and their variants' classes, added to the site's styles, checked as a whole. The website's
  * own are written here, so one that doesn't pass is a bug; another plugin's (`given`) are refused as invalid.
  */
-async function addStarterStyles(tx: DbOrTx, sheet: StyleSheet, added: readonly BuiltStarter[], given = false): Promise<void> {
+async function addStarterStyles(tx: DbOrTx, sheet: StyleSheet, added: readonly BuiltStarter[], given = false): Promise<StyleSheet> {
   const known = new Set(sheet.classes.map(item => item.id))
   const classes = added.flatMap(component => component.classes).filter(item => !known.has(item.id))
   const local = { ...sheet.local, ...Object.fromEntries(added.map(component => [`component-${component.name}`, component.local])) }
@@ -162,4 +170,21 @@ async function addStarterStyles(tx: DbOrTx, sheet: StyleSheet, added: readonly B
   }
   const rows = added.flatMap(component => Object.entries(result.styles.local?.[`component-${component.name}`] ?? {}).map(([nodeId, style]) => ({ component: component.name, nodeId, style: style as { rules: unknown[] } })))
   if (rows.length) await tx.insert(websiteComponentStyles).values(rows)
+  return result.styles
+}
+
+/**
+ * The starters' animations, checked as the editor checks them when they are saved (`validateTreeInteractions`, against
+ * the component's checked tree and the styles with the starters' own), so a starter never holds one the editor would
+ * refuse. As with the styles, one of the website's own that doesn't pass is a bug; another plugin's is refused.
+ */
+async function addStarterInteractions(tx: DbOrTx, ctx: ServiceContext, styles: StyleSheet, added: readonly BuiltStarter[], trees: ReadonlyMap<string, NodeTree>, given = false): Promise<void> {
+  for (const component of added) {
+    if (!component.interactions?.length) continue
+    const treeId = `component-${component.name}`
+    const result = validateTreeInteractions(treeId, component.interactions, { trees: id => (id === treeId ? trees.get(component.name) : undefined), styles })
+    if (!result.ok && given) throw validation('The starter\'s animations are invalid', result.issues.map(issue => ({ path: `interactions.${issue.path}`, message: issue.message })))
+    if (!result.ok) throw new Error(`Starter animations: ${result.issues.map(issue => `${issue.path}: ${issue.message}`).join('; ')}`)
+    await tx.insert(websiteComponentInteractions).values({ component: component.name, interactions: result.interactions, updatedBy: teamMemberIdOf(ctx) })
+  }
 }

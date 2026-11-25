@@ -4,9 +4,10 @@ import type { ServiceContext } from '@shadestack/plugin-sdk/server'
 import { PAGES, POSTS } from '../../shared/collections.ts'
 import type { LibraryEntry } from '../../shared/components.ts'
 import { createComponent, getComponent, updateComponent } from '../../server/components.ts'
+import { getTreeInteractions } from '../../server/interactions.ts'
 import { addStarter, listStarters } from '../../server/starters/index.ts'
 import { getStyles, saveStyles } from '../../server/styles.ts'
-import { emptyStyleSheet } from '@shadestack/styles'
+import { compileStyles, emptyStyleSheet, type LengthValue } from '@shadestack/styles'
 import { sql } from 'drizzle-orm'
 import { holdLock, outcomeOf, untilWaiting } from '@shadestack/plugin-sdk/testing'
 import { saveLatestStyles } from '../testing/styles.ts'
@@ -49,7 +50,7 @@ describe('the starter components', () => {
 
   it('are listed for editors, and added by admins only', async () => {
     const listed = await listStarters(site.ctx('editor'), 'nl')
-    expect(listed.map(starter => starter.name)).toEqual(['section', 'spacer', 'columns', 'grid', 'text', 'hero', 'call-to-action', 'feature-item', 'features', 'faq-item', 'faq', 'download', 'video-or-map', 'list', 'cards', 'account', 'sign-in', 'sign-up', 'reset-password', 'my-account', 'search', 'language-switcher'])
+    expect(listed.map(starter => starter.name)).toEqual(['section', 'spacer', 'columns', 'grid', 'text', 'hero', 'call-to-action', 'feature-item', 'features', 'faq-item', 'faq', 'download', 'video-or-map', 'list', 'cards', 'pinned-scene', 'account', 'sign-in', 'sign-up', 'reset-password', 'my-account', 'search', 'language-switcher'])
     expect(listed.find(starter => starter.name === 'hero')).toEqual({ name: 'hero', label: 'Opening', added: false })
     expect(listed.find(starter => starter.name === 'list')).toEqual({ name: 'list', label: 'Lijst', source: true })
     await expect(addStarter(site.ctx('editor'), 'hero', {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
@@ -108,7 +109,7 @@ describe('the starter components', () => {
   })
 
   it('all go on one page, with an embed, that saves, publishes and passes the accessibility check', async () => {
-    const names = ['section', 'spacer', 'columns', 'grid', 'text', 'hero', 'call-to-action', 'features', 'faq', 'download', 'video-or-map', 'account', 'sign-in', 'sign-up', 'reset-password', 'my-account', 'search', 'language-switcher']
+    const names = ['section', 'spacer', 'columns', 'grid', 'text', 'hero', 'call-to-action', 'features', 'faq', 'download', 'video-or-map', 'pinned-scene', 'account', 'sign-in', 'sign-up', 'reset-password', 'my-account', 'search', 'language-switcher']
     for (const name of names) await addStarter(admin(), name, { locale: 'nl' })
     const list = await addStarter(admin(), 'list', { locale: 'nl', source: POSTS_SOURCE })
     const cards = await addStarter(admin(), 'cards', { locale: 'nl', source: POSTS_SOURCE })
@@ -130,6 +131,7 @@ describe('the starter components', () => {
       instance('video', library['video-or-map']!, { address: { nl: 'https://www.youtube.com/watch?v=abc123' }, title: { nl: 'Onze werkplaats' } }),
       instance('list', library[list.name]!, { items: { source: POSTS_SOURCE, parameters: { limit: 3 } } }),
       instance('cards', library[cards.name]!),
+      { ...instance('scene', library['pinned-scene']!), variant: 'five' },
       instance('account', library.account!),
       // The account's parts (layout plan step 2): forms with password fields, which only the account action sends.
       instance('sign-in', library['sign-in']!),
@@ -150,6 +152,69 @@ describe('the starter components', () => {
     const published = await site.read<PublishedPage>('/pages/by-slug', { slug: 'alles' })
     // The page carries every component it uses, the item components its starters hold too.
     expect(Object.keys(published.components).sort()).toEqual([...names, list.name, cards.name, 'faq-item', 'feature-item'].sort())
+  })
+
+  it('give a pinned scene: N screens tall with a sticky frame, a scroll timeline over the pinned stretch, in order on a phone', async () => {
+    const scene = await addStarter(admin(), 'pinned-scene', { locale: 'en' })
+    expect(scene).toMatchObject({ label: 'Pinned scene', defaultVariant: 'three', variants: { two: { classes: ['pinned-scene-2'] }, five: { classes: ['pinned-scene-5'] } } })
+    expect(Object.keys(scene.slots).sort()).toEqual(['layer1', 'layer2', 'layer3', 'text'])
+    // The marker the timeline follows: hidden from screen readers, empty, nothing in it to focus.
+    const root = scene.tree.nodes[0] as { children: { id: string, tag?: string, attributes?: unknown, children?: unknown[] }[] }
+    expect(root.children[0]).toMatchObject({ id: 'pinned-scene-track', tag: 'div', attributes: { 'aria-hidden': { kind: 'literal', value: 'true' } }, children: [] })
+
+    // Its animation, stored as the editor stores one: checked, with its defaults filled in.
+    const [timeline, ...more] = await getTreeInteractions(admin(), 'component-pinned-scene')
+    expect(more).toEqual([])
+    expect(timeline).toMatchObject({
+      id: 'scene',
+      trigger: { on: 'scrollProgress', node: 'pinned-scene-track', start: 0, end: 1 },
+      // Never on a phone: the site starts mobile-first, so its base band.
+      scope: { base: false, breakpoints: ['tablet', 'desktop'] },
+      reducedMotion: 'end',
+      animation: { kind: 'timeline', steps: [
+        { targets: ['pinned-scene-stack'], keyframes: [{ rotateX: { kind: 'angle', value: 0, unit: 'deg' } }, { rotateX: { kind: 'angle', value: 50, unit: 'deg' } }] },
+        { targets: ['pinned-scene-layer-1'], keyframes: [{ translateZ: { kind: 'length', value: 0, unit: 'px' } }, { translateZ: { kind: 'length', value: 160, unit: 'px' } }] },
+        { targets: ['pinned-scene-layer-3'], keyframes: [{ translateZ: { kind: 'length', value: 0, unit: 'px' } }, { translateZ: { kind: 'length', value: -160, unit: 'px' } }] }
+      ] }
+    })
+
+    // The CSS: pinned, tall and in 3D from the first breakpoint up; on a phone the parts in order, the marker gone.
+    const { revision: _revision, ...styles } = await getStyles(admin())
+    const compiled = compileStyles(styles)
+    if (!compiled.ok) throw new Error(JSON.stringify(compiled.issues))
+    const css = compiled.css.replace(/\[data-s="[^:"]+:([^"]+)"\]/g, '#$1')
+    const [phone, wide] = css.split('@media (min-width:768px){')
+    expect(phone).toContain('#pinned-scene-track{display:none}')
+    expect(phone).toContain('#pinned-scene-stage{display:grid;justify-items:center;perspective:1200px}')
+    expect(phone).toContain('transform-style:preserve-3d}')
+    expect(phone).toContain('backface-visibility:hidden}')
+    expect(phone).not.toMatch(/sticky|vh/)
+    expect(wide).toContain('.pinned-scene-2{height:200vh}')
+    expect(wide).toContain('.pinned-scene-5{height:500vh}')
+    expect(wide).toContain('height:100vh;position:sticky;top:0px}')
+    expect(wide).toContain('#pinned-scene-track{display:block;visibility:hidden;position:absolute;top:100vh;right:0px;bottom:100vh;left:0px;pointer-events:none}')
+    expect(wide).toContain('#pinned-scene-layer-1{grid-column:1;grid-row:1}')
+
+    // The marker spans the pinned stretch at every length: the runtime's progress through it (0 as its top enters at
+    // the bottom of the screen, 1 as its bottom leaves at the top) is 0 when the section's top reaches the top of the
+    // screen and 1 when its bottom reaches the bottom.
+    const screen = 900
+    const atTablet = (rules: { breakpoint?: string, declarations: Record<string, unknown> }[], property: string) =>
+      rules.find(rule => rule.breakpoint === 'tablet')!.declarations[property] as LengthValue
+    const track = styles.local!['component-pinned-scene']!['pinned-scene-track']!.rules
+    for (const n of [2, 5]) {
+      const height = atTablet(styles.classes.find(item => item.id === `pinned-scene-${n}`)!.rules, 'height')
+      expect(height).toEqual({ kind: 'length', value: n * 100, unit: 'vh' })
+      const section = height.value / 100 * screen
+      const top = atTablet(track, 'top').value / 100 * screen
+      const bottom = atTablet(track, 'bottom').value / 100 * screen
+      const marker = section - top - bottom
+      expect(marker).toBe((n - 2) * screen)
+      /** The runtime's progress (`scrollProgress` on an element) with the section's top `at` pixels from the screen's. */
+      const progress = (at: number) => (screen - (at + top)) / (screen + marker)
+      expect(progress(0)).toBe(0)
+      expect(progress(screen - section)).toBe(1)
+    }
   })
 
   it('places a pasted YouTube, Vimeo or OpenStreetMap address as an embed behind its provider\'s consent (SHADE decision 0018 point 6)', async () => {

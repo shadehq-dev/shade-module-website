@@ -180,6 +180,58 @@ test('plays a page\'s animations: one as it opens, one an island\'s button asks 
   await expect(page.locator('script#shade-interactions')).toHaveCount(0)
 })
 
+test('pins a scroll scene from its starter and tilts its layers apart with the scroll; in order on a phone; at its end at once under reduced motion', async ({ page }) => {
+  const part = (node: string) => page.locator(`[data-s$=":pinned-scene-${node}"]`)
+  /** How far the stack has tilted back, in degrees (0 when it isn't turned). */
+  const tilt = () => part('stack').evaluate(element => Number(/(-?[\d.]+)deg/.exec(getComputedStyle(element).rotate)?.[1] ?? 0))
+  /** Scrolls the scene `fraction` of the way through the stretch it is pinned for. */
+  const scrollTo = (fraction: number) => part('root').evaluate((root, fraction) => {
+    const top = root.getBoundingClientRect().top + window.scrollY
+    window.scrollTo(0, top + fraction * (root.getBoundingClientRect().height - window.innerHeight))
+  }, fraction)
+  const shot = async (name: string) => test.info().attach(name, { body: await page.screenshot(), contentType: 'image/png' })
+
+  // Wide: five screens tall, the frame held at the top while the stack tilts back and its layers come apart.
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/scene')
+  await expect(part('root')).toHaveCSS('height', '4500px')
+  await expect(part('track')).toHaveAttribute('aria-hidden', 'true')
+  await expectAccessible(page)
+  await scrollTo(0)
+  await expect.poll(tilt).toBeLessThan(1)
+  await scrollTo(0.5)
+  await expect.poll(tilt).toBeGreaterThan(20)
+  expect(await tilt()).toBeLessThan(30)
+  expect(Math.abs(await part('frame').evaluate(element => element.getBoundingClientRect().top))).toBeLessThan(1)
+  await shot('scene at 1440, half way')
+  await scrollTo(1)
+  await expect.poll(tilt).toBeGreaterThan(49)
+  expect(Math.abs(await part('frame').evaluate(element => element.getBoundingClientRect().top))).toBeLessThan(1)
+  expect(await part('layer-1').evaluate(element => getComputedStyle(element).translate)).toMatch(/160px$/)
+  await shot('scene at 1440, at its end')
+
+  // A phone: nothing pinned or turned, the marker gone, the layers one below the other.
+  await page.setViewportSize({ width: 375, height: 740 })
+  await page.reload()
+  await expect(part('frame')).toHaveCSS('position', 'static')
+  await expect(part('track')).toHaveCSS('display', 'none')
+  await scrollTo(0.5)
+  expect(await tilt()).toBe(0)
+  const [first, second] = await Promise.all(['layer-1', 'layer-2'].map(node => part(node).evaluate(element => element.getBoundingClientRect())))
+  expect(second!.top).toBeGreaterThanOrEqual(first!.bottom)
+  await shot('scene at 375')
+
+  // Reduced motion: the end state as soon as the scene shows, the frame still pinned.
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.reload()
+  await scrollTo(0)
+  await expect.poll(tilt).toBeGreaterThan(49)
+  await scrollTo(0.5)
+  expect(await tilt()).toBeGreaterThan(49)
+  await shot('scene at 1440, reduced motion')
+})
+
 test('gives the site its redirects, its theme and its styles', async ({ page }) => {
   const rules = await (await page.request.get('/redirects.caddy')).text()
   expect(rules).toContain('/team')
