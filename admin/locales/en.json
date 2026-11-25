@@ -303,7 +303,6 @@
         "text": "Text",
         "quote": "Quote",
         "list": "List",
-        "axis": "About an axis",
         "listItem": "List item",
         "bold": "Bold text",
         "image": "Image",
@@ -571,6 +570,7 @@
       "kind": "Kind of value",
       "kinds": {
         "list": "Several values",
+        "axis": "About an axis",
         "keyword": "Keyword",
         "length": "Fixed",
         "calc": "Calc (size ± size)",

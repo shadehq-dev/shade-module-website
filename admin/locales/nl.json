@@ -303,7 +303,6 @@
         "text": "Tekst",
         "quote": "Citaat",
         "list": "Lijst",
-        "axis": "Om een as",
         "listItem": "Lijstitem",
         "bold": "Vette tekst",
         "image": "Afbeelding",
@@ -571,6 +570,7 @@
       "kind": "Soort waarde",
       "kinds": {
         "list": "Meerdere waarden",
+        "axis": "Om een as",
         "keyword": "Trefwoord",
         "length": "Vast",
         "calc": "Berekend (maat ± maat)",
