@@ -27,7 +27,7 @@ import StyleColor from './StyleColor.vue'
 import StyleFilter from './StyleFilter.vue'
 import StyleLength from './StyleLength.vue'
 import StyleNumber from './StyleNumber.vue'
-import { areaNameOf, choiceOf, segmentedKeywords, startingValue, unitsOf, valueChoices, type ValueChoice, type VariableChoice } from './styles'
+import { areaNameOf, choiceOf, choicesOf, itemSpecOf, nextItem, segmentedKeywords, startingList, startingValue, unitsOf, type ValueChoice, type VariableChoice } from './styles'
 
 /**
  * One property's value in the style panel (editor plan C3, decision 0015): first the kind of value (a length, a
@@ -36,7 +36,7 @@ import { areaNameOf, choiceOf, segmentedKeywords, startingValue, unitsOf, valueC
  * one change. `modelValue` is the value set in the rule being edited; without one, `shown` (the value that applies
  * there now) is what the fields start from, and editing them sets it here. With neither, the property shows as not
  * set: picking a kind of value (or a keyword) sets it. A property that takes a list (`translate`,
- * `transition-property`) edits its items one by one.
+ * `transition-property`) edits its items one by one; `rotate` takes an angle, or an axis and an angle.
  */
 const props = defineProps<{
   modelValue: StyleValue | null
@@ -57,7 +57,7 @@ const { t } = useI18n()
 
 type Of<K extends ValueKind> = Extract<StyleValue, { kind: K }>
 
-const choices = computed<(ValueChoice | 'list')[]>(() => (props.spec.list ? ['list', 'keyword'] : valueChoices(props.spec)))
+const choices = computed<(ValueChoice | 'list')[]>(() => choicesOf(props.spec))
 const offeredVariables = computed<VariableChoice[]>(() => props.variables.filter((variable: VariableChoice) => props.spec.vars?.includes(variable.type)))
 const colourVariables = computed<VariableChoice[]>(() => props.variables.filter((variable: VariableChoice) => variable.type === 'color'))
 const variableItems = computed(() => offeredVariables.value.map(variable => ({ label: variable.label ? `${variable.label} (--${variable.name})` : `--${variable.name}`, value: variable.name })))
@@ -88,10 +88,7 @@ const ratio = computed<Of<'ratio'> | null>(() => (current.value?.kind === 'ratio
 const list = computed<Of<'list'> | null>(() => (current.value?.kind === 'list' ? current.value : null))
 
 function start(next: ValueChoice | 'list'): StyleValue | null {
-  if (next === 'list') {
-    const item = startingValue(props.spec.length ? 'length' : 'keyword', props.spec, offeredVariables.value)
-    return item ? { kind: 'list', items: [item] } : null
-  }
+  if (next === 'list') return startingList(props.spec, offeredVariables.value)
   return startingValue(next, props.spec, offeredVariables.value)
 }
 
@@ -121,7 +118,7 @@ const startsAsLength = computed(() => choices.value[0] === 'length')
 const kindMenu = computed(() => {
   const kinds = choices.value.length > 1
     ? choices.value.map(item => ({
-        label: t(`website.styles.kinds.${item}`),
+        label: t(`website.styles.kinds.${item === 'list' && props.spec.axis ? 'axis' : item}`),
         icon: item === choice.value && current.value ? 'i-lucide-check' : undefined,
         disabled: item === 'var' && !offeredVariables.value.length,
         onSelect: () => pickChoice(item)
@@ -237,11 +234,8 @@ function withItem(value: Of<'list'>, index: number, item: StyleValue | null) {
   else if (item.kind !== 'list') items[index] = item
   set({ ...value, items })
 }
-/** A list's item takes the property's kinds, one value at a time. */
-const itemSpec = computed<ValueSpec>(() => {
-  const { list: _list, position: _position, ...rest } = props.spec
-  return rest
-})
+/** What a list's item takes, by its place (`itemSpecOf`). */
+const itemSpec = (index: number): ValueSpec => itemSpecOf(props.spec, index)
 
 // ─── fonts, text and image paths ─────────────────────────────────────────────────────────────────
 
@@ -541,18 +535,18 @@ function commitFonts() {
         />
         <div v-else-if="list" class="flex flex-col gap-1.5">
           <div v-for="(item, index) in list.items" :key="index" class="flex items-start gap-1">
-            <StyleValueInput :model-value="item" :spec="itemSpec" :variables="variables" :label="t('website.styles.item', { label, number: Number(index) + 1 })" :disabled="disabled" @update:model-value="(next: StyleValue) => withItem(list!, index, next)" />
-            <UButton v-if="list.items.length > 1" icon="i-lucide-x" color="neutral" variant="ghost" size="xs" :aria-label="t('website.styles.remove')" :disabled="disabled" @click="withItem(list!, index, null)" />
+            <StyleValueInput :model-value="item" :spec="itemSpec(Number(index))" :variables="variables" :label="t('website.styles.item', { label, number: Number(index) + 1 })" :disabled="disabled" @update:model-value="(next: StyleValue) => withItem(list!, index, next)" />
+            <UButton v-if="!spec.axis && list.items.length > 1" icon="i-lucide-x" color="neutral" variant="ghost" size="xs" :aria-label="t('website.styles.remove')" :disabled="disabled" @click="withItem(list!, index, null)" />
           </div>
           <UButton
-            v-if="list.items.length < (spec.list?.max ?? 1)"
+            v-if="!spec.axis && list.items.length < (spec.list?.max ?? 1)"
             icon="i-lucide-plus"
             :label="t('website.styles.addItem')"
             color="neutral"
             variant="ghost"
             size="xs"
             :disabled="disabled"
-            @click="set({ ...list!, items: [...list!.items, list!.items.at(-1)!] })"
+            @click="set({ ...list!, items: [...list!.items, nextItem(spec, list!.items)] })"
           />
         </div>
       </template>

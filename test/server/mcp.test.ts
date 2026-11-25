@@ -230,6 +230,12 @@ describe('the website\'s MCP tools', () => {
     expect(site.properties['text-stroke-width']).toBe('length px min 0 max 8; var of size; experimental: may change')
     expect(site.properties['text-stroke-color']).toBe('keyword transparent|currentcolor; color; var of color; experimental: may change')
     expect(Object.keys(site.properties).slice(Object.keys(site.properties).indexOf('color'), Object.keys(site.properties).indexOf('color') + 3)).toEqual(['color', 'text-stroke-width', 'text-stroke-color'])
+    // 3D: a turn about an axis, a depth as a move's third value, and the perspective with its parts; all experimental.
+    expect(site.properties['rotate']).toBe('keyword none; angle; or a list of an axis keyword x|y|z then an angle (experimental: may change)')
+    expect(site.properties['translate']).toMatch(/or a list of up to 3; its third item a depth: length px\|rem.* min -10000 max 10000 \(experimental: may change\)$/)
+    expect(site.properties['perspective']).toMatch(/^keyword none; length px.* min 0 max 10000; var of size; experimental: may change$/)
+    for (const name of ['perspective-origin', 'transform-style', 'backface-visibility']) expect(site.properties[name], name).toMatch(/experimental: may change$/)
+    expect(site.properties['transform-style']).toBe('keyword flat|preserve-3d; experimental: may change')
   })
 
   it('refuses a style for a node the draft lacks, and names the node of a refused text', async () => {

@@ -130,6 +130,17 @@ test('styles the selected element: its own styles and a class, at a breakpoint, 
     await outline.press('Tab')
     await expect.poll(css).toContain(`[data-s="${treeHook(id)}:title"]{color:#ff0000;-webkit-text-stroke-width:2px}`)
     await expect(panel.getByTestId('website-style-text-stroke-color')).toBeVisible()
+    // A turn about an axis (3D): its axis as buttons, then its angle; the perspective's origin shows once a
+    // perspective is set.
+    await panel.getByText('Effects', { exact: true }).click()
+    await expect(panel.getByTestId('website-style-perspective-origin')).toHaveCount(0)
+    const turn = panel.getByTestId('website-style-rotate')
+    await turn.getByRole('button', { name: 'Rotate: Kind of value' }).click()
+    await page.getByRole('menuitem', { name: 'About an axis' }).click()
+    await expect.poll(css).toContain('-webkit-text-stroke-width:2px;rotate:x 0deg}')
+    await turn.getByRole('group', { name: 'Rotate, value 1' }).getByRole('button', { name: 'y' }).click()
+    await expect.poll(css).toContain('rotate:y 0deg}')
+    await expect(turn.getByRole('button', { name: 'Add a value' })).toHaveCount(0)
 
     // A new class, made by typing its name: the element gets it, and changes go to it.
     await page.getByRole('button', { name: 'Add a class, or type a new name' }).click()
@@ -154,7 +165,7 @@ test('styles the selected element: its own styles and a class, at a breakpoint, 
     await expect(page.getByText('Page saved as a new draft').first()).toBeVisible()
     const stored = await (await page.request.get('/api/plugins/website/styles')).json() as { classes: { id: string, rules: unknown[] }[], local?: Record<string, Record<string, unknown>> }
     expect(stored.classes.find(item => item.id === 'big-title')?.rules).toEqual([{ declarations: { 'font-size': { kind: 'length', value: 40, unit: 'px' } } }])
-    expect(stored.local?.[id]?.title).toEqual({ rules: [{ declarations: { 'color': { kind: 'color', hex: '#ff0000' }, 'text-stroke-width': { kind: 'length', value: 2, unit: 'px' } } }] })
+    expect(stored.local?.[id]?.title).toEqual({ rules: [{ declarations: { 'color': { kind: 'color', hex: '#ff0000' }, 'text-stroke-width': { kind: 'length', value: 2, unit: 'px' }, 'rotate': { kind: 'list', items: [{ kind: 'keyword', value: 'y' }, { kind: 'angle', value: 0, unit: 'deg' }] } } }] })
 
     await expectAccessible(page)
   } finally {

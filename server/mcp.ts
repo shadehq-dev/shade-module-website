@@ -164,7 +164,9 @@ export function takes(spec: PropertySpec): string {
   const kinds = ['fluid', 'calc', 'color', 'angle', 'time', 'font', 'shadow', 'textShadow', 'image', 'gradient', 'tracks', 'placement', 'areas', 'area', 'filter', 'clip', 'ratio', 'string'] as const
   for (const kind of kinds) if (spec[kind]) parts.push(kind)
   if (spec.vars?.length) parts.push(`var of ${spec.vars.join('|')}`)
-  if (spec.list) parts.push(`or a list of up to ${spec.list.max}`)
+  if (spec.axis) parts.push(`or a list of an axis keyword ${spec.axis.join('|')} then an angle (experimental: may change)`)
+  else if (spec.list) parts.push(`or a list of up to ${spec.list.max}`)
+  if (spec.depth) parts.push(`its third item a depth: length ${spec.depth.units.join('|')} min ${spec.depth.min} max ${spec.depth.max} (experimental: may change)`)
   if (spec.experimental) parts.push('experimental: may change')
   return parts.join('; ')
 }
@@ -429,7 +431,7 @@ export const websiteTools: PluginMcpTool[] = [
   }),
   defineMcpTool({
     name: 'website_get_animations',
-    description: 'Get a page\'s animations (decision 0015). Each is { id, label?, trigger, targets: [node ids], animation, scope?, reducedMotion? }. trigger: { on: "load" } | { on: "action" } | { on: "hover", node } | { on: "click", node, toggle? } (buttons and links only) | { on: "inView", node, threshold: 0–1, once? } | { on: "scrollProgress", node?, start: 0–1, end: 0–1 }. animation: { kind: "keyframes", keyframes, timing } or { kind: "timeline", steps: [{ targets?, at?: <time>, keyframes, timing }] }. A keyframe is { offset?: 0–1, opacity?: <number>, translateX?: <length>, translateY?: <length>, scale?: <number>, rotate?: <angle>, blur?: <length>, color?: <colour var>, backgroundColor?: <colour var> }, typed as styles are: { kind: "number", value }, { kind: "length", value, unit }, { kind: "angle", value, unit: "deg" }, { kind: "var", name }. timing: { duration: { kind: "time", value, unit: "ms" | "s" }, delay?: <time>, easing?, iterations?: 1–10 | "infinite", direction? }. Example: { id: "in", trigger: { on: "inView", node: "features", threshold: 0.2 }, targets: ["features"], animation: { kind: "keyframes", keyframes: [{ opacity: { kind: "number", value: 0 } }, { opacity: { kind: "number", value: 1 } }], timing: { duration: { kind: "time", value: 400, unit: "ms" } } } }.',
+    description: 'Get a page\'s animations (decision 0015). Each is { id, label?, trigger, targets: [node ids], animation, scope?, reducedMotion? }. trigger: { on: "load" } | { on: "action" } | { on: "hover", node } | { on: "click", node, toggle? } (buttons and links only) | { on: "inView", node, threshold: 0–1, once? } | { on: "scrollProgress", node?, start: 0–1, end: 0–1 }. animation: { kind: "keyframes", keyframes, timing } or { kind: "timeline", steps: [{ targets?, at?: <time>, keyframes, timing }] }. A keyframe is { offset?: 0–1, opacity?: <number>, translateX?: <length>, translateY?: <length>, translateZ?: <length, no %>, scale?: <number>, rotate?: <angle>, rotateX?: <angle>, rotateY?: <angle> (one of rotate, rotateX, rotateY per keyframe; X, Y and Z show depth under a parent with a perspective style; experimental), blur?: <length>, color?: <colour var>, backgroundColor?: <colour var> }, typed as styles are: { kind: "number", value }, { kind: "length", value, unit }, { kind: "angle", value, unit: "deg" }, { kind: "var", name }. timing: { duration: { kind: "time", value, unit: "ms" | "s" }, delay?: <time>, easing?, iterations?: 1–10 | "infinite", direction? }. Example: { id: "in", trigger: { on: "inView", node: "features", threshold: 0.2 }, targets: ["features"], animation: { kind: "keyframes", keyframes: [{ opacity: { kind: "number", value: 0 } }, { opacity: { kind: "number", value: 1 } }], timing: { duration: { kind: "time", value: 400, unit: "ms" } } } }.',
     action: 'website.styles.read',
     readOnly: true,
     input: z.strictObject({ pageId: Id }),

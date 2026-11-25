@@ -219,6 +219,42 @@ export function valueChoices(spec: ValueSpec): ValueChoice[] {
   return choices
 }
 
+/**
+ * The kinds the panel offers for a property: a turn as an angle, or about an axis (a list of the axis and the angle);
+ * another property that takes a list edits its items one by one; else its kinds of single value.
+ */
+export function choicesOf(spec: ValueSpec): (ValueChoice | 'list')[] {
+  if (spec.axis) return ['angle', 'list', 'keyword']
+  return spec.list ? ['list', 'keyword'] : valueChoices(spec)
+}
+
+/**
+ * What a list's item at `index` takes: a turn's axis, then its angle; a third value that is a depth, a length of the
+ * depth's units and range; else the property's kinds, one value at a time.
+ */
+export function itemSpecOf(spec: ValueSpec, index: number): ValueSpec {
+  if (spec.axis) return index === 0 ? { keywords: spec.axis } : { angle: true }
+  if (index === 2 && spec.depth) return { length: spec.depth }
+  const { list: _list, position: _position, depth: _depth, ...rest } = spec
+  return rest
+}
+
+/**
+ * The item added to a list after `items`: a depth of 0px as a third value where the property takes one, else a copy of
+ * the last. A turn about an axis starts as one about x by 0 degrees (`startingList`) and takes nothing more.
+ */
+export function nextItem(spec: ValueSpec, items: readonly SingleValue[]): SingleValue {
+  if (items.length === 2 && spec.depth) return { kind: 'length', value: 0, unit: 'px' }
+  return items.at(-1)!
+}
+
+/** The list a property starts from when "several values" is picked: a turn about x by 0 degrees, else one item. */
+export function startingList(spec: ValueSpec, variables: readonly VariableChoice[] = []): StyleValue | null {
+  if (spec.axis) return { kind: 'list', items: [{ kind: 'keyword', value: spec.axis[0]! }, { kind: 'angle', value: 0, unit: 'deg' }] }
+  const item = startingValue(spec.length ? 'length' : 'keyword', spec, variables)
+  return item ? { kind: 'list', items: [item] } : null
+}
+
 /** Which kind of choice a value is. */
 export function choiceOf(value: SingleValue): ValueChoice {
   return value.kind
@@ -423,7 +459,8 @@ const GRID = ['grid', 'inline-grid']
 /**
  * Whether a property does anything given the values that apply to the element (`valueOf`, what the panel shows):
  * a flex container's properties on flex, a grid's on grid, the alignment and gaps on either, the insets on a
- * positioned element, the decoration's details with a decoration, a text outline's colour with its width, a background
+ * positioned element, the decoration's details with a decoration, a text outline's colour with its width, a
+ * perspective's origin with a perspective, a background
  * image's size and place with one, the column rule with columns, an outline's colour and offset with an outline, a
  * transition's timing with a transition.
  * What isn't listed always applies; an item's own flex or grid properties too (the panel doesn't know the parent).
@@ -457,6 +494,8 @@ export function applies(property: string, valueOf: (property: string) => StyleVa
       return !!valueOf('position') && keywordOf(valueOf('position')) !== 'static'
     case 'text-stroke-color':
       return set('text-stroke-width')
+    case 'perspective-origin':
+      return set('perspective')
     case 'text-decoration-color':
     case 'text-decoration-style':
     case 'text-decoration-thickness':
