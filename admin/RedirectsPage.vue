@@ -14,7 +14,6 @@ type Cell = { row: { original: Redirect } }
 const { t } = useI18n()
 const can = useCan()
 const toast = useToast()
-const confirm = useConfirm()
 useSeoMeta({ title: () => t('website.redirects.title') })
 
 const UButton = resolveComponent('UButton')
@@ -58,17 +57,15 @@ async function onCreate(event: { data: CreateRedirectInput }) {
   }
 }
 
-async function remove(redirect: Redirect) {
-  const ok = await confirm({ title: t('website.redirects.removeTitle', { from: redirect.from }), description: t('website.redirects.removeDescription'), confirmLabel: t('website.common.remove'), danger: true })
-  if (!ok) return
-  try {
+const { run: remove } = useConfirmedAction<Redirect>({
+  confirm: redirect => ({ title: t('website.redirects.removeTitle', { from: redirect.from }), description: t('website.redirects.removeDescription'), confirmLabel: t('website.common.remove'), danger: true }),
+  request: async (redirect) => {
     await $fetch(`/api/plugins/website/redirects/${redirect.id}`, { method: 'DELETE' })
-    await refresh()
-    toast.add({ title: t('website.redirects.removed', { from: redirect.from }), description: t('website.redirects.siteWillRebuild'), color: 'success' })
-  } catch (failure) {
-    toast.add({ title: t('website.redirects.removeFailed'), description: apiErrorMessage(failure), color: 'error' })
-  }
-}
+  },
+  done: redirect => ({ title: t('website.redirects.removed', { from: redirect.from }), description: t('website.redirects.siteWillRebuild') }),
+  failed: () => t('website.redirects.removeFailed'),
+  refresh
+})
 
 /** Where a redirect leads, and whether that page is offline. */
 const target = (redirect: Redirect) => h('div', { class: 'flex flex-wrap items-center gap-2' }, [
