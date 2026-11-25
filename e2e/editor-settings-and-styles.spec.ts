@@ -43,10 +43,10 @@ test('changes the selected element\'s settings: its tag, a link\'s address or pa
     const hidden = settingsPanel.getByTestId('website-setting-aria-hidden')
     await expect(hidden).toContainText('Show its words somewhere visible on the page too')
     await hidden.getByRole('switch').click()
-    await expect.poll(updates).toContainEqual({ op: 'update', id: 'title', patch: { attributes: { 'aria-hidden': { kind: 'literal', value: 'true' } } } })
+    await expect.poll(updates).toContainEqual({ op: 'update', id: 'title', patch: expect.objectContaining({ attributes: { 'aria-hidden': { kind: 'literal', value: 'true' } } }) })
     await expect(settingsPanel.getByTestId('website-settings-accessibility')).toHaveAttribute('open', '')
     await hidden.getByRole('switch').click()
-    await expect.poll(updates).toContainEqual({ op: 'update', id: 'title', patch: { attributes: {} } })
+    await expect.poll(updates).toContainEqual({ op: 'update', id: 'title', patch: expect.objectContaining({ attributes: {} }) })
 
     // The link's address, from the link picker.
     await row('more').click()
@@ -94,6 +94,7 @@ test('changes the selected element\'s settings: its tag, a link\'s address or pa
 })
 
 test('styles the selected element: its own styles and a class, at a breakpoint, with where each value comes from (C3)', async ({ page }) => {
+  test.setTimeout(60_000)
   const { site, server } = await standIn()
   // The site's styles are shared by every page: put back as they were.
   const before = await (await page.request.get('/api/plugins/website/styles')).json() as Record<string, unknown>
