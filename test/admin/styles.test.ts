@@ -211,6 +211,15 @@ describe('3D transforms in the panel', () => {
     expect(validateStyles({ ...emptyStyleSheet(), classes: [{ id: 'tilt', name: 'Tilt', rules: [{ declarations: { rotate: start } }] }] }).ok).toBe(true)
   })
 
+  it('offers colour variables as items of a transition\'s properties, to fade the variables themselves', () => {
+    const transition = propertySpec('transition-property')!
+    expect(choicesOf(itemSpecOf(transition, 0))).toEqual(['var', 'keyword'])
+    expect(itemSpecOf(transition, 0).vars).toEqual(['color'])
+    const sheet = { ...emptyStyleSheet(), variables: [{ id: 'c', modes: ['light' as const], variables: [{ name: 'glow', type: 'color' as const, values: { light: { kind: 'color' as const, hex: '#fff' } } }] }] }
+    const styled = withDeclaration(sheet, local, base, 'transition-property', { kind: 'list', items: [{ kind: 'var', name: 'glow' }, { kind: 'keyword', value: 'opacity' }] })
+    expect(validateStyles(styled).ok).toBe(true)
+  })
+
   it('adds a depth of 0px as the third value of a move, never a percentage, and nothing past it', () => {
     const items = [{ kind: 'length', value: -50, unit: '%' }, { kind: 'length', value: 0, unit: 'px' }] as const
     expect(nextItem(translate, [...items])).toEqual({ kind: 'length', value: 0, unit: 'px' })

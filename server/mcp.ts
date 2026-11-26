@@ -163,7 +163,7 @@ export function takes(spec: PropertySpec): string {
   if (spec.number) parts.push(`number${spec.number.integer ? ' (whole)' : ''}${spec.number.min !== undefined ? ` min ${spec.number.min}` : ''}${spec.number.max !== undefined ? ` max ${spec.number.max}` : ''}`)
   const kinds = ['fluid', 'calc', 'color', 'angle', 'time', 'font', 'shadow', 'textShadow', 'image', 'gradient', 'tracks', 'placement', 'areas', 'area', 'filter', 'clip', 'ratio', 'string'] as const
   for (const kind of kinds) if (spec[kind]) parts.push(kind)
-  if (spec.vars?.length) parts.push(`var of ${spec.vars.join('|')}`)
+  if (spec.vars?.length) parts.push(spec.names ? `var of ${spec.vars.join('|')}, written as its name: transitions the variable itself` : `var of ${spec.vars.join('|')}`)
   if (spec.axis) parts.push(`or a list of an axis keyword ${spec.axis.join('|')} then an angle (experimental: may change)`)
   else if (spec.list) parts.push(`or a list of up to ${spec.list.max}`)
   if (spec.depth) parts.push(`its third item a depth: length ${spec.depth.units.join('|')} min ${spec.depth.min} max ${spec.depth.max} (experimental: may change)`)
