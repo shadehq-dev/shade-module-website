@@ -459,6 +459,7 @@
       "makeComponent": "Make a component",
       "makeHelp": "The selected elements become a component in the library, and a use of it takes their place here. Other pages can then use it too.",
       "made": "Made the component {component}",
+      "madeDropped": "Animations that name elements inside and outside the selection could not move and were removed: {animations}",
       "makeFailed": "The component could not be made",
       "slot": "Slot: {name}",
       "componentSaved": "Component saved",

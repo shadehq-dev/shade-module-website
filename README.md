@@ -490,7 +490,7 @@ Facts the guide used to give, kept here for developers.
   `website_duplicate_node`). `shared/copying.ts` holds what the editor and the server share: `withNewIds` (collects old
   and new ids), `componentSelection`, `withCopiedStyles`. `makeComponent` (`server/components.ts`, behind
   `POST /components/:name/make`) makes the component and gives back the tree with the instance, which the editor applies
-  as one undoable change. Animations are copied with a page, not with a node (they name nodes and interactions by id).
+  as one undoable change. Given the tree's animations (`interactions`), it stores those whose nodes all moved as the new component's (`splitInteractions`, saved against the revision the component was just made at, W2) and gives back what the tree keeps (`remaining`); one that names moved and unmoved nodes together, or an island animation that a node staying plays, can be kept by neither tree and is `dropped`, named to the editor and in the tool's result. The editor and the tool share this path; the tool saves the page's remaining animations with the draft.
   `website_make_component` is the AI's way to it, so the `ai` role holds `website.components.manage` (26 November 2026); only
   that tool reaches the action. It moves the nodes' own styles first, while they are still in the page's draft, as saving
   the draft drops the styles of nodes it lacks.

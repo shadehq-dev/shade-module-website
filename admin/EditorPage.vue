@@ -491,7 +491,12 @@ async function makeComponent() {
   try {
     const name = makeName.value
     // The server makes the component of the nodes in the draft as it is now and gives back the tree with an instance.
-    const made = await $fetch<{ tree: NodeTree, instanceId: string, moved: string[] }>(`/api/plugins/website/components/${name}/make`, { method: 'POST', body: { label: makeLabel.value.trim(), tree: draft.value, nodeIds: chosen.nodes.map(node => node.id) } })
+    // The animations of the nodes go into the component with them: it stores those and gives back what the tree keeps.
+    const made = await $fetch<{ tree: NodeTree, instanceId: string, moved: string[], animations: Interaction[], dropped: string[], remaining: Interaction[] }>(`/api/plugins/website/components/${name}/make`, {
+      method: 'POST',
+      body: { label: makeLabel.value.trim(), tree: draft.value, nodeIds: chosen.nodes.map(node => node.id), ...(motionEditable.value ? { interactions: interactions.value } : {}) }
+    })
+    const animated = made.animations.length > 0 || made.dropped.length > 0
     await refreshLibrary()
     makeOpen.value = false
     const moved = new Set(made.moved)
@@ -506,9 +511,11 @@ async function makeComponent() {
       tree: made.tree,
       operations: [...chosen.nodes.map(node => ({ op: 'remove' as const, id: node.id })), insertOperation(made.tree, made.instanceId)],
       select: [made.instanceId],
-      ...(Object.keys(styled).length ? { sheet: { ...sheet.value, local } } : {})
+      ...(Object.keys(styled).length ? { sheet: { ...sheet.value, local } } : {}),
+      ...(animated ? { interactions: made.remaining } : {})
     }))
     toast.add({ title: t('website.editor.made', { component: makeLabel.value.trim() }), color: 'success' })
+    if (made.dropped.length) toast.add({ title: t('website.editor.madeDropped', { animations: made.dropped.join(', ') }), color: 'warning' })
   } catch (error) {
     toast.add({ title: t('website.editor.makeFailed'), description: apiErrorMessage(error), color: 'error' })
   } finally {

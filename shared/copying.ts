@@ -148,3 +148,21 @@ export function withCopiedStyles(sheet: StyleSheet, treeId: string, styles: OwnS
   if (!Object.keys(copies).length) return undefined
   return { ...sheet, local: { ...sheet.local, [treeId]: { ...sheet.local?.[treeId], ...copies } } }
 }
+
+/**
+ * What happens to a tree's animations when the nodes `moved` leave it for a component: those whose nodes all moved go
+ * with them (`moved`, under the ids the nodes keep); those that name none stay (`remaining`); those that name moved and
+ * unmoved nodes together can be kept by neither tree, since an animation names only nodes of its own, so they are
+ * `dropped`. An island (`on: 'action'`) played by a node that stays is dropped too: the component's nodes can't be
+ * reached from it. `played`: the animations the nodes that stay play (`playedIn`).
+ */
+export function splitInteractions(interactions: readonly Interaction[], moved: ReadonlySet<string>, played: ReadonlySet<string> = new Set()): { moved: Interaction[], dropped: string[], remaining: Interaction[] } {
+  const result = { moved: [] as Interaction[], dropped: [] as string[], remaining: [] as Interaction[] }
+  for (const interaction of interactions) {
+    const nodes = nodesOfInteraction(interaction)
+    if (!nodes.some(node => moved.has(node))) result.remaining.push(interaction)
+    else if (nodes.every(node => moved.has(node)) && !(interaction.trigger.on === 'action' && played.has(interaction.id))) result.moved.push(interaction)
+    else result.dropped.push(interaction.id)
+  }
+  return result
+}

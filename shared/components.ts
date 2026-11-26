@@ -58,9 +58,13 @@ export interface ComponentUse {
 }
 
 
-/** What the editor and the tools send to make a component of nodes of a page (WS1): the tree they are in and their ids. */
+/**
+ * What the editor and the tools send to make a component of nodes of a page (WS1): the tree they are in and their ids,
+ * and the tree's animations as the sender has them, when the ones of the moved nodes should go along.
+ */
 export const MakeComponentInput = z.strictObject({
   label: Label,
   tree: z.unknown(),
+  interactions: z.array(z.unknown()).optional(),
   nodeIds: z.array(z.string().regex(/^[A-Za-z][\w-]{0,63}$/)).min(1).max(100)
 })

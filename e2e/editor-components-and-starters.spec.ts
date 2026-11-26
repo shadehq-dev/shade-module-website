@@ -56,6 +56,9 @@ test('builds components: made on the Components screen, used on a page with its 
     expect(Object.keys(stored.props)).toEqual(['title'])
     expect(stored.tree.nodes[0]!.children.map(node => node.tag)).toEqual(['h2'])
 
+    // The intro fades in; once it is a component the animation goes with it.
+    const fade = { id: 'fade', trigger: { on: 'load' }, targets: ['intro'], animation: { kind: 'keyframes', keyframes: [{ opacity: { kind: 'number', value: 0 } }, { opacity: { kind: 'number', value: 1 } }], timing: { duration: { kind: 'time', value: 300, unit: 'ms' } } } }
+    expect((await page.request.put(`/api/plugins/website/interactions/${id}`, { data: { interactions: [fade] } })).ok()).toBe(true)
     // On the page: from the picker's Components group, its property filled in Settings.
     await page.goto(`/plugins/website/pages/${id}/edit`)
     await row('sec').click()
@@ -79,6 +82,9 @@ test('builds components: made on the Components screen, used on a page with its 
     await expectAccessible(page)
     await page.getByTestId('website-editor-save').click()
     await expect(page.getByText('Page saved as a new draft').first()).toBeVisible()
+    const animations = async (tree: string) => ((await (await page.request.get(`/api/plugins/website/interactions/${tree}`)).json()) as { id: string, targets: string[] }[]).map(item => [item.id, item.targets])
+    await expect.poll(() => animations(id)).toEqual([])
+    expect(await animations(`component-intro-${stamp}`)).toEqual([['fade', ['intro']]])
     const saved = await (await page.request.get(`/api/collections/website-pages/${id}`)).json() as { data: { content: { nodes: { children: Record<string, unknown>[] }[] } } }
     expect(saved.data.content.nodes[0]!.children).toEqual([
       expect.objectContaining({ type: 'component', component: `intro-${stamp}` }),
