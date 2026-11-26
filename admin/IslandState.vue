@@ -7,8 +7,10 @@ import type { EditorData } from '../shared/data'
  * (text, number, on/off, list, or search results that a search fills, C5c) and its first value. Its elements' actions change them; what it holds reads them
  * (`state.open`). Text, numbers and on/off may be kept in the browser, shared by every island of the site with a kept
  * value of that name (a cart's id); a route's answer keeps what a plugin's route answered, typed by what that route says
- * it answers (`routes`); an account keeps who is signed in, as the account action reads it. Each change is the whole
- * state, made when a field is left or a choice made (`change`).
+ * it answers (`routes`); an account keeps who is signed in, as the account action reads it. Text may have a fixed set of
+ * options and a number a range, which the island's styles read (a rule while it is one option, a value that follows
+ * the number); such a state is never kept. Each change is the whole state, made when a field is left or a choice made
+ * (`change`).
  */
 const props = defineProps<{ island: IslandNode, routes: EditorData['routes'], editable: boolean }>()
 const emit = defineEmits<{ change: [state: Record<string, StateDeclaration> | undefined] }>()
@@ -36,7 +38,7 @@ function declare(type: StateType): StateDeclaration {
   }
   return { type, initial: startOf(type) }
 }
-const keepable = (declared: StateDeclaration) => declared.type === 'text' || declared.type === 'number' || declared.type === 'boolean'
+const keepable = (declared: StateDeclaration) => (declared.type === 'text' || declared.type === 'number' || declared.type === 'boolean') && !declared.options && !declared.range
 const firstOf = (declared: StateDeclaration): unknown => (declared.initial.kind === 'literal' ? declared.initial.value : null)
 
 function withState(name: string, declared: StateDeclaration | undefined) {
@@ -58,6 +60,27 @@ function setRoute(name: string, declared: StateDeclaration, key: string) {
 function setKept(name: string, declared: StateDeclaration, kept: boolean) {
   const { kept: _kept, ...rest } = declared
   withState(name, kept ? { ...rest, kept: true } : rest)
+}
+
+/** The fixed set typed as names separated by commas or spaces; none when left empty. The first value becomes the first option when it was none of them. */
+function setOptions(name: string, declared: StateDeclaration, typed: string) {
+  const options = [...new Set(typed.split(/[\s,]+/).map(item => item.trim()).filter(Boolean))]
+  const { options: _options, ...rest } = declared
+  if (!options.length) return withState(name, rest)
+  const first = firstOf(declared)
+  withState(name, { ...rest, options, initial: typeof first === 'string' && options.includes(first) ? declared.initial : { kind: 'literal', value: options[0]! } })
+}
+
+/** One end of the range; an end left empty: no range. The other end starts 100 away, and the first value is kept between them. */
+function setRange(name: string, declared: StateDeclaration, end: 'min' | 'max', typed: string) {
+  const { range: _range, ...rest } = declared
+  if (typed.trim() === '') return declared.range ? withState(name, rest) : undefined
+  const number = Number(typed)
+  if (!Number.isFinite(number)) return
+  const range = { min: declared.range?.min ?? number - 100, max: declared.range?.max ?? number + 100, [end]: number }
+  if (range.min >= range.max) return
+  const first = Number(firstOf(declared))
+  withState(name, { ...rest, range, initial: { kind: 'literal', value: Math.min(range.max, Math.max(range.min, Number.isFinite(first) ? first : range.min)) } })
 }
 
 function setFirst(name: string, declared: StateDeclaration, typed: string | number | boolean) {
@@ -120,6 +143,16 @@ function add() {
         <p v-else-if="declared.type === 'account'" class="text-xs text-muted" :title="t('website.data.accountStateHelp')">
           {{ t('website.data.accountStateShort', { name }) }}
         </p>
+        <USelect
+          v-else-if="declared.type === 'text' && declared.options"
+          :model-value="String(firstOf(declared) ?? '')"
+          :items="declared.options"
+          :aria-label="t('website.data.firstValue', { name })"
+          :disabled="!editable"
+          size="xs"
+          class="w-full"
+          @update:model-value="(value: string) => setFirst(name, declared, value)"
+        />
         <USwitch v-else-if="declared.type === 'boolean'" :model-value="firstOf(declared) === true" :label="t('website.data.startsOn')" size="xs" :disabled="!editable" @update:model-value="(on: boolean) => setFirst(name, declared, on)" />
         <UInput
           v-else-if="declared.type !== 'list'"
@@ -135,6 +168,34 @@ function add() {
         <p v-else class="text-xs text-muted">
           {{ t('website.data.listStartsEmpty') }}
         </p>
+        <UFormField v-if="declared.type === 'text' && !declared.kept" :label="t('website.data.options')" :hint="t('website.data.forStyles')" size="xs">
+          <UInput
+            :model-value="(declared.options ?? []).join(', ')"
+            :placeholder="t('website.data.optionsPlaceholder')"
+            :disabled="!editable"
+            size="xs"
+            class="w-full font-mono"
+            :data-testid="`website-state-options-${name}`"
+            @change="(event: Event) => setOptions(name, declared, (event.target as HTMLInputElement).value)"
+          />
+        </UFormField>
+        <UFormField v-else-if="declared.type === 'number' && !declared.kept" :label="t('website.data.range')" :hint="t('website.data.forStyles')" size="xs">
+          <div class="flex items-center gap-1">
+            <UInput
+              v-for="end in (['min', 'max'] as const)"
+              :key="end"
+              :model-value="declared.range ? String(declared.range[end]) : ''"
+              type="number"
+              :aria-label="t(`website.data.range${end === 'min' ? 'From' : 'To'}`, { name })"
+              :placeholder="t(`website.data.range${end === 'min' ? 'From' : 'To'}`, { name })"
+              :disabled="!editable"
+              size="xs"
+              class="min-w-0 flex-1"
+              :data-testid="`website-state-range-${end}-${name}`"
+              @change="(event: Event) => setRange(name, declared, end, (event.target as HTMLInputElement).value)"
+            />
+          </div>
+        </UFormField>
       </li>
     </ul>
     <div v-if="editable" class="flex items-end gap-2">

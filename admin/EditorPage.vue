@@ -30,7 +30,7 @@ import StructurePanel from './StructurePanel.vue'
 import PanelResize from './PanelResize.vue'
 import { usePanelWidth } from './editor/usePanelWidth'
 import StylePanel from './StylePanel.vue'
-import { LINK_CLASS, viewportsOf, withLinkClass } from './styles'
+import { islandStyleStates, LINK_CLASS, viewportsOf, withLinkClass } from './styles'
 
 /**
  * The website editor (editor plan C1 to C3, decision 0021), in the whole window (a full-screen page, with its own header
@@ -287,6 +287,12 @@ const path = computed(() => {
 
 /** The one selected node, whose settings the panel shows. */
 const current = computed<TreeNode | null>(() => (selected.value.size === 1 ? findNode(draft.value, [...selected.value][0]!)?.node ?? null : null))
+/** What the style panel may read of the client island around the selected node: its fixed sets and numbers with a range. */
+const currentIsland = computed(() => {
+  const found = current.value ? findNode(draft.value, current.value.id) : null
+  const island = found?.ancestors.map(step => step.node).findLast(node => node.type === 'island')
+  return islandStyleStates(island?.type === 'island' && island.render === 'client' ? island.state : undefined)
+})
 /** The tag of the element the selected node stands in, if any: a `source` takes a video's or an audio's file. */
 const currentParentTag = computed(() => {
   const parent = selected.value.size === 1 ? findNode(draft.value, [...selected.value][0]!)?.parent : null
@@ -1071,6 +1077,7 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
                   :sheet="sheet"
                   :breakpoint="editingBreakpoint"
                   :editable="stylesEditable"
+                  :island="currentIsland"
                   @styles="changeStyles"
                   @classes="changeClasses"
                   @holding="(settings: MediaCondition[]) => holding = settings"

@@ -549,7 +549,9 @@
         "property": "Eigenschap om te testen",
         "value": "Waarde om te testen",
         "not": "Als de browser het niet ondersteunt",
-        "testHint": "Kies eerst een eigenschap en een waarde om te testen; de browser gebruikt deze stijlen alleen als hij ze aankan."
+        "testHint": "Kies eerst een eigenschap en een waarde om te testen; de browser gebruikt deze stijlen alleen als hij ze aankan.",
+        "island": "Zolang {state} {is} is",
+        "islandHint": "Voor zolang de staat {state} van het eiland {is} is: het canvas toont deze regels alleen zolang het eiland zo is."
       },
       "search": "Zoek een eigenschap",
       "groups": {
@@ -602,7 +604,15 @@
         "areas": "Benoemde gebieden",
         "area": "Gebied",
         "filter": "Filters",
-        "clip": "Vorm"
+        "clip": "Vorm",
+        "state-number": "Het getal van het eiland"
+      },
+      "stateNumber": {
+        "state": "Getal dat het volgt",
+        "min": "Van",
+        "max": "Tot",
+        "rest": "Voordat het draait",
+        "hint": "Volgt een van de getallen van het eiland, tussen de twee uiteinden. Voordat het eiland draait, en in de editor, toont het zijn waarde van voor het draaien."
       },
       "unit": "eenheid",
       "variable": "variabele",
@@ -1051,6 +1061,12 @@
       "answerHelp": "Het is leeg tot de route antwoordt. Roep de route aan bij de acties van een element en kies deze waarde om het antwoord te bewaren.",
       "firstValue": "Eerste waarde van {name}",
       "listStartsEmpty": "Een lijst begint leeg.",
+      "options": "Vaste keuzes",
+      "optionsPlaceholder": "site, all-plugins",
+      "range": "Bereik",
+      "rangeFrom": "{name} van",
+      "rangeTo": "{name} tot",
+      "forStyles": "Voor stijlen; nooit bewaard",
       "newState": "Nieuwe waarde",
       "newStateType": "Soort van de nieuwe waarde",
       "addState": "Toevoegen",

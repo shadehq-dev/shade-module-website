@@ -333,6 +333,59 @@ test('styles for a visitor\'s setting and a feature test, the canvas showing the
   }
 })
 
+test('styles an element for its island\'s state and lets a width follow the island\'s number', async ({ page }) => {
+  const { site, server } = await standIn()
+  const before = await (await page.request.get('/api/plugins/website/styles')).json() as Record<string, unknown>
+  try {
+    const content = { version: 2, nodes: [{
+      id: 'chips',
+      type: 'island',
+      render: 'client',
+      state: {
+        picked: { type: 'text', options: ['site', 'all'], initial: { kind: 'literal', value: 'site' } },
+        level: { type: 'number', range: { min: 0, max: 10 }, initial: { kind: 'literal', value: 3 } }
+      },
+      children: [{ id: 'chip', type: 'element', tag: 'button', attributes: { type: { kind: 'literal', value: 'button' } }, children: [{ id: 'chip-text', type: 'text', value: { kind: 'literal', value: { nl: 'Alles' } } }] }]
+    }] }
+    const { id, row, sent } = await openEditor(page, site, `Island styles ${Date.now()}`, content)
+    const css = async () => (await sent() as { type: string, css?: string }[]).filter(message => message.type === 'styles').at(-1)?.css ?? ''
+    const panel = page.getByTestId('website-style-panel')
+    const node = `[data-s="${treeHook(id)}:chip"]`
+    await row('chip').click()
+    await page.getByRole('tab', { name: 'Style' }).click()
+    const condition = panel.getByRole('combobox', { name: 'Condition' })
+    const find = panel.getByRole('textbox', { name: 'Find a property' })
+
+    // While the island's picked is all: the rule stands under its wrapper's state.
+    await condition.click()
+    await page.getByRole('option', { name: 'While picked is all' }).click()
+    await expect(panel.getByTestId('website-style-condition-hint')).toContainText('picked is all')
+    await find.fill('Opacity')
+    const opacityRow = panel.getByTestId('website-style-opacity')
+    await opacityRow.getByRole('button', { name: 'Opacity: Kind of value' }).click()
+    await page.getByRole('menuitem', { name: 'Number', exact: true }).click()
+    const opacity = opacityRow.getByRole('spinbutton', { name: 'Opacity' })
+    await opacity.fill('0.5')
+    await opacity.press('Tab')
+    await expect.poll(css).toContain(`:where([data-shade-state~="picked:all"]) ${node}{opacity:.5}`)
+
+    // A width that follows the island's level, between 0 and 10 pixels.
+    await condition.click()
+    await page.getByRole('option', { name: /^No condition/ }).click()
+    await find.fill('Width')
+    const widthRow = panel.getByTestId('website-style-width')
+    await widthRow.getByRole('button', { name: 'Width: Kind of value' }).click()
+    await page.getByRole('menuitem', { name: 'The island\'s number' }).click()
+    await expect(widthRow.getByTestId('website-style-state-number')).toBeVisible()
+    await expect.poll(css).toContain(`${node}{width:clamp(0px,var(--shade-value-level,0)*1px,10px)}`)
+    await expectAccessible(page)
+  } finally {
+    await page.request.put('/api/plugins/website/styles', { data: { ...before, revision: ((await (await page.request.get('/api/plugins/website/styles')).json()) as { revision: string | null }).revision } })
+    await settings(page.request, { previewUrl: 'http://localhost:4321' })
+    server.close()
+  }
+})
+
 test('locks parts of a page as a designer, and holds a content editor to texts and to the locks (C6)', async ({ page, browser }) => {
   const { site, server } = await standIn()
   const stamp = Date.now()

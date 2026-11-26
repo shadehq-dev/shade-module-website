@@ -27,7 +27,7 @@ import StyleColor from './StyleColor.vue'
 import StyleFilter from './StyleFilter.vue'
 import StyleLength from './StyleLength.vue'
 import StyleNumber from './StyleNumber.vue'
-import { areaNameOf, choiceOf, choicesOf, itemSpecOf, nextItem, segmentedKeywords, startingList, startingValue, unitsOf, type ValueChoice, type VariableChoice } from './styles'
+import { areaNameOf, choiceOf, choicesOf, itemSpecOf, nextItem, segmentedKeywords, startingList, startingStateNumber, startingValue, stateNumberUnit, unitsOf, type IslandNumber, type ValueChoice, type VariableChoice } from './styles'
 
 /**
  * One property's value in the style panel (editor plan C3, decision 0015): first the kind of value (a length, a
@@ -36,7 +36,8 @@ import { areaNameOf, choiceOf, choicesOf, itemSpecOf, nextItem, segmentedKeyword
  * one change. `modelValue` is the value set in the rule being edited; without one, `shown` (the value that applies
  * there now) is what the fields start from, and editing them sets it here. With neither, the property shows as not
  * set: picking a kind of value (or a keyword) sets it. A property that takes a list (`translate`,
- * `transition-property`) edits its items one by one; `rotate` takes an angle, or an axis and an angle.
+ * `transition-property`) edits its items one by one; `rotate` takes an angle, or an axis and an angle. Inside a client
+ * island with a number that has a range (`numbers`), a property that takes it may follow that number, between two ends.
  */
 const props = defineProps<{
   modelValue: StyleValue | null
@@ -50,6 +51,8 @@ const props = defineProps<{
   icons?: Readonly<Record<string, string>>
   /** Of many keywords, the ones shown as buttons (`PRIMARY_KEYWORDS`); the others are in the menu beside them. */
   primary?: readonly string[]
+  /** The numbers with a range of the island around the element, which the value may follow. */
+  numbers?: readonly IslandNumber[]
   disabled?: boolean
 }>()
 const emit = defineEmits<{ 'update:modelValue': [value: StyleValue] }>()
@@ -57,7 +60,7 @@ const { t } = useI18n()
 
 type Of<K extends ValueKind> = Extract<StyleValue, { kind: K }>
 
-const choices = computed<(ValueChoice | 'list')[]>(() => choicesOf(props.spec))
+const choices = computed<(ValueChoice | 'list')[]>(() => choicesOf(props.spec, !!props.numbers?.length))
 const offeredVariables = computed<VariableChoice[]>(() => props.variables.filter((variable: VariableChoice) => props.spec.vars?.includes(variable.type)))
 const colourVariables = computed<VariableChoice[]>(() => props.variables.filter((variable: VariableChoice) => variable.type === 'color'))
 const variableItems = computed(() => offeredVariables.value.map(variable => ({ label: variable.label ? `${variable.label} (--${variable.name})` : `--${variable.name}`, value: variable.name })))
@@ -86,9 +89,27 @@ const tracks = computed<Of<'tracks'> | null>(() => (current.value?.kind === 'tra
 const placement = computed<Of<'placement'> | null>(() => (current.value?.kind === 'placement' ? current.value : null))
 const ratio = computed<Of<'ratio'> | null>(() => (current.value?.kind === 'ratio' ? current.value : null))
 const list = computed<Of<'list'> | null>(() => (current.value?.kind === 'list' ? current.value : null))
+const stateNumber = computed<Of<'state-number'> | null>(() => (current.value?.kind === 'state-number' ? current.value : null))
+const numberItems = computed(() => (props.numbers ?? []).map((item: IslandNumber) => ({ label: `${item.name} (${item.range.min}–${item.range.max})`, value: item.name })))
+/** The ends a number from the island may have here: the property's range, in its unit. */
+const numberEnds = computed(() => stateNumberUnit(props.spec)?.range ?? {})
+/** Follows another of the island's numbers: its ends start again from that number's range. */
+function withFollowed(name: string) {
+  const state = props.numbers?.find((item: IslandNumber) => item.name === name)
+  const value = state ? startingStateNumber(props.spec, state) : null
+  if (value) set(value)
+}
+/** One end or the rest changed: the rest stays between the ends. */
+function withNumberEnd(value: Of<'state-number'>, part: 'min' | 'max' | 'rest', number: number | null) {
+  if (number === null) return
+  const next = { ...value, [part]: number }
+  if (next.min >= next.max) return
+  set({ ...next, rest: Math.min(next.max, Math.max(next.min, next.rest)) })
+}
 
 function start(next: ValueChoice | 'list'): StyleValue | null {
   if (next === 'list') return startingList(props.spec, offeredVariables.value)
+  if (next === 'state-number') return props.numbers?.[0] ? startingStateNumber(props.spec, props.numbers[0]) : null
   return startingValue(next, props.spec, offeredVariables.value)
 }
 
@@ -364,6 +385,30 @@ function commitFonts() {
           :disabled="disabled"
           @update:model-value="(name: string) => set({ kind: 'var', name })"
         />
+        <div v-else-if="stateNumber" class="flex flex-col gap-1" data-testid="website-style-state-number">
+          <USelect
+            :model-value="stateNumber.state"
+            :items="numberItems"
+            size="sm"
+            :aria-label="`${label}: ${t('website.styles.stateNumber.state')}`"
+            :disabled="disabled"
+            @update:model-value="withFollowed"
+          />
+          <div class="grid grid-cols-3 gap-1">
+            <UFormField v-for="part in (['min', 'max', 'rest'] as const)" :key="part" :label="t(`website.styles.stateNumber.${part}`)" size="xs">
+              <StyleNumber
+                :model-value="stateNumber[part]"
+                :label="`${label}: ${t(`website.styles.stateNumber.${part}`)}`"
+                :min="numberEnds.min"
+                :max="numberEnds.max"
+                :suffix="stateNumber.unit"
+                :disabled="disabled"
+                @update:model-value="(number: number | null) => withNumberEnd(stateNumber!, part, number)"
+              />
+            </UFormField>
+          </div>
+          <p class="text-xs text-muted">{{ t('website.styles.stateNumber.hint') }}</p>
+        </div>
         <div v-else-if="fluid" class="flex flex-col gap-1">
           <span class="text-xs text-muted">{{ t('website.styles.fluid.smallest') }}</span>
           <StyleLength :model-value="fluid.min" :units="FLUID_UNITS" :label="`${label}: ${t('website.styles.fluid.smallest')}`" :disabled="disabled" @update:model-value="(min: LengthValue) => set({ ...fluid!, min })" />
