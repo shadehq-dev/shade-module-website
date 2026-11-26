@@ -93,7 +93,18 @@ export const PageListQuery = z.object({
 })
 
 /**
- * Copying a page (WS1): a new draft with the page's content, SEO, styles and every language's texts. The new title and
+ * A page's SEO fields as the AI sets them (`website_set_seo`), the collection's limits: a field left out keeps its
+ * value, null clears it. The social image is the media library's, chosen in the admin.
+ */
+export const PageSeoInput = z.strictObject({
+  title: z.string().trim().min(1).max(120).nullable().optional(),
+  description: z.string().trim().min(1).max(320).nullable().optional(),
+  noindex: z.boolean().optional(),
+  canonical: z.string().trim().min(1).max(2048).nullable().optional()
+})
+
+/**
+ * Copying a page: a new draft with the page's content, SEO, styles and every language's texts. The new title and
  * slug are the default language's; without them the title gets " (copy)" and the slug `-copy` on its last part. Another
  * language's title and slug may be given too (`translations`, by language code), else they follow the same rule.
  */

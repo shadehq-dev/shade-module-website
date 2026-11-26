@@ -38,6 +38,9 @@ describe('the website\'s MCP tools (static)', () => {
       'website_make_component',
       'website_duplicate_page',
       'website_remove_node_from_draft',
+      'website_replace_nodes',
+      'website_check_publish',
+      'website_set_seo',
       'website_list_components',
       'website_list_starters',
       'website_get_site',
@@ -54,8 +57,8 @@ describe('the website\'s MCP tools (static)', () => {
       // Only reading tools are read-only.
       expect(tool.spec.readOnly).toBe(String(tool.spec.action).endsWith('.read'))
     }
-    // Only removing a node is destructive, so the AI client asks first.
-    expect(websiteTools.filter(tool => tool.spec.destructive).map(tool => tool.spec.name)).toEqual(['website_remove_node_from_draft'])
+    // Only removing and replacing nodes are destructive, so the AI client asks first.
+    expect(websiteTools.filter(tool => tool.spec.destructive).map(tool => tool.spec.name)).toEqual(['website_remove_node_from_draft', 'website_replace_nodes'])
   })
 
   it('refuses a key a tool doesn\'t know instead of dropping it', () => {
@@ -182,6 +185,65 @@ describe('the website\'s MCP tools', () => {
     await expect(call('website_create_draft_page', { title: 'Evil', slug: 'evil-block', content: { version: 2, nodes: [{ id: 'x', type: 'component', component: 'hero', props: {} }] } })).rejects.toMatchObject({ code: 'VALIDATION' })
     const bound = { version: 2, nodes: [{ id: 'x', type: 'text', value: { kind: 'binding', expression: { type: 'path', root: 'visitor', keys: ['email'] } } }] }
     await expect(call('website_create_draft_page', { title: 'Evil', slug: 'evil-bound', content: bound })).rejects.toMatchObject({ code: 'VALIDATION' })
+  })
+
+  it('replaces a node, or the whole content, with a subtree in one change', async () => {
+    const page = await pageWithHeadings()
+    const section = { id: 'two', type: 'element', tag: 'section', children: [heading('inner', 'Binnen'), heading('two-more', 'Meer')] }
+    const replaced = await call('website_replace_nodes', { pageId: page.id, nodeId: 'two', nodes: [section, heading('after', 'Na')], baseVersionId: page.draft!.id }) as { draftVersionId: string, nodeIds: string[] }
+    expect(replaced.nodeIds).toEqual(['two', 'after'])
+    let draft = (await getPage(admin(), page.id)).draft!
+    expect(draft.id).toBe(replaced.draftVersionId)
+    expect(draft.content.nodes.map(node => node.id)).toEqual(['one', 'two', 'after'])
+    expect(findNode(draft.content, 'inner')).toBeTruthy()
+
+    // All of it or nothing: a second node with a taken id refuses the whole change.
+    await expect(call('website_replace_nodes', { pageId: page.id, nodeId: 'after', nodes: [heading('fresh', 'Vers'), heading('one', 'Dubbel')] })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(call('website_replace_nodes', { pageId: page.id, nodeId: 'missing', nodes: [] })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/no node/) })
+    expect((await getPage(admin(), page.id)).draft!.id).toBe(replaced.draftVersionId)
+
+    await call('website_replace_nodes', { pageId: page.id, nodes: [heading('only', 'Alleen')] })
+    draft = (await getPage(admin(), page.id)).draft!
+    expect(headings(draft.content)).toEqual(['Alleen'])
+  })
+
+  it('checks a change in a dry run as saving would, and saves nothing', async () => {
+    const page = await pageWithHeadings()
+    const dry = await call('website_add_node', { pageId: page.id, node: heading('three', 'Drie'), position: { parentId: null, index: 0 }, dryRun: true })
+    expect(dry).toEqual({ pageId: page.id, draftVersionId: page.draft!.id, dryRun: true, nodeId: 'three' })
+    // What only the save's own check finds (a component the library lacks) is refused the same way.
+    await expect(call('website_replace_nodes', { pageId: page.id, nodeId: 'one', nodes: [{ id: 'card', type: 'component', component: 'nope' }], dryRun: true })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await call('website_remove_node_from_draft', { pageId: page.id, nodeId: 'one', dryRun: true })
+    const after = await getPage(admin(), page.id)
+    expect(after.draft!.id).toBe(page.draft!.id)
+    expect(after.draft!.content.nodes.map(node => node.id)).toEqual(['one', 'two'])
+    expect(await site.test.db.select().from(tables.auditLog).where(eq(tables.auditLog.via, 'mcp'))).toHaveLength(0)
+  })
+
+  it('says what publishing the draft would say, publishing nothing', async () => {
+    const page = await pageWithHeadings()
+    await call('website_add_node', { pageId: page.id, node: { id: 'pic', type: 'element', tag: 'img', attributes: { src: { kind: 'literal', value: '/media/a.jpg' } } }, position: { parentId: null, index: 0 } })
+    const check = await call('website_check_publish', { pageId: page.id }) as { draftVersionId: string, accessibility: { status: string, errors: { nodeId?: string }[], warnings: unknown[] } }
+    expect(check.accessibility.status).toBe('done')
+    expect(check.accessibility.errors).toEqual([expect.objectContaining({ nodeId: 'pic' })])
+    expect(check.draftVersionId).toBe((await getPage(admin(), page.id)).draft!.id)
+    expect((await getPage(admin(), page.id)).hasUnpublishedChanges).toBe(true)
+  })
+
+  it('sets a page\'s SEO fields in its draft, per language for the texts', async () => {
+    const page = await pageWithHeadings()
+    const set = await call('website_set_seo', { pageId: page.id, seo: { title: 'Over ons', description: 'Wie we zijn.', noindex: true, canonical: 'https://example.org/about' }, baseVersionId: page.draft!.id }) as { draftVersionId: string, seo: Record<string, unknown> }
+    expect(set.seo).toMatchObject({ title: 'Over ons', description: 'Wie we zijn.', noindex: true, canonical: 'https://example.org/about' })
+    // Left out keeps, null clears.
+    const cleared = await call('website_set_seo', { pageId: page.id, seo: { canonical: null } }) as { seo: Record<string, unknown> }
+    expect(cleared.seo).toMatchObject({ title: 'Over ons', noindex: true, canonical: null })
+    const english = await call('website_set_seo', { pageId: page.id, locale: 'en', seo: { title: 'About us' } }) as { seo: Record<string, unknown> }
+    expect(english.seo).toMatchObject({ title: 'About us' })
+    expect((await getPage(admin(), page.id)).seo).toMatchObject({ title: 'Over ons' })
+    await expect(call('website_set_seo', { pageId: page.id, locale: 'en', seo: { noindex: false } })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(call('website_set_seo', { pageId: page.id, locale: 'zz', seo: { title: 'Zzz' } })).rejects.toMatchObject({ code: 'VALIDATION' })
+    await expect(call('website_set_seo', { pageId: page.id, seo: { title: 'Oud' }, baseVersionId: page.draft!.id })).rejects.toMatchObject({ code: 'CONFLICT' })
+    expect((await getPage(admin(), page.id)).status).toBe('published')
   })
 
   it('returns readable errors for impossible tree operations, saving nothing', async () => {

@@ -24,7 +24,7 @@ import {
 import { asNodeTree, emptyTree, findNode, TreeOperationError, updateNode, walkNodes, type NodeTree, type TreeNode } from '@shadestack/tree'
 import type * as z from 'zod'
 import { PAGES } from '../shared/collections.ts'
-import { CreatePageInput, PageListQuery, type Page, type PageDraft, type PageSeo, type PageSummary, type PageWithDraft } from '../shared/pages.ts'
+import { CreatePageInput, PageListQuery, PageSeoInput, type Page, type PageDraft, type PageSeo, type PageSummary, type PageWithDraft } from '../shared/pages.ts'
 import { groupOf, PageStructuredData, presetsOf, type StructuredDataGroup } from '../shared/structured-data.ts'
 import { websitePages, websitePagesVersions } from './collections.generated.sql.ts'
 
@@ -122,6 +122,36 @@ export async function setStructuredData(ctx: ServiceContext, id: string, input: 
   const saved = await saveEntry(ctx, PAGES, current.id, { data: { ...current.data, structuredData: groupOf(presets) }, baseVersionId: input.baseVersionId, note: 'AI changed the structured data' })
   const version = await getEntryVersion(ctx, PAGES, saved.id, saved.meta.latestVersionId!)
   return { id: version.id, content: treeOf(version.data.content), data: version.data, createdAt: version.createdAt }
+}
+
+/**
+ * Sets SEO fields of a page's draft (`PageSeoInput`): in the default language every field, a field left out kept and
+ * null clearing it; with `locale` (one of the site's other languages) the title and description in that language
+ * only. A new version from the draft `baseVersionId` (CONFLICT when someone saved in between); the field checks are the
+ * collection's (a canonical must be an address). Permission `collections.website-pages.update`.
+ */
+export async function setSeo(ctx: ServiceContext, id: string, input: { seo: z.input<typeof PageSeoInput>, locale?: string, baseVersionId: string | null }): Promise<{ id: string, seo: Record<string, unknown> }> {
+  const seo = parseInput(PageSeoInput, input.seo)
+  const current = await getEntry(ctx, PAGES, id)
+  const stored = (current.data.seo ?? {}) as Record<string, unknown>
+  if (input.locale) {
+    const { languages } = await readSiteSettings(ctx.db)
+    if (!languages.others.some(other => other.code === input.locale)) throw validation('Invalid input', [{ path: 'locale', message: 'Not one of the site\'s other languages' }])
+    const shared = (['noindex', 'canonical'] as const).filter(field => seo[field] !== undefined)
+    if (shared.length) throw validation('Invalid input', shared.map(field => ({ path: `seo.${field}`, message: 'The same in every language: set it without locale' })))
+    const cleared = (['title', 'description'] as const).filter(field => seo[field] === null)
+    if (cleared.length) throw validation('Invalid input', cleared.map(field => ({ path: `seo.${field}`, message: 'A language follows the default one where it has no text: give a text' })))
+    const text = { ...(seo.title ? { title: seo.title } : {}), ...(seo.description ? { description: seo.description } : {}) }
+    const saved = await saveEntry(ctx, PAGES, current.id, { data: { seo: text }, baseVersionId: input.baseVersionId, locale: input.locale, note: 'AI changed the SEO' })
+    return { id: saved.meta.latestVersionId!, seo: (await getEntry(ctx, PAGES, id, { locale: input.locale })).data.seo as Record<string, unknown> }
+  }
+  const next = { ...stored }
+  for (const [field, value] of Object.entries(seo)) {
+    if (value === undefined) continue
+    next[field] = value
+  }
+  const saved = await saveEntry(ctx, PAGES, current.id, { data: { ...current.data, seo: next }, baseVersionId: input.baseVersionId, note: 'AI changed the SEO' })
+  return { id: saved.meta.latestVersionId!, seo: saved.data.seo as Record<string, unknown> }
 }
 
 /**

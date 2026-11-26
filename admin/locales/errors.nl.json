@@ -61,5 +61,7 @@
   "Needed to copy into another page": "Nodig om naar een andere pagina te kopiëren",
   "Not one of the site's other languages": "Geen van de andere talen van de site",
   "This page is the template for the items of a collection": "Deze pagina is het sjabloon voor de items van een collectie",
-  "The page has no draft yet": "De pagina heeft nog geen concept"
+  "The page has no draft yet": "De pagina heeft nog geen concept",
+  "A language follows the default one where it has no text: give a text": "Een taal volgt de standaardtaal waar die geen tekst heeft: geef een tekst",
+  "The same in every language: set it without locale": "In elke taal hetzelfde: stel het in zonder locale"
 }
