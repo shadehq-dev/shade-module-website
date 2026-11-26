@@ -637,7 +637,11 @@
           "farthest-corner": "The farthest corner"
         },
         "x": "Centre across (%)",
-        "y": "Centre down (%)"
+        "y": "Centre down (%)",
+        "followsPointer": "Follows the pointer",
+        "followsPointerHelp": "The centre moves with a mouse over the element the Motion tab follows the pointer over. It rests at the place below on touch screens, for keyboard users and for visitors who ask for less motion.",
+        "restX": "Rests across (%)",
+        "restY": "Rests down (%)"
       },
       "calc": {
         "first": "first size",
@@ -1352,8 +1356,15 @@
         "hover": "While the pointer is on it",
         "click": "When it is clicked",
         "scrollProgress": "With the scroll",
-        "action": "When an action plays it"
+        "action": "When an action plays it",
+        "pointer": "Follow the pointer"
       },
+      "leave": {
+        "label": "When the pointer leaves",
+        "stay": "The light stays where it was",
+        "rest": "The light goes back to its rest"
+      },
+      "pointerHelp": "Gradients that follow the pointer, on this element or inside it, move with a mouse or pen. On touch screens, for keyboard users and for visitors who ask for less motion they stay at their rest, so nothing is lost.",
       "reduced": {
         "opacity": "Fade only, no movement",
         "end": "Show the end at once",

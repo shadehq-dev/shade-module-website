@@ -1,4 +1,4 @@
-import { ENDLESS_TRIGGERS, pageInteraction, PAGE_VERSION, type Interaction, type InteractionKeyframe, type PageInteractions, type Timing, type Trigger } from '@shadestack/interactions'
+import { ENDLESS_TRIGGERS, followsPointer, pageInteraction, PAGE_VERSION, type AnimatedInteraction, type Interaction, type InteractionKeyframe, type PageInteractions, type Timing, type Trigger } from '@shadestack/interactions'
 import type { StyleSheet } from '@shadestack/styles'
 import type { ElementNode, TreeNode } from '@shadestack/tree'
 
@@ -6,7 +6,7 @@ import type { ElementNode, TreeNode } from '@shadestack/tree'
  * The Motion tab's model (editor plan C7, decision 0015), without Vue: the presets an animation starts from, its
  * "from" and "to" states (the two keyframes of a `keyframes` animation), what the selected element starts or animates,
  * and the preview the canvas plays. Timelines of several steps are kept as they are and shown read-only (the API and
- * MCP make them).
+ * MCP make them). Following the pointer is a trigger too: it plays nothing, so it has no targets, states or timing.
  */
 
 export const PRESETS = ['fadeIn', 'slideUp', 'slideIn', 'grow', 'spin', 'blurIn'] as const
@@ -17,7 +17,8 @@ export const STATE_PARTS = ['opacity', 'translateX', 'translateY', 'translateZ',
 export type StatePart = typeof STATE_PARTS[number]
 
 /** The triggers the panel offers, in order. */
-export const TRIGGER_CHOICES = ['inView', 'load', 'hover', 'click', 'scrollProgress', 'action'] as const
+export const TRIGGER_CHOICES = ['inView', 'load', 'hover', 'click', 'scrollProgress', 'action', 'pointer'] as const
+export type TriggerChoice = typeof TRIGGER_CHOICES[number]
 
 const num = (value: number) => ({ kind: 'number' as const, value })
 const px = (value: number) => ({ kind: 'length' as const, value, unit: 'px' as const })
@@ -54,7 +55,7 @@ function freeId(base: string, taken: readonly string[]): string {
 }
 
 /** The trigger a choice means for `nodeId` (its defaults: a quarter in view, once; the whole scroll). */
-export function triggerFor(on: typeof TRIGGER_CHOICES[number], nodeId: string): Trigger {
+export function triggerFor(on: Exclude<TriggerChoice, 'pointer'>, nodeId: string): Trigger {
   switch (on) {
     case 'inView': return { on, node: nodeId, threshold: 0.25, once: true }
     case 'hover': return { on, node: nodeId }
@@ -66,10 +67,17 @@ export function triggerFor(on: typeof TRIGGER_CHOICES[number], nodeId: string): 
 
 /**
  * `interaction` started by `on` from `nodeId`; repeating forever is dropped where `on` can't (a click, the scroll), in
- * every step.
+ * every step. Following the pointer keeps only the name and the screens; leaving it starts a fade on `nodeId` (it had no
+ * animation to keep).
  */
-export function withTrigger(interaction: Interaction, on: typeof TRIGGER_CHOICES[number], nodeId: string): Interaction {
+export function withTrigger(interaction: Interaction, on: TriggerChoice, nodeId: string): Interaction {
+  const { id, label, scope } = interaction
+  if (on === 'pointer') return { id, label, scope, trigger: { on, node: nodeId } }
   const trigger = triggerFor(on, nodeId)
+  if (followsPointer(interaction)) {
+    const { from, to, timing } = PRESET_ANIMATIONS.fadeIn
+    return { id, label, scope, trigger, targets: [nodeId], animation: { kind: 'keyframes', keyframes: [structuredClone(from), structuredClone(to)], timing: structuredClone(timing) } }
+  }
   if (ENDLESS_TRIGGERS.includes(on)) return { ...interaction, trigger }
   const finite = (timing: Timing): Timing => (timing.iterations === 'infinite' ? { ...timing, iterations: undefined } : timing)
   const animation = interaction.animation
@@ -83,7 +91,7 @@ export function withTrigger(interaction: Interaction, on: typeof TRIGGER_CHOICES
 }
 
 /** A new animation of the selected element from `preset`: it animates itself when it comes into view. */
-export function newInteraction(preset: Preset, nodeId: string, taken: readonly string[], label: string): Interaction {
+export function newInteraction(preset: Preset, nodeId: string, taken: readonly string[], label: string): AnimatedInteraction {
   const { from, to, timing } = PRESET_ANIMATIONS[preset]
   return {
     id: freeId(preset, taken),
@@ -96,12 +104,15 @@ export function newInteraction(preset: Preset, nodeId: string, taken: readonly s
 
 /** The interactions of a tree the selected node starts or animates. */
 export function interactionsOf(interactions: readonly Interaction[], nodeId: string): Interaction[] {
-  return interactions.filter(interaction => ('node' in interaction.trigger && interaction.trigger.node === nodeId) || interaction.targets.includes(nodeId))
+  return interactions.filter(interaction => ('node' in interaction.trigger && interaction.trigger.node === nodeId) || (!followsPointer(interaction) && interaction.targets.includes(nodeId)))
 }
 
+/** Whether the tree has an interaction following the pointer other than `id` (a tree follows one node at most). */
+export const followsElsewhere = (interactions: readonly Interaction[], id: string): boolean => interactions.some(item => item.id !== id && followsPointer(item))
+
 /** Whether the panel edits it: one step from one state to another. */
-export const isFromTo = (interaction: Interaction): interaction is Interaction & { animation: { kind: 'keyframes' } } =>
-  interaction.animation.kind === 'keyframes' && interaction.animation.keyframes.length === 2
+export const isFromTo = (interaction: Interaction): interaction is AnimatedInteraction & { animation: { kind: 'keyframes' } } =>
+  !followsPointer(interaction) && interaction.animation.kind === 'keyframes' && interaction.animation.keyframes.length === 2
 
 /** `interactions` with the one of id `id` replaced by `change(it)`. */
 export function changed(interactions: readonly Interaction[], id: string, change: (interaction: Interaction) => Interaction): Interaction[] {
@@ -146,9 +157,9 @@ export function partNumber(frame: InteractionKeyframe, part: StatePart): number 
 /**
  * What the canvas plays to preview `interaction` (the `play` message): it alone, starting at once, at every width; a
  * step that repeats forever plays twice. Null when it can't be made (its styles' colours are missing): the panel's
- * check says why.
+ * check says why. Following the pointer plays nothing, so it has no preview.
  */
-export function previewOf(interaction: Interaction, treeId: string, styles: StyleSheet): PageInteractions | null {
+export function previewOf(interaction: AnimatedInteraction, treeId: string, styles: StyleSheet): PageInteractions | null {
   try {
     const played = pageInteraction(treeId, { ...interaction, trigger: { on: 'load' }, scope: undefined }, styles)
     if (played) played.steps = played.steps.map(step => (step.iterations === 'infinite' ? { ...step, iterations: 2 } : step))

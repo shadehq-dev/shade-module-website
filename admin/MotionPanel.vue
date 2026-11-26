@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { EASING_NAMES, ENDLESS_TRIGGERS, REDUCED_MOTION, SELF_STARTED_TRIGGERS, type Interaction, type InteractionKeyframe, type Timing, type Trigger } from '@shadestack/interactions'
+import { EASING_NAMES, ENDLESS_TRIGGERS, followsPointer, POINTER_LEAVE, REDUCED_MOTION, SELF_STARTED_TRIGGERS, type AnimatedInteraction, type Interaction, type InteractionKeyframe, type PointerTrigger, type Timing, type Trigger } from '@shadestack/interactions'
 import type { StyleSheet } from '@shadestack/styles'
 import type { TreeNode } from '@shadestack/tree'
 import { fromSelect, toSelect, withNone } from './select-none'
-import { changed, clickable, interactionsOf, isFromTo, newInteraction, partNumber, partValue, PRESETS, STATE_PARTS, TRIGGER_CHOICES, usedParts, withState, withTrigger, type Preset, type StatePart } from './motion'
+import { changed, clickable, followsElsewhere, interactionsOf, isFromTo, newInteraction, partNumber, partValue, PRESETS, STATE_PARTS, TRIGGER_CHOICES, usedParts, withState, withTrigger, type Preset, type StatePart, type TriggerChoice } from './motion'
 
 /**
  * The Motion tab (editor plan C7, decision 0015): the animations the selected element starts or animates. "Add an
@@ -11,7 +11,8 @@ import { changed, clickable, interactionsOf, isFromTo, newInteraction, partNumbe
  * another trigger (one that can't repeat forever drops "Repeat forever"), more targets (picked in the structure panel: `pick` with its id, again or null to stop), a "from" and
  * a "to" state, its timing (repeating forever on hover or on what starts by itself, which needs the page's "Pause
  * animations"), the screens it plays on and what it does for visitors who ask for less motion, previewed on
- * the canvas (`preview`) and removed. Every change is one step of the editor's history (`change` with the tree's
+ * the canvas (`preview`) and removed. Following the pointer (one node per tree) plays nothing: it has only what happens
+ * when the pointer leaves, and the screens. Every change is one step of the editor's history (`change` with the tree's
  * interactions); `issues` are what the save would say, by the interaction's index in `interactions`.
  */
 interface Props {
@@ -24,12 +25,16 @@ interface Props {
   issues: { index: number, message: string }[]
 }
 const props: Props = defineProps<Props>()
-const emit = defineEmits<{ change: [interactions: Interaction[]], preview: [interaction: Interaction], pick: [id: string | null] }>()
+const emit = defineEmits<{ change: [interactions: Interaction[]], preview: [interaction: AnimatedInteraction], pick: [id: string | null] }>()
 const { t } = useI18n()
 
 const own = computed(() => interactionsOf(props.interactions, props.node.id))
 const presetItems = computed(() => PRESETS.map(preset => ({ label: t(`website.motion.presets.${preset}`), value: preset })))
-const triggerItems = computed(() => TRIGGER_CHOICES.filter(on => on !== 'click' || clickable(props.node)).map(on => ({ label: t(`website.motion.triggers.${on}`), value: on })))
+/** The triggers `interaction` may take: a click only on what takes clicks, the pointer only while no other follows it. */
+const triggerItems = (interaction: Interaction) => TRIGGER_CHOICES
+  .filter(on => (on !== 'click' || clickable(props.node)) && (on !== 'pointer' || !followsElsewhere(props.interactions, interaction.id)))
+  .map(on => ({ label: t(`website.motion.triggers.${on}`), value: on }))
+const leaveItems = computed(() => POINTER_LEAVE.map(leave => ({ label: t(`website.motion.leave.${leave}`), value: leave })))
 const easingItems = EASING_NAMES.map(easing => ({ label: easing, value: easing }))
 const reducedItems = computed(() => REDUCED_MOTION.map(choice => ({ label: t(`website.motion.reduced.${choice}`), value: choice })))
 const directionItems = computed(() => [{ label: t('website.motion.directionNormal'), value: 'normal' }, { label: t('website.motion.directionAlternate'), value: 'alternate' }])
@@ -49,31 +54,33 @@ function add(preset: Preset) {
   emit('change', [...props.interactions, newInteraction(preset, props.node.id, props.interactions.map(item => item.id), label)])
 }
 
-const update = (interaction: Interaction, next: Partial<Interaction>) => emit('change', changed(props.interactions, interaction.id, item => ({ ...item, ...next })))
+/** The name or the screens, which every interaction has. */
+const update = (interaction: Interaction, next: Partial<Pick<Interaction, 'label' | 'scope'>>) => emit('change', changed(props.interactions, interaction.id, item => ({ ...item, ...next })))
+/** What only an animation has: its targets, timing and reduced motion. */
+const updateAnimation = (interaction: AnimatedInteraction, next: Partial<AnimatedInteraction>) => emit('change', changed(props.interactions, interaction.id, item => (followsPointer(item) ? item : { ...item, ...next })))
 
 function remove(interaction: Interaction) {
   if (props.picking === interaction.id) emit('pick', null)
   emit('change', props.interactions.filter(item => item.id !== interaction.id))
 }
 
-/** A trigger the Trigger menu offers (named here: the template reads an imported value as a ref, so `typeof` fails there). */
-type TriggerChoice = typeof TRIGGER_CHOICES[number]
-
 /** The trigger, keeping its node and options where the new one takes them. */
 function setTrigger(interaction: Interaction, on: TriggerChoice) {
   const node = 'node' in interaction.trigger && interaction.trigger.node ? interaction.trigger.node : props.node.id
   emit('change', changed(props.interactions, interaction.id, item => withTrigger(item, on, node)))
 }
-const setTriggerPart = (interaction: Interaction, part: Record<string, unknown>) => update(interaction, { trigger: { ...interaction.trigger, ...part } as Trigger })
+const setTriggerPart = (interaction: Interaction, part: Record<string, unknown>) => emit('change', changed(props.interactions, interaction.id, item => (followsPointer(item)
+  ? { ...item, trigger: { ...item.trigger, ...part } as PointerTrigger }
+  : { ...item, trigger: { ...item.trigger, ...part } as Trigger })))
 
-const timingOf = (interaction: Interaction): Timing | null => (interaction.animation.kind === 'keyframes' ? interaction.animation.timing : null)
+const timingOf = (interaction: Interaction): Timing | null => (!followsPointer(interaction) && interaction.animation.kind === 'keyframes' ? interaction.animation.timing : null)
 function setTiming(interaction: Interaction, part: Partial<Timing>) {
-  if (interaction.animation.kind !== 'keyframes') return
-  update(interaction, { animation: { ...interaction.animation, timing: { ...interaction.animation.timing, ...part } } })
+  if (followsPointer(interaction) || interaction.animation.kind !== 'keyframes') return
+  updateAnimation(interaction, { animation: { ...interaction.animation, timing: { ...interaction.animation.timing, ...part } } })
 }
 const endless = (interaction: Interaction) => timingOf(interaction)?.iterations === 'infinite'
-const canRepeatForever = (interaction: Interaction) => ENDLESS_TRIGGERS.includes(interaction.trigger.on)
-const needsPause = (interaction: Interaction) => endless(interaction) && SELF_STARTED_TRIGGERS.includes(interaction.trigger.on)
+const canRepeatForever = (interaction: Interaction) => !followsPointer(interaction) && ENDLESS_TRIGGERS.includes(interaction.trigger.on)
+const needsPause = (interaction: Interaction) => endless(interaction) && !followsPointer(interaction) && SELF_STARTED_TRIGGERS.includes(interaction.trigger.on)
 const milliseconds = (value: Timing['duration'] | undefined) => (value ? (value.unit === 's' ? value.value * 1000 : value.value) : 0)
 const ms = (value: number) => ({ kind: 'time' as const, value, unit: 'ms' as const })
 /** A whole number typed, or null when the field is empty or not a number. */
@@ -118,7 +125,7 @@ function setScreen(interaction: Interaction, id: string | null, on: boolean) {
 }
 
 const targetLabel = (id: string) => props.labels[id]?.label ?? id
-const removeTarget = (interaction: Interaction, id: string) => update(interaction, { targets: interaction.targets.filter(target => target !== id) })
+const removeTarget = (interaction: AnimatedInteraction, id: string) => updateAnimation(interaction, { targets: interaction.targets.filter(target => target !== id) })
 </script>
 
 <template>
@@ -154,13 +161,13 @@ const removeTarget = (interaction: Interaction, id: string) => update(interactio
           class="min-w-0 flex-1"
           @change="(event: Event) => update(interaction, { label: (event.target as HTMLInputElement).value.trim() || undefined })"
         />
-        <UButton icon="i-lucide-play" color="neutral" variant="ghost" size="sm" :aria-label="t('website.motion.preview')" :title="t('website.motion.preview')" data-testid="website-motion-preview" @click="emit('preview', interaction)" />
+        <UButton v-if="!followsPointer(interaction)" icon="i-lucide-play" color="neutral" variant="ghost" size="sm" :aria-label="t('website.motion.preview')" :title="t('website.motion.preview')" data-testid="website-motion-preview" @click="emit('preview', interaction)" />
         <UButton v-if="editable" icon="i-lucide-trash-2" color="neutral" variant="ghost" size="sm" :aria-label="t('website.motion.remove')" :title="t('website.motion.remove')" @click="remove(interaction)" />
       </div>
       <UAlert v-for="message in issuesOf(interaction)" :key="message" color="warning" variant="subtle" :title="message" />
 
       <UFormField :label="t('website.motion.trigger')">
-        <USelect :model-value="interaction.trigger.on" :items="triggerItems" :disabled="!editable" class="w-full" @update:model-value="(on: TriggerChoice) => setTrigger(interaction, on)" />
+        <USelect :model-value="interaction.trigger.on" :items="triggerItems(interaction)" :disabled="!editable" class="w-full" @update:model-value="(on: TriggerChoice) => setTrigger(interaction, on)" />
       </UFormField>
       <template v-if="interaction.trigger.on === 'inView'">
         <UFormField :label="t('website.motion.threshold')">
@@ -181,7 +188,15 @@ const removeTarget = (interaction: Interaction, id: string) => update(interactio
         {{ t('website.motion.actionHelp', { id: interaction.id }) }}
       </p>
 
-      <UFormField :label="t('website.motion.targets')">
+      <template v-if="followsPointer(interaction)">
+        <UFormField :label="t('website.motion.leave.label')">
+          <USelect :model-value="interaction.trigger.leave ?? 'stay'" :items="leaveItems" :disabled="!editable" class="w-full" data-testid="website-motion-leave" @update:model-value="(leave: string) => setTriggerPart(interaction, { leave })" />
+        </UFormField>
+        <p class="text-xs text-muted">
+          {{ t('website.motion.pointerHelp') }}
+        </p>
+      </template>
+      <UFormField v-if="!followsPointer(interaction)" :label="t('website.motion.targets')">
         <div class="flex flex-wrap items-center gap-1">
           <UBadge v-for="target in interaction.targets" :key="target" color="neutral" variant="subtle">
             {{ targetLabel(target) }}
@@ -260,7 +275,7 @@ const removeTarget = (interaction: Interaction, id: string) => update(interactio
           </UFormField>
         </div>
       </template>
-      <p v-else class="text-xs text-muted">
+      <p v-else-if="!followsPointer(interaction)" class="text-xs text-muted">
         {{ t('website.motion.steps') }}
       </p>
 
@@ -270,8 +285,8 @@ const removeTarget = (interaction: Interaction, id: string) => update(interactio
           <UCheckbox v-for="breakpoint in breakpoints" :key="breakpoint.id" :model-value="playsAt(interaction, breakpoint.id)" :label="breakpoint.label || breakpoint.id" :disabled="!editable" @update:model-value="(on: boolean | 'indeterminate') => setScreen(interaction, breakpoint.id, on === true)" />
         </div>
       </UFormField>
-      <UFormField :label="t('website.motion.reducedMotion')">
-        <USelect :model-value="interaction.reducedMotion ?? 'opacity'" :items="reducedItems" :disabled="!editable" class="w-full" @update:model-value="(choice: string) => update(interaction, { reducedMotion: choice as Interaction['reducedMotion'] })" />
+      <UFormField v-if="!followsPointer(interaction)" :label="t('website.motion.reducedMotion')">
+        <USelect :model-value="interaction.reducedMotion ?? 'opacity'" :items="reducedItems" :disabled="!editable" class="w-full" @update:model-value="(choice: string) => updateAnimation(interaction, { reducedMotion: choice as AnimatedInteraction['reducedMotion'] })" />
       </UFormField>
     </section>
   </div>

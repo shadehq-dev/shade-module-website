@@ -181,12 +181,21 @@ function withRepeating(value: Of<'gradient' | 'radial-gradient'>, repeating: boo
 }
 const shapeItems = computed(() => RADIAL_SHAPES.map(shape => ({ label: t(`website.styles.gradient.shapes.${shape}`), value: shape })))
 const sizeItems = computed(() => RADIAL_SIZES.map(size => ({ label: t(`website.styles.gradient.sizes.${size}`), value: size })))
+/** The centre's place in percent: fixed, or where it rests while the pointer isn't followed. */
+const centreOf = (value: Of<'radial-gradient'>) => (value.position === 'pointer' ? value.rest : value.position) ?? { x: 50, y: 50 }
+/** The gradient with its centre (or its rest) at `centre`, following the pointer or not; the middle is not stored. */
+function placed(value: Of<'radial-gradient'>, centre: { x: number, y: number }, follows: boolean): Of<'radial-gradient'> {
+  const { position: _position, rest: _rest, ...others } = value
+  const middle = centre.x === 50 && centre.y === 50
+  if (follows) return middle ? { ...others, position: 'pointer' } : { ...others, position: 'pointer', rest: centre }
+  return middle ? others : { ...others, position: centre }
+}
 /** The centre's place across or down, in percent (empty: the middle); in the middle on both axes, none is stored. */
 function withCentre(value: Of<'radial-gradient'>, axis: 'x' | 'y', number: number | null) {
-  const { position, ...rest } = value
-  const next = { x: position?.x ?? 50, y: position?.y ?? 50, [axis]: number ?? 50 }
-  set(next.x === 50 && next.y === 50 ? rest : { ...rest, position: next })
+  set(placed(value, { ...centreOf(value), [axis]: number ?? 50 }, value.position === 'pointer'))
 }
+/** Whether the centre follows the pointer; where it was is where it rests, and back. */
+const withFollowing = (value: Of<'radial-gradient'>, follows: boolean) => set(placed(value, centreOf(value), follows))
 const operatorItems = computed(() => [{ label: t('website.styles.calc.plus'), value: '+' as const }, { label: t('website.styles.calc.minus'), value: '-' as const }])
 
 /** What a grid track's length may use (`@shadestack/styles`' track check): a length, a percentage or a fraction. */
@@ -438,11 +447,12 @@ function commitFonts() {
             <UFormField :label="t('website.styles.gradient.size')" size="xs">
               <USelect :model-value="radial.size ?? 'farthest-corner'" :items="sizeItems" size="sm" :aria-label="t('website.styles.gradient.size')" :disabled="disabled" @update:model-value="(size: RadialSize) => set({ ...radial!, size })" />
             </UFormField>
-            <UFormField :label="t('website.styles.gradient.x')" size="xs">
-              <StyleNumber :model-value="radial.position?.x ?? 50" optional :min="0" :max="100" :label="t('website.styles.gradient.x')" :disabled="disabled" @update:model-value="(x: number | null) => withCentre(radial!, 'x', x)" />
+            <USwitch :model-value="radial.position === 'pointer'" :label="t('website.styles.gradient.followsPointer')" :description="radial.position === 'pointer' ? t('website.styles.gradient.followsPointerHelp') : undefined" :disabled="disabled" class="col-span-2" data-testid="website-gradient-pointer" @update:model-value="(follows: boolean) => withFollowing(radial!, follows)" />
+            <UFormField :label="radial.position === 'pointer' ? t('website.styles.gradient.restX') : t('website.styles.gradient.x')" size="xs">
+              <StyleNumber :model-value="centreOf(radial).x" optional :min="0" :max="100" :label="radial.position === 'pointer' ? t('website.styles.gradient.restX') : t('website.styles.gradient.x')" :disabled="disabled" @update:model-value="(x: number | null) => withCentre(radial!, 'x', x)" />
             </UFormField>
-            <UFormField :label="t('website.styles.gradient.y')" size="xs">
-              <StyleNumber :model-value="radial.position?.y ?? 50" optional :min="0" :max="100" :label="t('website.styles.gradient.y')" :disabled="disabled" @update:model-value="(y: number | null) => withCentre(radial!, 'y', y)" />
+            <UFormField :label="radial.position === 'pointer' ? t('website.styles.gradient.restY') : t('website.styles.gradient.y')" size="xs">
+              <StyleNumber :model-value="centreOf(radial).y" optional :min="0" :max="100" :label="radial.position === 'pointer' ? t('website.styles.gradient.restY') : t('website.styles.gradient.y')" :disabled="disabled" @update:model-value="(y: number | null) => withCentre(radial!, 'y', y)" />
             </UFormField>
           </div>
           <UCheckbox :model-value="!!gradient.repeating" :label="t('website.styles.gradient.repeating')" :disabled="disabled" @update:model-value="(repeating: boolean | 'indeterminate') => withRepeating(gradient!, repeating === true)" />

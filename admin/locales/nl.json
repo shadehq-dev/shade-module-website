@@ -637,7 +637,11 @@
           "farthest-corner": "De verste hoek"
         },
         "x": "Midden horizontaal (%)",
-        "y": "Midden verticaal (%)"
+        "y": "Midden verticaal (%)",
+        "followsPointer": "Volgt de aanwijzer",
+        "followsPointerHelp": "Het midden beweegt met een muis over het element waarover het tabblad Beweging de aanwijzer volgt. Op aanraakschermen, voor toetsenbordgebruikers en voor bezoekers die om minder beweging vragen staat het stil op de plek hieronder.",
+        "restX": "Rust horizontaal (%)",
+        "restY": "Rust verticaal (%)"
       },
       "calc": {
         "first": "eerste maat",
@@ -1352,8 +1356,15 @@
         "hover": "Zolang de aanwijzer erop staat",
         "click": "Als erop wordt geklikt",
         "scrollProgress": "Met het scrollen mee",
-        "action": "Als een actie het afspeelt"
+        "action": "Als een actie het afspeelt",
+        "pointer": "De aanwijzer volgen"
       },
+      "leave": {
+        "label": "Als de aanwijzer weggaat",
+        "stay": "Het licht blijft waar het was",
+        "rest": "Het licht gaat terug naar zijn rustplek"
+      },
+      "pointerHelp": "Verlopen die de aanwijzer volgen, op dit element of erin, bewegen met een muis of pen. Op aanraakschermen, voor toetsenbordgebruikers en voor bezoekers die om minder beweging vragen blijven ze op hun rustplek, dus er gaat niets verloren.",
       "reduced": {
         "opacity": "Alleen vervagen, geen beweging",
         "end": "Meteen het eind tonen",
