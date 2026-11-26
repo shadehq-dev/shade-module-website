@@ -4,6 +4,7 @@ import { PAGES, PARTS } from '../shared/collections.ts'
 import { ReportBuildInput } from '../shared/builds.ts'
 import { CreateRedirectInput, RedirectListQuery } from '../shared/redirects.ts'
 import { accessibilityWarnings, checkDraftAccessibility } from './accessibility.ts'
+import { seoWarnings } from './seo.ts'
 import { createComponent, deleteComponent, getComponent, listComponents, listComponentUses, makeComponent, updateComponent } from './components.ts'
 import { duplicatePage } from './duplicate.ts'
 import { addStarter, listStarterPicks, listStarters } from './starters/index.ts'
@@ -87,6 +88,8 @@ export const routes: PluginRoute[] = [
       return accessibilityWarnings(ctx.db, page.id)
     }
   },
+  // The search engine lint on the page's saved fields, beside the accessibility check: warnings, nothing stored.
+  { method: 'GET', path: '/pages/:id/seo', handler: async (ctx, request) => ({ warnings: await seoWarnings(ctx, request.params.id ?? '') }) },
   // The check on the editor's draft (editor plan C8): `{ tree }`, nothing stored; its issues name their elements.
   {
     method: 'POST',

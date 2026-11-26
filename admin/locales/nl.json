@@ -1492,6 +1492,18 @@
         "cannotCheck": "Hij kon niet worden gecontroleerd"
       }
     },
+    "seo": {
+      "title": "Zoekmachines",
+      "help": "Wat zoekmachines zouden tonen dat op een vergissing lijkt, uit de opgeslagen instellingen van de pagina. Waarschuwingen houden publiceren nooit tegen.",
+      "none": "Niets om zoekmachines voor te waarschuwen.",
+      "rules": {
+        "seo-description": "Geen metabeschrijving: zoekmachines tonen de beschrijving van de site, of woorden die ze van de pagina kiezen. Voeg er een toe in de instellingen van de pagina.",
+        "seo-duplicate-title": "Een andere pagina heeft dezelfde titel in zoekresultaten ({pages}): geef elke pagina een eigen titel.",
+        "seo-noindex": "Verborgen voor zoekmachines: na publiceren blijft de pagina uit de zoekresultaten. Zet het uit, tenzij dat de bedoeling is.",
+        "seo-canonical-elsewhere": "Het canonieke adres is een andere pagina ({path}): zoekmachines tonen die in plaats van deze.",
+        "seo-canonical-other-site": "Het canonieke adres staat op een andere site ({host}): zoekmachines tonen die pagina in plaats van deze."
+      }
+    },
     "publish": {
       "publish": "Publiceren",
       "published": "Pagina gepubliceerd",

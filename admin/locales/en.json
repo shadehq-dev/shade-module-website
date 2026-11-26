@@ -1492,6 +1492,18 @@
         "cannotCheck": "It couldn't be checked"
       }
     },
+    "seo": {
+      "title": "Search engines",
+      "help": "What search engines would show that looks like a mistake, from the page's saved settings. Warnings never stop a publish.",
+      "none": "Nothing for search engines to warn about.",
+      "rules": {
+        "seo-description": "No meta description: search engines show the site's description, or words they pick from the page. Add one in the page's settings.",
+        "seo-duplicate-title": "Another page has the same title in search results ({pages}): give each page its own.",
+        "seo-noindex": "Hidden from search engines: once published, it stays out of search results. Turn it off unless that is meant.",
+        "seo-canonical-elsewhere": "The canonical address is another page ({path}): search engines show that one instead of this one.",
+        "seo-canonical-other-site": "The canonical address is on another site ({host}): search engines show that page instead of this one."
+      }
+    },
     "publish": {
       "publish": "Publish",
       "published": "Page published",

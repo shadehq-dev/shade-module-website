@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import type { NodeTree } from '@shadestack/tree'
 import type { AccessibilityCheck } from './editor/useSaving'
+import type { SeoWarning } from '../shared/seo'
 
 /**
  * Accessibility in the visual editor (editor plan C8, decision 0016): "Check the page" runs the check a publish runs
  * on the draft as it is now, saved or not, and lists its errors (which stop a publish) and warnings. One that is about
  * an element of the page selects it (`select`). A refused publish opens it with what the publish said (`refusal`)
  * and checks again; a publish with warnings, which never stop it (decision 0016), opens it with them (`published`). A
- * header's or footer's (`part`) is checked alone, around an empty page, in its own words.
+ * header's or footer's (`part`) is checked alone, around an empty page, in its own words. A page's check also lists
+ * the search engine warnings on its saved fields (title, description, noindex, canonical), which never stop a publish.
  */
 interface Props {
   pageId: string
@@ -30,8 +32,16 @@ watch(() => props.published, (found) => {
   if (found) result.value = found
 })
 
+/** The search engine warnings of a page's saved fields, read with each check; none for a header or footer. */
+const seo = ref<SeoWarning[] | null>(null)
+
 const { busy: checking, run: check } = useApiAction(async () => {
-  result.value = await $fetch<AccessibilityCheck>(`/api/plugins/website/${props.part ? 'parts' : 'pages'}/${props.pageId}/accessibility/check`, { method: 'POST', body: { tree: props.tree } })
+  const [found, lint] = await Promise.all([
+    $fetch<AccessibilityCheck>(`/api/plugins/website/${props.part ? 'parts' : 'pages'}/${props.pageId}/accessibility/check`, { method: 'POST', body: { tree: props.tree } }),
+    props.part ? null : $fetch<{ warnings: SeoWarning[] }>(`/api/plugins/website/pages/${props.pageId}/seo`)
+  ])
+  result.value = found
+  seo.value = lint?.warnings ?? null
 }, { failed: () => say('cannotCheck') })
 /** A refusal's words in the admin's language, for the template (host names resolve in the script). */
 const said = (message: string) => serverMessage(message)
@@ -84,5 +94,22 @@ defineExpose({ check })
         </section>
       </template>
     </template>
+    <section v-if="seo" class="flex flex-col gap-1.5" data-testid="website-seo-lint">
+      <h3 class="text-sm font-medium">
+        {{ t('website.seo.title') }}
+      </h3>
+      <p v-if="!seo.length" class="text-sm text-success">
+        {{ t('website.seo.none') }}
+      </p>
+      <p v-else class="text-xs text-muted">
+        {{ t('website.seo.help') }}
+      </p>
+      <ul class="flex flex-col gap-1">
+        <li v-for="warning in seo" :key="warning.rule" class="flex items-start gap-2 px-2 py-1 text-sm" :data-testid="`website-seo-${warning.rule}`">
+          <UIcon name="i-lucide-triangle-alert" class="mt-0.5 size-4 shrink-0 text-warning" />
+          <span>{{ t(`website.seo.rules.${warning.rule}`, warning.params ?? {}) }}</span>
+        </li>
+      </ul>
+    </section>
   </div>
 </template>

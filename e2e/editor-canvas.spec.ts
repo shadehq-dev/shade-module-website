@@ -138,6 +138,8 @@ test('compares, shows and restores versions in History, and publishes from the e
     await page.getByTestId('website-editor-publish').click()
     const a11y = page.getByTestId('website-draft-accessibility')
     await expect(a11y).toContainText('The page wasn\'t published')
+    // Beside it, what search engines would be shown that looks like a mistake: this page has no description.
+    await expect(a11y.getByTestId('website-seo-seo-description')).toContainText('No meta description')
     await a11y.getByTestId('website-a11y-errors-0').click()
     await expect(page.getByTestId('website-editor-path').getByRole('button', { name: 'Image' })).toHaveAttribute('aria-current', 'location')
     expect(((await (await page.request.get(`/api/collections/website-pages/${other.id}`)).json()) as { meta: { status: string } }).meta.status).toBe('draft')

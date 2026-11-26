@@ -63,5 +63,7 @@
   "This page is the template for the items of a collection": "Deze pagina is het sjabloon voor de items van een collectie",
   "The page has no draft yet": "De pagina heeft nog geen concept",
   "A language follows the default one where it has no text: give a text": "Een taal volgt de standaardtaal waar die geen tekst heeft: geef een tekst",
-  "The same in every language: set it without locale": "In elke taal hetzelfde: stel het in zonder locale"
+  "The same in every language: set it without locale": "In elke taal hetzelfde: stel het in zonder locale",
+  "No meta description: search engines show the site's description, or words they pick from the page": "Geen metabeschrijving: zoekmachines tonen de beschrijving van de site, of woorden die ze van de pagina kiezen",
+  "Hidden from search engines: once published, it stays out of search results. Turn it off unless that is meant": "Verborgen voor zoekmachines: na publiceren blijft de pagina uit de zoekresultaten. Zet het uit, tenzij dat de bedoeling is"
 }
