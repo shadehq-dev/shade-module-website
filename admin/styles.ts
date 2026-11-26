@@ -537,56 +537,39 @@ export function applies(property: string, valueOf: (property: string) => StyleVa
     return !!value && keywordOf(value) !== 'none' && keywordOf(value) !== 'normal'
   }
   const display = keywordOf(valueOf('display')) ?? ''
-  switch (property) {
-    case 'flex-direction':
-    case 'flex-wrap':
-      return FLEX.includes(display)
-    case 'justify-content':
-    case 'align-items':
-    case 'align-content':
-    case 'justify-items':
-    case 'row-gap':
-    case 'column-gap':
-      return FLEX.includes(display) || GRID.includes(display)
-    case 'grid-template-columns':
-    case 'grid-template-rows':
-    case 'grid-template-areas':
-    case 'grid-auto-flow':
-      return GRID.includes(display)
-    case 'top':
-    case 'right':
-    case 'bottom':
-    case 'left':
-      return !!valueOf('position') && keywordOf(valueOf('position')) !== 'static'
-    case 'text-stroke-color':
-      return set('text-stroke-width')
-    case 'perspective-origin':
-      return set('perspective')
-    case 'text-decoration-color':
-    case 'text-decoration-style':
-    case 'text-decoration-thickness':
-    case 'text-underline-offset':
-      return set('text-decoration-line')
-    case 'background-size':
-    case 'background-position':
-    case 'background-repeat':
-      return set('background-image')
-    case 'mask-size':
-    case 'mask-position':
-    case 'mask-repeat':
-      return set('mask-image')
-    case 'column-rule-width':
-    case 'column-rule-style':
-    case 'column-rule-color':
-      return set('column-count') || set('column-width')
-    case 'outline-color':
-    case 'outline-offset':
-      return set('outline-style')
-    case 'transition-duration':
-    case 'transition-timing-function':
-    case 'transition-delay':
-      return set('transition-property')
-    default:
-      return true
-  }
+  const rule = APPLIES_WHEN.get(property)
+  return rule ? rule({ display, set, valueOf }) : true
 }
+
+/** What `applies` knows of the element: its display keyword, whether a property is set (not none or normal), the values. */
+interface AppliedValues {
+  display: string
+  set: (property: string) => boolean
+  valueOf: (property: string) => StyleValue | null | undefined
+}
+
+/** When a property does anything, for the properties that depend on others. */
+type AppliesRule = (values: AppliedValues) => boolean
+
+const onFlex: AppliesRule = ({ display }) => FLEX.includes(display)
+const onFlexOrGrid: AppliesRule = ({ display }) => FLEX.includes(display) || GRID.includes(display)
+const onGrid: AppliesRule = ({ display }) => GRID.includes(display)
+const positioned: AppliesRule = ({ valueOf }) => !!valueOf('position') && keywordOf(valueOf('position')) !== 'static'
+const withSet = (property: string): AppliesRule => ({ set }) => set(property)
+const withColumns: AppliesRule = ({ set }) => set('column-count') || set('column-width')
+
+/** The rule of each property that depends on others; every other property always applies. */
+const APPLIES_WHEN = new Map<string, AppliesRule>([
+  ...['flex-direction', 'flex-wrap'].map(property => [property, onFlex] as const),
+  ...['justify-content', 'align-items', 'align-content', 'justify-items', 'row-gap', 'column-gap'].map(property => [property, onFlexOrGrid] as const),
+  ...['grid-template-columns', 'grid-template-rows', 'grid-template-areas', 'grid-auto-flow'].map(property => [property, onGrid] as const),
+  ...['top', 'right', 'bottom', 'left'].map(property => [property, positioned] as const),
+  ['text-stroke-color', withSet('text-stroke-width')],
+  ['perspective-origin', withSet('perspective')],
+  ...['text-decoration-color', 'text-decoration-style', 'text-decoration-thickness', 'text-underline-offset'].map(property => [property, withSet('text-decoration-line')] as const),
+  ...['background-size', 'background-position', 'background-repeat'].map(property => [property, withSet('background-image')] as const),
+  ...['mask-size', 'mask-position', 'mask-repeat'].map(property => [property, withSet('mask-image')] as const),
+  ...['column-rule-width', 'column-rule-style', 'column-rule-color'].map(property => [property, withColumns] as const),
+  ...['outline-color', 'outline-offset'].map(property => [property, withSet('outline-style')] as const),
+  ...['transition-duration', 'transition-timing-function', 'transition-delay'].map(property => [property, withSet('transition-property')] as const)
+])
