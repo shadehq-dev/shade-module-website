@@ -233,6 +233,7 @@ describe('the website\'s MCP tools', () => {
     // The mask: a gradient, never an image, and its size, place and repeat as a background's; all experimental.
     expect(site.properties['mask-image']).toBe('keyword none; gradient; experimental: may change')
     expect(site.properties['mask-size']).toBe(site.properties['background-size'] + '; experimental: may change')
+    expect(site.properties['transition-property']).toBe('keyword none|all|opacity|color|background-color|border-color|box-shadow|translate|scale|rotate|outline-color; var of color, written as its name: transitions the variable itself; or a list of up to 16')
     expect(site.properties['mask-repeat']).toBe(site.properties['background-repeat'] + '; experimental: may change')
     // 3D: a turn about an axis, a depth as a move's third value, and the perspective with its parts; all experimental.
     expect(site.properties['rotate']).toBe('keyword none; angle; or a list of an axis keyword x|y|z then an angle (experimental: may change)')
