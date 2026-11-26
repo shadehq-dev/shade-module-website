@@ -80,12 +80,74 @@ describe('copying pages and nodes', () => {
     expect((await getEntry(admin(), PAGES, (await duplicatePage(admin(), source.id, {})).id, { locale: 'en' })).data.slug).toBe('compare/a-copy-3')
   })
 
+  it('leaves the own styles and animations behind when the caller may not change them', async () => {
+    const source = await comparison()
+    // An editor may copy a page (and design it) but not change styles.
+    const copy = await duplicatePage(site.ctx('editor'), source.id, {})
+    expect(copy.title).toBe('Vergelijk A (copy)')
+    expect((await getStyles(admin())).local?.[copy.id]).toBeUndefined()
+    expect(await getTreeInteractions(admin(), copy.id)).toEqual([])
+  })
+
   it('takes the title and slugs it is given, per language, and refuses a language the site lacks', async () => {
     const source = await comparison()
     const copy = await duplicatePage(admin(), source.id, { title: 'Vergelijk C', slug: 'vergelijk/c', translations: { en: { title: 'Compare C', slug: 'compare/c' } } })
     expect(copy).toMatchObject({ title: 'Vergelijk C', slug: 'vergelijk/c' })
     expect((await getEntry(admin(), PAGES, copy.id, { locale: 'en' })).data).toMatchObject({ title: 'Compare C', slug: 'compare/c' })
     await expect(duplicatePage(admin(), source.id, { translations: { zz: { title: 'Zzz' } } })).rejects.toMatchObject({ code: 'VALIDATION' })
+  })
+
+  describe('what a copy keeps of the other languages', () => {
+    const faqIds = async (id: string) => ((await getEntry(admin(), PAGES, id)).data.structuredData as { faq: { id: string }[] }).faq.map(item => item.id)
+
+    const article = () => createEntry(admin(), PAGES, {
+      data: {
+        title: 'Artikel',
+        slug: 'artikel',
+        seo: { title: 'Een artikel', description: 'Over iets.' },
+        structuredData: { article: true, articleAuthor: 'Sanne', faq: [{ question: 'Eerste?', answer: 'Een.' }, { question: 'Tweede?', answer: 'Twee.' }] },
+        content: tree()
+      }
+    })
+
+    it('keeps the description, the author and the parts of the FAQ that have a translation', async () => {
+      const page = await article()
+      const ids = await faqIds(page.id)
+      await saveEntry(admin(), PAGES, page.id, {
+        data: {
+          title: 'Article',
+          seo: { description: 'About something.' },
+          structuredData: { articleAuthor: 'Sanne (en)', faq: [{ id: ids[0]!, question: 'First?' }, { id: ids[1]!, answer: 'Two.' }] }
+        },
+        baseVersionId: (await getEntry(admin(), PAGES, page.id)).meta.latestVersionId,
+        locale: 'en'
+      })
+      const copy = await duplicatePage(admin(), page.id, {})
+      const english = (await getEntry(admin(), PAGES, copy.id, { locale: 'en' })).data
+      expect(english).toMatchObject({ title: 'Article (copy)', seo: { description: 'About something.' }, structuredData: { articleAuthor: 'Sanne (en)' } })
+      const copiedIds = await faqIds(copy.id)
+      expect(copiedIds).not.toEqual(ids)
+      expect((english.structuredData as { faq: Record<string, unknown>[] }).faq).toMatchObject([
+        { id: copiedIds[0], question: 'First?' },
+        { id: copiedIds[1], answer: 'Two.' }
+      ])
+    })
+
+    it('keeps a translated author on its own, when no FAQ entry has a translation', async () => {
+      const page = await article()
+      await saveEntry(admin(), PAGES, page.id, { data: { structuredData: { articleAuthor: 'Sanne (en)' } }, baseVersionId: (await getEntry(admin(), PAGES, page.id)).meta.latestVersionId, locale: 'en' })
+      const copy = await duplicatePage(admin(), page.id, {})
+      const english = (await getEntry(admin(), PAGES, copy.id, { locale: 'en' })).data.structuredData as { articleAuthor: string }
+      expect(english.articleAuthor).toBe('Sanne (en)')
+    })
+
+    it('saves no translation when the source has none', async () => {
+      const page = await article()
+      const copy = await duplicatePage(admin(), page.id, {})
+      const english = await getEntry(admin(), PAGES, copy.id, { locale: 'en' })
+      expect(english.meta.missing).toEqual(expect.arrayContaining(['title']))
+      expect(copy).toMatchObject({ title: 'Artikel (copy)', slug: 'artikel-copy', structuredData: { article: { author: 'Sanne' } } })
+    })
   })
 
   it('makes a home page copy a page called copy, and refuses an item template', async () => {
