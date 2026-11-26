@@ -1,6 +1,6 @@
 # 0004 — Site templates: a site's design as a file anyone can open
 
-**Status: Proposed** (27 November 2026). Nothing of it is built. It would amend [website:0001](./0001-website-editing-is-an-official-plugin.md) points 5 and 20 (a theme can be installed from a template; the template format is part of the plugin's published API) and leans on [0007](https://github.com/shadehq-dev/shade/blob/main/docs/decisions/0007-postgres-and-redis.md)'s rejected `.zip` export, amended with it. Changes: [history](history/0004.md).
+**Status: Proposed** (27 November 2026). Nothing of it is built. It would amend [website:0001](./0001-website-editing-is-an-official-plugin.md) points 5 and 20 (a theme can be installed on its own or with a site template; the template format is part of the plugin's published API) and leans on [0007](https://github.com/shadehq-dev/shade/blob/main/docs/decisions/0007-postgres-and-redis.md)'s rejected `.zip` export, amended with it. Changes: [history](history/0004.md).
 
 ## Context
 A new site starts from the plugin's starting header and footer, the default theme and an empty page list. Building
@@ -23,10 +23,11 @@ means some of them take the design and never use it in SHADE.
    page (website:0001 point 16). A template holds no code: no plugin, no script, nothing that runs on the server.
    That is why it needs no signature and no approval, unlike a plugin package
    ([0011](https://github.com/shadehq-dev/shade/blob/main/docs/decisions/0011-trusted-and-untrusted-plugins.md)).
-2. **What it may hold, every part optional.** The theme and its web fonts, the site's styles (variables, breakpoints,
-   containers, classes), components with their styles, headers and footers, navigation and footer content, pages
-   with their local styles and interactions, item templates, and media. A template with only the theme and the site's
-   styles is a theme: one format for both (their names are an open question, point 18).
+2. **Two kinds, one format.** A **theme** holds only the theme: the tokens it sets and its web fonts. A **site
+   template** holds a theme and the rest of a design: the site's styles (variables, breakpoints, containers,
+   classes), components with their styles, headers and footers, navigation and footer content, pages with their
+   local styles and interactions, item templates, and media. A theme leaves the site's styles out because another
+   site's classes would clash with the ones a site already has. (The two names are an open question, point 18.)
 3. **Checked as a save.** Installing runs every piece through the checks a save in the admin runs: the tree check,
    the style sheet's, the theme's contrast and WOFF2 checks, the accessibility check on publish, the roles of
    [website:0003](./0003-what-each-editor-role-may-change.md) for the installer. SVG files pass the allow-list
@@ -54,21 +55,30 @@ means some of them take the design and never use it in SHADE.
    someone who wants the design without SHADE; installing ignores it.
 10. **Hashes say what changed, they don't refuse.** The manifest lists every file's SHA-256. An edited template no
     longer matches, and that is allowed: installing says which files changed since the template was made and goes
-    on, because the checks of point 3 keep the instance safe, not the hashes. A download from the gallery is checked
-    against the hash the gallery publishes beside it.
+    on, because the checks of point 3 keep the instance safe, not the hashes. The gallery shows each file's hash
+    beside its download, for whoever wants to check what they downloaded.
 11. **Errors an editor can act on.** A refused piece names its file and the place inside it
     (`pages/home.json: content.children[2]`), and what the check wanted.
 12. **Unpacked with care.** A template is at most 50 MB. Entries with `..`, an absolute path or a link are refused,
     and so is a file the manifest doesn't list (except `site/`), and an archive that unpacks to many times its own
     size. A zip is read from its central directory, in memory, which the size cap allows.
-13. **Installing into an empty site.** An admin installs a template from a file, or picks one when the plugin is
-    first set up. It writes ordinary rows: from then on the pages, components and styles are the site's own, as an
-    added starter becomes an ordinary component. The theme arrives as a draft of the theme entry and is published
-    like any theme change; pages arrive as drafts. A short record of each install (template, version, hash, who,
-    when) says where a design came from.
-14. **Installing into a site with content** (to be decided, point 18.2). The proposal: the theme as a draft, as in
-    point 13; a component, class or variable whose name is taken is left alone, as with starters; pages as drafts,
-    with a taken slug given a new one; headers and footers replaced only when the admin ticks it.
+13. **A theme works with the site.** Pages, components and the site's styles read the theme as variables, so a new
+    theme changes the look of the whole site and none of its content. It arrives as a draft of the theme entry and
+    is published like any theme change. A value the theme doesn't set keeps the default theme's value (Dimitri,
+    27 November 2026: the default theme's values can stay).
+14. **A site template replaces the site, never merges into it** (Dimitri, 27 November 2026). An admin installs one
+    from a file, or picks one when the plugin is first set up. On a site with content it replaces the pages,
+    components, headers and footers, navigation, the site's styles and the theme; nothing is merged. Three things
+    keep that safe:
+    1. **An undo file first.** Before anything is replaced, the install writes the current site as a template
+       (point 15) and offers it for download; installing that file brings the old site back.
+    2. **A confirm that says what goes**: how many pages, components and headers and footers are replaced.
+    3. **The live site stays until a publish.** The template becomes the site's draft, and visitors see the old site
+       until an admin publishes the whole of it at once (to be built: the plugin publishes entries one by one today).
+
+    What it writes are ordinary rows: from then on the pages, components and styles are the site's own, as an added
+    starter becomes an ordinary component. A short record of each install (template, version, hash, who, when) says
+    where a design came from.
 15. **Save as template.** A designer can write the current site, or a chosen part of it, as a template: the
     published versions, media turned back into files and keys, every licence asked for before the file is written.
     It is also the readable way out for the plugin's styles and components that the content import leaves behind.
@@ -76,14 +86,14 @@ means some of them take the design and never use it in SHADE.
     script. Each is rendered by the site renderer to plain HTML and hosted as static files beside the docs, on a
     subdomain of its own: no instance runs behind it, so there is nothing to sign into and nothing to attack. Each
     template has its pages to click through, its licences and its download. It is curated (ours only at first, 0011
-    turns down a marketplace for now) and stays behind access control until the public release.
+    turns down a marketplace for now) and stays behind access control until the public release. The admin only
+    links to it ("Browse themes", "Browse templates", in a new tab); the file is downloaded there and uploaded in the
+    admin. The instance never fetches from the gallery, so it contacts no one and works the same when the gallery is
+    down (Dimitri, 27 November 2026).
 17. **The plugin ships at most one template.** Media makes a package heavy; the others come from the gallery.
-18. **Open questions** (for Dimitri):
-    1. The names. "Template" already means an item template, and "starter" a starter component and a starter project.
-       Proposed: **theme** for the look alone and **site template** for the rest, or another word for both.
-    2. Installing into a site with content (point 14) now, or only into empty sites at first.
-    3. An "Install from the gallery" button in the admin, which fetches from outside: off by default, with the
-       gallery's hash checked, or no button and the file downloaded and uploaded by hand.
+18. **Open question** (for Dimitri): the names. "Template" already means an item template, and "starter" a starter
+    component and a starter project. Proposed: **theme** for the look alone and **site template** for the rest, or
+    other words for both.
 
 ## Rejected alternatives
 - **Templates as plugins.** A plugin is code, needs signing or approval, and installs on a restart; a design is data
@@ -98,6 +108,11 @@ means some of them take the design and never use it in SHADE.
   same design. The demo instance (its own plan) can still offer "try it in the admin".
 - **Refusing a template whose hashes don't match.** It would refuse every edited template, which is the point of
   zip; the checks keep the instance safe.
+- **Merging a site template into a site with content** (taken names left alone, slugs renamed): a half-old,
+  half-new site that is neither design, and a rule for every clash. Dimitri, 27 November 2026: a template replaces.
+- **An "Install from the gallery" button**, the API fetching the gallery's list and files: every instance that opens
+  the list would tell our server its address and that it runs SHADE, and the admin would depend on an outside
+  service. A link and an upload cost two clicks and nothing else.
 - **Keeping installed templates on the instance**, to update a site when a template changes. Once installed, the
   design is the site's own and changes with it; an update would overwrite a designer's work.
 
@@ -108,9 +123,9 @@ means some of them take the design and never use it in SHADE.
 | A zip bomb, or a file far past the cap | 50 MB cap, a limit on how far it may unpack (point 12) | To be built |
 | A script or a hostile style in a tree, the theme or the site's styles | The same checks as a save (point 3); embeds left out | To be built |
 | A script in an SVG | The `@shadestack/svg` allow-list (point 3) | To be built |
-| A template overwriting a live site | Pages and theme arrive as drafts; taken names left alone (points 13 and 14) | To be built |
+| A site template replacing a live site by mistake | An undo file first, a confirm that says what goes, and the live site kept until a publish (point 14) | To be built |
 | A font or photo passed on without the right to | A licence and source for every one, or the template is refused (point 5) | To be built |
-| A gallery download swapped on the way | The hash published beside it (point 10) | To be built |
+| A gallery download swapped on the way | Served over HTTPS from our host, its hash shown beside it (points 10 and 16); the checks of point 3 hold whatever the file | To be built |
 | Someone without design rights installing one | Installing is an admin's; the roles of website:0003 hold for every piece (point 3) | To be built |
 
 ## Revisit when
@@ -118,3 +133,4 @@ means some of them take the design and never use it in SHADE.
 - A template needs code (an island with its own script, a plugin of its own): it is then a plugin, not a template.
 - 50 MB is too small for real templates, or a zip read in memory is too heavy for the API.
 - A second plugin keeps a website, and its pieces belong in a template too.
+- People ask to install from the gallery without the download: then a button, saying what it tells our server.
