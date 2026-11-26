@@ -39,8 +39,9 @@ means some of them take the design and never use it in SHADE.
    and source. A template without them is refused. A font or photo that may not be passed on can't go into a
    template by accident, which matters most for the public gallery (point 16).
 6. **Other plugins' pieces are named, never needed.** A template that uses another plugin's starters (a booking
-   form, a product grid) lists that plugin under `uses`. Without the plugin, those pieces are skipped and the install
-   says which, as contributions are applied only when the receiver is there.
+   form, a product grid) lists that plugin under `uses`, with the range of its versions the template was made for
+   (`"commerce": "^0.3.0"`). Without the plugin, or with a version outside the range, those pieces are skipped and the
+   install says which and why, as contributions are applied only when the receiver is there.
 7. **Two file formats with the same files inside.** `.zip` for people: the gallery offers it and "Save as template"
    writes it unless asked otherwise, because Windows and macOS open it with a double click and zip it up again after
    an edit. `.tar` for SHADE itself (the console, scripts, Shade Desk), like the backup and the export. Installing
@@ -61,7 +62,10 @@ means some of them take the design and never use it in SHADE.
     (`pages/home.json: content.children[2]`), and what the check wanted.
 12. **Unpacked with care.** A template is at most 50 MB. Entries with `..`, an absolute path or a link are refused,
     and so is a file the manifest doesn't list (except `site/`), and an archive that unpacks to many times its own
-    size. A zip is read from its central directory, in memory, which the size cap allows.
+    size. A zip is read from its central directory, in memory, which the size cap allows. Because the reader is
+    SHADE's own (point 8), it also refuses two entries with the same name (once case is ignored), an entry whose
+    local header disagrees with the central directory (name, size or method), encrypted entries, any method but
+    stored and deflate, and zip64 archives, which a 50 MB template never needs.
 13. **A theme works with the site.** Pages, components and the site's styles read the theme as variables, so a new
     theme changes the look of the whole site and none of its content. It arrives as a draft of the theme entry and
     is published like any theme change. A value the theme doesn't set keeps the default theme's value (Dimitri,
@@ -72,9 +76,14 @@ means some of them take the design and never use it in SHADE.
     keep that safe:
     1. **An undo file first.** Before anything is replaced, the install writes the current site as a template
        (point 15) and offers it for download; installing that file brings the old site back.
-    2. **A confirm that says what goes**: how many pages, components and headers and footers are replaced.
+    2. **A confirm that says what goes**: how many pages, components and headers and footers are replaced, and
+       which posts, other entries and menus link to a page that the template does not have. Those links are left as
+       they are and listed again when the install is done, so an editor can fix them; the site's
+       redirects are kept, and the confirm offers a redirect for each replaced page's path that the template drops.
     3. **The live site stays until a publish.** The template becomes the site's draft, and visitors see the old site
-       until an admin publishes the whole of it at once (to be built: the plugin publishes entries one by one today).
+       until an admin publishes the whole of it at once. That needs publishing a whole site in one step, which the
+       plugin can't do today (it publishes entries one by one): installing a site template on a site with content
+       waits for it (to be built, point 19). A theme, and a site template on a site with no content, need it not.
 
     What it writes are ordinary rows: from then on the pages, components and styles are the site's own, as an added
     starter becomes an ordinary component. A short record of each install (template, version, hash, who, when) says
@@ -94,6 +103,9 @@ means some of them take the design and never use it in SHADE.
 18. **Open question** (for Dimitri): the names. "Template" already means an item template, and "starter" a starter
     component and a starter project. Proposed: **theme** for the look alone and **site template** for the rest, or
     other words for both.
+19. **(to be built) Publishing the whole site at once**, the step point 14.3 needs: every draft of the pages,
+    components, headers and footers, navigation, the site's styles and the theme published in one transaction and one
+    build, or none of them. Until it is built, a site template installs only on a site with no content.
 
 ## Rejected alternatives
 - **Templates as plugins.** A plugin is code, needs signing or approval, and installs on a restart; a design is data
@@ -121,6 +133,10 @@ means some of them take the design and never use it in SHADE.
 | --- | --- | --- |
 | A path out of the unpack folder (`../`, an absolute path, a link) | Refused before anything is written (point 12) | To be built |
 | A zip bomb, or a file far past the cap | 50 MB cap, a limit on how far it may unpack (point 12) | To be built |
+| A zip that reads differently to two readers (a name twice, a local header unlike the central directory, zip64 tricks) | Refused by SHADE's reader (point 12) | To be built |
+| An encrypted entry or an unknown method hiding what a file holds | Refused; only stored and deflate (point 12) | To be built |
+| A template's pieces meant for another version of a plugin | Skipped with the reason when the version is outside `uses`' range (point 6) | To be built |
+| Links to replaced pages broken without anyone noticing | Listed in the confirm and after the install; a redirect offered for each dropped path (point 14.2) | To be built |
 | A script or a hostile style in a tree, the theme or the site's styles | The same checks as a save (point 3); embeds left out | To be built |
 | A script in an SVG | The `@shadestack/svg` allow-list (point 3) | To be built |
 | A site template replacing a live site by mistake | An undo file first, a confirm that says what goes, and the live site kept until a publish (point 14) | To be built |
