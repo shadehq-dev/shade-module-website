@@ -10,7 +10,9 @@ import {
   PROPERTIES,
   RESERVED_AREA_NAMES,
   RESERVED_CLASS_PREFIXES,
+  supportsKey,
   type LengthUnit,
+  type MediaCondition,
   type PropertyGroup,
   type PropertySpec,
   type PseudoElement,
@@ -20,6 +22,7 @@ import {
   type StyleSheet,
   type StyleSource,
   type StyleValue,
+  type SupportsCondition,
   type VariableType,
   type ValueSpec
 } from '@shadestack/styles'
@@ -31,16 +34,25 @@ import {
  * was given alone, so the editor's history keeps each step; the editor runs `validateStyles` on the result.
  */
 
-/** Where a change goes besides its source: the breakpoint (null: the base) or container query, the state, the pseudo-element. */
+/**
+ * Where a change goes besides its source: its condition (the breakpoint, null for the base, or a container query, a
+ * visitor's setting or a feature test; at most one of them is set), the state, the pseudo-element.
+ */
 export interface RuleContext {
   breakpoint: string | null
   container: string | null
+  media: MediaCondition | null
+  supports: SupportsCondition | null
   state: State | null
   pseudo: PseudoElement | null
 }
 
-const sameContext = (rule: StyleRule, context: RuleContext) =>
+const sameTest = (sheet: StyleSheet, a: SupportsCondition | undefined, b: SupportsCondition | null) =>
+  a === undefined || b === null ? a === undefined && b === null : supportsKey(sheet, a) === supportsKey(sheet, b)
+
+const sameContext = (sheet: StyleSheet, rule: StyleRule, context: RuleContext) =>
   (rule.breakpoint ?? null) === context.breakpoint && (rule.container ?? null) === context.container
+  && (rule.media ?? null) === context.media && sameTest(sheet, rule.supports, context.supports)
   && (rule.state ?? null) === context.state && (rule.pseudo ?? null) === context.pseudo
 
 /** The rules of a class or of a node's local styles; none when it has none (yet). */
@@ -51,7 +63,7 @@ export function rulesOf(sheet: StyleSheet, source: StyleSource): readonly StyleR
 
 /** The source's rule for exactly this context, if it has one. */
 export function ruleFor(sheet: StyleSheet, source: StyleSource, context: RuleContext): StyleRule | undefined {
-  return rulesOf(sheet, source).find(rule => sameContext(rule, context))
+  return rulesOf(sheet, source).find(rule => sameContext(sheet, rule, context))
 }
 
 /**
@@ -61,13 +73,15 @@ export function ruleFor(sheet: StyleSheet, source: StyleSource, context: RuleCon
  */
 export function withDeclaration(sheet: StyleSheet, source: StyleSource, context: RuleContext, property: string, value: StyleValue | null): StyleSheet {
   const rules = [...rulesOf(sheet, source)]
-  const at = rules.findIndex(rule => sameContext(rule, context))
+  const at = rules.findIndex(rule => sameContext(sheet, rule, context))
   const declarations = { ...(at < 0 ? {} : rules[at]!.declarations) }
   if (value === null) delete declarations[property]
   else declarations[property] = value
   const rule: StyleRule = {
     ...(context.breakpoint ? { breakpoint: context.breakpoint } : {}),
     ...(context.container ? { container: context.container } : {}),
+    ...(context.media ? { media: context.media } : {}),
+    ...(context.supports ? { supports: context.supports } : {}),
     ...(context.state ? { state: context.state } : {}),
     ...(context.pseudo ? { pseudo: context.pseudo } : {}),
     declarations

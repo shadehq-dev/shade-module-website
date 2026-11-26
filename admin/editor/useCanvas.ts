@@ -1,6 +1,6 @@
 import type { PreviewLink } from '@shadestack/plugin-sdk/shared'
 import { CANVAS_PROTOCOL_VERSION, CanvasToEditorMessage, type BridgePayload, type CanvasOperation, type EditorToCanvasMessage } from '@shadestack/tree/canvas'
-import { compileStyles, type StyleSheet } from '@shadestack/styles'
+import { compileStyles, type MediaCondition, type StyleSheet } from '@shadestack/styles'
 import type { NodeTree } from '@shadestack/tree'
 import type { Readable, ShownVersion, Translate, Writable } from './context.ts'
 
@@ -15,6 +15,8 @@ export interface CanvasOptions {
   sheet: Writable<StyleSheet>
   showing: Writable<ShownVersion | null>
   mode: Writable<ColourMode>
+  /** The visitor's settings the style panel edits rules for: the canvas shows those rules as if the setting held. */
+  holding: Readable<readonly MediaCondition[]>
   /** The media library's cache and loader (`useMedia`), for the images the styles use. */
   media: { cache: Writable<Record<string, { url: string } | undefined>>, load: (id: string) => Promise<unknown> }
   errorMessage: (error: unknown) => string
@@ -26,7 +28,7 @@ export interface CanvasOptions {
  * What it posts back is `canvasListener`'s.
  */
 export function useCanvas(options: CanvasOptions) {
-  const { id, componentName, isComponent, isPart, draft, sheet, showing, mode, media, errorMessage } = options
+  const { id, componentName, isComponent, isPart, draft, sheet, showing, mode, holding, media, errorMessage } = options
   const frame = useTemplateRef<HTMLIFrameElement>('frame')
   const link = ref<PreviewLink | null>(null)
   const linkError = ref<string | null>(null)
@@ -72,16 +74,17 @@ export function useCanvas(options: CanvasOptions) {
 
   /**
    * Sends the canvas the styles as they compile now (unsaved changes too), in place of the CSS the last publish
-   * compiled. Background images are looked up in the media library first; one that is gone is left out.
+   * compiled. Background images are looked up in the media library first; one that is gone is left out. The rules for
+   * a setting the style panel edits are written as if it held, so the change shows.
    */
   async function sendStyles() {
     const styles = sheet.value
     await Promise.all(imagesIn(styles).filter(mediaId => !media.cache.value[mediaId]).map(media.load))
     if (styles !== sheet.value) return
-    const result = compileStyles(styles, { resolveMedia: mediaId => media.cache.value[mediaId]?.url ?? null })
+    const result = compileStyles(styles, { resolveMedia: mediaId => media.cache.value[mediaId]?.url ?? null, holding: holding.value })
     if (result.ok) send({ type: 'styles', css: result.css })
   }
-  watch(() => sheet.value, () => void sendStyles())
+  watch([() => sheet.value, () => holding.value], () => void sendStyles())
 
   // The token lasts 10 minutes: a new one before it ends, sent to the canvas for its next renders.
   let renew: ReturnType<typeof setInterval> | undefined

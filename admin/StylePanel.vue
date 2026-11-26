@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { originsOf, propertySpec, PSEUDO_ELEMENTS, STATES, type Breakpoint, type ContainerQuery, type Contribution, type Origin, type PropertyGroup, type PseudoElement, type State, type StyleClass, type StyleSheet, type StyleSource, type StyleValue } from '@shadestack/styles'
+import { MEDIA_CONDITIONS, originsOf, PROPERTIES, propertySpec, PSEUDO_ELEMENTS, STATES, supportsKey, type Breakpoint, type ContainerQuery, type Contribution, type MediaCondition, type Origin, type PropertyGroup, type PseudoElement, type State, type StyleClass, type StyleSheet, type StyleSource, type StyleValue, type SupportsCondition } from '@shadestack/styles'
 import StyleSides from './StyleSides.vue'
 import StyleValueInput from './StyleValueInput.vue'
 import { applies, describeValue, entriesOf, GROUPS, KEYWORD_ICONS, PRIMARY_KEYWORDS, propertiesIn, ruleFor, variableChoices, withClassName, withContainer, withDeclaration, withNewClass, type RuleContext, type StyleEntry } from './styles'
@@ -8,7 +8,9 @@ import { applies, describeValue, entriesOf, GROUPS, KEYWORD_ICONS, PRIMARY_KEYWO
  * The style panel (editor plan C3, decision 0015): how the selected element looks. It styles one source at a time:
  * the element's own (local) styles, the default, or one of its classes, which styles every element that has it. A
  * change goes to that source's rule for the screen previewed (`breakpoint`, the editor's width buttons), the state
- * and the pseudo-element picked here, or a container query. Each allowed property has its control; the dot beside
+ * and the pseudo-element picked here, or for the condition picked instead of the screen: a container query, a
+ * visitor's setting (forced colours, reduced motion; `holding` tells the editor, whose canvas then shows those rules
+ * as if it held) or a feature test (a property and a value the browser takes). Each allowed property has its control; the dot beside
  * it says where its value comes from (`originsOf`, the same order the compiled CSS has): set here, from a wider screen
  * or the base, from without the state, from another class, from the element's own styles, or nothing (an inherited
  * property then comes from the parent). Classes are added (picked, or made by typing a new name), renamed and taken
@@ -28,6 +30,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   styles: [sheet: StyleSheet]
   classes: [classes: string[], sheet?: StyleSheet]
+  holding: [settings: MediaCondition[]]
 }>()
 const { t, te } = useI18n()
 
@@ -46,8 +49,25 @@ const source = computed<StyleSource>(() => (styling.value === LOCAL ? { kind: 'l
 
 const state = ref<State | null>(null)
 const pseudo = ref<PseudoElement | null>(null)
-const container = ref<string | null>(null)
 const NONE = '__none'
+const SUPPORTS = '__supports'
+/** The condition picked instead of the screen: none, a container query (`container:<id>`), a setting (`media:<setting>`) or a feature test. */
+const condition = ref<string>(NONE)
+const container = computed(() => (condition.value.startsWith('container:') ? condition.value.slice('container:'.length) : null))
+const setting = computed(() => MEDIA_CONDITIONS.find(item => condition.value === `media:${item}`) ?? null)
+const testProperty = ref<string | null>(null)
+const testValue = ref<StyleValue | null>(null)
+const testNot = ref(false)
+watch(testProperty, () => { testValue.value = null })
+/** The feature test picked, once it has a property and a value. */
+const test = computed<SupportsCondition | null>(() => (condition.value === SUPPORTS && testProperty.value && testValue.value
+  ? { property: testProperty.value, value: testValue.value, ...(testNot.value ? { not: true } : {}) }
+  : null))
+/** Whether a change has a rule to go to: a feature test needs its property and value first. */
+const ready = computed(() => condition.value !== SUPPORTS || test.value !== null)
+const canEdit = computed(() => props.editable && ready.value)
+watch(setting, now => emit('holding', now ? [now] : []), { immediate: true })
+onBeforeUnmount(() => emit('holding', []))
 /** The states used most are buttons; the others (keyboard focus, checked, disabled) are in the menu beside them. */
 const MAIN_STATES: readonly State[] = ['hover', 'focus', 'active']
 const moreStates = computed(() => [STATES.filter(item => !MAIN_STATES.includes(item)).map(item => ({
@@ -57,19 +77,38 @@ const moreStates = computed(() => [STATES.filter(item => !MAIN_STATES.includes(i
 }))])
 const pseudoItems = computed(() => [{ label: t('website.styles.pseudo.none'), value: NONE }, ...PSEUDO_ELEMENTS.map(item => ({ label: t(`website.styles.pseudo.${item}`), value: item }))])
 const containers = computed<ContainerQuery[]>(() => props.sheet.containers ?? [])
-const containerItems = computed(() => [{ label: t('website.styles.containers.none'), value: NONE }, ...containers.value.map((item: ContainerQuery) => ({ label: item.label ?? item.id, value: item.id }))])
+const conditionItems = computed(() => [
+  { label: t('website.styles.condition.none'), value: NONE },
+  ...containers.value.map((item: ContainerQuery) => ({ label: item.label ?? item.id, value: `container:${item.id}` })),
+  ...MEDIA_CONDITIONS.map(item => ({ label: t(`website.styles.condition.${item}`), value: `media:${item}` })),
+  { label: t('website.styles.condition.supports'), value: SUPPORTS }
+])
 watch(containers, (now) => {
-  if (container.value && !now.some((item: ContainerQuery) => item.id === container.value)) container.value = null
+  if (container.value && !now.some((item: ContainerQuery) => item.id === container.value)) condition.value = NONE
 })
 
-/** The rule a change goes to: a container query instead of the screen, when one is picked. */
-const context = computed<RuleContext>(() => ({ breakpoint: container.value ? null : props.breakpoint, container: container.value, state: state.value, pseudo: pseudo.value }))
+/** The rule a change goes to: the condition picked instead of the screen, when one is. */
+const context = computed<RuleContext>(() => ({
+  breakpoint: condition.value === NONE ? props.breakpoint : null,
+  container: container.value,
+  media: setting.value,
+  supports: test.value,
+  state: state.value,
+  pseudo: pseudo.value
+}))
 const breakpointLabel = (id: string | null | undefined) => {
   if (!id) return t('website.styles.base')
   const point = props.sheet.breakpoints.find((item: Breakpoint) => item.id === id)
   return point ? `${point.label ?? point.id} · ${point.width}px` : id
 }
-const where = computed(() => (container.value ? containerItems.value.find(item => item.value === container.value)?.label : breakpointLabel(props.breakpoint)))
+/** The condition (or the screen) a contribution or the edited rule is for, in words. */
+function conditionLabel(of: { container?: string | null | undefined, media?: MediaCondition | null | undefined, supports?: SupportsCondition | null | undefined, breakpoint?: string | null | undefined }): string {
+  if (of.container) return conditionItems.value.find(item => item.value === `container:${of.container}`)?.label ?? of.container
+  if (of.media) return t(`website.styles.condition.${of.media}`)
+  if (of.supports) return `@supports ${supportsKey(props.sheet, of.supports)}`
+  return breakpointLabel(of.breakpoint)
+}
+const where = computed(() => (condition.value === SUPPORTS && !test.value ? t('website.styles.condition.supports') : conditionLabel(context.value)))
 
 // ─── where values come from ──────────────────────────────────────────────────────────────────────
 
@@ -77,6 +116,8 @@ const origins = computed(() => originsOf(props.sheet, { treeId: props.treeId, no
   source: source.value,
   breakpoint: context.value.breakpoint,
   container: container.value,
+  setting: setting.value,
+  test: test.value,
   state: state.value,
   pseudo: pseudo.value,
   containers: container.value ? [container.value] : []
@@ -87,7 +128,7 @@ const here = (property: string): StyleValue | null => rule.value?.declarations[p
 /** Where a contribution is set, in words: its class or the element's own styles, its screen, its state. */
 function whereSet(from: Contribution): string {
   const parts = [from.source.kind === 'class' ? t('website.styles.origin.theClass', { name: className(from.source.id) }) : t('website.styles.origin.ownStyles')]
-  parts.push(from.container ? (containerItems.value.find(item => item.value === from.container)?.label ?? from.container) : breakpointLabel(from.breakpoint))
+  parts.push(conditionLabel(from))
   if (from.state) parts.push(t(`website.styles.states.${from.state}`))
   return parts.join(' · ')
 }
@@ -106,6 +147,7 @@ function indicator(origin: Origin | undefined): { dot: string, color: 'info' | '
       return { dot: 'bg-primary', color: 'info', text: '', short: '' }
     case 'breakpoint':
     case 'container':
+    case 'condition':
     case 'state':
       return { dot: 'bg-info', color: 'info', text: t('website.styles.origin.inherited', { value, from }), short }
     case 'class':
@@ -167,6 +209,8 @@ const containerTypeItems = computed(() => [{ label: t('website.styles.containerT
 
 const search = ref('')
 const label = (property: string) => (te(`website.styles.properties.${property}`) ? t(`website.styles.properties.${property}`) : property)
+/** The properties a feature test may name: every allowed one but those that take text. */
+const testItems = computed(() => Object.entries(PROPERTIES).filter(([, spec]) => !spec.string).map(([name]) => ({ label: label(name), value: name })).sort((a, b) => a.label.localeCompare(b.label)))
 const variables = computed(() => variableChoices(props.sheet))
 /** `content` only on ::before and ::after, where CSS writes it. */
 const shown = (property: string) => property !== 'content' || pseudo.value === 'before' || pseudo.value === 'after'
@@ -280,7 +324,7 @@ function toggle(group: PropertyGroup, open: boolean) {
       <UTooltip :text="t('website.styles.where', { where })">
         <p
           class="rounded-md px-2 py-1 text-xs"
-          :class="breakpoint || container || state ? 'bg-info/10 text-highlighted ring ring-info/40' : 'text-muted'"
+          :class="breakpoint || condition !== NONE || state ? 'bg-info/10 text-highlighted ring ring-info/40' : 'text-muted'"
           data-testid="website-style-where"
         >
           {{ t('website.styles.editing', { source: styling === LOCAL ? t('website.styles.ownStyles') : className(styling), where, state: t(`website.styles.states.${state ?? 'none'}`) }) }}
@@ -324,14 +368,32 @@ function toggle(group: PropertyGroup, open: boolean) {
           @update:model-value="(picked: string) => pseudo = picked === NONE ? null : picked as PseudoElement"
         />
       </div>
-      <USelect
-        v-if="containers.length"
-        :model-value="container ?? NONE"
-        :items="containerItems"
-        size="sm"
-        :aria-label="t('website.styles.containers.label')"
-        @update:model-value="(picked: string) => container = picked === NONE ? null : picked"
-      />
+      <USelect v-model="condition" :items="conditionItems" size="sm" :aria-label="t('website.styles.condition.label')" data-testid="website-style-condition" />
+      <p v-if="setting" class="text-xs text-muted" data-testid="website-style-condition-hint">
+        {{ t(`website.styles.condition.${setting}Hint`) }}
+      </p>
+      <div v-if="condition === SUPPORTS" class="flex flex-col gap-2 rounded-md p-2 ring ring-default" data-testid="website-style-test">
+        <UFormField :label="t('website.styles.condition.property')" size="xs">
+          <USelectMenu
+            :model-value="testProperty ?? undefined"
+            :items="testItems"
+            value-key="value"
+            size="sm"
+            class="w-full"
+            :search-input="{ placeholder: t('website.styles.search') }"
+            @update:model-value="(picked: string) => testProperty = picked"
+          />
+        </UFormField>
+        <StyleValueInput
+          v-if="testProperty && propertySpec(testProperty)"
+          v-model="testValue"
+          :spec="propertySpec(testProperty)!"
+          :variables="[]"
+          :label="t('website.styles.condition.value')"
+        />
+        <UCheckbox v-model="testNot" size="xs" :label="t('website.styles.condition.not')" />
+        <p v-if="!test" class="text-xs text-muted">{{ t('website.styles.condition.testHint') }}</p>
+      </div>
       <UInput v-model="search" icon="i-lucide-search" size="sm" :placeholder="t('website.styles.search')" :aria-label="t('website.styles.search')" />
       <USwitch v-model="onlySet" size="xs" :label="t('website.styles.onlySet')" data-testid="website-style-only-set" />
     </section>
@@ -357,7 +419,7 @@ function toggle(group: PropertyGroup, open: boolean) {
             :here="here"
             :shown="applied"
             :variables="variables"
-            :editable="editable"
+            :editable="canEdit"
             @set="setValues"
           />
           <div v-else class="flex flex-col gap-1" :data-testid="`website-style-${entry.property}`">
@@ -381,7 +443,7 @@ function toggle(group: PropertyGroup, open: boolean) {
                   </UBadge>
                 </UTooltip>
                 <UButton
-                  v-if="editable && here(entry.property)"
+                  v-if="canEdit && here(entry.property)"
                   icon="i-lucide-eraser"
                   color="neutral"
                   variant="ghost"
@@ -400,7 +462,7 @@ function toggle(group: PropertyGroup, open: boolean) {
               :spec="propertySpec(entry.property)!"
               :variables="variables"
               :label="label(entry.property)"
-              :disabled="!editable"
+              :disabled="!canEdit"
               @update:model-value="(value: StyleValue) => setValue(entry.property, value)"
             />
           </div>
