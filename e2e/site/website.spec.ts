@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test'
 import { PREVIEW_FILE } from '@shadestack/e2e/site-paths'
 import { expectAccessible } from '@shadestack/e2e/a11y'
 import { DEFAULT_DARK_COLORS, DEFAULT_THEME } from '../../shared/theme.ts'
+import { rgbOf } from './colours.ts'
 
 /*
  * SHADE's built site on this plugin's content (e2e/site-seed.ts): its pages, built from elements, at their paths in
@@ -238,9 +239,9 @@ test('gives the site its redirects, its theme and its styles', async ({ page }) 
   await page.goto('/')
   // The theme's colours: its dark ones first (it starts at night), its light ones once a visitor picks day.
   const primary = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--color-primary').trim())
-  expect(await primary()).toBe(DEFAULT_DARK_COLORS.primary)
+  expect(await primary()).toBe(rgbOf(DEFAULT_DARK_COLORS.primary))
   await page.evaluate(() => document.documentElement.setAttribute('data-shade-mode', 'light'))
-  expect(await primary()).toBe(DEFAULT_THEME.colors.primary)
+  expect(await primary()).toBe(rgbOf(DEFAULT_THEME.colors.primary))
   // The styles the last publish compiled (decision 0015): one file every page links, after the theme, named by its content.
   const link = page.locator('link[rel="stylesheet"][href^="/styles/"]')
   await expect(link).toHaveCount(1)
