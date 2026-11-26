@@ -1,3 +1,4 @@
+import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createEntry, getPublicSite, listPublicEntries, publishEntry, tables, updateSettings } from '@shadestack/plugin-sdk/testing'
 import { actAsPlugin, deleteEntry, getEntry, saveEntry, type PreviewLink, type PublishedPageSummary, type ServiceContext } from '@shadestack/plugin-sdk/server'
@@ -161,6 +162,48 @@ describe('the website\'s read models', () => {
     expect(css).toBe(await (await site.read<Response>('/theme.css')).text())
     expect(css).toContain('--color-primary:#171717')
     expect(css).toContain('--radius:16px')
+  })
+
+  describe('a page\'s social image', () => {
+    const withImage = (mediaId: string) => ({ image: { mediaId } })
+    const article = { article: true }
+
+    async function imagePage(slug: string, seo: Record<string, unknown>) {
+      const page = await createEntry(admin(), PAGES, { data: { title: 'Met beeld', slug, seo, structuredData: article, content: { version: 2, nodes: [] } } })
+      await publishEntry(admin(), PAGES, page.id, {})
+      return site.read<PublishedPage>('/pages/by-slug', { slug })
+    }
+    const articleImage = (page: PublishedPage) => (page.seo.structuredData?.[0] as { image?: string[] } | undefined)?.image
+
+    it('takes its own image, inlines the media and gives it to the structured data', async () => {
+      const page = await imagePage('met-beeld', withImage(imageId))
+      expect(page.seo.image).toMatchObject({ url: 'https://admin.example.org/uploads/voorbeeld.jpg' })
+      expect(page.media[imageId]).toBeDefined()
+      expect(articleImage(page)).toEqual(['https://admin.example.org/uploads/voorbeeld.jpg'])
+    })
+
+    it('falls back to the site\'s default image', async () => {
+      await updateSettings(admin(), { defaultSeo: { titleTemplate: '%s · Voorbeeld', description: 'Het voorbeeld', image: { mediaId: imageId } } })
+      const page = await imagePage('zonder-beeld', {})
+      expect(page.seo.image).toMatchObject({ url: 'https://admin.example.org/uploads/voorbeeld.jpg' })
+      expect(articleImage(page)).toEqual(['https://admin.example.org/uploads/voorbeeld.jpg'])
+    })
+
+    it('has no image when the default image of the site is gone', async () => {
+      await updateSettings(admin(), { defaultSeo: { titleTemplate: '%s · Voorbeeld', description: 'Het voorbeeld', image: { mediaId: imageId } } })
+      // Settings keep the media's id without a reference, so it can be removed behind them.
+      await site.test.db.delete(tables.mediaLocales).where(eq(tables.mediaLocales.parentId, imageId))
+      await site.test.db.delete(tables.media).where(eq(tables.media.id, imageId))
+      const gone = await imagePage('beeld-weg', {})
+      expect(gone.seo.image).toBeNull()
+      expect(articleImage(gone)).toBeUndefined()
+    })
+
+    it('has no image when none is set anywhere', async () => {
+      const none = await imagePage('geen-beeld', {})
+      expect(none.seo.image).toBeNull()
+      expect(articleImage(none)).toBeUndefined()
+    })
   })
 
   it('uses the site name and SEO defaults of each language, falling back to the default language', async () => {
