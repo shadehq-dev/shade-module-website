@@ -142,75 +142,133 @@ export async function getStyles(ctx: ServiceContext): Promise<SavedStyleSheet> {
 export async function saveStyles(ctx: ServiceContext, input: unknown): Promise<SavedStyleSheet> {
   assertCan(ctx.actor, 'website.styles.update')
   const theme = themeVariables(await readDraftTheme(ctx.db))
+  const { revision, sent } = sentStyles(input)
+  const styles = validatedStyles(theme, sent)
+  const { local = {}, ...sheet } = styles
+  await inTransaction(ctx, async (txCtx) => {
+    const tx = txCtx.db
+    const current = await lockedSheet(tx, revision)
+    await assertConsentReadable(tx, styles)
+    assertBaseKept(current, sheet, local)
+    await assertAnimationStylesKept(tx, styles)
+    await dropGoneNodes(tx, local, await knownTrees(tx, Object.keys(local)))
+    if (!can(ctx.actor, 'website.pages.design')) await assertStyleLocksKept(tx, local)
+    const changed = await changedOwnStyles(tx, local)
+    const localStyles = await writeStyles(ctx, tx, sheet, local)
+    await recordAudit(tx, ctx, { action: 'website.styles.update', targetType: 'styles', summary: 'Changed the site\'s styles', meta: { classes: sheet.classes.length, localStyles } })
+    await markDesign(txCtx, changed, 'Changed its own styles')
+  })
+  return getStyles(ctx)
+}
+
+/** Every node's local styles, by tree id, then node id. */
+type LocalStyles = NonNullable<StyleSheet['local']>
+/** The sheet without its local styles: what `website_styles` keeps. */
+type SheetRow = Omit<StyleSheet, 'local'>
+/** The trees of the sent local styles that exist: the components with their trees, and the headers and footers. */
+interface KnownTrees { components: Map<string, NodeTree>, parts: Set<string> }
+
+/** The body's `revision` (a string, or null when none was saved yet; else VALIDATION) and the sheet sent with it. */
+function sentStyles(input: unknown): { revision: string | null, sent: Partial<StyleSheet> } {
   const body = input && typeof input === 'object' && !Array.isArray(input) ? input as Partial<StyleSheet> & { revision?: unknown } : {}
   const { revision, ...sent } = body
   if (revision === undefined || (revision !== null && typeof revision !== 'string')) {
     throw validation('Invalid styles', [{ path: 'revision', message: 'The revision of the styles this change is based on is needed (a string, or null when none was saved yet)' }])
   }
+  return { revision, sent }
+}
+
+/** The copy `validateStyles` gives back of the sent sheet, with the theme draft's variables as its `theme` (else VALIDATION). */
+function validatedStyles(theme: StyleSheet['variables'][number], sent: Partial<StyleSheet>): StyleSheet {
   const candidate = { ...sent, variables: [theme, ...(Array.isArray(sent.variables) ? sent.variables.filter(collection => collection?.id !== THEME_COLLECTION) : [])] }
   const result = validateStyles(candidate)
   if (!result.ok) throw validation('Invalid styles', result.issues.map(issue => ({ path: issue.path, message: issue.message })))
-  const { local, ...sheet } = result.styles
-  const trees = Object.keys(local ?? {})
-  await inTransaction(ctx, async (txCtx) => {
-    const tx = txCtx.db
-    // The starting point turns what every breakpoint means around: it changes only while no rule is set at one.
-    const [current] = await tx.select({ sheet: websiteStyles.sheet, updatedAt: websiteStyles.updatedAt }).from(websiteStyles).where(eq(websiteStyles.id, ROW_ID)).for('update')
-    if (revisionOf(current) !== revision) throw conflict('The styles of the site were changed by someone else since you read them: read them again and redo the change')
-    // The consent banner's own variables keep it readable (decision 0018: restyled, never hidden), against the theme as
-    // it is live (a draft is checked when it is published): a theme publish holds this row (shared) until it commits,
-    // so one at the same moment is seen (W7).
-    const unreadable = consentContrastIssues({ variables: [themeVariables(await readPublishedTheme(tx)), ...result.styles.variables.filter(collection => collection.id !== THEME_COLLECTION)] })
-    if (unreadable.length) throw validation('Invalid styles', unreadable)
-    const before = current?.sheet.base ?? emptyStyleSheet().base
-    const atBreakpoints = [...sheet.classes.map(item => item.rules), ...Object.values(local ?? {}).flatMap(nodes => Object.values(nodes).map(style => style.rules))]
-      .some(rules => rules.some(rule => rule.breakpoint !== undefined))
-    if (sheet.base !== before && atBreakpoints) {
-      throw validation('Invalid styles', [{ path: 'base', message: 'The starting point (desktop-first or mobile-first) can change only while no style is set at a breakpoint' }])
-    }
-    // A breakpoint or colour variable an animation uses stays (editor plan C7).
-    const missing = missingStyles(await allInteractions(tx), result.styles)
-    if (missing.length) {
-      throw validation('Invalid styles', missing.slice(0, 20).map(use => use.breakpoint
-        ? { path: 'breakpoints', message: `The breakpoint ${use.breakpoint} is used by the animation ${use.interaction}` }
-        : { path: 'variables', message: `The colour ${use.variable} is used by the animation ${use.interaction}` }))
-    }
-    // A tree is a page (by its id), a component (`component-<name>`, C5) or a header or footer (`part-<id>`).
-    const pageTrees = trees.filter(tree => !tree.startsWith(COMPONENT_TREE) && !tree.startsWith(PART_TREE))
-    const componentTrees = trees.filter(tree => tree.startsWith(COMPONENT_TREE))
-    const partTrees = trees.filter(tree => tree.startsWith(PART_TREE))
-    const partIds = partTrees.map(tree => tree.slice(PART_TREE.length)).filter(id => /^[0-9a-f-]{36}$/i.test(id))
-    const partsKnown = new Set(partIds.length ? (await tx.select({ id: websiteParts.id }).from(websiteParts).where(inArray(websiteParts.id, partIds))).map(row => `${PART_TREE}${row.id}`) : [])
-    const pagesKnown = pageTrees.length ? new Set((await tx.select({ id: websitePages.id }).from(websitePages).where(inArray(websitePages.id, pageTrees.filter(tree => /^[0-9a-f-]{36}$/i.test(tree))))).map(row => row.id)) : new Set<string>()
-    const components = componentTrees.length
-      ? new Map((await tx.select({ name: websiteComponents.name, tree: websiteComponents.tree }).from(websiteComponents).where(inArray(websiteComponents.name, componentTrees.map(tree => tree.slice(COMPONENT_TREE.length))))).map(row => [`${COMPONENT_TREE}${row.name}`, row.tree]))
-      : new Map<string, NodeTree>()
-    const unknown = trees.filter(tree => !pagesKnown.has(tree) && !components.has(tree) && !partsKnown.has(tree))
-    if (unknown.length) throw validation('Invalid styles', unknown.map(tree => ({ path: `local.${tree}`, message: 'Local styles belong to a page, a component, a header or a footer of the site' })))
-    for (const tree of trees) {
-      const nodes = local![tree]!
-      const shown = components.has(tree) ? idsIn(components.get(tree)!.nodes) : partsKnown.has(tree) ? await partShownIds(tx, tree.slice(PART_TREE.length)) : await shownNodeIds(tx, tree)
-      for (const orphan of orphansOf(tree, Object.keys(nodes), shown)) delete nodes[orphan]
-    }
-    if (!can(ctx.actor, 'website.pages.design')) await assertStyleLocksKept(tx, local ?? {})
-    const changed = await changedOwnStyles(tx, local ?? {})
-    const stored = { ...sheet, variables: sheet.variables.filter(collection => collection.id !== THEME_COLLECTION) }
-    await tx.insert(websiteStyles).values({ id: ROW_ID, sheet: stored, updatedBy: teamMemberIdOf(ctx) })
-      .onConflictDoUpdate({ target: websiteStyles.id, set: { sheet: stored, updatedBy: teamMemberIdOf(ctx), updatedAt: new Date() } })
-    await tx.delete(websiteLocalStyles)
-    await tx.delete(websiteComponentStyles)
-    await tx.delete(websitePartStyles)
-    const all = Object.entries(local ?? {}).flatMap(([treeId, nodes]) => Object.entries(nodes).map(([nodeId, style]) => ({ treeId, nodeId, style: style as { rules: unknown[] } })))
-    const rows = all.filter(row => !row.treeId.startsWith(COMPONENT_TREE) && !row.treeId.startsWith(PART_TREE))
-    const componentRows = all.filter(row => row.treeId.startsWith(COMPONENT_TREE)).map(row => ({ component: row.treeId.slice(COMPONENT_TREE.length), nodeId: row.nodeId, style: row.style }))
-    const partRows = all.filter(row => row.treeId.startsWith(PART_TREE)).map(row => ({ part: row.treeId.slice(PART_TREE.length), nodeId: row.nodeId, style: row.style }))
-    for (let at = 0; at < rows.length; at += 500) await tx.insert(websiteLocalStyles).values(rows.slice(at, at + 500))
-    for (let at = 0; at < componentRows.length; at += 500) await tx.insert(websiteComponentStyles).values(componentRows.slice(at, at + 500))
-    for (let at = 0; at < partRows.length; at += 500) await tx.insert(websitePartStyles).values(partRows.slice(at, at + 500))
-    await recordAudit(tx, ctx, { action: 'website.styles.update', targetType: 'styles', summary: 'Changed the site\'s styles', meta: { classes: sheet.classes.length, localStyles: rows.length } })
-    await markDesign(txCtx, changed, 'Changed its own styles')
-  })
-  return getStyles(ctx)
+  return result.styles
+}
+
+/** Locks the styles' row and gives it, CONFLICT when someone saved the styles since `revision`. */
+async function lockedSheet(tx: DbOrTx, revision: string | null): Promise<{ sheet: SheetRow, updatedAt: Date } | undefined> {
+  const [current] = await tx.select({ sheet: websiteStyles.sheet, updatedAt: websiteStyles.updatedAt }).from(websiteStyles).where(eq(websiteStyles.id, ROW_ID)).for('update')
+  if (revisionOf(current) !== revision) throw conflict('The styles of the site were changed by someone else since you read them: read them again and redo the change')
+  return current
+}
+
+/**
+ * The consent banner's own variables keep it readable (decision 0018: restyled, never hidden), against the theme as it
+ * is live (a draft is checked when it is published): a theme publish holds the styles' row (shared) until it commits,
+ * so one at the same moment is seen (W7).
+ */
+async function assertConsentReadable(tx: DbOrTx, styles: StyleSheet): Promise<void> {
+  const unreadable = consentContrastIssues({ variables: [themeVariables(await readPublishedTheme(tx)), ...styles.variables.filter(collection => collection.id !== THEME_COLLECTION)] })
+  if (unreadable.length) throw validation('Invalid styles', unreadable)
+}
+
+/** The starting point turns what every breakpoint means around: it changes only while no rule is set at one. */
+function assertBaseKept(current: { sheet: SheetRow } | undefined, sheet: SheetRow, local: LocalStyles): void {
+  const before = current?.sheet.base ?? emptyStyleSheet().base
+  const atBreakpoints = [...sheet.classes.map(item => item.rules), ...Object.values(local).flatMap(nodes => Object.values(nodes).map(style => style.rules))]
+    .some(rules => rules.some(rule => rule.breakpoint !== undefined))
+  if (sheet.base !== before && atBreakpoints) {
+    throw validation('Invalid styles', [{ path: 'base', message: 'The starting point (desktop-first or mobile-first) can change only while no style is set at a breakpoint' }])
+  }
+}
+
+/** A breakpoint or colour variable an animation uses stays (editor plan C7). */
+async function assertAnimationStylesKept(tx: DbOrTx, styles: StyleSheet): Promise<void> {
+  const missing = missingStyles(await allInteractions(tx), styles)
+  if (missing.length) {
+    throw validation('Invalid styles', missing.slice(0, 20).map(use => use.breakpoint
+      ? { path: 'breakpoints', message: `The breakpoint ${use.breakpoint} is used by the animation ${use.interaction}` }
+      : { path: 'variables', message: `The colour ${use.variable} is used by the animation ${use.interaction}` }))
+  }
+}
+
+/**
+ * A tree is a page (by its id), a component (`component-<name>`, C5) or a header or footer (`part-<id>`): VALIDATION
+ * for a tree that is none of the site's.
+ */
+async function knownTrees(tx: DbOrTx, trees: readonly string[]): Promise<KnownTrees> {
+  const pageTrees = trees.filter(tree => !tree.startsWith(COMPONENT_TREE) && !tree.startsWith(PART_TREE))
+  const componentTrees = trees.filter(tree => tree.startsWith(COMPONENT_TREE))
+  const partTrees = trees.filter(tree => tree.startsWith(PART_TREE))
+  const partIds = partTrees.map(tree => tree.slice(PART_TREE.length)).filter(id => /^[0-9a-f-]{36}$/i.test(id))
+  const parts = new Set(partIds.length ? (await tx.select({ id: websiteParts.id }).from(websiteParts).where(inArray(websiteParts.id, partIds))).map(row => `${PART_TREE}${row.id}`) : [])
+  const pagesKnown = pageTrees.length ? new Set((await tx.select({ id: websitePages.id }).from(websitePages).where(inArray(websitePages.id, pageTrees.filter(tree => /^[0-9a-f-]{36}$/i.test(tree))))).map(row => row.id)) : new Set<string>()
+  const components = componentTrees.length
+    ? new Map((await tx.select({ name: websiteComponents.name, tree: websiteComponents.tree }).from(websiteComponents).where(inArray(websiteComponents.name, componentTrees.map(tree => tree.slice(COMPONENT_TREE.length))))).map(row => [`${COMPONENT_TREE}${row.name}`, row.tree]))
+    : new Map<string, NodeTree>()
+  const unknown = trees.filter(tree => !pagesKnown.has(tree) && !components.has(tree) && !parts.has(tree))
+  if (unknown.length) throw validation('Invalid styles', unknown.map(tree => ({ path: `local.${tree}`, message: 'Local styles belong to a page, a component, a header or a footer of the site' })))
+  return { components, parts }
+}
+
+/** Leaves out of `local` the styles of nodes its tree no longer shows, so they never reattach to a new node given that id. */
+async function dropGoneNodes(tx: DbOrTx, local: LocalStyles, known: KnownTrees): Promise<void> {
+  for (const [tree, nodes] of Object.entries(local)) {
+    const shown = known.components.has(tree) ? idsIn(known.components.get(tree)!.nodes) : known.parts.has(tree) ? await partShownIds(tx, tree.slice(PART_TREE.length)) : await shownNodeIds(tx, tree)
+    for (const orphan of orphansOf(tree, Object.keys(nodes), shown)) delete nodes[orphan]
+  }
+}
+
+/**
+ * Stores the sheet without the theme's collection and replaces every local style, pages', components' and headers' and
+ * footers' each in their own table; gives the number of pages' local styles stored.
+ */
+async function writeStyles(ctx: ServiceContext, tx: DbOrTx, sheet: SheetRow, local: LocalStyles): Promise<number> {
+  const stored = { ...sheet, variables: sheet.variables.filter(collection => collection.id !== THEME_COLLECTION) }
+  await tx.insert(websiteStyles).values({ id: ROW_ID, sheet: stored, updatedBy: teamMemberIdOf(ctx) })
+    .onConflictDoUpdate({ target: websiteStyles.id, set: { sheet: stored, updatedBy: teamMemberIdOf(ctx), updatedAt: new Date() } })
+  await tx.delete(websiteLocalStyles)
+  await tx.delete(websiteComponentStyles)
+  await tx.delete(websitePartStyles)
+  const all = Object.entries(local).flatMap(([treeId, nodes]) => Object.entries(nodes).map(([nodeId, style]) => ({ treeId, nodeId, style: style as { rules: unknown[] } })))
+  const rows = all.filter(row => !row.treeId.startsWith(COMPONENT_TREE) && !row.treeId.startsWith(PART_TREE))
+  const componentRows = all.filter(row => row.treeId.startsWith(COMPONENT_TREE)).map(row => ({ component: row.treeId.slice(COMPONENT_TREE.length), nodeId: row.nodeId, style: row.style }))
+  const partRows = all.filter(row => row.treeId.startsWith(PART_TREE)).map(row => ({ part: row.treeId.slice(PART_TREE.length), nodeId: row.nodeId, style: row.style }))
+  for (let at = 0; at < rows.length; at += 500) await tx.insert(websiteLocalStyles).values(rows.slice(at, at + 500))
+  for (let at = 0; at < componentRows.length; at += 500) await tx.insert(websiteComponentStyles).values(componentRows.slice(at, at + 500))
+  for (let at = 0; at < partRows.length; at += 500) await tx.insert(websitePartStyles).values(partRows.slice(at, at + 500))
+  return rows.length
 }
 
 /**
