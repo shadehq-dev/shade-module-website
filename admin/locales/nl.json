@@ -554,6 +554,7 @@
         "background": "Achtergrond",
         "border": "Rand",
         "effects": "Effecten",
+        "mask": "Masker",
         "forms": "Formulieren",
         "columns": "Tekstkolommen",
         "scroll": "Scrollen"
@@ -861,6 +862,10 @@
         "backdrop-filter": "Filter op de achtergrond",
         "mix-blend-mode": "Mengen",
         "clip-path": "Bijsnijden tot een vorm",
+        "mask-image": "Maskerverloop",
+        "mask-size": "Maskergrootte",
+        "mask-position": "Maskerpositie",
+        "mask-repeat": "Masker herhalen",
         "scroll-margin-top": "Ankerafstand boven",
         "scroll-margin-right": "Ankerafstand rechts",
         "scroll-margin-bottom": "Ankerafstand onder",

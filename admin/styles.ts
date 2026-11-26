@@ -181,7 +181,7 @@ export function viewportsOf(sheet: Pick<StyleSheet, 'base' | 'breakpoints' | 'fl
 // ─── properties and their values ────────────────────────────────────────────────────────────────
 
 /** The panel's sections, in their order, each with its properties in the allow-list's order. */
-export const GROUPS: readonly PropertyGroup[] = ['layout', 'flex', 'grid', 'columns', 'size', 'spacing', 'position', 'scroll', 'typography', 'background', 'border', 'effects', 'forms']
+export const GROUPS: readonly PropertyGroup[] = ['layout', 'flex', 'grid', 'columns', 'size', 'spacing', 'position', 'scroll', 'typography', 'background', 'border', 'effects', 'mask', 'forms']
 
 export function propertiesIn(group: PropertyGroup): string[] {
   return Object.entries(PROPERTIES).filter(([, spec]) => spec.group === group).map(([name]) => name)
@@ -460,9 +460,8 @@ const GRID = ['grid', 'inline-grid']
  * Whether a property does anything given the values that apply to the element (`valueOf`, what the panel shows):
  * a flex container's properties on flex, a grid's on grid, the alignment and gaps on either, the insets on a
  * positioned element, the decoration's details with a decoration, a text outline's colour with its width, a
- * perspective's origin with a perspective, a background
- * image's size and place with one, the column rule with columns, an outline's colour and offset with an outline, a
- * transition's timing with a transition.
+ * perspective's origin with a perspective, a background image's size and place with one, a mask's with a mask, the
+ * column rule with columns, an outline's colour and offset with an outline, a transition's timing with a transition.
  * What isn't listed always applies; an item's own flex or grid properties too (the panel doesn't know the parent).
  */
 export function applies(property: string, valueOf: (property: string) => StyleValue | null | undefined): boolean {
@@ -505,6 +504,10 @@ export function applies(property: string, valueOf: (property: string) => StyleVa
     case 'background-position':
     case 'background-repeat':
       return set('background-image')
+    case 'mask-size':
+    case 'mask-position':
+    case 'mask-repeat':
+      return set('mask-image')
     case 'column-rule-width':
     case 'column-rule-style':
     case 'column-rule-color':

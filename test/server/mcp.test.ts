@@ -230,6 +230,10 @@ describe('the website\'s MCP tools', () => {
     expect(site.properties['text-stroke-width']).toBe('length px min 0 max 8; var of size; experimental: may change')
     expect(site.properties['text-stroke-color']).toBe('keyword transparent|currentcolor; color; var of color; experimental: may change')
     expect(Object.keys(site.properties).slice(Object.keys(site.properties).indexOf('color'), Object.keys(site.properties).indexOf('color') + 3)).toEqual(['color', 'text-stroke-width', 'text-stroke-color'])
+    // The mask: a gradient, never an image, and its size, place and repeat as a background's; all experimental.
+    expect(site.properties['mask-image']).toBe('keyword none; gradient; experimental: may change')
+    expect(site.properties['mask-size']).toBe(site.properties['background-size'] + '; experimental: may change')
+    expect(site.properties['mask-repeat']).toBe(site.properties['background-repeat'] + '; experimental: may change')
     // 3D: a turn about an axis, a depth as a move's third value, and the perspective with its parts; all experimental.
     expect(site.properties['rotate']).toBe('keyword none; angle; or a list of an axis keyword x|y|z then an angle (experimental: may change)')
     expect(site.properties['translate']).toMatch(/or a list of up to 3; its third item a depth: length px\|rem.* min -10000 max 10000 \(experimental: may change\)$/)
@@ -246,6 +250,9 @@ describe('the website\'s MCP tools', () => {
     // A text outline past 8px is refused, with the property named.
     const thick = { rules: [{ declarations: { 'color': { kind: 'keyword', value: 'transparent' }, 'text-stroke-width': { kind: 'length', value: 9, unit: 'px' } } }] }
     await expect(call('website_set_element_style', { pageId: page.id, nodeId: 'one', style: thick })).rejects.toMatchObject({ code: 'VALIDATION', issues: [expect.objectContaining({ path: 'one.rules.0.declarations.text-stroke-width.value', message: 'A number from 0 to 8' })] })
+    // A mask of an image is refused: a mask takes gradients only.
+    const image = { rules: [{ declarations: { 'mask-image': { kind: 'image', path: '/images/mask.svg' } } }] }
+    await expect(call('website_set_element_style', { pageId: page.id, nodeId: 'one', style: image })).rejects.toMatchObject({ code: 'VALIDATION', issues: [expect.objectContaining({ path: expect.stringContaining('one.rules.0.declarations.mask-image') })] })
     const gap = { rules: [{ declarations: { gap: { kind: 'length', value: 1, unit: 'rem' } } }] }
     await expect(call('website_set_element_style', { pageId: page.id, nodeId: 'one', style: gap })).rejects.toMatchObject({ code: 'VALIDATION', issues: [expect.objectContaining({ path: 'one.rules.0.declarations.gap' })] })
     // Text in a language the site lacks: the issue names the text node it is in.
@@ -270,6 +277,9 @@ describe('the website\'s MCP tools', () => {
     // An outline as an assistant sets it: a transparent fill with a 2px outline in a hex colour.
     const outlined = { rules: [{ declarations: { 'color': { kind: 'keyword', value: 'transparent' }, 'text-stroke-width': { kind: 'length', value: 2, unit: 'px' }, 'text-stroke-color': { kind: 'color', hex: '#111111' } } }] }
     expect(await call('website_set_element_style', { pageId: page.id, nodeId: 'one', style: outlined })).toMatchObject({ nodeId: 'one', style: outlined })
+    // A mask that fades the element out downwards, set the same way.
+    const masked = { rules: [{ declarations: { 'mask-image': { kind: 'gradient', angle: 180, stops: [{ color: { kind: 'color', hex: '#000000' } }, { color: { kind: 'color', hex: '#00000000' }, at: 100 }] }, 'mask-repeat': { kind: 'keyword', value: 'no-repeat' } } }] }
+    expect(await call('website_set_element_style', { pageId: page.id, nodeId: 'one', style: masked })).toMatchObject({ nodeId: 'one', style: masked })
     expect(await call('website_set_element_style', { pageId: page.id, nodeId: 'one', style: null })).toMatchObject({ style: null })
 
     const fade = { id: 'in', trigger: { on: 'load' }, targets: ['one'], animation: { kind: 'keyframes', keyframes: [{ opacity: { kind: 'number', value: 0 } }, { opacity: { kind: 'number', value: 1 } }], timing: { duration: { kind: 'time', value: 400, unit: 'ms' } } } }

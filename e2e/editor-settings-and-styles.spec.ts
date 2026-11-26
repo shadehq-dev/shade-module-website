@@ -249,6 +249,16 @@ test('styles a checked state with a radial gradient and a width that subtracts a
     await page.getByRole('option', { name: 'px', exact: true }).click()
     await imageRow.getByRole('checkbox', { name: 'Repeat the colours' }).click()
     await expect.poll(css).toContain('repeating-radial-gradient(circle,#ffffff 1px,#000000)')
+
+    // A mask, in its own section: a gradient only (no image), written as the standard property on the canvas.
+    await find.fill('mask')
+    await expect(panel.getByText('Mask', { exact: true })).toBeVisible()
+    const maskRow = panel.getByTestId('website-style-mask-image')
+    await maskRow.getByRole('button', { name: 'Mask gradient: Kind of value' }).click()
+    await expect(page.getByRole('menuitem', { name: 'Image', exact: true })).toHaveCount(0)
+    await page.getByRole('menuitem', { name: 'Linear gradient' }).click()
+    await expect.poll(css).toContain('mask-image:linear-gradient(180deg,#ffffff,#000000)')
+    await expect.poll(css).not.toContain('-webkit-mask')
     await expectAccessible(page)
   } finally {
     await page.request.put('/api/plugins/website/styles', { data: { ...before, revision: ((await (await page.request.get('/api/plugins/website/styles')).json()) as { revision: string | null }).revision } })

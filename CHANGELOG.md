@@ -15,6 +15,8 @@ Not released yet.
 - 3D transforms (25 November 2026, experimental): **Perspective**, **Perspective origin**, **Children in 3D** and
   **Back side** under Effects; **Rotate** about an axis and **Move** with a depth; **Move closer**, **Tilt** and
   **Swing** in the Motion tab; described by the MCP tools.
+- A mask (26 November 2026, experimental): a **Mask** section after Effects (a gradient, its size, position and
+  repeat); `website_get_site` lists the four `mask-*` properties.
 - A text outline in the style panel (25 November 2026, experimental): **Text outline** and **Text outline colour**
   under Text, beside the text colour (the colour shows once a width is set); `website_get_site` lists
   `text-stroke-width` and `text-stroke-color` for the MCP style tools, marked "experimental: may change", as it now
