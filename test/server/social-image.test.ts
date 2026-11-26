@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { decompress } from 'wawoff2'
-import { drawSocialImage, socialImageFont, socialImageInput, socialImageKey } from '../../server/social-image.ts'
+import { drawSocialImage, socialImageFont, socialImageInput, socialImageKey, socialImageSvg } from '../../server/social-image.ts'
 import { DEFAULT_THEME, type ThemeTokens } from '../../shared/theme.ts'
 import { pngSize } from '../testing/png.ts'
 
@@ -61,5 +61,11 @@ describe('the generated social image', () => {
       const png = await drawSocialImage(socialImageInput(theme(), title, 'Voorbeeld')!, font)
       expect(pngSize(png)).toEqual({ width: 1200, height: 630 })
     }
+  })
+
+  it('is an SVG whose paths carry no box attributes, which the upload check refuses', async () => {
+    const svg = await socialImageSvg(socialImageInput(theme(), 'Over ons', 'Voorbeeld')!, await decompress(geist))
+    expect(svg).toMatch(/<path /)
+    expect(svg).not.toMatch(/<path\b[^>]* (?:x|y|width|height)="/)
   })
 })

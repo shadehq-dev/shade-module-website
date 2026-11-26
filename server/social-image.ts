@@ -1,13 +1,13 @@
 /// <reference path="./wawoff2.d.ts" />
 import { createHash } from 'node:crypto'
-import { getMedia, type ServiceContext } from '@shadestack/plugin-sdk/server'
+import { getMedia, svgToPng, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import type { ThemeTokens } from '../shared/theme.ts'
 
 /*
  * The generated social image: a page without an image of its own (nor the site's default) is shared with its title
  * drawn on the theme, 1200 by 630 pixels, as PNG. The theme's colours (background, text, accent, muted for the site
  * name) and one of its web fonts (the heading font's, else the body font's, else any): satori lays it out as SVG with
- * the text as outlines, so no font of the machine is ever used, and resvg draws the PNG. A theme without a web font
+ * the text as outlines, so no font of the machine is ever used, and SHADE's `svgToPng` draws the PNG. A theme without a web font
  * gets no generated image. Server only: nothing here reaches a browser.
  *
  * Each image is drawn once per change: its key is a hash of what it shows (`socialImageKey`), and the images and fonts
@@ -105,18 +105,19 @@ export async function socialImageSvg(input: SocialImageInput, font: Uint8Array):
     box({ display: 'flex', fontSize: 32, color: input.colors.muted }, input.siteName)
   ])
   const data = font.buffer.slice(font.byteOffset, font.byteOffset + font.byteLength) as ArrayBuffer
-  return satori(layout as unknown as Parameters<typeof satori>[0], {
+  const svg = await satori(layout as unknown as Parameters<typeof satori>[0], {
     width: SOCIAL_IMAGE_WIDTH,
     height: SOCIAL_IMAGE_HEIGHT,
     fonts: [{ name: 'Heading', data, weight, style: 'normal' }]
   })
+  // satori gives a rounded box's `path` the box's x, y, width and height too: SVG ignores them on a path, and the check
+  // `svgToPng` makes refuses them.
+  return svg.replace(/<path\b[^>]*>/g, path => path.replace(/ (?:x|y|width|height)="[^"]*"/g, ''))
 }
 
 /** The image as PNG, from its SVG. */
 export async function drawSocialImage(input: SocialImageInput, font: Uint8Array): Promise<Uint8Array> {
-  const svg = await socialImageSvg(input, font)
-  const { Resvg } = await import('@resvg/resvg-js')
-  return new Uint8Array(new Resvg(svg, { fitTo: { mode: 'original' }, font: { loadSystemFonts: false } }).render().asPng())
+  return svgToPng(await socialImageSvg(input, font), { width: SOCIAL_IMAGE_WIDTH, height: SOCIAL_IMAGE_HEIGHT })
 }
 
 /** At most `size` values, the least recently used going first; a value being made is shared by everyone asking for it. */

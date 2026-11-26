@@ -49,7 +49,6 @@
     "release": "node scripts/release.ts"
   },
   "dependencies": {
-    "@resvg/resvg-js": "^2.6.2",
     "@shadestack/a11y": "workspace:^",
     "@shadestack/expressions": "workspace:^",
     "@shadestack/interactions": "workspace:^",

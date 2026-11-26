@@ -497,7 +497,8 @@ Facts the guide used to give, kept here for developers.
   address changes with it and the answer may be kept a day. The route (`getSocialImage`) draws the page as it is now,
   and answers NOT_FOUND for a page that isn't public in that language, one with an image, and a theme without a web
   font. `server/social-image.ts` lays it out with satori (the text as outlines in one of the theme's web fonts, the
-  WOFF2 file decompressed by wawoff2, so no font of the server is used) and draws the PNG with resvg; images and fonts
+  WOFF2 file decompressed by wawoff2, so no font of the server is used) and draws the PNG with the SDK's `svgToPng` (SHADE's image library, after the
+  SVG upload check: satori's meaningless box attributes on a `path` are dropped first); images and fonts
   are kept in the process's memory, a few at a time, nothing stored. Previews get none. The search engine lint says
   nothing about images: a page without one is shared with the default or the drawn one.
 - Copying (WS1): `server/duplicate.ts` copies a page as a draft (`duplicatePage`: every language through the collection
