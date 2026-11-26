@@ -24,6 +24,7 @@
   "Redirect not found": "Doorverwijzing niet gevonden",
   "Save a draft first": "Sla eerst een concept op",
   "The accessibility check could not run, so the page isn't published: the error log says why": "De toegankelijkheidscontrole kon niet draaien, dus de pagina is niet gepubliceerd: het foutenlogboek zegt waarom",
+  "The theme changed since you read it: call website_get_theme again and redo the change on the current draft": "Het thema is gewijzigd sinds je het las: roep website_get_theme opnieuw aan en doe de wijziging opnieuw op het huidige concept",
   "The page changed since you read it: call website_get_page again and redo the edit on the current draft": "De pagina is gewijzigd sinds je hem las: roep website_get_page opnieuw aan en doe de bewerking opnieuw op het huidige concept",
   "The page's components, styles or languages changed while it was being checked: publish it again": "De componenten, stijlen of talen van de pagina zijn gewijzigd terwijl de pagina werd gecontroleerd: publiceer hem opnieuw",
   "The starter can't be added": "Het startcomponent kan niet worden toegevoegd",

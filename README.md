@@ -166,7 +166,7 @@ manifest parts of SHADE it fills, its API and read models, and its tests. Paths 
   `DraftAccessibility.vue` with them, `published`, checked on the saved tree; decision 0016). Tests: the Playwright
   spec `e2e/editor-canvas.spec.ts` (C8). MCP (`server/mcp.ts`): `website_list_components`, components in
   `website_add_node` and `website_update_node` (properties, variant, slots by `list: slot:<name>`),
-  `website_get_styles`, `website_set_element_style`, `website_get_animations`, `website_set_animations`; the `ai` role
+  `website_get_styles`, `website_set_element_style`, `website_get_animations`, `website_set_animations`, and the theme's `website_get_theme` and `website_save_theme_draft` (a partial merge onto the draft, saved through the entry's own checks; a person publishes); the `ai` role
   holds `website.components.read`, `website.styles.read` and `website.styles.update`. Since the AI-native review
   (WS-AI): `website_get_site` (the languages, and the style properties with what each takes, `takes`),
   `website_list_starters` (read-only), every input strict (an unknown key is refused), a refused tree naming its node

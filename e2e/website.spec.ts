@@ -140,6 +140,35 @@ test('says the theme was changed by someone else meanwhile, stores nothing over 
   expect((await readTheme(page.request)).data.tokens).toMatchObject({ radius, containerWidth: typed })
 })
 
+test('lets an AI client draft the theme over MCP, never publish it, and a person publishes its draft', async ({ page }) => {
+  const stamp = Date.now()
+  const ai = await createTeamMember(page.request, { email: `theme-bot-${stamp}@shade.test`, name: 'Themebot', role: 'ai' })
+  const { raw } = await (await page.request.post('/api/tokens', { data: { name: `Theme bot ${stamp}`, kind: 'mcp', teamMemberId: ai.id } })).json() as { raw: string }
+  const tool = (name: string, args: Record<string, unknown>) => page.request.post('/api/mcp', {
+    headers: { authorization: `Bearer ${raw}`, accept: 'application/json, text/event-stream' },
+    data: { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }
+  })
+
+  const before = (await readTheme(page.request)).data.tokens.radius
+  const radius = before === 17 ? 18 : 17
+  const saved = await tool('website_save_theme_draft', { changes: { radius }, note: 'Rounder corners' })
+  expect(saved.ok()).toBe(true)
+  expect(await saved.text()).not.toContain('"isError":true')
+  expect((await readTheme(page.request)).data.tokens.radius).toBe(radius)
+
+  // The AI cannot publish it, and what it saved is a draft until a person does.
+  const refused = await page.request.post(`${themeApi}/1/publish`, { headers: { authorization: `Bearer ${raw}` }, data: {} })
+  // (An MCP token isn't taken on the REST routes at all; the AI role's publish is refused in the plugin's own tests.)
+  expect([401, 403]).toContain(refused.status())
+  expect((await readTheme(page.request)).meta).toMatchObject({ hasUnpublishedChanges: true })
+
+  await page.goto('/plugins/website/theme')
+  await expect(page.getByTestId('website-theme-publish')).toHaveText('Publish changes')
+  await page.getByTestId('website-theme-publish').click()
+  await expect(page.getByText('Theme published').first()).toBeVisible()
+  expect((await readTheme(page.request)).meta).toMatchObject({ status: 'published', hasUnpublishedChanges: false })
+})
+
 test('adds a self-hosted web font to the theme, which the library then keeps', async ({ page }) => {
   await page.goto('/plugins/website/theme')
   const fonts = page.getByTestId('web-fonts')

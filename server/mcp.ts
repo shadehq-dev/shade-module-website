@@ -28,6 +28,7 @@ import { checkDraftAccessibility } from './accessibility.ts'
 import { seoWarnings } from './seo.ts'
 import { createPage, getPage, listPages, saveDraft, setSeo, setStructuredData, translatePageTexts, untranslatedTexts } from './pages.ts'
 import { getStyles, saveStyles } from './styles.ts'
+import { getThemeState, saveThemeChanges, ThemeChanges } from './theme.ts'
 
 /*
  * The website's MCP tools (decision 0013), registered through core's `mcp` manifest part: the AI reads pages and the layout,
@@ -565,6 +566,29 @@ export const websiteTools: PluginMcpTool[] = [
       const texts = input.texts.map(({ nodeId, attribute, text }) => ({ nodeId, text, ...(attribute !== undefined ? { attribute } : {}) }))
       const version = await translatePageTexts(ctx, input.pageId, { locale: input.locale, texts, note: `AI translated the page into ${input.locale}`, ...(input.baseVersionId ? { baseVersionId: input.baseVersionId } : {}) })
       return { pageId: input.pageId, locale: input.locale, draftVersionId: version.id }
+    }
+  }),
+  defineMcpTool({
+    name: 'website_get_theme',
+    description: 'Get the site\'s theme (colours, dark colours, fonts, type scale, spacing, radius, container width, web fonts): the draft (what editors see), the published tokens (what the site shows), their version ids and whether the draft has changes nobody published. The rules the tokens follow are in `rules`. Call this before website_save_theme_draft.',
+    action: 'collections.website-theme.read',
+    readOnly: true,
+    input: z.strictObject({}),
+    handler: async ctx => getThemeState(ctx)
+  }),
+  defineMcpTool({
+    name: 'website_save_theme_draft',
+    description: 'Change the theme\'s draft: `changes` holds only what changes, a section ({ colors: { primary: "#1a2b3c" } }) or single tokens ({ radius: 12 }); the rest of the draft stays. The whole result is checked as a save checks it (the schema in website_get_theme\'s `rules`, web fonts as WOFF2 files of the media library, the consent banner\'s contrast) and refused with the issues when it fails. Pass the draftVersionId from website_get_theme as baseVersionId to be refused when the draft changed since. It is a draft only: a person publishes the theme, and it goes live then.',
+    action: 'collections.website-theme.update',
+    readOnly: false,
+    input: z.strictObject({ changes: ThemeChanges, baseVersionId, note: z.string().max(200).optional(), dryRun }),
+    handler: async (ctx, input) => {
+      const options = { ...(input.baseVersionId ? { baseVersionId: input.baseVersionId } : {}), ...(input.note ? { note: input.note } : {}) }
+      if (input.dryRun) {
+        await rehearse(ctx, on => saveThemeChanges(on, input.changes, options))
+        return { draftVersionId: (await getThemeState(ctx)).draftVersionId, dryRun: true }
+      }
+      return { draftVersionId: await saveThemeChanges(ctx, input.changes, options) }
     }
   })
 ]

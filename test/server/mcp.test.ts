@@ -1,11 +1,13 @@
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { indexSearch, publishEntry, tables } from '@shadestack/plugin-sdk/testing'
-import type { ServiceContext } from '@shadestack/plugin-sdk/server'
+import { publishMany, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import type { NodeTree } from '@shadestack/tree'
 import { findNode, type TreeNode } from '@shadestack/tree'
 import website from '../../plugin.ts'
-import { PAGES } from '../../shared/collections.ts'
+import { PAGES, THEME } from '../../shared/collections.ts'
+import { DEFAULT_THEME, type ThemeTokens } from '../../shared/theme.ts'
+import { readPublishedTheme } from '../../server/theme.ts'
 import { createComponent } from '../../server/components.ts'
 import { nodePath, websiteTools } from '../../server/mcp.ts'
 import { createPage, getPage, saveDraft } from '../../server/pages.ts'
@@ -48,12 +50,14 @@ describe('the website\'s MCP tools (static)', () => {
       'website_set_element_style',
       'website_get_animations',
       'website_set_animations',
-      'website_translate_texts'
+      'website_translate_texts',
+      'website_get_theme',
+      'website_save_theme_draft'
     ])
     for (const tool of websiteTools) {
       expect(tool.exposure).toBe('safe-for-ai')
-      // The pages' and navigation's collection actions, and since C8 the library's and the styles' (which hold the animations).
-      expect(tool.spec.action).toMatch(/^(collections\.website-(pages|navigation)\.(read|create|update)|website\.components\.(read|manage)|website\.styles\.(read|update))$/)
+      // The pages', navigation's and theme's collection actions, and since C8 the library's and the styles' (which hold the animations).
+      expect(tool.spec.action).toMatch(/^(collections\.website-(pages|navigation|theme)\.(read|create|update)|website\.components\.(read|manage)|website\.styles\.(read|update))$/)
       // Only reading tools are read-only.
       expect(tool.spec.readOnly).toBe(String(tool.spec.action).endsWith('.read'))
     }
@@ -353,5 +357,87 @@ describe('the website\'s MCP tools', () => {
     // One that starts by itself and runs too long is refused with the reason.
     const long = { ...fade, animation: { ...fade.animation, timing: { duration: { kind: 'time', value: 9000, unit: 'ms' } } } }
     await expect(call('website_set_animations', { pageId: page.id, animations: [long] })).rejects.toMatchObject({ code: 'VALIDATION' })
+  })
+
+  describe('the theme', () => {
+    type ThemeRead = { draftVersionId: string | null, draft: ThemeTokens, published: ThemeTokens, publishedVersionId: string | null, hasUnpublishedChanges: boolean, rules: string }
+    const read = () => call('website_get_theme', {}) as Promise<ThemeRead>
+
+    it('reads the draft and the published tokens with the version to base a change on', async () => {
+      const before = await read()
+      expect(before).toMatchObject({ draftVersionId: null, publishedVersionId: null, hasUnpublishedChanges: false, draft: DEFAULT_THEME, published: DEFAULT_THEME })
+      expect(before.rules).toMatch(/hex/)
+
+      await call('website_save_theme_draft', { changes: { radius: 12 } })
+      const saved = await read()
+      expect(saved).toMatchObject({ publishedVersionId: null, hasUnpublishedChanges: true, draft: { radius: 12 }, published: DEFAULT_THEME })
+      expect(saved.draftVersionId).toEqual(expect.any(String))
+
+      await publishEntry(admin(), THEME, '1', {})
+      expect(await read()).toMatchObject({ hasUnpublishedChanges: false, draft: { radius: 12 }, published: { radius: 12 } })
+    })
+
+    it('merges a partial change onto the draft, a section or single tokens, and saves a draft only', async () => {
+      await call('website_save_theme_draft', { changes: { colors: { primary: '#112233' }, radius: 6 }, note: 'Warmer' })
+      const first = await read()
+      expect(first.draft).toEqual({ ...DEFAULT_THEME, colors: { ...DEFAULT_THEME.colors, primary: '#112233' }, radius: 6 })
+      // Another change keeps what the first set; the published theme is untouched.
+      const second = await call('website_save_theme_draft', { changes: { fonts: { body: '"Inter", sans-serif' } }, baseVersionId: first.draftVersionId }) as { draftVersionId: string }
+      expect(second.draftVersionId).not.toBe(first.draftVersionId)
+      expect((await read()).draft).toMatchObject({ colors: { primary: '#112233' }, radius: 6, fonts: { body: '"Inter", sans-serif', heading: DEFAULT_THEME.fonts.heading } })
+      expect((await read()).published).toEqual(DEFAULT_THEME)
+      // Dark colours start from the light ones, and none switches them off again.
+      await call('website_save_theme_draft', { changes: { darkColors: { background: '#000000' } } })
+      expect((await read()).draft.darkColors).toEqual({ ...(await read()).draft.colors, background: '#000000' })
+      await call('website_save_theme_draft', { changes: { darkColors: null } })
+      expect((await read()).draft.darkColors).toBeNull()
+    })
+
+    it('refuses a change to a draft that moved since it was read', async () => {
+      await call('website_save_theme_draft', { changes: { radius: 6 } })
+      const stale = (await read()).draftVersionId
+      await call('website_save_theme_draft', { changes: { radius: 8 } })
+      await expect(call('website_save_theme_draft', { changes: { radius: 10 }, baseVersionId: stale })).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringMatching(/call website_get_theme again/) })
+      expect((await read()).draft.radius).toBe(8)
+    })
+
+    it('refuses a key it doesn\'t know and a merged theme that fails the schema, naming the tokens', async () => {
+      // The tool's input is parsed first, as core's MCP server does, so these are refused before the handler runs.
+      expect(() => call('website_save_theme_draft', { changes: { colours: { primary: '#112233' } } })).toThrow(/colours/)
+      expect(() => call('website_save_theme_draft', { changes: { colors: { primary: 'red' } } })).toThrow(/primary/)
+      // A web font names a file of the media library: an id that isn't one is refused by the save's own check.
+      await expect(call('website_save_theme_draft', { changes: { webFonts: [{ family: 'Inter', mediaId: '00000000-0000-4000-8000-000000000000' }] } })).rejects.toMatchObject({ code: 'VALIDATION', issues: [expect.objectContaining({ path: expect.stringMatching(/webFonts\.0\.mediaId/) })] })
+      expect((await read()).draftVersionId).toBeNull()
+    })
+
+    it('checks a change as saving it would with dryRun, and saves nothing', async () => {
+      expect(await call('website_save_theme_draft', { changes: { radius: 12 }, dryRun: true })).toMatchObject({ dryRun: true, draftVersionId: null })
+      expect((await read()).draftVersionId).toBeNull()
+      expect(() => call('website_save_theme_draft', { changes: { fonts: { body: 'x; } body { color: red' } }, dryRun: true })).toThrow(/body/)
+      // What the schema alone can't see (the media library, the banner's contrast) the dry run's checks refuse, as a save does.
+      await expect(call('website_save_theme_draft', { changes: { webFonts: [{ family: 'Inter', mediaId: '00000000-0000-4000-8000-000000000000' }] }, dryRun: true })).rejects.toMatchObject({ code: 'VALIDATION' })
+    })
+
+    it('is for those who may read and update it, and for no one else', async () => {
+      const editor = site.ctx('editor', { via: 'mcp' })
+      await expect(call('website_save_theme_draft', { changes: { radius: 6 } }, editor)).rejects.toMatchObject({ code: 'FORBIDDEN' })
+      expect(await call('website_get_theme', {}, editor)).toMatchObject({ draft: DEFAULT_THEME })
+      await expect(call('website_get_theme', {}, site.ctx(null))).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
+    })
+
+    it('never publishes for the AI, directly or in a batch, and a person publishes what the AI drafted', async () => {
+      await call('website_save_theme_draft', { changes: { radius: 12 } })
+      const ai = mcp()
+      await expect(publishEntry(ai, THEME, '1', {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
+      await expect(publishMany(ai, [{ key: 'theme', collection: THEME, id: '1', action: 'publish' }])).rejects.toMatchObject({ code: 'VALIDATION', key: 'entries.errors.nothingPublished' })
+      expect(await readPublishedTheme(site.test.db)).toEqual(DEFAULT_THEME)
+
+      // A person's publish, from the AI's draft: both ways.
+      await publishMany(admin(), [{ key: 'theme', collection: THEME, id: '1', action: 'publish' }])
+      expect((await readPublishedTheme(site.test.db)).radius).toBe(12)
+      await call('website_save_theme_draft', { changes: { radius: 20 } })
+      await publishEntry(admin(), THEME, '1', {})
+      expect((await readPublishedTheme(site.test.db)).radius).toBe(20)
+    })
   })
 })
