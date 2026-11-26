@@ -352,7 +352,9 @@ Session routes under `/api/plugins/website`: `GET`/`PUT /theme`, `POST /theme/pr
 `GET`/`PUT /styles`, `POST /pages/:id/preview`, `POST /pages/:id/canvas` (a link to the page on
 the site's edit route, `/preview/canvas`), `GET /pages/overview`,
 `GET /pages/:id/accessibility`, `POST /pages/:id/accessibility/check`, `POST /parts/:id/accessibility/check`, `POST /parts/:id/canvas`, `POST /parts/:id/default`, `POST /parts/start`, `GET`/`POST /redirects`, `DELETE /redirects/:id`, `GET`/`POST /builds`; with the site's
-build token, `POST /builds/report`. Its pages, navigation, footer and posts use the collection routes
+build token, `POST /builds/report`. Public, under `/api/v1/account/website`: `GET
+/social-image/:locale/:page/:key` and `GET /social-image/:locale/:page/:item/:key` (a page's generated social image,
+PNG). Its pages, navigation, footer and posts use the collection routes
 (`/api/collections/website-pages`, …). Read models under the plugin's prefix, `/api/v1/content/website`: `/pages`,
 `/pages/by-slug`, `/layout` (the default header and footer), `/preview`, `/canvas` (the draft, for the edit route), `/redirects`, `/theme.css`, `/styles.css` (so `GET /api/v1/content/website/pages`).
 
@@ -385,7 +387,12 @@ build token, `POST /builds/report`. Its pages, navigation, footer and posts use 
   local styles a page names, addresses kept apart; a link's `href` to a page by id given its address per language,
   the linked page kept, a link to a page that is gone refused; the site data's statements (at most 13 from the cache,
   the same answer as without it) and what clears its cache (a publish of the navigation, a linked page or item, the
-  site settings).
+  site settings); a page's social image (its own, the site's default, none, and the generated one: its address on the
+  public route, a PNG of 1200×630 there, its key following the title, the site name and the theme, an item page's,
+  none for previews, drafts and hidden languages).
+- `test/server/social-image.test.ts`: which web font the generated social image takes, what its key follows, the
+  dark colours of a site that starts dark, and the PNG for a short and a long title (drawn in Geist,
+  `test/testing/fixtures/Geist-Variable.woff2`, under the SIL Open Font License in `Geist-OFL.txt`).
 - `test/server/components.test.ts`: the library (admins only; a component's tree checked as one; instances on pages
   checked against it, a page given its components with their own styles; changes refused while used, naming the page;
   a component alone on the canvas).
@@ -484,6 +491,15 @@ Facts the guide used to give, kept here for developers.
   fields. `resolvePage` puts them in `PublishedSeo.structuredData` (`@shadestack/render`); the site's layout and the
   starters hand them to `headData`, which checks and escapes them. Item pages have none. A software application
   without a category is refused on save (`pageSaveCheck`).
+- The generated social image: `resolvePage` gives a published page with neither its own image nor the site's default
+  one (`generatedImage` in `server/read.ts`) whose address is the public route above, ending in the image's key, a
+  hash of what it shows (`socialImageKey`: the title, the site name, the theme's colours and the font file), so the
+  address changes with it and the answer may be kept a day. The route (`getSocialImage`) draws the page as it is now,
+  and answers NOT_FOUND for a page that isn't public in that language, one with an image, and a theme without a web
+  font. `server/social-image.ts` lays it out with satori (the text as outlines in one of the theme's web fonts, the
+  WOFF2 file decompressed by wawoff2, so no font of the server is used) and draws the PNG with resvg; images and fonts
+  are kept in the process's memory, a few at a time, nothing stored. Previews get none. The search engine lint says
+  nothing about images: a page without one is shared with the default or the drawn one.
 - Copying (WS1): `server/duplicate.ts` copies a page as a draft (`duplicatePage`: every language through the collection
   service, slugs by `copySlug`, own styles and animations through `saveStyles` and `saveTreeInteractions` when the actor
   may change them, all in one transaction) and gives copied nodes their own styles (`copyOwnStyles`, for the MCP tool
