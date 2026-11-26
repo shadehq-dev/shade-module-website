@@ -5,7 +5,7 @@ import { findNode, type NodeTree, type TreeNode } from '@shadestack/tree'
 import { PAGES } from '../../shared/collections.ts'
 import { getComponent, makeComponent } from '../../server/components.ts'
 import { copySlug, duplicatePage } from '../../server/duplicate.ts'
-import { saveTreeInteractions } from '../../server/interactions.ts'
+import { getTreeInteractions, saveTreeInteractions } from '../../server/interactions.ts'
 import { websiteTools } from '../../server/mcp.ts'
 import { getPage } from '../../server/pages.ts'
 import { getStyles, saveStyles } from '../../server/styles.ts'
@@ -95,7 +95,7 @@ describe('copying pages and nodes', () => {
     await expect(duplicatePage(admin(), template.id, {})).rejects.toMatchObject({ code: 'VALIDATION' })
   })
 
-  it('copies a node with its own styles, in the page or into another, over MCP', async () => {
+  it('copies a node with its own styles and animations, in the page or into another, over MCP', async () => {
     const source = await comparison()
     const target = await createEntry(admin(), PAGES, { data: { title: 'Doel', slug: 'doel', content: tree(section('first', 'Eerst')) } })
     const draftId = (await getPage(admin(), source.id)).draft!.id
@@ -104,6 +104,8 @@ describe('copying pages and nodes', () => {
     expect(nodes.map(node => node.id)).toEqual(['hero', inPage.nodeId, 'other'])
     expect(inPage.nodeId).not.toBe('hero')
     expect((await getStyles(admin())).local?.[source.id]).toMatchObject({ hero: ink, [inPage.nodeId]: ink })
+    // The copy fades in as the original does, under an animation of its own.
+    expect((await getTreeInteractions(admin(), source.id)).map(item => [item.id, 'targets' in item ? item.targets : []])).toEqual([['fade', ['hero']], ['fade-copy', [inPage.nodeId]]])
     // The copy's children have new ids too.
     const copied = findNode((await getPage(admin(), source.id)).draft!.content, inPage.nodeId)!.node as TreeNode & { children: { id: string }[] }
     expect(copied.children[0]!.id).not.toBe('hero-title')
@@ -111,6 +113,10 @@ describe('copying pages and nodes', () => {
     const across = await call('website_duplicate_node', { pageId: source.id, nodeId: 'hero', toPageId: target.id, position: { parentId: null, index: 0 } }) as { nodeId: string }
     expect((await getPage(admin(), target.id)).draft!.content.nodes.map(node => node.id)).toEqual([across.nodeId, 'first'])
     expect((await getStyles(admin())).local?.[target.id]).toEqual({ [across.nodeId]: ink })
+    expect(await getTreeInteractions(admin(), target.id)).toMatchObject([{ id: 'fade-copy', targets: [across.nodeId] }])
+    // A node no animation names is copied alone.
+    await call('website_duplicate_node', { pageId: source.id, nodeId: 'other' })
+    expect(await getTreeInteractions(admin(), source.id)).toHaveLength(2)
     // The old draft id is refused after a change, and another page needs a position.
     await expect(call('website_duplicate_node', { pageId: source.id, nodeId: 'hero', baseVersionId: draftId })).rejects.toMatchObject({ code: 'CONFLICT' })
     await expect(call('website_duplicate_node', { pageId: source.id, nodeId: 'hero', toPageId: target.id })).rejects.toMatchObject({ code: 'VALIDATION' })

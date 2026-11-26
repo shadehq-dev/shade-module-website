@@ -7,6 +7,7 @@ import {
   readSiteSettings,
   validation,
   defineMcpTool,
+  inTransaction,
   type PluginMcpTool,
   type ServiceContext
 } from '@shadestack/plugin-sdk/server'
@@ -18,7 +19,7 @@ import { componentSelection, withNewIds } from '../shared/copying.ts'
 import { CreatePageInput, DuplicatePageInput, PageStatus } from '../shared/pages.ts'
 import { PageStructuredData } from '../shared/structured-data.ts'
 import { listComponents, makeComponent } from './components.ts'
-import { copyOwnStyles, duplicatePage, moveOwnStyles, ownStyledAmong } from './duplicate.ts'
+import { animationsForCopy, copyOwnStyles, duplicatePage, moveOwnStyles, ownStyledAmong } from './duplicate.ts'
 import { listStarters } from './starters/index.ts'
 import { getTreeInteractions, saveTreeInteractions } from './interactions.ts'
 import { getPublishedLayout } from './layout.ts'
@@ -62,6 +63,16 @@ const NodeChanges = z.strictObject({
   variant: z.string().max(64).nullable().optional()
 })
 
+/** What `edit` makes of a tree, a tree operation's refusal given as VALIDATION. */
+function withTreeErrors(edit: () => NodeTree): NodeTree {
+  try {
+    return edit()
+  } catch (error) {
+    if (error instanceof TreeOperationError) throw validation(error.message)
+    throw error
+  }
+}
+
 /**
  * Loads the page's draft, applies `edit` and saves the result as a new draft version based on the draft it started
  * from (so a concurrent human edit gives CONFLICT instead of being overwritten). With `base` (the `draftVersionId` the
@@ -73,13 +84,7 @@ async function editDraft(ctx: ServiceContext, pageId: string, note: string, edit
   if (base && base.toLowerCase() !== (page.draft?.id ?? null)) {
     throw conflict('The page changed since you read it: call website_get_page again and redo the edit on the current draft')
   }
-  let content: NodeTree
-  try {
-    content = edit(page.draft?.content ?? { version: 2, nodes: [] })
-  } catch (error) {
-    if (error instanceof TreeOperationError) throw validation(error.message)
-    throw error
-  }
+  const content = withTreeErrors(() => edit(page.draft?.content ?? { version: 2, nodes: [] }))
   assertFormsCanSend(content)
   const version = await byNode(content, () => saveDraft(ctx, page.id, { content, baseVersionId: page.draft?.id ?? null, note }))
   return { pageId: page.id, draftVersionId: version.id }
@@ -287,7 +292,7 @@ export const websiteTools: PluginMcpTool[] = [
   }),
   defineMcpTool({
     name: 'website_duplicate_node',
-    description: 'Copy a node (with what it holds and its own styles) in a page draft. Without toPageId and position the copy goes right after the original; with them it goes into the draft of that page at that position. Every copied node gets a new id (the result names the copy). Animations are not copied.',
+    description: 'Copy a node (with what it holds and its own styles) in a page draft. Without toPageId and position the copy goes right after the original; with them it goes into the draft of that page at that position. Every copied node gets a new id (the result names the copy). The animations it starts or plays go with it (when you may change animations) under new ids: those whose nodes are all inside the copy, and those of an island when the copy plays them.',
     action: 'collections.website-pages.update',
     readOnly: false,
     input: z.strictObject({ pageId: Id, nodeId: NodeId, toPageId: Id.optional(), position: position.optional(), baseVersionId }),
@@ -303,7 +308,18 @@ export const websiteTools: PluginMcpTool[] = [
       const ids = new Map<string, string>()
       const copy = withNewIds(found.node, ids) as TreeNode
       const where = (input.position ?? { parentId: found.parentId, list: found.list, index: found.index + 1 }) as Position
-      const saved = await editDraft(ctx, target, 'AI copied part of a page', tree => insertNode(tree, copy, where), target === input.pageId ? source.draft?.id : undefined)
+      const animations = await animationsForCopy(ctx, input.pageId, target, [copy], ids)
+      const saved = await inTransaction(ctx, async (tx) => {
+        if (!animations) return editDraft(tx, target, 'AI copied part of a page', tree => insertNode(tree, copy, where), target === input.pageId ? source.draft?.id : undefined)
+        // The animations first, checked against the tree with the copy: the copy's islands may play one of them.
+        const current = (await getPage(tx, target)).draft
+        if (target === input.pageId && (current?.id ?? null) !== (source.draft?.id ?? null)) {
+          throw conflict('The page changed since you read it: call website_get_page again and redo the edit on the current draft')
+        }
+        const edited = withTreeErrors(() => insertNode(current?.content ?? { version: 2, nodes: [] }, copy, where))
+        await saveTreeInteractions(tx, target, { interactions: animations, tree: edited })
+        return editDraft(tx, target, 'AI copied part of a page', () => edited)
+      })
       await copyOwnStyles(ctx, input.pageId, target, ids)
       return { ...saved, nodeId: copy.id }
     }

@@ -1,6 +1,7 @@
 import { childrenIn, findNode, insertNode, listNames, moveNode, removeNode, type ListName, type NodeTree, type TreeNode, type TreeRules } from '@shadestack/tree'
+import type { Interaction } from '@shadestack/interactions'
 import type { StyleSheet } from '@shadestack/styles'
-import { withCopiedStyles, type OwnStyles } from '../../shared/copying.ts'
+import { copiedInteractions, playedIn, withCopiedStyles, withRenamedPlays, type OwnStyles } from '../../shared/copying.ts'
 import { insertOperation, listOfRow, listsOf, moveOperation, moveTarget, outline, topSelected, withNewIds, type MoveDirection, type NodePosition } from '../editor.ts'
 import type { Readable, Translate, Writable } from './context.ts'
 import type { Change } from './useHistory.ts'
@@ -18,12 +19,27 @@ export interface ArrangingOptions {
   sheet: Readable<StyleSheet>
   treeId: Readable<string>
   stylesEditable: Readable<boolean>
+  /** The tree's animations and whether they may be changed: a copy takes the animations of its nodes along. */
+  interactions: Readable<readonly Interaction[]>
+  motionEditable: Readable<boolean>
   t: Translate
 }
 
 /** Arranging the tree: where new nodes go, and inserting, duplicating, removing and moving them. */
 export function useArranging(options: ArrangingOptions) {
-  const { change, draft, selected, currentList, rules, slotsOf, sheet, treeId, stylesEditable, t } = options
+  const { change, draft, selected, currentList, rules, slotsOf, sheet, treeId, stylesEditable, interactions, motionEditable, t } = options
+
+  /**
+   * The copies of `animations` (the source tree's) that go with the nodes copied (`ids`, old to new): their
+   * `playInteraction`s in `copies` (changed in place) renamed to match. Undefined when none go or they may not change.
+   */
+  function copyAnimations(copies: readonly unknown[], animations: readonly Interaction[], ids: ReadonlyMap<string, string>): readonly Interaction[] | undefined {
+    if (!motionEditable.value) return undefined
+    const copied = copiedInteractions(animations, ids, interactions.value.map(item => item.id), playedIn(copies))
+    if (!copied.interactions.length) return undefined
+    withRenamedPlays(copies, copied.renamed)
+    return [...interactions.value, ...copied.interactions]
+  }
 
   /**
    * Where `nodes` go: at the end of the selected list of an If or an Each; inside the last selected element (or If, or
@@ -60,22 +76,23 @@ export function useArranging(options: ArrangingOptions) {
 
   /**
    * Inserts `nodes` (new ones, or pasted ones under new ids) where `placeFor` says, and selects them. `styles`: the own
-   * styles the pasted nodes had (by their old ids), which their copies get, when styles may be changed here.
+   * styles the pasted nodes had (by their old ids), which their copies get, when styles may be changed here; `animations`
+   * the ones that went with them, which their copies get when animations may be changed here.
    */
-  function insertAll(nodes: readonly unknown[], styles: OwnStyles = {}) {
+  function insertAll(nodes: readonly unknown[], styles: OwnStyles = {}, animations: readonly Interaction[] = []) {
     change((tree) => {
       const position = placeFor(tree, nodes)
       if (!position) throw new Error(t('website.editor.noPlace'))
-      const ids: string[] = []
       const copied = new Map<string, string>()
+      const copies = nodes.map(given => withNewIds(given, copied) as TreeNode)
+      const withAnimations = copyAnimations(copies, animations, copied)
       let next = tree
-      nodes.forEach((given, offset) => {
-        const node = withNewIds(given, copied) as TreeNode
+      copies.forEach((node, offset) => {
         next = insertNode(next, node, { ...position, index: position.index + offset }, rules.value)
-        ids.push(node.id)
       })
+      const ids = copies.map(node => node.id)
       const withStyles = stylesEditable.value ? withCopiedStyles(sheet.value, treeId.value, styles, copied) : undefined
-      return { tree: next, operations: ids.map(inserted => insertOperation(next, inserted)), select: ids, ...(withStyles ? { sheet: withStyles } : {}) }
+      return { tree: next, operations: ids.map(inserted => insertOperation(next, inserted)), select: ids, ...(withStyles ? { sheet: withStyles } : {}), ...(withAnimations ? { interactions: withAnimations } : {}) }
     })
   }
 
@@ -88,17 +105,18 @@ export function useArranging(options: ArrangingOptions) {
 
   function duplicate() {
     change((tree) => {
-      let next = tree
-      const copies: string[] = []
       const copied = new Map<string, string>()
-      for (const original of topSelected(tree, selected.value)) {
+      const originals = topSelected(tree, selected.value)
+      const nodes = originals.map(original => withNewIds(findNode(tree, original)!.node, copied) as TreeNode)
+      const withAnimations = copyAnimations(nodes, interactions.value, copied)
+      let next = tree
+      originals.forEach((original, at) => {
         const found = findNode(next, original)!
-        const node = withNewIds(found.node, copied) as TreeNode
-        next = insertNode(next, node, { parentId: found.parentId, list: found.list, index: found.index + 1 }, rules.value)
-        copies.push(node.id)
-      }
+        next = insertNode(next, nodes[at]!, { parentId: found.parentId, list: found.list, index: found.index + 1 }, rules.value)
+      })
+      const copies = nodes.map(node => node.id)
       const withStyles = stylesEditable.value ? withCopiedStyles(sheet.value, treeId.value, sheet.value.local?.[treeId.value] ?? {}, copied) : undefined
-      return { tree: next, operations: inPageOrder(next, copies).map(copy => insertOperation(next, copy)), select: copies, ...(withStyles ? { sheet: withStyles } : {}) }
+      return { tree: next, operations: inPageOrder(next, copies).map(copy => insertOperation(next, copy)), select: copies, ...(withStyles ? { sheet: withStyles } : {}), ...(withAnimations ? { interactions: withAnimations } : {}) }
     })
   }
 
