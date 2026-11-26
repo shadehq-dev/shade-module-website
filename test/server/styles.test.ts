@@ -232,6 +232,30 @@ describe('the site\'s styles', () => {
     await expect(saveStyles(admin(), { ...emptyStyleSheet(), revision: null })).resolves.toMatchObject({ revision: expect.any(String) })
     // A revision of a sheet that never existed: stale too.
     await expect(saveStyles(admin(), { ...emptyStyleSheet(), revision: null })).rejects.toMatchObject({ code: 'CONFLICT' })
+    // A body that is no object has no revision either.
+    for (const body of [null, 'styles', [emptyStyleSheet()]]) {
+      await expect(saveStyles(admin(), body)).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'revision' }] })
+    }
+  })
+
+  it('keeps a colour variable an animation uses, and lets someone who is no designer save a sheet without local styles', async () => {
+    const top = await createEntry(admin(), PARTS, { data: { title: 'Top', kind: 'header', content: { version: 2, nodes: [spacer('free')] } } })
+    const brand = { id: 'brand', modes: ['light'], variables: [{ name: 'brand', type: 'color', values: { light: { kind: 'color', hex: '#0b6e4f' } } }] }
+    await saveLatestStyles(admin(), { ...emptyStyleSheet(), variables: [brand] })
+    const glow = {
+      id: 'glow',
+      trigger: { on: 'inView', node: 'free', threshold: 0.25 },
+      targets: ['free'],
+      animation: { kind: 'keyframes', keyframes: [{ color: { kind: 'var', name: 'brand' } }, { opacity: { kind: 'number', value: 1 } }], timing: { duration: { kind: 'time', value: 400, unit: 'ms' } } }
+    }
+    await saveTreeInteractions(admin(), `part-${top.id}`, { interactions: [glow] })
+    await expect(saveLatestStyles(admin(), emptyStyleSheet())).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'variables', message: 'The colour brand is used by the animation glow' }] })
+
+    setCustomRoles([{ key: 'stylist', actions: ['website.styles.read', 'website.styles.update'] }])
+    const stylist = site.ctx('editor', { actor: { id: SYSTEM_ACTOR_ID, role: 'editor', name: 'Stylist', customRole: 'stylist' } })
+    const saved = await saveLatestStyles(stylist, { ...emptyStyleSheet(), variables: [brand], classes: [{ id: 'note', name: 'Note', rules: [] }] })
+    expect(saved.classes.map(style => style.id)).toEqual(['note'])
+    expect(saved.local).toBeUndefined()
   })
 
   it('keeps a breakpoint a header animation uses, and the styles of a header locked element', async () => {
