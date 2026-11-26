@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import { PREVIEW_FILE } from '@shadestack/e2e/site-paths'
+import { rgbOf } from './colours.ts'
 
 /*
  * The website editor's canvas on SHADE's built site (editor plan C1, decision 0021): the home page's draft on
@@ -128,14 +129,14 @@ test('shows the styles the editor and the theme screen send, in place of what th
   await expect(frame.locator('style[data-shade-styles]')).toHaveCount(1)
   // The theme screen's tokens arrive as custom properties, the site's styles as rules: both take effect.
   await send({ type: 'styles', css: ':root{--color-primary:#dc2626}body{outline:3px solid rgb(1, 2, 3)}' })
-  await expect.poll(() => frame.locator('html').evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--color-primary').trim())).toBe('#dc2626')
+  await expect.poll(() => frame.locator('html').evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--color-primary').trim())).toBe(rgbOf('#dc2626'))
   expect(await frame.locator('body').evaluate(element => getComputedStyle(element).outlineColor)).toBe('rgb(1, 2, 3)')
   // In a constructed style sheet beside the outlines' (no 'unsafe-inline' needed), in place of the page's own copy.
   await expect(frame.locator('style[data-shade-styles]')).toHaveCount(0)
   expect(await frame.locator('html').evaluate(() => document.adoptedStyleSheets.length)).toBe(2)
   await send({ type: 'styles', css: 'body{outline:3px solid rgb(4, 5, 6)}' })
   await expect.poll(() => frame.locator('body').evaluate(element => getComputedStyle(element).outlineColor)).toBe('rgb(4, 5, 6)')
-  expect(await frame.locator('html').evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--color-primary').trim())).not.toBe('#dc2626')
+  expect(await frame.locator('html').evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--color-primary').trim())).not.toBe(rgbOf('#dc2626'))
   expect(await frame.locator('html').evaluate(() => (window as unknown as { refused: string[] }).refused)).toEqual([])
 })
 
