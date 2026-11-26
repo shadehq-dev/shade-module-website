@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { PREVIEW_FILE } from '@shadestack/e2e/site-paths'
 import { createEntry, getEntry, listMedia, publishEntry, readSiteSettings, saveEntry, uploadMedia, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import { pluginContext, setPluginSettings } from '@shadestack/plugin-sdk/testing'
-import { FOOTER, NAVIGATION, PAGES, PARTS, POSTS } from '../shared/collections.ts'
+import { FOOTER, NAVIGATION, PAGES, PARTS, POSTS, THEME } from '../shared/collections.ts'
 import type { LibraryEntry } from '../shared/components.ts'
 import { createComponent, getComponent } from '../server/components.ts'
 import { addStarter, listStarterPicks, listStarters, pickedName } from '../server/starters/index.ts'
@@ -11,9 +11,8 @@ import { createCanvasLink } from '../server/preview.ts'
 import { saveTreeInteractions } from '../server/interactions.ts'
 import { createRedirect } from '../server/redirects.ts'
 import { getStyles, saveStyles } from '../server/styles.ts'
-import { getTheme, updateTheme } from '../server/theme.ts'
 import { groupOf } from '../shared/structured-data.ts'
-import { DEFAULT_DARK_COLORS } from '../shared/theme.ts'
+import { DEFAULT_DARK_COLORS, DEFAULT_THEME } from '../shared/theme.ts'
 
 /*
  * The site tests' content (SHADE's site-server.ts runs it once the API has loaded this package, so its tables exist;
@@ -67,12 +66,19 @@ export async function seedSite(seed: ServiceContext): Promise<void> {
   // A self-hosted web font (a stand-in file with the WOFF2 signature): the build copies it into the site.
   const webFont = await uploadMedia(ctx, { filename: 'test-font.woff2', data: font })
   // SHADE's dark colours, and night first as on SHADE's own site: a visitor's switch changes it and is remembered.
-  await updateTheme(ctx, {
-    ...(await getTheme(ctx)),
-    darkColors: DEFAULT_DARK_COLORS,
-    defaultMode: 'dark',
-    webFonts: [{ family: 'Voorbeeld Sans', mediaId: webFont.id, weight: 'variable', style: 'normal' }]
+  // The theme is an entry: saved, then published, so the site shows it.
+  await saveEntry(ctx, THEME, '1', {
+    data: {
+      tokens: {
+        ...DEFAULT_THEME,
+        darkColors: DEFAULT_DARK_COLORS,
+        defaultMode: 'dark',
+        webFonts: [{ family: 'Voorbeeld Sans', mediaId: webFont.id, weight: 'variable', style: 'normal' }]
+      }
+    },
+    baseVersionId: null
   })
+  await publishEntry(ctx, THEME, '1', {})
 
   // The header and footer SHADE starts a site with, as switching the plugin on makes them (this install skipped that).
   await createStartingParts(ctx)

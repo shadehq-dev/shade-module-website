@@ -49,9 +49,58 @@
     },
     "theme": {
       "title": "Thema",
-      "lead": "De kleuren, lettertypen, maten en hoeken van de site, met de homepagina ernaast die elke wijziging volgt. Opslaan bewaart ze en bouwt de site opnieuw.",
-      "saved": "Thema opgeslagen",
+      "lead": "De kleuren, lettertypen, maten en hoeken van de site, met de homepagina ernaast die elke wijziging volgt. Opslaan bewaart ze als concept; de site toont ze zodra je publiceert.",
+      "saved": "Concept van het thema opgeslagen",
       "saveFailed": "Het thema kon niet worden opgeslagen",
+      "published": "Thema gepubliceerd",
+      "publishFailed": "Het thema kon niet worden gepubliceerd",
+      "history": "Geschiedenis",
+      "restore": {
+        "title": "Deze versie terugzetten?",
+        "description": "Je niet-opgeslagen wijzigingen worden vervangen door de teruggezette versie. Sla eerst op om ze in de geschiedenis te houden.",
+        "confirm": "Toch terugzetten"
+      },
+      "changes": {
+        "paths": {
+          "colors": {
+            "primary": "Primaire kleur",
+            "primaryContrast": "Tekst op primair",
+            "secondary": "Secundaire kleur",
+            "accent": "Accentkleur",
+            "background": "Achtergrondkleur",
+            "surface": "Vlakkleur",
+            "text": "Tekstkleur",
+            "muted": "Kleur van gedempte tekst",
+            "border": "Randkleur"
+          },
+          "darkColors": "Donkere kleuren",
+          "defaultMode": "Startmodus",
+          "fonts": {
+            "heading": "Lettertype van koppen",
+            "body": "Lettertype van tekst",
+            "mono": "Monospace-lettertype"
+          },
+          "typeScale": {
+            "base": "Basisgrootte van tekst",
+            "ratio": "Verhouding van de tekstschaal"
+          },
+          "spacingUnit": "Eenheid van witruimte",
+          "radius": "Hoekradius",
+          "containerWidth": "Breedte van de inhoud",
+          "webFonts": "Weblettertypen"
+        },
+        "dark": {
+          "primary": "Primaire kleur (donker)",
+          "primaryContrast": "Tekst op primair (donker)",
+          "secondary": "Secundaire kleur (donker)",
+          "accent": "Accentkleur (donker)",
+          "background": "Achtergrondkleur (donker)",
+          "surface": "Vlakkleur (donker)",
+          "text": "Tekstkleur (donker)",
+          "muted": "Kleur van gedempte tekst (donker)",
+          "border": "Randkleur (donker)"
+        }
+      },
       "conflict": {
         "title": "Iemand anders heeft het thema intussen gewijzigd",
         "description": "Je wijzigingen zijn niet opgeslagen, zodat die van de ander niet verloren gaan. Laad opnieuw om het thema te zien zoals het nu is; je wijzigingen hier gaan dan verloren.",

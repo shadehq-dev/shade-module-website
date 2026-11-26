@@ -9,29 +9,56 @@ import SegmentedButtons from './SegmentedButtons.vue'
 import StyleNumber from './StyleNumber.vue'
 import { THEME_COLLECTION } from './site-styles'
 import { CONTRAST_PAIRS, contrastOf, startingDarkColors } from './theme-colors'
+import { THEME } from '../shared/collections'
 import { GoogleFontInput } from '../shared/google-fonts'
-import { DEFAULT_THEME, ThemeTokens, type SavedTheme } from '../shared/theme'
+import { DEFAULT_THEME, ThemeTokens } from '../shared/theme'
 
 /**
- * The theme as a full-page editor (decisions 0013, 0015): the tokens on the left, the site's home page on the
- * right on the site's edit route (the canvas, decision 0021), following every change before it is saved: the site's
- * styles compiled with the unsaved tokens as their theme variables, sent as the canvas's `styles` message. Saving stores the tokens and rebuilds the site. For those who may change the theme
- * (`website.theme.update`, admins); the server refuses others.
+ * The theme as a full-page editor (decisions 0013, 0015), the editor of the `website-theme` entry: the tokens on the
+ * left, the site's home page on the right on the site's edit route (the canvas, decision 0021), following every change
+ * before it is saved: the site's styles compiled with the unsaved tokens as their theme variables, sent as the
+ * canvas's `styles` message. Saving keeps a draft (against the version it was read at: CONFLICT when someone saved
+ * since); Publish saves what is unsaved and puts the draft on the site, which rebuilds. History lists its versions,
+ * and what other plugins add beside Publish (Schedule, Add to release: the editorial plugin) is SHADE's entry-action
+ * slot. Admins change and publish it by default (the collection's update and publish actions); others read it.
  */
 const { t } = useI18n()
 
 useSeoMeta({ title: () => t('website.theme.title') })
 
 const can = useCan()
-const readonly = computed(() => !can('website.theme.update'))
+const readonly = computed(() => !can(`collections.${THEME}.update`))
+const mayPublish = computed(() => can(`collections.${THEME}.publish`))
 
 const toast = useToast()
 const confirm = useConfirm()
+type FormErrors = ReturnType<typeof apiFormErrors>
 // Typed by what useApiAction uses: inferred from the template, it would depend on onSubmit, which depends on it.
-const form = useTemplateRef<{ setErrors: (errors: ReturnType<typeof apiFormErrors>) => void }>('form')
+const form = useTemplateRef<{ setErrors: (errors: FormErrors) => void }>('form')
+/** The tokens' own fields, which the form shows an issue under. */
+const FIELD = /^(colors|darkColors|fonts|typeScale|webFonts)\.|^(defaultMode|spacingUnit|radius|containerWidth)$/
+/**
+ * The form as the API's issues reach it: under the entry's field (`data.tokens.colors.primary`, or `tokens.colors` from
+ * a publish), so the token's own path; one no field shows (the consent banner's contrast) is said in a toast.
+ */
+const formErrors = computed(() => form.value && {
+  setErrors: (errors: FormErrors) => {
+    const own = errors.map(error => ({ ...error, name: error.name.replace(/^(data\.)?tokens\.?/, '') }))
+    form.value?.setErrors(own.filter(error => FIELD.test(error.name)))
+    for (const error of own.filter(error => !FIELD.test(error.name))) toast.add({ title: t('website.theme.saveFailed'), description: error.message, color: 'error' })
+  }
+})
 
-// The tokens with their revision: the draft carries it, and a save is based on it (W7).
-const { data: saved, refresh } = await useFetch<SavedTheme>('/api/plugins/website/theme', { default: () => ({ ...structuredClone(DEFAULT_THEME), revision: null }) })
+/** The theme's entry as SHADE's collections API gives it. */
+interface ThemeEntry {
+  id: string
+  data: { tokens: ThemeTokens | null }
+  meta: { latestVersionId: string | null, publishedVersionId: string | null, status?: 'draft' | 'published', hasUnpublishedChanges?: boolean }
+}
+const API = `/api/collections/${THEME}`
+// The singleton's draft (its defaults before its first save), and the version a save is based on.
+const { data: entry, refresh } = await useFetch<ThemeEntry>(`${API}/singleton`)
+const saved = computed<ThemeTokens>(() => entry.value?.data.tokens ?? structuredClone(DEFAULT_THEME))
 /** A plain copy of the tokens (the compiled package has no Vue `toRaw`). */
 const copy = <T extends ThemeTokens>(value: T): T => JSON.parse(JSON.stringify(value)) as T
 // The draft, and the question before leaving with changes that are not saved.
@@ -58,24 +85,57 @@ const startItems = computed(() => (['system', 'light', 'dark'] as const).map(val
 const contrasts = (colors: ThemeTokens['colors']) => CONTRAST_PAIRS.map(pair => ({ key: pair.key, label: t(`website.theme.contrast.${pair.key}`), result: contrastOf(colors[pair.foreground], colors[pair.background]) }))
 const contrastColor = (level: string | undefined) => (level === 'AAA' || level === 'AA' ? 'success' : 'warning')
 
-const { busy: saving, run: onSubmit } = useApiAction(async () => {
-  if (conflict.value) return
-  // A copy of the draft with the revision it was read at: what is typed while the save runs is not what was sent.
+/**
+ * Saves the form as the theme's draft, based on the version it was read at; false when someone else saved since (the
+ * theme is replaced whole, so theirs would be lost) and nothing was saved.
+ */
+async function saveDraft(): Promise<boolean> {
+  // A copy of the draft: what is typed while the save runs is not what was sent.
   const sent = copy(state.value)
   try {
-    await $fetch('/api/plugins/website/theme', { method: 'PUT', body: sent })
+    const result = await $fetch<ThemeEntry>(`${API}/1`, { method: 'PUT', body: { data: { tokens: sent }, baseVersionId: entry.value?.meta.latestVersionId ?? null } })
+    markSaved(sent)
+    entry.value = result
+    return true
   } catch (error) {
-    // Saved by someone else since it was read: the theme is replaced whole, so theirs would be lost.
     if (apiErrorOf(error)?.code === 'CONFLICT') {
       conflict.value = true
-      return
+      return false
     }
     throw error
   }
-  markSaved(sent)
+}
+
+const { busy: saving, run: onSubmit } = useApiAction(async () => {
+  if (conflict.value) return
+  if (await saveDraft()) toast.add({ title: t('website.theme.saved'), color: 'success' })
+}, { failed: 'website.theme.saveFailed', form: formErrors })
+
+// ─── publishing and history ──────────────────────────────────────────────────────────────────────
+
+const live = computed(() => entry.value?.meta.status === 'published')
+/** Live and up to date: nothing to publish. */
+const upToDate = computed(() => live.value && !dirty.value && !entry.value?.meta.hasUnpublishedChanges)
+const publishLabel = computed(() => (upToDate.value ? t('website.publish.upToDate') : live.value ? t('website.publish.publishChanges') : t('website.publish.publish')))
+
+/** Saves what is unsaved (the defaults too, before the first save), then puts the draft on the site. */
+const { busy: publishing, run: publish } = useApiAction(async () => {
+  if (conflict.value) return
+  if ((dirty.value || !entry.value?.meta.latestVersionId) && !await saveDraft()) return
+  entry.value = await $fetch<ThemeEntry>(`${API}/1/publish`, { method: 'POST', body: {} })
+  toast.add({ title: t('website.theme.published'), description: t('website.siteWillRebuild'), color: 'success' })
+}, { failed: 'website.theme.publishFailed', form: formErrors })
+
+const historyOpen = ref(false)
+/** Restoring a version replaces the draft: what is typed here and not saved goes, after a question. */
+async function confirmBeforeRestore(): Promise<boolean> {
+  if (!dirty.value) return true
+  return confirm({ title: t('website.theme.restore.title'), description: t('website.theme.restore.description'), confirmLabel: t('website.theme.restore.confirm'), danger: true })
+}
+async function restored() {
   await refresh()
-  toast.add({ title: t('website.theme.saved'), description: t('website.siteWillRebuild'), color: 'success' })
-}, { failed: 'website.theme.saveFailed', form })
+  readAgain()
+}
 
 /** Restores the default tokens in the form; nothing is saved until "Save". */
 async function reset() {
@@ -85,7 +145,7 @@ async function reset() {
     confirmLabel: t('website.theme.reset.confirm'),
     danger: true
   })
-  if (ok) state.value = { ...copy(DEFAULT_THEME), revision: state.value.revision }
+  if (ok) state.value = copy(DEFAULT_THEME)
 }
 
 /** Reads the theme again after someone else saved it: the changes made here go. */
@@ -239,13 +299,44 @@ useEventListener(window, 'message', (event: MessageEvent) => {
             @click="reset"
           />
           <UButton
+            v-if="entry?.meta.latestVersionId"
+            color="neutral"
+            variant="ghost"
+            icon="i-lucide-history"
+            :label="t('website.theme.history')"
+            data-testid="website-theme-history"
+            @click="historyOpen = true"
+          />
+          <!-- What other plugins add next to Publish (SHADE's entry actions): Schedule and Add to release come from the
+               editorial plugin. -->
+          <PluginEntrySlots
+            v-if="entry"
+            kind="entry-action"
+            :collection="THEME"
+            :drafts="true"
+            :entry="entry"
+            :can-publish="mayPublish"
+            :dirty="dirty"
+            @changed="refresh"
+          />
+          <UButton
             v-if="!readonly"
             form="website-theme-form"
             type="submit"
             :label="t('website.common.save')"
-            :variant="dirty ? 'solid' : 'outline'"
+            :variant="dirty && !mayPublish ? 'solid' : 'outline'"
             :disabled="!dirty || conflict"
             :loading="saving"
+            data-testid="website-theme-save"
+          />
+          <UButton
+            v-if="mayPublish"
+            :label="publishLabel"
+            :icon="upToDate ? 'i-lucide-check' : 'i-lucide-globe'"
+            :disabled="upToDate || conflict"
+            :loading="publishing"
+            data-testid="website-theme-publish"
+            @click="publish()"
           />
         </template>
       </UDashboardNavbar>
@@ -477,6 +568,16 @@ useEventListener(window, 'message', (event: MessageEvent) => {
           </div>
         </div>
       </div>
+      <EditorVersionHistory
+        v-if="entry?.meta.latestVersionId"
+        v-model:open="historyOpen"
+        :base-path="`${API}/1`"
+        :published-version-id="entry.meta.publishedVersionId"
+        :base-version-id="entry.meta.latestVersionId"
+        :can-restore="!readonly"
+        :before-restore="confirmBeforeRestore"
+        @restored="restored"
+      />
     </template>
   </UDashboardPanel>
 </template>

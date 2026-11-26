@@ -79,12 +79,6 @@ export const ThemeTokens = z.object({
 export type ThemeTokens = z.infer<typeof ThemeTokens>
 
 /**
- * The theme as the Theme screen reads it (`GET /theme`), with its revision: when it was last saved (ISO 8601), or null
- * while nothing was saved yet. Saving (`PUT /theme`) sends the revision it was based on (W7, concurrency pass).
- */
-export type SavedTheme = ThemeTokens & { revision: string | null }
-
-/**
  * The theme a new site starts with: SHADE's own colours, fonts, spacing and radius (`shade-theme.website.json`), with
  * no dark colours yet; the type scale and the content width are the website plugin's own. Blue on white with system
  * fonts until 17 November 2026.

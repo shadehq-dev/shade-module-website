@@ -61,31 +61,50 @@ test('lists the changes of a page node by node in the version history, as its tr
   await expect(changes).toContainText('Styles and animations are kept with the site')
 })
 
-test('edits, resets and saves the theme, and keeps editors to reading it', async ({ page, browser, request }) => {
+/** The theme is the website-theme singleton: its draft, and the version a save is based on. */
+const themeApi = '/api/collections/website-theme'
+interface ThemeEntry { data: { tokens: { radius: number, containerWidth: number, webFonts: { family: string, mediaId: string }[] } }, meta: { latestVersionId: string | null, status?: string, hasUnpublishedChanges?: boolean } }
+const readTheme = async (request: APIRequestContext) => await (await request.get(`${themeApi}/singleton`)).json() as ThemeEntry
+
+test('saves the theme as a draft, publishes it, and keeps editors to reading it', async ({ page, browser, request }) => {
   await page.goto('/plugins/website/theme')
   await expect(page.getByRole('heading', { name: 'Theme' }).first()).toBeVisible()
   const width = page.getByLabel('Container width')
   await width.fill('1100')
   await width.press('Tab')
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(page.getByText('Theme saved').first()).toBeVisible()
-  expect((await (await page.request.get(`${api}/theme`)).json()).containerWidth).toBe(1100)
+  await page.getByTestId('website-theme-save').click()
+  await expect(page.getByText('Theme draft saved').first()).toBeVisible()
+  expect((await readTheme(page.request)).data.tokens.containerWidth).toBe(1100)
+
+  // Published, the draft is the site's; nothing is left to publish.
+  await page.getByTestId('website-theme-publish').click()
+  await expect(page.getByText('Theme published').first()).toBeVisible()
+  await expect(page.getByTestId('website-theme-publish')).toHaveText('Published')
+  expect((await readTheme(page.request)).meta).toMatchObject({ status: 'published', hasUnpublishedChanges: false })
 
   await page.getByRole('button', { name: 'Reset to defaults' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Reset', exact: true }).click()
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect.poll(async () => (await (await page.request.get(`${api}/theme`)).json()).containerWidth).not.toBe(1100)
+  await page.getByTestId('website-theme-save').click()
+  await expect.poll(async () => (await readTheme(page.request)).data.tokens.containerWidth).not.toBe(1100)
+  await expect(page.getByTestId('website-theme-publish')).toHaveText('Publish changes')
 
-  // An editor reads the theme; changing it is an admin's.
+  // Its history lists the versions saved, the published one among them.
+  await page.getByTestId('website-theme-history').click()
+  await expect(page.getByTestId('version').first()).toBeVisible()
+  await page.keyboard.press('Escape')
+
+  // An editor reads the theme; changing and publishing it are an admin's.
   const email = `theme-editor-${Date.now()}@shade.test`
   const password = `pw-${crypto.randomUUID()}`
   await createTeamMember(request, { email, name: 'Theme Editor', role: 'editor', password })
   const context = await browser.newContext({ storageState: { cookies: [], origins: [] } })
   const editor = await context.newPage()
   await signIn(editor, email, password)
-  const theme = await editor.request.get(`${api}/theme`)
+  const theme = await editor.request.get(`${themeApi}/singleton`)
   expect(theme.ok()).toBe(true)
-  expect((await editor.request.put(`${api}/theme`, { data: await theme.json() })).status()).toBe(403)
+  const { data, meta } = await theme.json() as ThemeEntry
+  expect((await editor.request.put(`${themeApi}/1`, { data: { data, baseVersionId: meta.latestVersionId } })).status()).toBe(403)
+  expect((await editor.request.post(`${themeApi}/1/publish`, { data: {} })).status()).toBe(403)
   await context.close()
 })
 
@@ -93,21 +112,21 @@ test('says the theme was changed by someone else meanwhile, stores nothing over 
   await page.goto('/plugins/website/theme')
   const width = page.getByLabel('Container width')
   await expect(width).toBeVisible()
-  // Someone else saves the theme meanwhile, against the revision they read.
-  const theirs = await (await page.request.get(`${api}/theme`)).json() as { radius: number, containerWidth: number }
+  // Someone else saves the theme meanwhile, against the version they read.
+  const { data: { tokens: theirs }, meta } = await readTheme(page.request)
   const radius = theirs.radius === 10 ? 11 : 10
-  expect((await page.request.put(`${api}/theme`, { data: { ...theirs, radius } })).ok()).toBe(true)
+  expect((await page.request.put(`${themeApi}/1`, { data: { data: { tokens: { ...theirs, radius } }, baseVersionId: meta.latestVersionId } })).ok()).toBe(true)
 
   // This form changes the width and saves: refused, said so, and theirs is kept.
   const typed = theirs.containerWidth === 1150 ? 1160 : 1150
   await width.fill(String(typed))
   await width.press('Tab')
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await page.getByTestId('website-theme-save').click()
   const conflict = page.getByTestId('website-theme-conflict')
   await expect(conflict).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled()
-  const stored = await (await page.request.get(`${api}/theme`)).json() as { radius: number, containerWidth: number }
-  expect(stored).toMatchObject({ radius, containerWidth: theirs.containerWidth })
+  await expect(page.getByTestId('website-theme-save')).toBeDisabled()
+  await expect(page.getByTestId('website-theme-publish')).toBeDisabled()
+  expect((await readTheme(page.request)).data.tokens).toMatchObject({ radius, containerWidth: theirs.containerWidth })
   await expectAccessible(page)
 
   // Reading it again shows theirs; a change saved from there goes through.
@@ -116,9 +135,9 @@ test('says the theme was changed by someone else meanwhile, stores nothing over 
   await expect(width).toHaveValue(String(theirs.containerWidth))
   await width.fill(String(typed))
   await width.press('Tab')
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(page.getByText('Theme saved').first()).toBeVisible()
-  expect(await (await page.request.get(`${api}/theme`)).json()).toMatchObject({ radius, containerWidth: typed })
+  await page.getByTestId('website-theme-save').click()
+  await expect(page.getByText('Theme draft saved').first()).toBeVisible()
+  expect((await readTheme(page.request)).data.tokens).toMatchObject({ radius, containerWidth: typed })
 })
 
 test('adds a self-hosted web font to the theme, which the library then keeps', async ({ page }) => {
@@ -140,19 +159,19 @@ test('adds a self-hosted web font to the theme, which the library then keeps', a
   await expect(fonts.getByLabel('Family')).toHaveValue('test-font')
   await fonts.getByLabel('Family').fill('Voorbeeld Sans')
   await page.getByLabel('Body', { exact: true }).fill('"Voorbeeld Sans", system-ui, sans-serif')
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(page.getByText('Theme saved').first()).toBeVisible()
-  const theme = await (await page.request.get(`${api}/theme`)).json() as { webFonts: { family: string, mediaId: string }[] }
-  expect(theme.webFonts).toEqual([expect.objectContaining({ family: 'Voorbeeld Sans', weight: 'variable', style: 'normal' })])
-  const mediaId = theme.webFonts[0]!.mediaId
+  await page.getByTestId('website-theme-save').click()
+  await expect(page.getByText('Theme draft saved').first()).toBeVisible()
+  const { webFonts } = (await readTheme(page.request)).data.tokens
+  expect(webFonts).toEqual([expect.objectContaining({ family: 'Voorbeeld Sans', weight: 'variable', style: 'normal' })])
+  const mediaId = webFonts[0]!.mediaId
 
-  // In use by the theme (the plugin tells the library, decision 0013): it will not delete it. Removed, it can go.
+  // In use by the theme's draft (the plugin tells the library, decision 0013): it will not delete it. Removed, it can go.
   expect((await page.request.delete(`/api/media/${mediaId}`)).status()).toBe(409)
   await fonts.getByRole('button', { name: 'Remove Voorbeeld Sans' }).click()
   await page.getByRole('button', { name: 'Reset to defaults' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Reset', exact: true }).click()
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect.poll(async () => ((await (await page.request.get(`${api}/theme`)).json()) as { webFonts: unknown[] }).webFonts).toEqual([])
+  await page.getByTestId('website-theme-save').click()
+  await expect.poll(async () => (await readTheme(page.request)).data.tokens.webFonts).toEqual([])
   expect((await page.request.delete(`/api/media/${mediaId}`)).ok()).toBe(true)
 })
 

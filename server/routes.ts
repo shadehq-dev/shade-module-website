@@ -16,7 +16,6 @@ import { createCanvasLink, createComponentCanvasLink, createPartCanvasLink, crea
 import { createRedirect, deleteRedirect, listRedirects } from './redirects.ts'
 import { getTreeInteractions, saveTreeInteractions } from './interactions.ts'
 import { getStyles, saveStyles } from './styles.ts'
-import { getTheme, updateTheme } from './theme.ts'
 import { importGoogleFont } from './google-fonts.ts'
 import { getSocialImage } from './read.ts'
 
@@ -43,9 +42,7 @@ const SampleQuery = z.object({
  * models are the read API's (`read` in the manifest, server/read.ts).
  */
 export const routes: PluginRoute[] = [
-  // ─── the theme (decision 0015) and the site's styles (decision 0015) ───
-  { method: 'GET', path: '/theme', handler: ctx => getTheme(ctx) },
-  { method: 'PUT', path: '/theme', handler: (ctx, request) => updateTheme(ctx, request.body) },
+  // ─── the theme (decision 0015; read, saved and published as the `website-theme` entry) and the site's styles ───
   // `{ token, url, expiresAt }`: the home page on the site's /preview, for the theme screen's live preview.
   { method: 'POST', path: '/theme/preview', handler: ctx => createThemePreviewLink(ctx) },
   // `{ family, italic }` → `{ fonts }`: a Google Fonts family's files in the media library, as web fonts for the draft.

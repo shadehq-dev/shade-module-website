@@ -7,6 +7,7 @@ import {
   validation,
   type ServiceContext
 } from '@shadestack/plugin-sdk/server'
+import { THEME } from '../shared/collections.ts'
 import { GoogleFontInput } from '../shared/google-fonts.ts'
 import type { ThemeTokens } from '../shared/theme.ts'
 
@@ -102,12 +103,13 @@ export function googleFontFilename(file: GoogleFontFile): string {
 /**
  * Imports a Google Fonts family into the media library and gives its web fonts, for the theme's draft (saving the
  * theme stays the admin's Save).
- * - Permission: `website.theme.update`; storing the files needs `media.upload` too, finding earlier imports `media.read`.
+ * - Permission: the theme's update action (`collections.website-theme.update`); storing the files needs `media.upload`
+ *   too, finding earlier imports `media.read`.
  * - A file imported before (the same name, a WOFF2 file) is used again, not downloaded twice.
  * - The files are checked as WOFF2 by the media library; nothing is stored when Google has no such family.
  */
 export async function importGoogleFont(ctx: ServiceContext, input: unknown, fetch: FontFetch = (url, init) => pluginFetch(ctx, url, init)): Promise<{ fonts: WebFont[] }> {
-  assertCan(ctx.actor, 'website.theme.update')
+  assertCan(ctx.actor, `collections.${THEME}.update`)
   const { family, italic } = parseInput(GoogleFontInput, input)
   const fonts: WebFont[] = []
   for (const file of await findGoogleFontFiles(family, italic, fetch)) {

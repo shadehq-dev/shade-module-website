@@ -41,7 +41,7 @@ import { itemLinkPaths, itemSlug, itemTemplates, itemTitle, pathIn, pathIndex, t
 import { listPublicRedirects } from './redirects.ts'
 import { breadcrumbsOf, structuredDataOf } from './structured-data.ts'
 import { compiledStylesCss, localStyledNodes, partStyledNodes, PART_TREE } from './styles.ts'
-import { readThemeTokens } from './theme.ts'
+import { readPublishedTheme } from './theme.ts'
 import { SOCIAL_IMAGE_HEIGHT, SOCIAL_IMAGE_WIDTH, socialImageInput, socialImageKey, socialImagePng } from './social-image.ts'
 import { sourceItemValue, type PublishedPage } from '@shadestack/render/published'
 import { fontFacesCss, themeToCss } from '@shadestack/styles'
@@ -117,7 +117,7 @@ export async function siteParts(ctx: ServiceContext, locale: string): Promise<Re
 
 /** The theme with its web fonts' faces (the WOFF2 files in the media library). */
 async function themeWithFonts(ctx: ServiceContext) {
-  const theme = await readThemeTokens(ctx.db)
+  const theme = await readPublishedTheme(ctx.db)
   const files = theme.webFonts.length ? await getPublicMediaById(ctx, theme.webFonts.map(font => font.mediaId)) : {}
   const fontFaces = theme.webFonts.flatMap((font) => {
     const file = files[font.mediaId]
@@ -423,7 +423,7 @@ export interface SocialImageSource { page: string, item?: string }
  * not set (`SHADE_API_URL`).
  */
 async function generatedImage(ctx: ServiceContext, settings: SiteSettings, locale: string, source: SocialImageSource, title: string): Promise<NonNullable<PublishedPage['seo']['image']> | null> {
-  const input = socialImageInput(await readThemeTokens(ctx.db), title, settingsIn(settings, locale).siteName)
+  const input = socialImageInput(await readPublishedTheme(ctx.db), title, settingsIn(settings, locale).siteName)
   if (!input) return null
   const key = socialImageKey(input)
   const url = accountApiUrl(ctx, 'website', ['social-image', locale, source.page, ...(source.item ? [source.item] : []), key].join('/'))
@@ -461,7 +461,7 @@ export async function getSocialImage(ctx: ServiceContext, locale: string, source
   const { title, image } = await sharedSeo(ctx, await pathIndex(ctx.db, languages), code, source)
   const imageId = image ?? settings.defaultSeo.image?.mediaId ?? null
   if (imageId && (await getPublicMediaById(ctx, [imageId], code === languages.default ? undefined : code))[imageId]) throw notFound('The page has an image of its own')
-  const input = socialImageInput(await readThemeTokens(ctx.db), title, settingsIn(settings, code).siteName)
+  const input = socialImageInput(await readPublishedTheme(ctx.db), title, settingsIn(settings, code).siteName)
   if (!input) throw notFound('The theme has no web font to draw the image in')
   return new Response(new Blob([await socialImagePng(ctx, input) as Uint8Array<ArrayBuffer>]), { headers: { 'content-type': 'image/png' } })
 }

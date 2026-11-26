@@ -1,18 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { tables } from '@shadestack/plugin-sdk/testing'
+import { getEntry, publishEntry, saveEntry } from '@shadestack/plugin-sdk/server'
+import { holdLock, outcomeOf, tables, untilWaiting } from '@shadestack/plugin-sdk/testing'
 import { emptyStyleSheet } from '@shadestack/styles'
-import { sql } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { saveLatestStyles } from '../testing/styles.ts'
-import { holdLock, outcomeOf, untilWaiting } from '@shadestack/plugin-sdk/testing'
-import { updateLatestTheme } from '../testing/theme.ts'
-import { getTheme, themeMediaUses, updateTheme } from '../../server/theme.ts'
+import { latestThemeVersion, publishTheme, saveThemeDraft } from '../testing/theme.ts'
+import { readStyleSheet } from '../../server/styles.ts'
+import { readDraftTheme, readPublishedTheme, themeChanges, themeMediaUses } from '../../server/theme.ts'
 import { publicSite, websiteTest, type WebsiteTest } from '../testing/test-support.ts'
-import { websiteTheme } from '../../server/website.sql.ts'
-import { DEFAULT_THEME } from '../../shared/theme.ts'
+import { THEME } from '../../shared/collections.ts'
+import { DEFAULT_THEME, type ThemeTokens } from '../../shared/theme.ts'
 
 /*
- * The theme (decisions 0013, 0015), kept by the plugin and given to the site data. Moved from core's
- * settings/server/settings.test.ts.
+ * The theme (decisions 0013, 0015): the single entry of the plugin's collection `website-theme`, saved as a draft and
+ * published like any entry. The site shows its published version, the editors its latest draft.
  */
 describe('the theme', () => {
   let site: WebsiteTest
@@ -24,66 +25,129 @@ describe('the theme', () => {
     await site.drop()
   })
 
-  it('is changed by admins, and the site gets it', async () => {
-    await expect(updateLatestTheme(site.ctx('editor'), DEFAULT_THEME)).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    expect(await getTheme(site.ctx('editor'))).toEqual({ ...DEFAULT_THEME, revision: null })
-    expect(await site.test.db.$count(websiteTheme)).toBe(0)
-    await updateLatestTheme(site.ctx('admin'), { ...DEFAULT_THEME, radius: 12 })
-    expect(site.rebuilds).toEqual(['website: update theme'])
+  const radiusOf = (sheet: Awaited<ReturnType<typeof readStyleSheet>>) => sheet.variables[0]!.variables.find(variable => variable.name === 'radius')!.values.light
+  const banner = (hex: string) => ({ ...emptyStyleSheet(), variables: [{ id: 'consent', modes: ['light'], variables: [{ name: 'consent-background', type: 'color', values: { light: { kind: 'color', hex } } }] }] })
+  const lightText: ThemeTokens = { ...DEFAULT_THEME, colors: { ...DEFAULT_THEME.colors, text: '#f1f5f9' } }
+
+  it('is a draft until it is published: the site shows the published version, the editors the draft', async () => {
+    const admin = site.core('admin')
+    await saveThemeDraft(admin, { ...DEFAULT_THEME, radius: 12 })
+    expect((await publicSite(site.token())).theme?.radius).toBe(DEFAULT_THEME.radius)
+    expect((await readDraftTheme(site.test.db)).radius).toBe(12)
+    expect(await readPublishedTheme(site.test.db)).toEqual(DEFAULT_THEME)
+    // The editor's styles hold the draft's variables, the styles a publish compiles the published ones.
+    expect(radiusOf(await readStyleSheet(site.test.db))).toMatchObject({ value: 12 })
+    expect(radiusOf(await readStyleSheet(site.test.db, true))).toMatchObject({ value: DEFAULT_THEME.radius })
+
+    // Published (SHADE then rebuilds the site, as for any collection on the public API).
+    await publishEntry(admin, THEME, '1', {})
     expect((await publicSite(site.token())).theme?.radius).toBe(12)
+    expect(radiusOf(await readStyleSheet(site.test.db, true))).toMatchObject({ value: 12 })
   })
 
-  it('keeps the consent banner readable: its own colours and the theme\'s it falls back to (decision 0018)', async () => {
-    const admin = site.ctx('admin')
-    const banner = (hex: string) => ({ ...emptyStyleSheet(), variables: [{ id: 'consent', modes: ['light'], variables: [{ name: 'consent-background', type: 'color', values: { light: { kind: 'color', hex } } }] }] })
-    // A dark banner behind the theme's dark text is refused; a light one is fine.
-    await expect(saveLatestStyles(admin, banner('#1f2937'))).rejects.toMatchObject({ code: 'VALIDATION', issues: expect.arrayContaining([expect.objectContaining({ message: expect.stringContaining('consent banner') })]) })
-    await saveLatestStyles(admin, banner('#f8fafc'))
-    // The banner's text is the theme's: a theme whose text is as light as the banner is refused.
-    await expect(updateLatestTheme(admin, { ...DEFAULT_THEME, colors: { ...DEFAULT_THEME.colors, text: '#f1f5f9' } })).rejects.toMatchObject({ code: 'VALIDATION' })
-    await updateLatestTheme(admin, { ...DEFAULT_THEME, colors: { ...DEFAULT_THEME.colors, text: '#020617' } })
+  it('is changed and published by admins; editors read it', async () => {
+    const editor = site.core('editor')
+    await expect(saveThemeDraft(editor, DEFAULT_THEME)).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await saveThemeDraft(site.core('admin'), { ...DEFAULT_THEME, radius: 4 })
+    expect((await getEntry(editor, THEME, '1')).data.tokens).toMatchObject({ radius: 4 })
+    await expect(publishEntry(editor, THEME, '1', {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })
 
-  it('takes web fonts from the media library\'s WOFF2 files only, and tells media where they are used', async () => {
+  it('takes only tokens its schema accepts, filling a section added later with its default', async () => {
+    const admin = site.core('admin')
+    // A colour that isn't one, and a font stack that would end the CSS rule: refused, never repaired.
+    await expect(saveThemeDraft(admin, { ...DEFAULT_THEME, colors: { ...DEFAULT_THEME.colors, primary: 'red' } })).rejects.toMatchObject({ code: 'VALIDATION', issues: [expect.objectContaining({ path: 'data.tokens.colors.primary' })] })
+    await expect(saveThemeDraft(admin, { ...DEFAULT_THEME, fonts: { ...DEFAULT_THEME.fonts, body: 'x; } body { color: red' } })).rejects.toMatchObject({ code: 'VALIDATION', issues: [expect.objectContaining({ path: 'data.tokens.fonts.body' })] })
+    await expect(saveEntry(admin, THEME, '1', { data: { tokens: 'dark' }, baseVersionId: null })).rejects.toMatchObject({ code: 'VALIDATION' })
+    // Tokens saved before `defaultMode` existed take its default.
+    const { defaultMode: _mode, ...older } = DEFAULT_THEME
+    const saved = await saveEntry(admin, THEME, '1', { data: { tokens: older }, baseVersionId: null })
+    expect(saved.data.tokens).toEqual(DEFAULT_THEME)
+  })
+
+  it('is saved against the version it was read at: a form opened before another admin saved is a CONFLICT', async () => {
+    const admin = site.core('admin')
+    await saveThemeDraft(admin, DEFAULT_THEME)
+    const read = await latestThemeVersion(admin)
+    await saveEntry(admin, THEME, '1', { data: { tokens: { ...DEFAULT_THEME, radius: 2 } }, baseVersionId: read })
+    await expect(saveEntry(admin, THEME, '1', { data: { tokens: { ...DEFAULT_THEME, radius: 3 } }, baseVersionId: read })).rejects.toMatchObject({ code: 'CONFLICT' })
+    expect((await readDraftTheme(site.test.db)).radius).toBe(2)
+  })
+
+  it('takes web fonts from the media library\'s WOFF2 files only, at the save and again at the publish', async () => {
+    const admin = site.core('admin')
     const [font] = await site.test.db.insert(tables.media).values({ filename: 'Inter.woff2', storageKey: 'inter.woff2', mime: 'font/woff2', size: 64, width: 0, height: 0 }).returning()
     const [image] = await site.test.db.insert(tables.media).values({ filename: 'voorbeeld.jpg', storageKey: 'voorbeeld.jpg', mime: 'image/jpeg', size: 1, width: 10, height: 10 }).returning()
-    await expect(updateLatestTheme(site.ctx('admin'), { ...DEFAULT_THEME, webFonts: [{ family: 'Inter', mediaId: image!.id, weight: 'variable', style: 'normal' }] })).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: 'webFonts.0.mediaId' }] })
-    await updateLatestTheme(site.ctx('admin'), { ...DEFAULT_THEME, webFonts: [{ family: 'Inter', mediaId: font!.id, weight: 'variable', style: 'normal' }] })
-    expect(await themeMediaUses(site.test.db, font!.id)).toEqual([{ title: 'Theme', locations: ['webFonts.Inter'] }])
+    const withFont = (mediaId: string): ThemeTokens => ({ ...DEFAULT_THEME, webFonts: [{ family: 'Inter', mediaId, weight: 'variable', style: 'normal' }] })
+    await expect(saveThemeDraft(admin, withFont(image!.id))).rejects.toMatchObject({ code: 'VALIDATION', issues: [expect.objectContaining({ path: 'data.tokens.webFonts.0.mediaId' })] })
+    await saveThemeDraft(admin, withFont(font!.id))
+    // The file isn't a WOFF2 font any more when the draft is published: refused.
+    await site.test.db.update(tables.media).set({ mime: 'font/ttf' }).where(eq(tables.media.id, font!.id))
+    await expect(publishEntry(admin, THEME, '1', {})).rejects.toMatchObject({ code: 'VALIDATION', issues: [expect.objectContaining({ path: 'tokens.webFonts.0.mediaId' })] })
+    await site.test.db.update(tables.media).set({ mime: 'font/woff2' }).where(eq(tables.media.id, font!.id))
+    await publishEntry(admin, THEME, '1', {})
     expect(await themeMediaUses(site.test.db, image!.id)).toEqual([])
   })
 
-  it('is saved against the revision it was read at: a form opened before another admin saved is a CONFLICT (W7)', async () => {
-    const admin = site.ctx('admin')
-    const read = await getTheme(admin)
-    await updateTheme(admin, { ...read, colors: { ...read.colors, primary: '#123456' } })
-    // The second form, read before that save, changes a font: refused, and the first change stays.
-    await expect(updateTheme(admin, { ...read, fonts: { ...read.fonts, heading: 'Georgia, serif' } })).rejects.toMatchObject({ code: 'CONFLICT' })
-    expect((await getTheme(admin)).colors.primary).toBe('#123456')
-    // Without a revision it is refused as well.
-    await expect(updateTheme(admin, DEFAULT_THEME as never)).rejects.toMatchObject({ code: 'VALIDATION' })
+  it('tells the media library which fonts its draft, its published version and a version waiting to go live use', async () => {
+    const admin = site.core('admin')
+    const insertFont = async (filename: string) => (await site.test.db.insert(tables.media).values({ filename, storageKey: filename, mime: 'font/woff2', size: 64, width: 0, height: 0 }).returning())[0]!
+    const [inter, lora] = [await insertFont('Inter.woff2'), await insertFont('Lora.woff2')]
+    await publishTheme(admin, { ...DEFAULT_THEME, webFonts: [{ family: 'Inter', mediaId: inter.id, weight: 'variable', style: 'normal' }] })
+    // The draft moves on to Lora: Inter is still live.
+    await saveThemeDraft(admin, { ...DEFAULT_THEME, webFonts: [{ family: 'Lora', mediaId: lora.id, weight: 'variable', style: 'normal' }] })
+    expect(await themeMediaUses(site.test.db, inter.id)).toEqual([{ title: 'Theme', locations: ['webFonts.Inter'] }])
+    expect(await themeMediaUses(site.test.db, lora.id)).toEqual([{ title: 'Theme', locations: ['webFonts.Lora'] }])
   })
 
-  it('keeps the consent banner readable when the theme and the styles are saved at once (W7)', async () => {
-    const admin = site.ctx('admin')
-    const banner = { ...emptyStyleSheet(), variables: [{ id: 'consent', modes: ['light'], variables: [{ name: 'consent-background', type: 'color', values: { light: { kind: 'color', hex: '#f8fafc' } } }] }] }
-    const lightText = { ...DEFAULT_THEME, colors: { ...DEFAULT_THEME.colors, text: '#f1f5f9' } }
-    // Each alone is fine: a light banner behind the theme's dark text, light text without a banner of the site's own.
+  it('keeps the consent banner readable: checked at the save, and at the publish against the styles as they are then (decision 0018)', async () => {
+    const admin = site.core('admin')
+    // A dark banner behind the published theme's dark text is refused; a light one is fine.
+    await expect(saveLatestStyles(site.ctx('admin'), banner('#1f2937'))).rejects.toMatchObject({ code: 'VALIDATION', issues: expect.arrayContaining([expect.objectContaining({ message: expect.stringContaining('consent banner') })]) })
+    await saveLatestStyles(site.ctx('admin'), banner('#f8fafc'))
+    // The banner's text is the theme's: a draft whose text is as light as the banner is refused.
+    await expect(saveThemeDraft(admin, lightText)).rejects.toMatchObject({ code: 'VALIDATION', issues: [expect.objectContaining({ path: 'data.tokens.colors' })] })
+    // Saved while the site had no banner of its own, then the banner came: the publish refuses it.
+    await saveLatestStyles(site.ctx('admin'), emptyStyleSheet())
+    await saveThemeDraft(admin, lightText)
+    await saveLatestStyles(site.ctx('admin'), banner('#f8fafc'))
+    await expect(publishEntry(admin, THEME, '1', {})).rejects.toMatchObject({ code: 'VALIDATION', issues: [expect.objectContaining({ path: 'tokens.colors' })] })
+    expect(await readPublishedTheme(site.test.db)).toEqual(DEFAULT_THEME)
+  })
+
+  it('keeps the consent banner readable when the theme is published and the styles saved at once (W7)', async () => {
+    const admin = site.core('admin')
     for (const first of ['styles', 'theme'] as const) {
-      await saveLatestStyles(admin, emptyStyleSheet())
-      await updateLatestTheme(admin, DEFAULT_THEME)
-      const themeRead = (await getTheme(admin)).revision
-      const saveBanner = () => saveLatestStyles(admin, banner)
-      const saveText = () => updateTheme(admin, { ...lightText, revision: themeRead })
-      // The first has written and stops before it commits (at its audit entry) while the second is saved.
+      // Each alone is fine: a light banner behind the published theme's dark text, light text without a banner.
+      await saveLatestStyles(site.ctx('admin'), emptyStyleSheet())
+      await publishTheme(admin, DEFAULT_THEME)
+      await saveThemeDraft(admin, lightText)
+      const saveBanner = () => saveLatestStyles(site.ctx('admin'), banner('#f8fafc'))
+      const publishText = () => publishEntry(admin, THEME, '1', {})
+      // The first has written and stops before it commits (at its audit entry) while the second runs.
       const release = await holdLock(site.test.db, sql`lock table audit_log in exclusive mode`)
-      const one = first === 'styles' ? saveBanner() : saveText()
+      const one = first === 'styles' ? saveBanner() : publishText()
       await untilWaiting(site.test.db, 1, one)
-      const two = first === 'styles' ? saveText() : saveBanner()
+      const two = first === 'styles' ? publishText() : saveBanner()
       await untilWaiting(site.test.db, 2, two)
       await release()
       // The second sees the first and is refused: never both.
       expect(await Promise.all([outcomeOf(one), outcomeOf(two)]), first).toEqual(['ok', 'VALIDATION'])
     }
+  })
+
+  it('says what changed between two versions, token by token', () => {
+    const after: ThemeTokens = { ...DEFAULT_THEME, colors: { ...DEFAULT_THEME.colors, primary: '#22334d' }, radius: 12, darkColors: { ...DEFAULT_THEME.colors } }
+    const { changes, more } = themeChanges({ ...DEFAULT_THEME, colors: { ...DEFAULT_THEME.colors, primary: '#1a2b3c' } }, after)
+    expect(more).toBe(0)
+    expect(changes).toEqual(expect.arrayContaining([
+      { kind: 'changed', label: { message: 'Primary colour', key: 'website.theme.changes.paths.colors.primary' }, excerpt: '#1a2b3c → #22334d' },
+      { kind: 'changed', label: { message: 'Corner radius', key: 'website.theme.changes.paths.radius' }, excerpt: `${DEFAULT_THEME.radius} → 12` }
+    ]))
+    // Dark colours switched on are added as a whole; changed later, colour by colour.
+    expect(changes.find(change => change.label.key === 'website.theme.changes.paths.darkColors')?.kind).toBe('added')
+    const darker = themeChanges(after, { ...after, darkColors: { ...after.darkColors!, primary: '#000000' } }).changes
+    expect(darker).toEqual([{ kind: 'changed', label: { message: 'Primary colour (dark)', key: 'website.theme.changes.dark.primary' }, excerpt: `${after.darkColors!.primary} → #000000` }])
+    expect(themeChanges(DEFAULT_THEME, DEFAULT_THEME).changes).toEqual([])
   })
 })

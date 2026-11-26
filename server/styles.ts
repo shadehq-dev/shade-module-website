@@ -24,7 +24,7 @@ import { asNodeTree, idsIn, walkNodes, type NodeTree } from '@shadestack/tree'
 import { PAGES } from '../shared/collections.ts'
 import type { SavedStyleSheet } from '../shared/styles.ts'
 import { websitePages, websitePagesVersions, websiteParts, websitePartsVersions } from './collections.generated.sql.ts'
-import { readThemeTokens } from './theme.ts'
+import { readDraftTheme, readPublishedTheme } from './theme.ts'
 import { designIsCurrent, markDesign } from './design.ts'
 import {
   websiteComponentInteractions,
@@ -48,7 +48,8 @@ export const PART_TREE = 'part-'
  * The site's styles (decisions 0013, 0015), kept beside the trees: breakpoints, container queries, variables and
  * classes in `website_styles`, each node's local styles in `website_local_styles`, by tree id (the page's id) and node
  * id. The theme's tokens are the default variables (`themeVariables`): its collection `theme` always comes first and is
- * never stored, so the theme screen stays where the theme is changed.
+ * never stored, so the theme screen stays where the theme is changed. The editors see the theme's latest draft, the
+ * site its published version.
  * - Saving runs `validateStyles` and stores the copy it gives back.
  * - Saving a page removes, in the save's transaction, the local styles of its nodes that are gone
  *   (`styleReferences(…).orphanLocalStyles`): in neither its working copy, its published version nor a version a
@@ -72,7 +73,8 @@ export const THEME_COLLECTION = 'theme'
 
 /**
  * The whole sheet as validation and the compiler see it: the theme's variables first, then the stored sheet, then every
- * local style: pages' and parts' as they are being edited, or with `published` as their last publish put them live.
+ * local style: the theme's latest draft and pages' and parts' styles as they are being edited, or with `published` the
+ * published theme and the styles their last publish put live.
  */
 export async function readStyleSheet(db: DbOrTx, published = false): Promise<StyleSheet> {
   const [[row], pageStyles, componentStyles, partStyles, theme] = await Promise.all([
@@ -80,7 +82,7 @@ export async function readStyleSheet(db: DbOrTx, published = false): Promise<Sty
     db.select().from(published ? websitePublishedLocalStyles : websiteLocalStyles),
     db.select().from(websiteComponentStyles),
     db.select().from(published ? websitePublishedPartStyles : websitePartStyles),
-    readThemeTokens(db)
+    published ? readPublishedTheme(db) : readDraftTheme(db)
   ])
   const stored = row?.sheet ?? emptyStyleSheet()
   const byTree: Record<string, Record<string, LocalStyle>> = {}
@@ -123,7 +125,7 @@ export async function getStyles(ctx: ServiceContext): Promise<SavedStyleSheet> {
 /**
  * Replaces the site's styles (the editor sends the whole sheet).
  * - Permission `website.styles.update`.
- * - The theme's collection is the theme's: what is sent under `theme` is replaced by the current theme's variables.
+ * - The theme's collection is the theme's: what is sent under `theme` is replaced by the theme draft's variables.
  * - `validateStyles` on the whole sheet (VALIDATION with its issues); the copy it gives back is what is stored, never
  *   the caller's object. Local styles only of pages that exist (VALIDATION for another tree id), and only of nodes the
  *   page still shows (its working copy, its published version or a version waiting to be published): those of nodes
@@ -139,7 +141,7 @@ export async function getStyles(ctx: ServiceContext): Promise<SavedStyleSheet> {
  */
 export async function saveStyles(ctx: ServiceContext, input: unknown): Promise<SavedStyleSheet> {
   assertCan(ctx.actor, 'website.styles.update')
-  const theme = themeVariables(await readThemeTokens(ctx.db))
+  const theme = themeVariables(await readDraftTheme(ctx.db))
   const body = input && typeof input === 'object' && !Array.isArray(input) ? input as Partial<StyleSheet> & { revision?: unknown } : {}
   const { revision, ...sent } = body
   if (revision === undefined || (revision !== null && typeof revision !== 'string')) {
@@ -156,8 +158,9 @@ export async function saveStyles(ctx: ServiceContext, input: unknown): Promise<S
     const [current] = await tx.select({ sheet: websiteStyles.sheet, updatedAt: websiteStyles.updatedAt }).from(websiteStyles).where(eq(websiteStyles.id, ROW_ID)).for('update')
     if (revisionOf(current) !== revision) throw conflict('The styles of the site were changed by someone else since you read them: read them again and redo the change')
     // The consent banner's own variables keep it readable (decision 0018: restyled, never hidden), against the theme as
-    // it is now: a theme save holds this row (shared) until it commits, so one at the same moment is seen (W7).
-    const unreadable = consentContrastIssues({ variables: [themeVariables(await readThemeTokens(tx)), ...result.styles.variables.filter(collection => collection.id !== THEME_COLLECTION)] })
+    // it is live (a draft is checked when it is published): a theme publish holds this row (shared) until it commits,
+    // so one at the same moment is seen (W7).
+    const unreadable = consentContrastIssues({ variables: [themeVariables(await readPublishedTheme(tx)), ...result.styles.variables.filter(collection => collection.id !== THEME_COLLECTION)] })
     if (unreadable.length) throw validation('Invalid styles', unreadable)
     const before = current?.sheet.base ?? emptyStyleSheet().base
     const atBreakpoints = [...sheet.classes.map(item => item.rules), ...Object.values(local ?? {}).flatMap(nodes => Object.values(nodes).map(style => style.rules))]
@@ -420,7 +423,7 @@ async function compileInto(tx: DbOrTx, ctx: ServiceContext): Promise<{ path: str
     return value
   })
   const media = imageIds.size ? await getPublicMediaById(actAsPlugin(withDb(ctx, tx)), [...imageIds]) : {}
-  // The theme's variables are left out: the site writes them once, from the current theme (`themeToCss`).
+  // The theme's variables are left out: the site writes them once, from the published theme (`themeToCss`).
   const result = compileStyles(sheet, { resolveMedia: id => (media as Record<string, { url: string }>)[id]?.url ?? null, omitCollections: [THEME_COLLECTION] })
   if (!result.ok) return result.issues.slice(0, 20).map(issue => ({ path: `styles.${issue.path}`, message: `The site's styles don't compile: ${issue.message}` }))
   await tx.insert(websiteStyles).values({ id: ROW_ID, sheet: emptyStyleSheet(), compiledCss: result.css, compiledAt: new Date() })

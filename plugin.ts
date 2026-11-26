@@ -1,7 +1,7 @@
 import { definePlugin, type PublishCheck, type SaveCheck } from '@shadestack/plugin-sdk/server'
 import * as z from 'zod'
 import { WEBSITE_ACTIONS } from './shared/actions.ts'
-import { FOOTER, NAVIGATION, PAGES, PARTS, POSTS, websiteCollections } from './shared/collections.ts'
+import { FOOTER, NAVIGATION, PAGES, PARTS, POSTS, THEME, websiteCollections } from './shared/collections.ts'
 import { SETTINGS_FIELDS } from './shared/settings.ts'
 import { createStartingParts, pageLayoutSaveCheck, partSaveCheck } from './server/parts.ts'
 import { EMBED_CONSENT_CATEGORIES } from './shared/embeds.ts'
@@ -20,7 +20,7 @@ import { routes } from './server/routes.ts'
 import { LAYOUT_SOURCES } from './server/layout-sources.ts'
 import { designCheck } from './server/design.ts'
 import { compileStylesPublishCheck, localStylesSaveCheck, partCompileStylesPublishCheck, partLocalStylesSaveCheck } from './server/styles.ts'
-import { themeMediaUses } from './server/theme.ts'
+import { themeCheck, themeMediaUses, themePublishCheck, themeSaveCheck } from './server/theme.ts'
 import { treeCheck, treeComponentsSaveCheck } from './server/trees.ts'
 import { websiteTables } from './server/website.sql.ts'
 
@@ -89,6 +89,7 @@ export default definePlugin({
     'collections.website-footer.read',
     'collections.website-posts.read',
     'collections.website-parts.read',
+    'collections.website-theme.read',
     // The events it hears (moved addresses, another plugin switched) are handled as the plugin itself (SHADE decision
     // 0051) and ask for the rebuild that publishes the redirects they made.
     'rebuild.request'
@@ -107,18 +108,23 @@ export default definePlugin({
   },
   saveChecks: {
     [PAGES]: allSaveChecks(pageSaveCheck, pageLayoutSaveCheck, localStylesSaveCheck, interactionsSaveCheck, treeComponentsSaveCheck(PAGES)),
-    [PARTS]: allSaveChecks(partSaveCheck, partLocalStylesSaveCheck, partInteractionsSaveCheck, treeComponentsSaveCheck(PARTS))
+    [PARTS]: allSaveChecks(partSaveCheck, partLocalStylesSaveCheck, partInteractionsSaveCheck, treeComponentsSaveCheck(PARTS)),
+    // The theme's web fonts are WOFF2 files, and the consent banner stays readable against the site's styles.
+    [THEME]: themeSaveCheck
   },
   // A page's and a header's or footer's content (the json field `website:tree`, server/trees.ts): a node tree of the
   // component library's components (editor plan C5), raw HTML embeds only from whoever may manage them (rule 1), what
   // each editor role may change (C6, decision 0022), the entry's own interactions (C7) and media of the right types.
   // A page's and a part's `design` (`website:design`, server/design.ts): the mark of its own styles and animations.
-  fieldChecks: { tree: treeCheck, design: designCheck },
+  // The theme's tokens (`website:theme`, server/theme.ts): its schema, the CSS injection guard.
+  fieldChecks: { tree: treeCheck, design: designCheck, theme: themeCheck },
   // The styles compile last: they lock the styles' one row, so only once the page passed its other checks. Its
   // interactions are kept for the site as it is published (C7).
   publishChecks: {
     [PAGES]: allPublishChecks(templatePublishCheck, accessibilityPublishCheck, interactionsPublishCheck, compileStylesPublishCheck),
-    [PARTS]: allPublishChecks(partAccessibilityPublishCheck, partInteractionsPublishCheck, partCompileStylesPublishCheck)
+    [PARTS]: allPublishChecks(partAccessibilityPublishCheck, partInteractionsPublishCheck, partCompileStylesPublishCheck),
+    // The theme's save checks again, the styles' row locked first (W7's order).
+    [THEME]: themePublishCheck
   },
   // The accessibility check's worker run, before the publish's transaction: it holds no lock or connection while it runs.
   publishPrechecks: { [PAGES]: accessibilityPrecheck, [PARTS]: partAccessibilityPrecheck },
@@ -204,7 +210,7 @@ export default definePlugin({
       group: { label: 'website.sidebar.group', icon: 'i-lucide-globe' },
       entries: [
         { label: 'website.sidebar.redirects', icon: 'i-lucide-signpost', to: '/plugins/website/redirects', requires: 'website.redirects.read' },
-        { label: 'website.sidebar.theme', icon: 'i-lucide-palette', to: '/plugins/website/theme', requires: 'website.theme.update' },
+        { label: 'website.sidebar.theme', icon: 'i-lucide-palette', to: '/plugins/website/theme', requires: `collections.${THEME}.update` },
         { label: 'website.sidebar.styles', icon: 'i-lucide-swatch-book', to: '/plugins/website/styles', requires: 'website.styles.read' },
         { label: 'website.sidebar.components', icon: 'i-lucide-component', to: '/plugins/website/components', requires: 'website.components.read' },
         { label: 'website.sidebar.parts', icon: 'i-lucide-panel-top', to: '/plugins/website/parts', requires: `collections.${PARTS}.read` },
@@ -224,14 +230,14 @@ export default definePlugin({
   permissions: {
     actions: WEBSITE_ACTIONS,
     grants: {
-      // As before the move: editors read the theme and styles, keep redirects and rebuild the site; the theme's and the
-      // styles' changes are the admins'. Editors use components; making and changing them is the admins' (C5). Editors
+      // As before the move: editors read the styles (and the theme, by its collection's access), keep redirects and
+      // rebuild the site; the theme's and the styles' changes are the admins'. Editors use components; making and changing them is the admins' (C5). Editors
       // and the AI are designers on pages, as before roles (C6, Dimitri, 29 October 2026): the AI's MCP tools add, move
       // and remove elements in drafts. Custom roles and data tokens make builders and content editors.
       // The AI's MCP tools also use the component library and change styles and animations (C8, Dimitri, 29 October 2026), and
       // make a component of nodes of a page (`website_make_component`, WS1, Dimitri, 26 November 2026).
       ai: ['website.pages.design', 'website.pages.build', 'website.components.read', 'website.components.manage', 'website.styles.read', 'website.styles.update'],
-      editor: ['website.pages.design', 'website.pages.build', 'website.theme.read', 'website.styles.read', 'website.redirects.read', 'website.redirects.manage', 'website.builds.read', 'website.builds.trigger', 'website.components.read']
+      editor: ['website.pages.design', 'website.pages.build', 'website.styles.read', 'website.redirects.read', 'website.redirects.manage', 'website.builds.read', 'website.builds.trigger', 'website.components.read']
     }
   }
 })

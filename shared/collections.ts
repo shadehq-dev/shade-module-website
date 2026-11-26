@@ -1,5 +1,6 @@
 import { defineCollection, jsonValueType, type CollectionAction } from '@shadestack/plugin-sdk/shared'
 import type { NodeTree } from '@shadestack/tree'
+import type { ThemeTokens } from './theme.ts'
 
 /*
  * The website's content (decision 0013): pages, the navigation and footer around them, and posts with pages of their
@@ -248,6 +249,27 @@ export const footer = defineCollection({
 })
 
 /**
+ * The theme (decisions 0013, 0015): the site's design tokens as the single entry of a collection with drafts, so it is
+ * saved as a draft, published, kept in versions and scheduled like any entry. One json field holds every token, checked
+ * by the plugin (`website:theme`, server/theme.ts) with `ThemeTokens`, whose hex and font patterns keep the CSS it
+ * becomes injection-safe. Its published version is what the site shows; the Theme page is its editor.
+ */
+export const theme = defineCollection({
+  slug: 'website-theme',
+  labels: { singular: 'Theme', plural: 'Theme' },
+  singleton: true,
+  fields: [
+    { kind: 'json', name: 'tokens', label: 'Tokens', check: 'website:theme', valueType: jsonValueType<ThemeTokens>('ThemeTokens', '../shared/theme.ts') }
+  ],
+  admin: { group: 'Website', icon: 'i-lucide-palette', hidden: true, editorRoute: '/plugins/website/theme' },
+  // Public anyway through /theme.css: publishing it rebuilds the site, and previews and releases may hold it.
+  publicApi: {},
+  ai: false,
+  // Admins change and publish it, as before it had drafts; editors read it.
+  access: { editor: ['read'], ai: ['read', 'update'] }
+})
+
+/**
  * Posts (news, blog), each on its own page built from an item template (decision 0013). A page marked as the
  * posts' template decides how a post looks and where posts live (`/nieuws/<slug>`).
  */
@@ -291,10 +313,11 @@ export const PARTS = parts.slug
 export const NAVIGATION = navigation.slug
 export const FOOTER = footer.slug
 export const POSTS = posts.slug
+export const THEME = theme.slug
 
-export const websiteCollections = [pages, navigation, footer, posts, parts]
+export const websiteCollections = [pages, navigation, footer, posts, parts, theme]
 
 declare module '@shadestack/plugin-sdk/shared' {
   // eslint-disable-next-line @typescript-eslint/no-empty-object-type
-  interface ActionRegistry extends Record<CollectionAction<'website-pages' | 'website-navigation' | 'website-footer' | 'website-posts' | 'website-parts'>, true> {}
+  interface ActionRegistry extends Record<CollectionAction<'website-pages' | 'website-navigation' | 'website-footer' | 'website-posts' | 'website-parts' | 'website-theme'>, true> {}
 }
