@@ -1,5 +1,6 @@
 import {
   assertCan,
+  can,
   conflict,
   Id,
   isShadeError,
@@ -364,7 +365,7 @@ export const websiteTools: PluginMcpTool[] = [
   }),
   defineMcpTool({
     name: 'website_make_component',
-    description: 'Save nodes of a page draft, next to each other in one list, as a new library component (their ids and own styles kept) and put an instance of it in their place. The name is lowercase words with dashes (price-card). Refused when the name is taken; the component is then in the library for every page.',
+    description: 'Save nodes of a page draft, next to each other in one list, as a new library component (their ids, own styles and animations kept: an animation that names nodes both inside and outside the selection cannot be kept and is dropped, the result names it) and put an instance of it in their place. The name is lowercase words with dashes (price-card). Refused when the name is taken; the component is then in the library for every page.',
     action: 'website.components.manage',
     readOnly: false,
     input: z.strictObject({ pageId: Id, nodeIds: z.array(NodeId).min(1).max(100), name: ComponentKey, label: z.string().trim().min(1).max(80), baseVersionId }),
@@ -377,11 +378,17 @@ export const websiteTools: PluginMcpTool[] = [
       // Own styles go with the nodes: refused before anything is made when the caller may not move them.
       const chosen = componentSelection(page.draft.content, input.nodeIds)
       if (chosen && (await ownStyledAmong(ctx, input.pageId, idsIn(chosen.nodes))).length) assertCan(ctx.actor, 'website.styles.update')
-      const made = await makeComponent(ctx, input.name, { label: input.label, tree: page.draft.content, nodeIds: input.nodeIds })
+      // The animations of the nodes go to the component with them (those that name moved and unmoved nodes are dropped).
+      const animations = can(ctx.actor, 'website.styles.read') ? await getTreeInteractions(ctx, input.pageId) : []
+      const made = await makeComponent(ctx, input.name, { label: input.label, tree: page.draft.content, nodeIds: input.nodeIds, interactions: animations })
       // The styles move first, while the nodes are still in the page's draft: saving the draft drops the styles of nodes it lacks.
       await moveOwnStyles(ctx, input.pageId, input.name, new Set(made.moved))
-      const saved = await editDraft(ctx, input.pageId, 'AI made a component', () => made.tree, (await getPage(ctx, input.pageId)).draft?.id)
-      return { ...saved, component: input.name, instanceId: made.instanceId }
+      const saved = await inTransaction(ctx, async (tx) => {
+        // The page's animations first, checked against the tree without the moved nodes.
+        if (made.remaining.length !== animations.length) await saveTreeInteractions(tx, input.pageId, { interactions: made.remaining, tree: made.tree })
+        return editDraft(tx, input.pageId, 'AI made a component', () => made.tree, (await getPage(tx, input.pageId)).draft?.id)
+      })
+      return { ...saved, component: input.name, instanceId: made.instanceId, movedAnimations: made.animations.map(item => item.id), droppedAnimations: made.dropped }
     }
   }),
   defineMcpTool({

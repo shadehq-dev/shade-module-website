@@ -7,6 +7,7 @@ import {
   findMediaReferences,
   findVisitorRoute,
   findVisitorSocket,
+  inTransaction,
   notFound,
   parseInput,
   readSiteSettings,
@@ -42,7 +43,8 @@ import {
 import { PAGES, PARTS, pages } from '../shared/collections.ts'
 import { INTERACTIONS_VERSION, interactionReferences, type Interaction } from '@shadestack/interactions'
 import { ComponentInput, ComponentKey, MakeComponentInput, type ComponentUse, type LibraryEntry } from '../shared/components.ts'
-import { componentSelection } from '../shared/copying.ts'
+import { componentSelection, playedIn, splitInteractions } from '../shared/copying.ts'
+import { saveTreeInteractions } from './interactions.ts'
 import { websitePages, websitePagesVersions, websiteParts, websitePartsVersions } from './collections.generated.sql.ts'
 import { websiteComponentInteractions, websiteComponents, websiteComponentStyles, type ComponentLabels } from './website.sql.ts'
 import { treeTypes } from './bindings.ts'
@@ -426,20 +428,37 @@ export async function listComponentUses(ctx: ServiceContext, name: string): Prom
  * which the caller does: the editor in its draft of the styles, the tool in the stored ones). Permission
  * `website.components.manage`; VALIDATION for nodes that aren't next to each other; CONFLICT when the name is taken.
  * The page itself is not saved here.
+ *
+ * With `interactions` (the tree's animations as the caller has them) and the right to change animations
+ * (`website.styles.update` and `website.pages.design`), the animations of the moved nodes are stored as the new
+ * component's, in the same transaction (`splitInteractions`): `animations` are those that moved, `dropped` the ids of
+ * those that name moved and unmoved nodes (neither tree can keep them), `remaining` what the tree keeps. The caller
+ * saves `remaining` as the tree's animations. Without the right they all stay, as `remaining`.
  */
-export async function makeComponent(ctx: ServiceContext, name: string, raw: unknown): Promise<{ tree: NodeTree, instanceId: string, moved: string[] }> {
+export async function makeComponent(ctx: ServiceContext, name: string, raw: unknown): Promise<{ tree: NodeTree, instanceId: string, moved: string[], animations: Interaction[], dropped: string[], remaining: Interaction[] }> {
   assertCan(ctx.actor, 'website.components.manage')
   const input = parseInput(MakeComponentInput, raw)
   const tree = asNodeTree(input.tree)
   const chosen = componentSelection(tree, input.nodeIds)
   if (!chosen) throw validation('Invalid input', [{ path: 'nodeIds', message: 'Elements of the page, next to each other in one list' }])
-  await createComponent(ctx, name, { label: input.label, tree: { version: 2, nodes: chosen.nodes } })
   const instance = { id: createNodeId(), type: 'component', component: name }
+  let without: NodeTree
+  let next: NodeTree
   try {
-    const without = chosen.nodes.reduce((at, node) => removeNode(at, node.id), tree)
-    return { tree: insertNode(without, instance, { parentId: chosen.parentId, list: chosen.list, index: chosen.index }), instanceId: instance.id, moved: [...idsIn(chosen.nodes)] }
+    without = chosen.nodes.reduce((at, node) => removeNode(at, node.id), tree)
+    next = insertNode(without, instance, { parentId: chosen.parentId, list: chosen.list, index: chosen.index })
   } catch (error) {
     if (error instanceof TreeOperationError) throw validation(error.message)
     throw error
   }
+  const moved = idsIn(chosen.nodes)
+  const all = (input.interactions ?? []) as Interaction[]
+  const mayMove = can(ctx.actor, 'website.styles.update') && can(ctx.actor, 'website.pages.design')
+  const split = mayMove ? splitInteractions(all, moved, playedIn(without.nodes)) : { moved: [], dropped: [], remaining: all }
+  await inTransaction(ctx, async (tx) => {
+    const made = await createComponent(tx, name, { label: input.label, tree: { version: 2, nodes: chosen.nodes } })
+    // Saved against the revision it was just made at, as any save of a component's animations is (W2).
+    if (split.moved.length) await saveTreeInteractions(tx, `component-${name}`, { interactions: split.moved, revision: made.updatedAt })
+  })
+  return { tree: next, instanceId: instance.id, moved: [...moved], animations: split.moved, dropped: split.dropped, remaining: split.remaining }
 }

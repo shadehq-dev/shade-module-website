@@ -196,6 +196,53 @@ describe('copying pages and nodes', () => {
     await expect(makeComponent(admin(), 'kop', { label: 'Kop', tree: content, nodeIds: ['other'] })).rejects.toMatchObject({ code: 'CONFLICT' })
   })
 
+  describe('animations when nodes become a component', () => {
+    const keyframes = { kind: 'keyframes', keyframes: [{ opacity: { kind: 'number', value: 0 } }, { opacity: { kind: 'number', value: 1 } }], timing: { duration: { kind: 'time', value: 300, unit: 'ms' } } }
+    const fade = (id: string, trigger: Record<string, unknown>, targets: string[]) => ({ id, trigger, targets, animation: keyframes })
+    /** The page's animations: on hero, on hero's title, one clicked on `other` that fades hero, one on `other`. */
+    const animations = [
+      fade('fade', { on: 'load' }, ['hero']),
+      fade('title-fade', { on: 'load' }, ['hero-title']),
+      fade('reveal', { on: 'inView', node: 'other', threshold: 0.25 }, ['hero']),
+      fade('other-fade', { on: 'load' }, ['other'])
+    ]
+    const ids = (list: readonly { id: string }[]) => list.map(item => item.id)
+
+    it.each([
+      { name: 'takes what the moved nodes hold, drops one that spans moved and unmoved nodes', nodeIds: ['hero'], moved: ['fade', 'title-fade'], dropped: ['reveal'], left: ['other-fade'] },
+      { name: 'takes the animations of nodes that have none for the rest', nodeIds: ['other'], moved: ['other-fade'], dropped: ['reveal'], left: ['fade', 'title-fade'] }
+    ])('$name', async ({ nodeIds, moved, dropped, left }) => {
+      const source = await comparison()
+      const content = (await getPage(admin(), source.id)).draft!.content
+      const made = await makeComponent(admin(), 'kop', { label: 'Kop', tree: content, nodeIds, interactions: animations })
+      expect(ids(made.animations)).toEqual(moved)
+      expect(made.dropped).toEqual(dropped)
+      expect(ids(made.remaining)).toEqual(left)
+      // The component holds them under the ids the nodes kept.
+      expect(ids(await getTreeInteractions(admin(), 'component-kop'))).toEqual(moved)
+    })
+
+    it('moves an island animation nothing plays, and drops one that a node that stays plays', async () => {
+      const island = fade('island', { on: 'action' }, ['hero'])
+      const player = { id: 'play', type: 'element', tag: 'button', attributes: { type: { kind: 'literal', value: 'button' } }, events: [{ on: 'click', actions: [{ action: 'playInteraction', interaction: 'island' }] }] }
+      const played = tree(section('hero', 'Welkom'), { id: 'isl', type: 'island', render: 'client', state: {}, children: [player] })
+      const apart = await makeComponent(admin(), 'a', { label: 'A', tree: played, nodeIds: ['hero'], interactions: [island] })
+      expect([ids(apart.animations), apart.dropped, ids(apart.remaining)]).toEqual([[], ['island'], []])
+      const alone = await makeComponent(admin(), 'b', { label: 'B', tree: tree(section('hero', 'Welkom')), nodeIds: ['hero'], interactions: [island] })
+      expect(ids(alone.animations)).toEqual(['island'])
+      expect(ids(await getTreeInteractions(admin(), 'component-b'))).toEqual(['island'])
+    })
+
+    it('moves them over MCP: the component has them, the page no longer does', async () => {
+      const source = await comparison()
+      await saveTreeInteractions(admin(), source.id, { interactions: animations })
+      const done = await call('website_make_component', { pageId: source.id, nodeIds: ['hero'], name: 'kop', label: 'Kop' })
+      expect(done.droppedAnimations).toEqual(['reveal'])
+      expect(ids(await getTreeInteractions(admin(), 'component-kop'))).toEqual(['fade', 'title-fade'])
+      expect(ids(await getTreeInteractions(admin(), source.id))).toEqual(['other-fade'])
+    })
+  })
+
   it('makes a component of nodes over MCP, their own styles going with them', async () => {
     const source = await comparison()
     const draftId = (await getPage(admin(), source.id)).draft!.id

@@ -459,6 +459,7 @@
       "makeComponent": "Component maken",
       "makeHelp": "De geselecteerde elementen worden een component in de bibliotheek, en een gebruik ervan komt hier in hun plaats. Andere pagina's kunnen het dan ook gebruiken.",
       "made": "Component {component} gemaakt",
+      "madeDropped": "Animaties die elementen binnen en buiten de selectie noemen konden niet mee en zijn verwijderd: {animations}",
       "makeFailed": "Het component kon niet gemaakt worden",
       "slot": "Slot: {name}",
       "componentSaved": "Component opgeslagen",
