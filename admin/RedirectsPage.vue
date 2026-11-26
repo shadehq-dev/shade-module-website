@@ -7,7 +7,7 @@ import { CreateRedirectInput, type Redirect } from '../shared/redirects'
 type Cell = { row: { original: Redirect } }
 
 /**
- * The site's redirects (decision 0013): old paths that send visitors elsewhere. Moved pages add theirs when
+ * The site's redirects (decision website:0001): old paths that send visitors elsewhere. Moved pages add theirs when
  * published; editors add, edit and remove others here. Editing saves the same From path again, which replaces it. A
  * target without a published page is flagged, not removed. Changes rebuild the site.
  */

@@ -341,7 +341,7 @@ export interface ComponentSummary {
 }
 
 /**
- * SHADE's widgets (decision 0017) as the editor's library speaks of components, so the structure panel shows their
+ * SHADE's widgets (decision 0016) as the editor's library speaks of components, so the structure panel shows their
  * slots and the settings panel their properties. Their names in the editor are `website.builtins.<widget>.label`,
  * `.props.<property>` and `.slots.<slot>` (`label` translates a key). The tree's rules take `WIDGETS` itself.
  */
@@ -419,7 +419,7 @@ export function freeSlotName(taken: readonly string[]): string {
 // ─── the element picker ──────────────────────────────────────────────────────────────────────────
 
 /**
- * The picker's groups, in order: `widgets` holds SHADE's accessible widgets (decision 0017), `data` If, Each and the
+ * The picker's groups, in order: `widgets` holds SHADE's accessible widgets (decision 0016), `data` If, Each and the
  * islands (editor plan C4), `components` the library's components (and, in a component's own tree, a slot: C5).
  */
 export const ELEMENT_GROUPS = ['layout', 'text', 'media', 'actions', 'widgets', 'data', 'components'] as const
@@ -457,7 +457,7 @@ const element = (tag: string, children: TreeNode[] = [], attributes?: Record<str
   children
 } as TreeNode)
 
-/** A widget (`shade:…`, decision 0017) with its properties (each a literal) and its slots' content. */
+/** A widget (`shade:…`, decision 0016) with its properties (each a literal) and its slots' content. */
 const widget = (component: string, props: Record<string, unknown>, slots: Record<string, TreeNode[]> = {}): TreeNode => ({
   id: createNodeId(),
   type: 'component',

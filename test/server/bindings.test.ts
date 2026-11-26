@@ -102,7 +102,7 @@ describe('bindings', () => {
     expect(types.entry!.fields).toMatchObject({ title: { kind: 'text' }, date: { kind: 'optional', type: { kind: 'date' } }, image: { kind: 'optional', type: { kind: 'image' } }, body: { kind: 'optional', type: { kind: 'richtext' } } })
     expect(types.sources!({ source: 'collection:website-posts' })).toEqual(sourceItemType(posts.fields))
     expect(types.sources!({ source: 'collection:nope' })).toBeUndefined()
-    // An item template's entry is the item it is shown for (SHADE decision 0013); a source that is gone gives nothing.
+    // An item template's entry is the item it is shown for (SHADE decision website:0001); a source that is gone gives nothing.
     expect(treeTypes(posts.fields, 'collection:website-posts').entry).toEqual(sourceItemType(posts.fields))
     expect(treeTypes(posts.fields, 'collection:nope').entry).toBeUndefined()
     expect(sourceItemValue({ id: 'p1', data: { title: 'Hallo', id: 'not this' }, path: '/blog/hallo' })).toEqual({ title: 'Hallo', id: 'p1', path: '/blog/hallo' })

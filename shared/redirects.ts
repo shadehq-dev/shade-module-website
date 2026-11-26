@@ -2,7 +2,7 @@ import { Id, ListQuery, RedirectPath, RedirectTarget, Timestamp } from '@shadest
 import * as z from 'zod'
 
 /*
- * Redirects (decision 0013): old paths of the site that send visitors elsewhere, so moved pages and removed item
+ * Redirects (decision website:0001): old paths of the site that send visitors elsewhere, so moved pages and removed item
  * pages keep working links. The site build turns them into redirect pages. The paths' shapes are core's
  * (`RedirectPath`, `RedirectTarget`: turning a plugin off takes them too).
  */
@@ -24,7 +24,7 @@ export const Redirect = z.object({
   note: z.string().nullable(),
   /**
    * The target is a path of this site where nothing is published (unpublished, deleted or mistyped), so visitors end
-   * on the not-found page. The redirect is kept; the editor decides (decision 0013). Always false for a web address.
+   * on the not-found page. The redirect is kept; the editor decides (decision website:0001). Always false for a web address.
    */
   targetOffline: z.boolean(),
   createdAt: Timestamp

@@ -6,7 +6,7 @@ import FormulaBar from './FormulaBar.vue'
 import { fromSelect, toSelect, withNone } from './select-none'
 
 /**
- * What an element inside a client island does (editor plan C4b, decision 0014): for each event its tag answers (a
+ * What an element inside a client island does (editor plan C4b, decision 0015): for each event its tag answers (a
  * button's click, a field's input, a form's submit, the island starting), the actions it runs, in order:
  * set or switch one of the island's values, go to an address, submit one of the island's forms, search the site (C5c),
  * call a plugin's route (a form of the forms plugin is sent this way), or use the visitor's account

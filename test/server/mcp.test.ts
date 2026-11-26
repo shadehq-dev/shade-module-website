@@ -14,7 +14,7 @@ import { createPage, getPage, saveDraft } from '../../server/pages.ts'
 import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
 
 /*
- * The website's MCP tools (decision 0013): the AI reads pages and the layout, drafts pages and changes their elements
+ * The website's MCP tools (decision website:0001): the AI reads pages and the layout, drafts pages and changes their elements
  * one node at a time (editor plan C3), never publishing. Moved from core's ai/server/mcp/tools.test.ts (the page tools,
  * then core's).
  */
@@ -115,7 +115,7 @@ describe('the website\'s MCP tools', () => {
     expect(list.total).toBe(1)
     expect(list.items).toEqual([{ id: page.id, title: 'About', slug: 'about', status: 'published', hasUnpublishedChanges: false }])
 
-    // The content is the stored node tree (decision 0014): elements and text.
+    // The content is the stored node tree (decision 0015): elements and text.
     const got = await call('website_get_page', { pageId: page.id }) as { draftVersionId: string, content: NodeTree }
     expect(got.draftVersionId).toBe(page.draft!.id)
     expect(got.content.version).toBe(2)
@@ -148,7 +148,7 @@ describe('the website\'s MCP tools', () => {
     expect(audit).toHaveLength(5)
   })
 
-  it('lists a page\'s untranslated texts and translates them, keeping the other languages (decision 0005)', async () => {
+  it('lists a page\'s untranslated texts and translates them, keeping the other languages (decision 0008)', async () => {
     const page = await createPage(admin(), { title: 'Photo', slug: 'photo', content: { version: 2, nodes: [
       heading('one', 'Een'),
       { id: 'pic', type: 'element', tag: 'img', attributes: { alt: { kind: 'literal', value: { nl: 'Een voorbeeld' } } } }

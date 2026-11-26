@@ -20,7 +20,7 @@ import { PAGES } from '../shared/collections.ts'
 import { websitePages, websitePagesVersions, websitePagesVersionsLocales } from './collections.generated.sql.ts'
 
 /*
- * Where the website's entries live (decisions 0005, 0013), given to core's paths registry (the manifest's
+ * Where the website's entries live (decisions 0008, website:0001), given to core's paths registry (the manifest's
  * `paths`): pages at their slug in every public language, and the items of every collection with item pages under
  * that collection's published template (`/<item path>/<item slug>`, the item path translated like a slug). Read by
  * the read models, links, redirects and the sitemap alike.
@@ -51,7 +51,7 @@ export async function itemTemplates(db: DbOrTx, languages: PublishedLanguages): 
     : []
   const templates = new Map<string, ItemTemplate>()
   for (const row of rows) {
-    // A switched-off plugin's collection has no item pages (decision 0007).
+    // A switched-off plugin's collection has no item pages (decision 0011).
     if (!row.collection || !row.base || !isAvailable(row.collection) || templates.has(row.collection)) continue
     const bases: Record<string, string> = { [languages.default]: row.base }
     for (const code of languages.visible) bases[code] = translated.find(entry => entry.parentId === row.versionId && entry.locale === code)?.base || row.base
@@ -63,7 +63,7 @@ export async function itemTemplates(db: DbOrTx, languages: PublishedLanguages): 
 /** Published pages and their slug and path in every public language. Item templates are not pages there. */
 export interface PathIndex {
   languages: PublishedLanguages
-  /** Item templates by collection (decision 0013). */
+  /** Item templates by collection (decision website:0001). */
   templates: Map<string, ItemTemplate>
   pages: Map<string, { versionId: string, noindex: boolean, publishedAt: Date, updatedAt: Date, titles: Record<string, string>, slugs: Record<string, string> }>
   /** locale → slug → page id. */
@@ -168,7 +168,7 @@ export function itemTitle(entry: PublishedEntry): string {
   return String((titleField ? entry.data[titleField] : null) ?? '')
 }
 
-/** Pages live at their slug (decision 0005); listed first, so a page wins an address an item also has. */
+/** Pages live at their slug (decision 0008); listed first, so a page wins an address an item also has. */
 export const pageAddresses: AddressSource = {
   name: 'website.pages',
   covers: collection => collection === PAGES,
@@ -205,7 +205,7 @@ async function templateAddresses(ctx: ServiceContext, languages: PublishedLangua
   return out
 }
 
-/** Items live under their collection's published template (decision 0013): `/<item path>/<item slug>`. */
+/** Items live under their collection's published template (decision website:0001): `/<item path>/<item slug>`. */
 export const itemAddresses: AddressSource = {
   name: 'website.items',
   covers: collection => !!getCollection(collection)?.itemPages,

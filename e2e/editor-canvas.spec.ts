@@ -5,7 +5,7 @@ import { expectAccessible } from '@shadestack/e2e/a11y'
 import { settings, STAND_IN, openEditor, standIn } from './editor-helpers.ts'
 
 /*
- * The website editor's canvas in the admin (editor plan C1, decision 0021): opened from a page's form, the page on the
+ * The website editor's canvas in the admin (editor plan C1, decision website:0002): opened from a page's form, the page on the
  * site's edit route in an iframe at each breakpoint's width, the part clicked there shown in the bar below with the
  * parts it stands in; and its versions (C8). A stand-in for the site's edit route plays the canvas here (the site's own
  * tests run the real one): see `editor-helpers.ts`.
@@ -144,7 +144,7 @@ test('compares, shows and restores versions in History, and publishes from the e
     await expect(page.getByTestId('website-editor-path').getByRole('button', { name: 'Image' })).toHaveAttribute('aria-current', 'location')
     expect(((await (await page.request.get(`/api/collections/website-pages/${other.id}`)).json()) as { meta: { status: string } }).meta.status).toBe('draft')
 
-    // A page whose h3 skips a level: it publishes all the same (decision 0016), Accessibility opens with the warning,
+    // A page whose h3 skips a level: it publishes all the same (decision 0015), Accessibility opens with the warning,
     // and the warning selects its heading.
     const skipping = { version: 2, nodes: [{ id: 'title3', type: 'element', tag: 'h1', children: [text('title3-text', 'Over ons')] }, { id: 'sub', type: 'element', tag: 'h3', children: [text('sub-text', 'Team')] }] }
     const third = await openEditor(page, site, `Headings ${stamp}`, skipping)

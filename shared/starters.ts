@@ -15,13 +15,13 @@ export interface StarterInfo {
   /** Whether it loops over a data source, chosen when it is added; then it can be added once per source. */
   source?: boolean
   /**
-   * What an admin picks when adding it (SHADE decision 0053 point 4), for a starter another plugin gives: an item of
+   * What an admin picks when adding it (SHADE decision 0012 point 26), for a starter another plugin gives: an item of
    * that plugin's data source, in the admin's language; then it can be added once per item.
    */
   pick?: { source: string, label: string }
   /** Whether the library has it already (never for one with a source: it is added once per source). */
   added?: boolean
-  /** The plugin that gives it, when another plugin does (SHADE decision 0009), and what it is for, in the admin's language. */
+  /** The plugin that gives it, when another plugin does (SHADE decision 0012), and what it is for, in the admin's language. */
   plugin?: string
   description?: string
 }
@@ -40,7 +40,7 @@ export const AddStarterInput = z.strictObject({
 const Words = z.strictObject({ $t: z.string().min(1).max(200).regex(/^[A-Za-z0-9._-]+$/, 'A text key such as starters.cart.title') })
 
 /**
- * A starter another plugin gives the editor (`contributes: { website: { starters: [...] } }`, SHADE decision 0009): a
+ * A starter another plugin gives the editor (`contributes: { website: { starters: [...] } }`, SHADE decision 0012): a
  * component as data, added to the library when an admin chooses, like the website's own starters. Its `name` starts
  * with the giving plugin's (`appointments-booking`), so plugins never take each other's names. Its texts, in the tree,
  * its properties' defaults and its labels, are keys in its own locale files (`{ $t: 'starters.cart.title' }`): when it is added, each of
@@ -54,7 +54,7 @@ export const ContributedStarter = z.strictObject({
   /** Its contributed starters it holds in its slots, added with it when the library lacks them. */
   requires: z.array(z.string().max(54)).max(8).optional(),
   /**
-   * One item an admin picks when adding it (SHADE decision 0053 point 4): an item of one of the giving plugin's data
+   * One item an admin picks when adding it (SHADE decision 0012 point 26): an item of one of the giving plugin's data
    * sources (`source`, named `<plugin>.<name>`), chosen from that source's items by title. The chosen item becomes the
    * source property `prop`'s default (`{ source, parameters: { [parameter]: <its id> } }`), so the component shows that
    * item in any page; the starter is added once per item, named `<name>-<the item's title as a slug>`.

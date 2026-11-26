@@ -134,7 +134,7 @@ describe('the component library', () => {
     await expect(createComponentCanvasLink(admin(), 'nope')).rejects.toMatchObject({ code: 'NOT_FOUND' })
   })
 
-  it('hosts the canvas on a page outside the trash (decision 0005 point 14)', async () => {
+  it('hosts the canvas on a page outside the trash (decision 0008 point 14)', async () => {
     await createComponent(admin(), 'card', card())
     const home = await pageWith([], '')
     await pageWith([], 'over')

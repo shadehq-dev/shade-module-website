@@ -22,12 +22,12 @@ import { pageInteractionLookup, partInteractionLookup } from './interactions.ts'
 import { websiteAccessibility } from './website.sql.ts'
 
 /*
- * Publishing a page checks its accessibility (decisions 0013, 0016), whichever route publishes it (the entry routes,
+ * Publishing a page checks its accessibility (decisions website:0001, 0015), whichever route publishes it (the entry routes,
  * releases, schedules; the AI never publishes), as the manifest's publish check for `website-pages`. Its content's
  * own check (`website:tree`, trees.ts) runs first, again at publish, against the library as it is now: a component
  * that changed since the page was saved (a property gone, now interactive inside a link) refuses the publish there, so
  * a page checked here fits its components.
- * `checkAccessibility` runs on the server as the plugin's thread task `accessibility` (SHADE decision 0010 point 26), in
+ * `checkAccessibility` runs on the server as the plugin's thread task `accessibility` (SHADE decision 0013 point 21), in
  * a worker thread with a 30-second budget, with the page, the component library (library components by their trees),
  * the styles it reads (`stylesFor`) and the site's languages. Errors refuse the publish with their issues; warnings are
  * kept with the page (`website_accessibility`) and shown beside it. A run past the budget, or one that stopped
@@ -38,7 +38,7 @@ import { websiteAccessibility } from './website.sql.ts'
  * The editor's own run is advisory (in a Web Worker, editor plan C1); only this one decides.
  */
 
-/** The budget of one check on publish: 30 seconds (decision 0013). */
+/** The budget of one check on publish: 30 seconds (decision website:0001). */
 export const ACCESSIBILITY_BUDGET_MS = 30_000
 
 /** The time budget of one check; tests shorten it. */

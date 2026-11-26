@@ -11,7 +11,7 @@ import { holdLock, outcomeOf, untilWaiting } from '@shadestack/plugin-sdk/testin
 import type { PublishedPage } from '@shadestack/render/published'
 
 /*
- * Item templates and item pages (decision 0013): a page marked as a collection's template gives each of
+ * Item templates and item pages (decision website:0001): a page marked as a collection's template gives each of
  * its published items a page of its own. Moved from core's content-delivery/server/items.test.ts. A template's tree binds
  * to the item it is shown for: its `entry` is the item (its fields, `id` and `path`), checked when it is saved and
  * published, and given to the site on each item page.
@@ -139,7 +139,7 @@ describe('item templates', () => {
     expect((await saveEntry(admin(), PAGES, first.id, { data: { ...current.data, templateFor: null, itemPath: null }, baseVersionId: current.meta.latestVersionId })).data.templateFor).toBeNull()
   })
 
-  it('keeps a template in the trash the template, and says so (decision 0005 point 14)', async () => {
+  it('keeps a template in the trash the template, and says so (decision 0008 point 14)', async () => {
     const first = await createEntry(admin(), PAGES, { data: { title: 'Bericht', slug: 'bericht', templateFor: POSTS, itemPath: 'nieuws', content: { version: 2, nodes: [] } } })
     await deleteEntry(admin(), PAGES, first.id)
     await expect(createEntry(admin(), PAGES, { data: { title: 'Ander', slug: 'ander', templateFor: POSTS, itemPath: 'blog', content: { version: 2, nodes: [] } } }))

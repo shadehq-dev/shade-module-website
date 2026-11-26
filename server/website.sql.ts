@@ -6,10 +6,10 @@ import type { ComponentInterface, NodeTree } from '@shadestack/tree'
 import { websitePages, websiteParts } from './collections.generated.sql.ts'
 
 /*
- * The website plugin's own tables (decision 0013), beside its collections' generated ones (the theme is one): the site's
+ * The website plugin's own tables (decision website:0001), beside its collections' generated ones (the theme is one): the site's
  * styles (decision 0015) and the local styles of its trees, the component library (editor plan C5) and its components'
  * local styles, redirects
- * (decision 0013), and the accessibility report of each published page (decision 0016).
+ * (decision website:0001), and the accessibility report of each published page (decision 0015).
  */
 
 /**
@@ -42,7 +42,7 @@ export const websiteLocalStyles = pgTable('website_local_styles', {
 ])
 
 /**
- * The component library (decision 0014: components are data, editor plan C5): a stored node tree with typed
+ * The component library (decision 0015: components are data, editor plan C5): a stored node tree with typed
  * properties, slots and variants, by the name instances use, and what the editor shows of them (`label`, `labels`).
  * Pages render instances with it, `validateTree` checks pages against its interfaces when they are saved and published,
  * and the accessibility check renders instances with it.
@@ -118,7 +118,7 @@ export const websitePublishedPartStyles = pgTable('website_published_part_styles
   primaryKey({ columns: [t.part, t.nodeId] })
 ])
 
-/** Redirects of the site (decision 0013). One per old path. */
+/** Redirects of the site (decision website:0001). One per old path. */
 export const websiteRedirects = pgTable('website_redirects', {
   id: id(),
   fromPath: text('from_path').notNull().unique(),
@@ -138,7 +138,7 @@ export const websiteRedirects = pgTable('website_redirects', {
   index('website_redirects_to_path_idx').on(t.toPath)
 ])
 
-/** The accessibility check's last report of each page, from its last publish (decision 0016): its warnings. */
+/** The accessibility check's last report of each page, from its last publish (decision 0015): its warnings. */
 export const websiteAccessibility = pgTable('website_accessibility', {
   pageId: uuid('page_id').primaryKey().references(() => websitePages.id, { onDelete: 'cascade' }),
   warnings: jsonb('warnings').$type<unknown[]>().notNull(),

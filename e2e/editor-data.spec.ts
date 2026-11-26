@@ -3,7 +3,7 @@ import { expectAccessible } from '@shadestack/e2e/a11y'
 import { settings, openEditor, standIn } from './editor-helpers.ts'
 
 /*
- * The editor's Data tab (editor plan C4, C4b, decision 0013): formulas bound to a page's data, parts per visitor and
+ * The editor's Data tab (editor plan C4, C4b, decision website:0001): formulas bound to a page's data, parts per visitor and
  * interactive parts, and an item template.
  */
 
@@ -159,7 +159,7 @@ test('adds parts per visitor and interactive parts, with the values they keep an
   }
 })
 
-test('binds an item template to the item it is shown for, with the newest item as live values (decision 0013)', async ({ page }) => {
+test('binds an item template to the item it is shown for, with the newest item as live values (decision website:0001)', async ({ page }) => {
   const { site, server } = await standIn()
   try {
     const stamp = Date.now()

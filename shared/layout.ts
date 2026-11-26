@@ -4,7 +4,7 @@ import { LinkValue } from '@shadestack/plugin-sdk/shared'
 /**
  * The site layout around every page as the site data gives it (`read.site`: `navigation`, `footer`): header
  * navigation and footer, which this plugin stores and serves, and checks its collections still produce. In core until
- * 7 November 2026 (step 7 of moving the editor's engine out of core: core keeps no site structure, SHADE decision 0013).
+ * 7 November 2026 (step 7 of moving the editor's engine out of core: core keeps no site structure, SHADE decision website:0001).
  */
 const NavLink = z.object({
   label: z.string().trim().min(1).max(60),

@@ -51,7 +51,7 @@ import { treeTypes } from './bindings.ts'
 import type { PublishedComponent } from '@shadestack/render/published'
 
 /*
- * The component library (decision 0014: components are data; editor plan C5). A component is a node tree with typed
+ * The component library (decision 0015: components are data; editor plan C5). A component is a node tree with typed
  * properties (`props.title` in its tree), slots (where an instance's own nodes go) and variants (classes and property
  * defaults for its top elements), by the name instances use. Pages and other components hold instances; the content
  * check (`server/trees.ts`), the publish check and the renderer read the library as it is now, so a
@@ -115,7 +115,7 @@ async function libraryOf(db: DbOrTx): Promise<{ rows: Map<string, Row>, describe
 
 /**
  * What the content check and the tree operations know of components: the library as it is now, and SHADE's
- * accessible widgets by their reserved `shade:` names (decision 0017).
+ * accessible widgets by their reserved `shade:` names (decision 0016).
  */
 export async function componentLookup(db: DbOrTx): Promise<ComponentLookup> {
   const library = await libraryOf(db)
@@ -199,7 +199,7 @@ function usesIn(nodes: readonly TreeNode[], name: string): Pick<ComponentUse, 'p
 
 /**
  * Where component `name` is used: every page and every header or footer whose working copy, live version or a version
- * waiting to be published holds an instance of it (decision 0012), and every other component whose tree does, with
+ * waiting to be published holds an instance of it (decision 0008), and every other component whose tree does, with
  * what each sets.
  */
 export async function componentUses(db: DbOrTx, name: string): Promise<ComponentUse[]> {

@@ -4,7 +4,7 @@ import type { LibraryEntry } from '../shared/components'
 import { attributesOf } from './editor'
 
 /**
- * The selected node's locks (editor plan C6, decision 0022), for designers: what builders and content editors can't
+ * The selected node's locks (editor plan C6, decision website:0003), for designers: what builders and content editors can't
  * change on it. Keep in place (`structure`: it isn't moved or removed, and nothing is added to or taken from it), keep
  * its styles (`styles`: its classes, its own styles and its animations) and keep chosen settings (`properties`: all of
  * its attributes or properties, or single ones). The save checks them against the stored page, so a lock set here

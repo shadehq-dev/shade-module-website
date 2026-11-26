@@ -14,8 +14,8 @@ import { GoogleFontInput } from '../shared/google-fonts'
 import { DEFAULT_THEME, ThemeTokens } from '../shared/theme'
 
 /**
- * The theme as a full-page editor (decisions 0013, 0015), the editor of the `website-theme` entry: the tokens on the
- * left, the site's home page on the right on the site's edit route (the canvas, decision 0021), following every change
+ * The theme as a full-page editor (decisions website:0001, 0015), the editor of the `website-theme` entry: the tokens on the
+ * left, the site's home page on the right on the site's edit route (the canvas, decision website:0002), following every change
  * before it is saved: the site's styles compiled with the unsaved tokens as their theme variables, sent as the
  * canvas's `styles` message. Saving keeps a draft (against the version it was read at: CONFLICT when someone saved
  * since); Publish saves what is unsaved and puts the draft on the site, which rebuilds. History lists its versions,

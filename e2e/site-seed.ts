@@ -16,7 +16,7 @@ import { DEFAULT_DARK_COLORS, DEFAULT_THEME } from '../shared/theme.ts'
 
 /*
  * The site tests' content (SHADE's site-server.ts runs it once the API has loaded this package, so its tables exist;
- * the plugin is on), moved here with website editing (decision 0013): pages built from elements (editor plan C3), a
+ * the plugin is on), moved here with website editing (decision website:0001): pages built from elements (editor plan C3), a
  * home page with an image, a section, a link, a class and a node's own styles, an about page with a library component
  * (a feature: its title a property, its text a slot, a raised variant; editor plan C5), the Call to action starter as a
  * banner and a raw HTML embed (C5b), the language switcher (C5c),
@@ -24,7 +24,7 @@ import { DEFAULT_DARK_COLORS, DEFAULT_THEME } from '../shared/theme.ts'
  * (its title, the site's name and the newest posts, editor plan C4; a greeting per visitor and a "show more" that
  * responds in the browser, C4b; each post linked to its own page; its title fading in on load and its button waving when
  * clicked, editor plan C7; a quiet footer of its own whose line fades in), the posts' item template (each post at
- * /berichten/<slug>, its title and address from the post, decision 0013), a search page with the Search starter (C5c),
+ * /berichten/<slug>, its title and address from the post, decision website:0001), a search page with the Search starter (C5c),
  * the 404 page, navigation and
  * footer in Dutch and English, two posts, two redirects and the theme's web font. SHADE's own seed made the site's settings and
  * the image; they are looked up here. The Preview address is the site's own address (astro preview serves /preview).
@@ -100,7 +100,7 @@ export async function seedSite(seed: ServiceContext): Promise<void> {
   // C5c: the language switcher; search.
   await addStarter(ctx, 'language-switcher', { locale: 'nl' })
   await addStarter(ctx, 'search', { locale: 'nl' })
-  // A video behind the visitor's consent for its provider (SHADE decision 0018 point 6).
+  // A video behind the visitor's consent for its provider (SHADE decision 0017 point 6).
   await addStarter(ctx, 'video-or-map', { locale: 'nl' })
   const about = await createEntry(ctx, PAGES, { data: { title: 'Over ons', slug: 'over-ons', structuredData: groupOf({ article: { author: 'Sanne de Vries' }, faq: [{ question: 'Waar zitten jullie?', answer: 'In drie werkplaatsen.' }] }), content: tree(
     element('about-title', 'h1', [text('about-title-text', 'Over ons', 'About us')]),
@@ -318,7 +318,7 @@ export async function seedSite(seed: ServiceContext): Promise<void> {
   const footer = await saveEntry(ctx, FOOTER, '1', { data: { copyright: '© {year} Voorbeeld', columns: [], social: [{ platform: 'github', url: 'https://github.com/shadehq-dev' }] }, baseVersionId: null })
   await publishEntry(ctx, FOOTER, '1', { versionId: footer.meta.latestVersionId! } as never)
 
-  // The starters other plugins give the editor (SHADE decision 0009), each added and on a page of its own at /<name>
+  // The starters other plugins give the editor (SHADE decision 0012), each added and on a page of its own at /<name>
   // (`/appointments-booking`) with its defaults, published (so it passes the accessibility check), for their site tests.
   // One with a pick waits for `seedSiteLast`, once its giver's seed published its items.
   for (const given of (await listStarters(ctx, 'nl')).filter(starter => starter.plugin && !starter.pick)) {
@@ -337,7 +337,7 @@ async function givenPage(ctx: ServiceContext, component: LibraryEntry): Promise<
 }
 
 /**
- * Once every plugin's seed ran (SHADE's e2e/plugins.ts): the starters with a pick (SHADE decision 0053 point 4), once
+ * Once every plugin's seed ran (SHADE's e2e/plugins.ts): the starters with a pick (SHADE decision 0012 point 26), once
  * per item their giver's seed published, each on a page at /<its component's name> (`/forms-form-contact`). One at a
  * time: the seed's pool may hold one connection.
  */

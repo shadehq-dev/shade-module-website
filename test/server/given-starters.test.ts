@@ -11,7 +11,7 @@ import { getStyles } from '../../server/styles.ts'
 import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
 
 /*
- * Starters other plugins give the editor (SHADE decision 0009): listed beside the website's own with the plugin's name,
+ * Starters other plugins give the editor (SHADE decision 0012): listed beside the website's own with the plugin's name,
  * added like them, their texts fitted to the site's languages, checked as any component; never raw HTML.
  */
 
@@ -31,7 +31,7 @@ export function writeReviewLocales(extra: Record<string, unknown> = {}): string 
 }
 const call = { action: 'callRoute', plugin: 'reviews', route: '/latest', method: 'GET', result: 'latest', status: 'how' }
 
-/** The places the fake plugin's data source gives: a pick chooses one of them (SHADE decision 0053 point 4). */
+/** The places the fake plugin's data source gives: a pick chooses one of them (SHADE decision 0012 point 26). */
 const PLACES = [{ id: 'p-zuid', title: 'Zuid & Co' }, { id: 'p-noord', title: 'Noord' }]
 
 /** A small plugin with a route that says what it answers, a data source, and starters for the editor. */
@@ -127,7 +127,7 @@ const reviews = definePlugin({
   }
 })
 
-describe('starters other plugins give (decision 0009)', () => {
+describe('starters other plugins give (decision 0012)', () => {
   let site: WebsiteTest
 
   beforeEach(async () => {
@@ -172,7 +172,7 @@ describe('starters other plugins give (decision 0009)', () => {
     expect(JSON.stringify((await getComponent(admin(), 'reviews-latest')).tree)).toContain('"de":"Toon beoordelingen"')
   })
 
-  it('with a pick, ask for one of the giver\'s items and are added once per item, showing it (SHADE decision 0053 point 4)', async () => {
+  it('with a pick, ask for one of the giver\'s items and are added once per item, showing it (SHADE decision 0012 point 26)', async () => {
     const listed = await listStarters(site.ctx('editor'), 'nl')
     // Never "added" as a whole: one per place.
     expect(listed.find(starter => starter.name === 'reviews-place')).toEqual({ name: 'reviews-place', label: 'Plek', description: 'Toont één plek.', plugin: 'reviews', pick: { source: 'reviews.places', label: 'Welke plek?' } })

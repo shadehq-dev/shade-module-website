@@ -20,7 +20,7 @@ import { pageInteractionLookup, partInteractionLookup } from './interactions.ts'
 import { websiteComponents } from './website.sql.ts'
 
 /*
- * The check of a page's and a header's or footer's content (SHADE decisions 0005 and 0014: the json field's
+ * The check of a page's and a header's or footer's content (SHADE decisions 0008 and 0015: the json field's
  * `website:tree`), run by core at every create, save, restore and publish of an entry of `website-pages` or
  * `website-parts`. The value is a node tree: an older schema version is migrated (`readTree`) and the tree as checked
  * is stored. What it may hold:
@@ -31,7 +31,7 @@ import { websiteComponents } from './website.sql.ts'
  *   parameters those take;
  * - raw HTML embeds only from whoever may manage them (`website.embeds.manage`, editor plan rule 1): anyone else keeps
  *   the stored ones as they are;
- * - from a builder or a content editor (decision 0022: whoever holds neither `website.pages.design` nor
+ * - from a builder or a content editor (decision website:0003: whoever holds neither `website.pages.design` nor
  *   `website.pages.build` is a content editor) only what their role may change, against the stored tree, and nothing
  *   a lock keeps;
  * - media of the type each place takes: an image for an image's `src`, a video's `poster` and a component's image
@@ -100,13 +100,13 @@ function embedsOf(tree: NodeTree): Map<string, string> {
   return embeds
 }
 
-/** An issue's translation key, when it has one (SHADE decision 0004 point 19). */
+/** An issue's translation key, when it has one (SHADE decision 0003 point 19). */
 const keyOf = (issue: { key?: string }) => (issue.key ? { key: issue.key } : {})
 
 /** What a page's or a header's or footer's tree is read against (`readTree`): the site as it is in `db`. */
 async function treeRules(db: DbOrTx, value: unknown, { collection, entryId, data }: { collection: string, entryId: string | null, data: Readonly<Record<string, unknown>> }): Promise<ValidateTreeOptions> {
   const isPart = collection === PARTS
-  // An item template's bindings read the item of the collection it is the template for (SHADE decision 0013).
+  // An item template's bindings read the item of the collection it is the template for (SHADE decision website:0001).
   const templateFor = !isPart && typeof data.templateFor === 'string' && data.templateFor ? `collection:${data.templateFor}` : undefined
   const { languages } = await readSiteSettings(db)
   return {

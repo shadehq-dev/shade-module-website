@@ -44,8 +44,8 @@ const PreviewQuery = z.object({ token: z.string().min(1).max(2000) })
 const LayoutQuery = z.object({ locale: z.string().max(10).optional() })
 
 /**
- * Website editing as an official plugin (decision 0013): pages, navigation, footer and posts as its collections, the
- * theme, the site's styles, redirects, item templates and item pages (decision 0013), previews and the site's builds.
+ * Website editing as an official plugin (decision website:0001): pages, navigation, footer and posts as its collections, the
+ * theme, the site's styles, redirects, item templates and item pages (decision website:0001), previews and the site's builds.
  * Its part of the read API serves the site under the plugin's prefix, where SHADE's site and the framework packages
  * read it (`/api/v1/content/website/pages` …). Install it for clients with a site; an instance without one has none of it.
  */
@@ -54,7 +54,7 @@ export default definePlugin({
   version: '0.1.0',
   shade: '^0.1.0',
   description: 'Pages, navigation, footer, posts, the theme, redirects, previews and the site\'s builds.',
-  // What it may do (SHADE decision 0008): its admin and token routes, serving its read models and the site data
+  // What it may do (SHADE decision 0011): its admin and token routes, serving its read models and the site data
   // (content), taking part in every rebuild, calling the build hook its admin sets (network, from the buildHookUrl
   // setting), downloading a Google font an admin imports into the media library (network: Google Fonts), framing the Preview address in the admin (allowedSources), its places in the admin, hearing moved addresses and other plugins switched (subscribe), and keeping the site data's navigation, footer and links between publishes (cache).
   capabilities: {
@@ -69,16 +69,16 @@ export default definePlugin({
     cache: {}
   },
 
-  // The outside players and maps a page may hold (SHADE decision 0018 point 6): each provider a consent category, its
+  // The outside players and maps a page may hold (SHADE decision 0017 point 6): each provider a consent category, its
   // host a frame source of the site, so the site asks the visitor first and the "Video or map" starter can place one.
   allowedSources: { site: { frame: EMBED_CONSENT_CATEGORIES.flatMap(category => category.hosts) } },
   consent: { categories: EMBED_CONSENT_CATEGORIES },
 
-  // What other plugins may give the editor (SHADE decision 0009): starter components, added to the library when an admin
+  // What other plugins may give the editor (SHADE decision 0012): starter components, added to the library when an admin
   // chooses (the booking form, the cart). Only while they and this plugin are on; never a requirement either way.
   accepts: { starters: ContributedStarters },
 
-  // What the plugin's own reader reads for the read API (decision 0008): its collections, drafts included for previews
+  // What the plugin's own reader reads for the read API (decision 0011): its collections, drafts included for previews
   // (signed preview tokens only), the published site (other plugins' public collections' published entries, for their
   // item pages) and media.
   uses: [
@@ -91,7 +91,7 @@ export default definePlugin({
     'collections.website-parts.read',
     'collections.website-theme.read',
     // The events it hears (moved addresses, another plugin switched) are handled as the plugin itself (SHADE decision
-    // 0051) and ask for the rebuild that publishes the redirects they made.
+    // 0014) and ask for the rebuild that publishes the redirects they made.
     'rebuild.request'
   ],
 
@@ -114,7 +114,7 @@ export default definePlugin({
   },
   // A page's and a header's or footer's content (the json field `website:tree`, server/trees.ts): a node tree of the
   // component library's components (editor plan C5), raw HTML embeds only from whoever may manage them (rule 1), what
-  // each editor role may change (C6, decision 0022), the entry's own interactions (C7) and media of the right types.
+  // each editor role may change (C6, decision website:0003), the entry's own interactions (C7) and media of the right types.
   // A page's and a part's `design` (`website:design`, server/design.ts): the mark of its own styles and animations.
   // The theme's tokens (`website:theme`, server/theme.ts): its schema, the CSS injection guard.
   fieldChecks: { tree: treeCheck, design: designCheck, theme: themeCheck },
@@ -128,7 +128,7 @@ export default definePlugin({
   },
   // The accessibility check's worker run, before the publish's transaction: it holds no lock or connection while it runs.
   publishPrechecks: { [PAGES]: accessibilityPrecheck, [PARTS]: partAccessibilityPrecheck },
-  // The accessibility check itself, in a worker thread with its budget (SHADE decision 0010 point 26).
+  // The accessibility check itself, in a worker thread with its budget (SHADE decision 0013 point 21).
   threadTasks: { accessibility: accessibilityTask },
 
   db: {
@@ -137,7 +137,7 @@ export default definePlugin({
     collectionTables
   },
 
-  // Where its entries live on the site: pages at their slug, items under their collection's template (decision 0013).
+  // Where its entries live on the site: pages at their slug, items under their collection's template (decision website:0001).
   paths: { addresses: [pageAddresses, itemAddresses], itemPaths },
 
   // What the site's headers and footers show of the Navigation and Footer screens (server/layout-sources.ts).
@@ -178,7 +178,7 @@ export default definePlugin({
   mediaUsers: themeMediaUses,
   adminFrames: previewOrigins,
 
-  // Its redirects follow core's moved addresses and other plugins' switches (SHADE decisions 0013 and 0051).
+  // Its redirects follow core's moved addresses and other plugins' switches (SHADE decisions website:0001 and 0014).
   on: {
     'paths.addresses.moved': async (ctx, event) => {
       await followMoves(ctx, event.data.moves, event.data.live)

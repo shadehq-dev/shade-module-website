@@ -31,15 +31,15 @@ import { getStyles, saveStyles } from './styles.ts'
 import { getThemeState, saveThemeChanges, ThemeChanges } from './theme.ts'
 
 /*
- * The website's MCP tools (decision 0013), registered through core's `mcp` manifest part: the AI reads pages and the layout,
+ * The website's MCP tools (decision website:0001), registered through core's `mcp` manifest part: the AI reads pages and the layout,
  * drafts pages and changes their elements one node at a time. AI actors are `ai`-role accounts: reads plus drafts only.
  * Every write saves a draft (with the draft's version as base), so AI edits are versioned, attributable (`via: 'mcp'`),
  * reviewable and never live until a person publishes; publishing runs the accessibility check like any publish.
  *
- * Page content is a node tree of elements, text and component instances (decision 0014, editor plan C3, C5). The
+ * Page content is a node tree of elements, text and component instances (decision 0015, editor plan C3, C5). The
  * tools change it with the tree's operations, which check each node they are given and the nesting rules; the save
  * runs the gate every save runs (`validateTree` with the site's languages and the component library), and the roles
- * (decision 0022: the AI is a designer by default). Since editor plan C8 (Dimitri, 29 October 2026) the AI also reads
+ * (decision website:0003: the AI is a designer by default). Since editor plan C8 (Dimitri, 29 October 2026) the AI also reads
  * the component library and changes an element's own styles and a page's animations, which are the site's design and
  * go live with the next publish; it never publishes.
  */

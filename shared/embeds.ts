@@ -1,5 +1,5 @@
 /*
- * The outside players and maps a page may hold (SHADE decision 0018 point 6): each provider is a consent category of
+ * The outside players and maps a page may hold (SHADE decision 0017 point 6): each provider is a consent category of
  * this plugin, so the site asks the visitor before it loads, and the editor's "Video or map" starter places one as
  * SHADE's `shade:embed` widget. YouTube through its no-cookie address, Vimeo's player and OpenStreetMap's embed; no
  * Google Maps (Dimitri, 16 November 2026). The cookies are what each provider sets once its frame loads, as their own

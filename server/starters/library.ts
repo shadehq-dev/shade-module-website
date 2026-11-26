@@ -19,7 +19,7 @@ import { SCENE_STARTERS } from './scene.ts'
  * Repeating items are components of their own in a slot (an FAQ holds FAQ questions); List and Cards loop over one
  * data source, chosen when they are added. C5c adds Search (a client island searching the site's index) and the
  * language switcher (the page in each language, `page.languages`). The Form starter is the forms plugin's (SHADE
- * decision 0053 point 4: a starter with a pick).
+ * decision 0012 point 26: a starter with a pick).
  */
 
 
@@ -394,7 +394,7 @@ const PAGE_STARTERS: readonly Starter[] = [
     })
   },
   {
-    // A video or a map from outside (SHADE decision 0018 point 6): SHADE's `shade:embed` widget, behind the visitor's
+    // A video or a map from outside (SHADE decision 0017 point 6): SHADE's `shade:embed` widget, behind the visitor's
     // consent for its provider (`website.youtube`, `website.vimeo`, `website.maps`, shared/embeds.ts). A pasted watch
     // or share link is turned into the provider's embed address; an OpenStreetMap embed address is taken as it is.
     name: 'video-or-map',

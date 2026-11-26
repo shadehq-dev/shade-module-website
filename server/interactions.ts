@@ -45,7 +45,7 @@ import {
  * its id, a component's under `component-<name>`, a header's or footer's under `part-<id>`. Every one is checked with
  * `validateTreeInteractions` against the tree it is in and the site's styles before it is stored.
  * - Saving a tree's interactions is a designer's: `website.styles.update`, and for a page or a header or footer
- *   `website.pages.design` (decision 0022), for a component `website.components.manage`. The editor saves them before
+ *   `website.pages.design` (decision website:0003), for a component `website.components.manage`. The editor saves them before
  *   the page, against the draft tree it sends, so a page's island may play an interaction the same save adds (the page's
  *   own check needs it stored); they carry the version the editor started from, so a page saved by someone else
  *   meanwhile is a CONFLICT before anything is stored; the

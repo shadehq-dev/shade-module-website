@@ -7,7 +7,7 @@ import { STARTERS } from './library.ts'
 
 // ─── starters other plugins give ─────────────────────────────────────────────────────────────────────────────────
 
-/** A starter another plugin gives (SHADE decision 0009), with the plugin it comes from. */
+/** A starter another plugin gives (SHADE decision 0012), with the plugin it comes from. */
 export interface GivenStarter {
   plugin: string
   starter: ContributedStarter
@@ -59,7 +59,7 @@ function inLanguages(value: unknown, say: WordsResolver['say']): unknown {
 
 /**
  * A given starter built for a site with these languages, labels in `locale`; checked as any component when added.
- * With a pick (SHADE decision 0053 point 4), the item picked: its source property's default, and its name's end.
+ * With a pick (SHADE decision 0012 point 26), the item picked: its source property's default, and its name's end.
  */
 export async function buildGivenStarter(ctx: ServiceContext, { plugin, starter }: GivenStarter, options: { locale: string, languages: readonly string[], picked?: { id: string, title: string } }): Promise<BuiltStarter> {
   const { say, label } = await wordsResolver(ctx, plugin, options.locale, options.languages)

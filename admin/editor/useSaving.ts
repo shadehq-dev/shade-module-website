@@ -17,7 +17,7 @@ export interface PageEntry {
 
 /** One problem the accessibility check found: its element (on the page) when it has one. */
 export interface AccessibilityIssue { rule: string, message: string, nodeId?: string }
-/** What the accessibility check on a draft found (decision 0016), or why it couldn't check. */
+/** What the accessibility check on a draft found (decision 0015), or why it couldn't check. */
 export interface AccessibilityCheck { status: 'done' | 'invalid' | 'timeout' | 'failed', errors: AccessibilityIssue[], warnings: AccessibilityIssue[] }
 
 /** The tree of a page that has none yet. */
@@ -190,7 +190,7 @@ export function useSaving(options: SavingOptions) {
 
   /**
    * Saves what is unsaved, then publishes the draft. A refused publish opens Accessibility; so
-   * does one with warnings, which never stop it (decision 0016), listing them with their elements.
+   * does one with warnings, which never stop it (decision 0015), listing them with their elements.
    */
   async function publish() {
     if (publishing.value || !entry.value) return

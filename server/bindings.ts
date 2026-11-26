@@ -9,7 +9,7 @@ import { fieldsExpressionType, SITE_EXPRESSION_TYPE, sourceItemType, VISITOR_EXP
 import { PAGE_TYPE, SourceLiteral, walkNodes, type NodeTree, type TypeEnvironment } from '@shadestack/tree'
 
 /*
- * What a tree's bindings, loops and forms may name (SHADE decisions 0005 and 0014, editor plan C4 and C5c; moved from
+ * What a tree's bindings, loops and forms may name (SHADE decisions 0008 and 0015, editor plan C4 and C5c; moved from
  * core on 7 November 2026, step 4 of moving the editor's engine out of core). Core gives the lookups: a data source by
  * name and what its settings refuse, and the published forms by id; how a field reads in a binding is
  * `shared/bindings.ts`.
@@ -18,7 +18,7 @@ import { PAGE_TYPE, SourceLiteral, walkNodes, type NodeTree, type TypeEnvironmen
 /**
  * What a tree's bindings may read when it is saved in an entry with these fields, for `createExpressionChecker`: the
  * entry's own fields (`entry.title`), or, in an item template (`itemSource`, its collection's source, SHADE decision
- * 0013), the item it is shown for (nothing when the source is gone); the site (`site.name`), the page in each language
+ * website:0001), the item it is shown for (nothing when the source is gone); the site (`site.name`), the page in each language
  * (`page.languages`) and the items of each data source that exists and is on (an Each's `post.title`), and inside a
  * server island the visitor (signed in, name, email). Nothing else.
  */

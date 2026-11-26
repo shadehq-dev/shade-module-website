@@ -6,7 +6,7 @@ import { PAGES, PARTS } from '../../shared/collections.ts'
 import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
 
 /*
- * The editor's roles on pages (editor plan C6, decision 0022): admins, editors and the AI are designers; whoever may
+ * The editor's roles on pages (editor plan C6, decision website:0003): admins, editors and the AI are designers; whoever may
  * change a page without `website.pages.design` or `website.pages.build` is a content editor (here a data token that
  * may write pages, which holds neither), held to texts, media and properties and to the locks, against the stored
  * page, by the content's check (`website:tree`). Builders and custom roles are that check's tests (`trees.test.ts`) and

@@ -128,7 +128,7 @@ export function classIdFor(sheet: StyleSheet, name: string): string {
 }
 
 /**
- * The class a link added in the editor takes (UI review 6c): a site has no rules for every `a` (decision 0015 point 4,
+ * The class a link added in the editor takes (UI review 6c): a site has no rules for every `a` (decision 0015 point 19,
  * no free selectors), so links look like links through this class: the theme's colour, underlined, thicker on hover.
  * Added to the site's styles the first time a link is added, then the site's to change like any other class.
  */

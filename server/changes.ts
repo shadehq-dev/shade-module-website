@@ -3,7 +3,7 @@ import type { ChangeText, ValueChange, ValueChanges } from '@shadestack/plugin-s
 
 /*
  * What changed between two versions of a page's tree, for SHADE's version history, reviews and AI changes (the
- * `changes` of the json field check `website:tree`, SHADE decision 0005): node by node (`summarizeChanges`, editor plan
+ * `changes` of the json field check `website:tree`, SHADE decision 0008): node by node (`summarizeChanges`, editor plan
  * C8), as plain data SHADE shows as it is. Each text is said by the plugin's admin text (`website.…`) where there is one.
  */
 

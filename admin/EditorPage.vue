@@ -33,7 +33,7 @@ import StylePanel from './StylePanel.vue'
 import { islandStyleStates, LINK_CLASS, viewportsOf, withLinkClass } from './styles'
 
 /**
- * The website editor (editor plan C1 to C3, decision 0021), in the whole window (a full-screen page, with its own header
+ * The website editor (editor plan C1 to C3, decision website:0002), in the whole window (a full-screen page, with its own header
  * and a way back to the pages): a page's draft on the site's own edit route, in an iframe,
  * at the width of each of the site's breakpoints and in each colour mode, beside the structure panel of its elements
  * and the settings of the selected one. A page is built from HTML elements and text (C3): they are added (the element
@@ -55,7 +55,7 @@ import { islandStyleStates, LINK_CLASS, viewportsOf, withLinkClass } from './sty
  * their slots are rows of the structure panel; an admin makes a component of the selected elements ("Make a
  * component"), which takes their place and their own styles.
  *
- * On a page, what may be changed follows the editor's role (editor plan C6, decision 0022): a designer
+ * On a page, what may be changed follows the editor's role (editor plan C6, decision website:0003): a designer
  * (`website.pages.design`) changes anything and sets the selected node's locks (Settings); a builder
  * (`website.pages.build`) adds, moves and removes components; anyone else who may change the page changes texts, media
  * and properties. A change beyond the role, or past a lock of the saved page, is refused as it is made, with what the
@@ -309,7 +309,7 @@ const panelTabs = computed(() => [
   // Animations are a page's (C7); a header or footer has none yet.
   ...(current.value?.type === 'element' ? [{ label: t('website.motion.tab'), value: 'motion' }] : [])
 ])
-/** Animations are a designer's, saved with the styles' permission (decision 0022). */
+/** Animations are a designer's, saved with the styles' permission (decision website:0003). */
 const motionEditable = computed(() => editable.value && role.value === 'design' && can('website.styles.update') && !stylesError.value)
 const logicNode = computed(() => current.value?.type === 'if' || current.value?.type === 'each' || current.value?.type === 'island')
 /** The attribute (or `value`, a text's) the Data tab starts at, after the settings' bind button. */
@@ -856,7 +856,7 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
         <UDropdownMenu v-if="!isComponent && !isPart" :items="[[{ label: t('website.editor.openForm'), icon: 'i-lucide-file-pen', to: `/collections/${PAGES}/${id}` }, ...(canDuplicate ? [{ label: t('website.editor.duplicatePage'), icon: 'i-lucide-copy-plus', onSelect: openDuplicate }] : [])]]" :content="{ align: 'end' }">
           <UButton icon="i-lucide-ellipsis-vertical" color="neutral" variant="ghost" size="sm" :aria-label="t('website.editor.menu.more')" :title="t('website.editor.menu.more')" data-testid="website-editor-more" />
         </UDropdownMenu>
-        <!-- What other plugins add next to Publish (SHADE's entry actions, decision 0053 point 5): Submit for review and
+        <!-- What other plugins add next to Publish (SHADE's entry actions, decision 0012 point 27): Submit for review and
              Schedule come from the editorial plugin. -->
         <PluginEntrySlots
           v-if="!isComponent && entry && !showing"

@@ -9,7 +9,7 @@ import { holdLock, outcomeOf, untilWaiting } from '@shadestack/plugin-sdk/testin
 import { websiteRedirects } from '../../server/website.sql.ts'
 
 // SHADE follows moved addresses as a durable subscriber of the publish and delete events, and the plugin hears the
-// moves the same way (decision 0051): on the worker, after the change. These run the deliveries as the worker would,
+// moves the same way (decision 0014): on the worker, after the change. These run the deliveries as the worker would,
 // round after round while one writes more, so the redirects follow at once.
 const deliver = async (ctx: ServiceContext) => {
   for (let round = 0; round < 5 && (await runQueuedJobs(ctx)).length; round++);
@@ -25,7 +25,7 @@ const deleteEntry: typeof deleteNow = async (...args) => {
 }
 
 /*
- * Redirects (decision 0013): kept by hand, following core's moves of addresses (`paths.addresses.moved`) and the
+ * Redirects (decision website:0001): kept by hand, following core's moves of addresses (`paths.addresses.moved`) and the
  * plugin switch (`plugins.plugin.switched`). Moved from core's redirects/server/redirects.test.ts and paths.test.ts.
  */
 describe('redirects', () => {
@@ -142,7 +142,7 @@ describe('redirects', () => {
     expect(await createRedirect(context(), { from: '/contact', to: '/elders' })).toMatchObject({ from: '/contact' })
   })
 
-  it('flags redirects whose target has no published page, and keeps them (decision 0013)', async () => {
+  it('flags redirects whose target has no published page, and keeps them (decision website:0001)', async () => {
     const fresh = await page('Nieuw', 'nieuw')
     await createRedirect(context(), { from: '/oud', to: '/nieuw' })
     await createRedirect(context(), { from: '/typfout', to: '/bestaat-niet' })
@@ -168,7 +168,7 @@ describe('redirects', () => {
     expect(await keys()).not.toContain(`${gone.id}:nl`)
   })
 
-  // Decision 0013: plugin-manager → redirects became an event the plugin hears (`plugins.plugin.switched`).
+  // Decision website:0001: plugin-manager → redirects became an event the plugin hears (`plugins.plugin.switched`).
   it('redirects a switched-off plugin\'s item pages while it is off, and puts everything back when it is on', async () => {
     await createRedirect(context(), { from: '/oude-mok', to: '/winkel/mok' })
     await followPluginSwitch(context(), { plugin: 'shop', enabled: false, redirectItemsTo: '/winkel', itemPaths: ['/winkel/mok', '/en/shop/mug', '/winkel'] })
@@ -183,7 +183,7 @@ describe('redirects', () => {
     expect(await sorted()).toEqual(['/oude-mok → /winkel/mok'])
   })
 
-  // SHADE delivers the event on the worker as the plugin itself, never as the admin who switched (decision 0051): its
+  // SHADE delivers the event on the worker as the plugin itself, never as the admin who switched (decision 0014): its
   // `uses` carry what it does there, asking for a rebuild among it.
   it('follows a switch and moved pages as the plugin itself, with a rebuild in its own name', async () => {
     const asWebsite = actAsPlugin(context())
