@@ -132,8 +132,8 @@ What changed from the old records:
    is in its `shared/theme.ts`, and core keeps no theme setting, shape or default (Dimitri, 7 November 2026: "a
    frontend without the website plugin should already have its own styling and theme"). The theme as CSS
    (`themeToCss`, `fontFacesCss`) is `@shadestack/styles`', beside the theme as variables, for every frontend that
-   renders a site the plugin keeps. A theme can also be installed from a file, alone or with a site template, as a draft of this entry (proposed,
-   [website:0004](./0004-site-templates.md)).
+   renders a site the plugin keeps. A theme can also be installed from a file, alone or with a site template, as a
+   draft of this entry (proposed, [website:0004](./0004-site-templates.md)).
 6. **The site's styles** ([0015](https://github.com/shadehq-dev/shade/blob/main/docs/decisions/0015-pages-are-typed-data.md)): one style sheet beside the trees.
    - Saving the sheet runs `validateStyles` and stores the copy it gives back, with the theme's tokens first. Saving a
      stale sheet stores no local styles of nodes that are gone.
