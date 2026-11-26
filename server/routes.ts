@@ -18,6 +18,7 @@ import { getTreeInteractions, saveTreeInteractions } from './interactions.ts'
 import { getStyles, saveStyles } from './styles.ts'
 import { getTheme, updateTheme } from './theme.ts'
 import { importGoogleFont } from './google-fonts.ts'
+import { getSocialImage } from './read.ts'
 
 /** The language of a preview: one of the site's (the service checks which), the default when left out. */
 const PreviewInput = z.object({ versionId: Id.optional(), locale: z.string().max(10).optional() })
@@ -38,7 +39,8 @@ const SampleQuery = z.object({
 /**
  * Thin: parse, call the service, return. The editors' routes (`auth: 'session'`, the default) are served at
  * /api/plugins/website/*, with the editor's own rights; the site builder's report (`auth: 'token'`) there too, with
- * its build token. The site's read models are the read API's (`read` in the manifest, server/read.ts).
+ * its build token. The public routes (the generated social image) at /api/v1/account/website/*. The site's read
+ * models are the read API's (`read` in the manifest, server/read.ts).
  */
 export const routes: PluginRoute[] = [
   // ─── the theme (decision 0015) and the site's styles (decision 0015) ───
@@ -144,6 +146,19 @@ export const routes: PluginRoute[] = [
   { method: 'POST', path: '/parts/start', handler: ctx => createStartingParts(ctx) },
   // Makes it the default header or footer, in place of the one there was.
   { method: 'POST', path: '/parts/:id/default', handler: async (ctx, request) => (await makeDefaultPart(ctx, request.params.id ?? ''), null) },
+
+  // ─── the generated social image of a page without one (server/read.ts, `getSocialImage`) ───
+  // Public: social platforms fetch it from the page's `og:image`, other sites may show it. Its last part is the image's
+  // key, so a changed image has a new address and the old one may be kept a day.
+  ...(['/social-image/:locale/:page/:key', '/social-image/:locale/:page/:item/:key'].map((path): PluginRoute => ({
+    method: 'GET',
+    path,
+    auth: 'public',
+    crossOrigin: true,
+    rateLimit: { limit: 60, windowMs: 60_000, key: 'ip' },
+    cache: { maxAgeSeconds: 86_400 },
+    handler: (ctx, request) => getSocialImage(ctx, request.params.locale ?? '', { page: request.params.page ?? '', ...(request.params.item ? { item: request.params.item } : {}) })
+  }))),
 
   // ─── redirects (decision 0013) ───
   { method: 'GET', path: '/redirects', handler: (ctx, request) => listRedirects(ctx, parseInput(RedirectListQuery, request.query)) },

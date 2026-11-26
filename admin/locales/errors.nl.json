@@ -65,5 +65,7 @@
   "A language follows the default one where it has no text: give a text": "Een taal volgt de standaardtaal waar die geen tekst heeft: geef een tekst",
   "The same in every language: set it without locale": "In elke taal hetzelfde: stel het in zonder locale",
   "No meta description: search engines show the site's description, or words they pick from the page": "Geen metabeschrijving: zoekmachines tonen de beschrijving van de site, of woorden die ze van de pagina kiezen",
-  "Hidden from search engines: once published, it stays out of search results. Turn it off unless that is meant": "Verborgen voor zoekmachines: na publiceren blijft de pagina uit de zoekresultaten. Zet het uit, tenzij dat de bedoeling is"
+  "Hidden from search engines: once published, it stays out of search results. Turn it off unless that is meant": "Verborgen voor zoekmachines: na publiceren blijft de pagina uit de zoekresultaten. Zet het uit, tenzij dat de bedoeling is",
+  "The page has an image of its own": "De pagina heeft een eigen afbeelding",
+  "The theme has no web font to draw the image in": "Het thema heeft geen webfont om de afbeelding in te tekenen"
 }

@@ -1,6 +1,7 @@
+import { readFileSync } from 'node:fs'
 import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { createEntry, getPublicSite, listPublicEntries, publishEntry, tables, updateSettings } from '@shadestack/plugin-sdk/testing'
+import { createEntry, getPublicSite, listPublicEntries, publishEntry, readPluginModel, tables, updateSettings } from '@shadestack/plugin-sdk/testing'
 import { actAsPlugin, deleteEntry, getEntry, saveEntry, type PreviewLink, type PublishedPageSummary, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import website from '../../plugin.ts'
 import { FOOTER, NAVIGATION, PAGES, POSTS } from '../../shared/collections.ts'
@@ -8,7 +9,9 @@ import { itemPathsOverlap } from '../../server/pages.ts'
 import { createCanvasLink, createPreviewLink, createThemePreviewLink } from '../../server/preview.ts'
 import { getStyles, saveStyles } from '../../server/styles.ts'
 import { getTheme, updateTheme } from '../../server/theme.ts'
-import { publicSite, websiteTest, type WebsiteTest } from '../testing/test-support.ts'
+import { routes } from '../../server/routes.ts'
+import { pngSize } from '../testing/png.ts'
+import { files, publicSite, websiteTest, type WebsiteTest } from '../testing/test-support.ts'
 import type { PublishedPage } from '@shadestack/render/published'
 
 /*
@@ -203,6 +206,98 @@ describe('the website\'s read models', () => {
       const none = await imagePage('geen-beeld', {})
       expect(none.seo.image).toBeNull()
       expect(articleImage(none)).toBeUndefined()
+    })
+
+    describe('generated from its title, with a web font in the theme', () => {
+      const API = 'https://admin.example.org'
+      const geist = new Uint8Array(readFileSync(new URL('../testing/fixtures/Geist-Variable.woff2', import.meta.url)))
+      // The files port with the font in it, and SHADE's own address, as an instance gives them.
+      const stored = { ...files, get: async (key: string) => (key === 'geist.woff2' ? geist : null) }
+      const reader = () => site.token({ apiUrl: API, files: stored })
+      const published = async (slug: string) => await readPluginModel(reader(), '/website/pages/by-slug', { slug }) as PublishedPage
+      const route = (path: string) => routes.find(candidate => candidate.path === path && candidate.auth === 'public')!
+      const draw = (params: Record<string, string>) => route(params.item ? '/social-image/:locale/:page/:item/:key' : '/social-image/:locale/:page/:key')
+        .handler(actAsPlugin(site.ctx('admin', { apiUrl: API, files: stored })), { params, query: {}, body: null, headers: {}, ip: '203.0.113.1' }) as Promise<Response>
+      /** The route's parts of an image's address. */
+      const partsOf = (url: string) => {
+        const [locale, page, ...rest] = url.slice(`${API}/api/v1/account/website/social-image/`.length).split('/')
+        return { locale: locale!, page: page!, key: rest.at(-1)!, ...(rest.length === 2 ? { item: rest[0]! } : {}) }
+      }
+
+      beforeEach(async () => {
+        const [font] = await site.test.db.insert(tables.media).values({ filename: 'Geist-Variable.woff2', storageKey: 'geist.woff2', mime: 'font/woff2', size: geist.byteLength, width: 0, height: 0, alt: '' }).returning()
+        const theme = await getTheme(admin())
+        await updateTheme(admin(), { ...theme, fonts: { ...theme.fonts, heading: '"Geist", sans-serif' }, webFonts: [{ family: 'Geist', mediaId: font!.id, weight: 'variable', style: 'normal' }] })
+      })
+
+      async function shared(slug: string, seo: Record<string, unknown>, title = 'Over ons'): Promise<PublishedPage> {
+        const page = await createEntry(admin(), PAGES, { data: { title, slug, seo, content: { version: 2, nodes: [] } } })
+        await publishEntry(admin(), PAGES, page.id, {})
+        return published(slug)
+      }
+
+      it('points the page\'s social image at the plugin\'s route, which answers a PNG of 1200 by 630', async () => {
+        const page = await shared('over-ons', {})
+        expect(page.seo.image).toMatchObject({ mime: 'image/png', width: 1200, height: 630, alt: 'Over ons' })
+        const parts = partsOf(page.seo.image!.url)
+        expect(parts).toMatchObject({ locale: 'nl', page: page.id })
+        const answer = await draw(parts)
+        expect(answer.headers.get('content-type')).toBe('image/png')
+        expect(pngSize(new Uint8Array(await answer.arrayBuffer()))).toEqual({ width: 1200, height: 630 })
+      })
+
+      it('keeps a page\'s own image and the site\'s default, and the route has none for them', async () => {
+        const own = await shared('met-eigen-beeld', withImage(imageId))
+        expect(own.seo.image!.url).toBe('https://admin.example.org/uploads/voorbeeld.jpg')
+        await expect(draw({ locale: 'nl', page: own.id, key: 'x' })).rejects.toMatchObject({ code: 'NOT_FOUND' })
+        await updateSettings(admin(), { defaultSeo: { titleTemplate: '%s · Voorbeeld', description: 'Het voorbeeld', image: { mediaId: imageId } } })
+        const fallback = await shared('met-standaard-beeld', {})
+        expect(fallback.seo.image!.url).toBe('https://admin.example.org/uploads/voorbeeld.jpg')
+        await expect(draw({ locale: 'nl', page: fallback.id, key: 'x' })).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      })
+
+      it('changes its address with the SEO title, the site name and the theme', async () => {
+        const first = partsOf((await shared('contact', {}, 'Contact')).seo.image!.url)
+        const page = await getEntry(admin(), PAGES, first.page)
+        await saveEntry(admin(), PAGES, page.id, { data: { title: 'Contact', slug: 'contact', seo: { title: 'Neem contact op' } }, baseVersionId: page.meta.latestVersionId })
+        await publishEntry(admin(), PAGES, page.id, {})
+        const retitled = partsOf((await published('contact')).seo.image!.url)
+        expect(retitled.key).not.toBe(first.key)
+        expect((await published('contact')).seo.image!.alt).toBe('Neem contact op')
+        await updateSettings(admin(), { siteName: 'Ander' })
+        const renamed = partsOf((await published('contact')).seo.image!.url)
+        expect(renamed.key).not.toBe(retitled.key)
+        const theme = await getTheme(admin())
+        await updateTheme(admin(), { ...theme, colors: { ...theme.colors, background: '#000000' } })
+        expect(partsOf((await published('contact')).seo.image!.url).key).not.toBe(renamed.key)
+      })
+
+      it('is drawn for an item page from the item\'s title', async () => {
+        const template = await createEntry(admin(), PAGES, { data: { title: 'Bericht', slug: 'bericht-sjabloon', templateFor: POSTS, itemPath: 'nieuws', content: { version: 2, nodes: [] } } })
+        await publishEntry(admin(), PAGES, template.id, {})
+        const post = await createEntry(admin(), POSTS, { data: { title: 'Nieuw seizoen', slug: 'nieuw-seizoen', date: '2026-11-01' } })
+        await publishEntry(admin(), POSTS, post.id, {})
+        const page = await published('nieuws/nieuw-seizoen')
+        expect(page.seo.image!.alt).toBe('Nieuw seizoen')
+        const parts = partsOf(page.seo.image!.url)
+        expect(parts).toMatchObject({ page: template.id, item: post.id })
+        expect((await draw(parts)).headers.get('content-type')).toBe('image/png')
+      })
+
+      it('is not given to a preview, nor drawn for a draft, a hidden language or a page that isn\'t there', async () => {
+        const draft = await createEntry(admin(), PAGES, { data: { title: 'Concept', slug: 'concept', content: { version: 2, nodes: [] } } })
+        const link = await createPreviewLink(admin(), draft.id, undefined)
+        expect((await readPluginModel(reader(), '/website/preview', { token: link.token }) as PublishedPage).seo.image).toBeNull()
+        await expect(draw({ locale: 'nl', page: draft.id, key: 'x' })).rejects.toMatchObject({ code: 'NOT_FOUND' })
+        const live = await shared('gepubliceerd', {})
+        await expect(draw({ locale: 'de', page: live.id, key: 'x' })).rejects.toMatchObject({ code: 'NOT_FOUND' })
+        await expect(draw({ locale: 'nl', page: '00000000-0000-4000-8000-000000000000', key: 'x' })).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      })
+
+      it('has none while SHADE\'s own address is unknown', async () => {
+        await shared('zonder-adres', {})
+        expect((await readPluginModel(site.token({ files: stored }), '/website/pages/by-slug', { slug: 'zonder-adres' }) as PublishedPage).seo.image).toBeNull()
+      })
     })
   })
 
