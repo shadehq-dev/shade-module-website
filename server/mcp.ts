@@ -7,6 +7,7 @@ import {
   readSiteSettings,
   validation,
   defineMcpTool,
+  inTransaction,
   type PluginMcpTool,
   type ServiceContext
 } from '@shadestack/plugin-sdk/server'
@@ -15,14 +16,15 @@ import { findNode, idsIn, insertNode, moveNode, removeNode, TreeOperationError, 
 import * as z from 'zod'
 import { ComponentKey } from '../shared/components.ts'
 import { componentSelection, withNewIds } from '../shared/copying.ts'
-import { CreatePageInput, DuplicatePageInput, PageStatus } from '../shared/pages.ts'
+import { CreatePageInput, DuplicatePageInput, PageSeoInput, PageStatus } from '../shared/pages.ts'
 import { PageStructuredData } from '../shared/structured-data.ts'
 import { listComponents, makeComponent } from './components.ts'
 import { copyOwnStyles, duplicatePage, moveOwnStyles, ownStyledAmong } from './duplicate.ts'
 import { listStarters } from './starters/index.ts'
 import { getTreeInteractions, saveTreeInteractions } from './interactions.ts'
 import { getPublishedLayout } from './layout.ts'
-import { createPage, getPage, listPages, saveDraft, setStructuredData, translatePageTexts, untranslatedTexts } from './pages.ts'
+import { checkDraftAccessibility } from './accessibility.ts'
+import { createPage, getPage, listPages, saveDraft, setSeo, setStructuredData, translatePageTexts, untranslatedTexts } from './pages.ts'
 import { getStyles, saveStyles } from './styles.ts'
 
 /*
@@ -49,6 +51,8 @@ const position = z.strictObject({
 
 const baseVersionId = Id.optional().describe('The draftVersionId from website_get_page: refused when the draft changed since')
 
+const dryRun = z.boolean().optional().describe('true: check the change as saving it would (every check, the same errors) and save nothing')
+
 /**
  * What `website_update_node` may change: an element's tag, attributes and classes, a text's value, or a component
  * instance's properties and variant. Strict, as every tool's input: a key it doesn't know is refused, never dropped.
@@ -63,12 +67,26 @@ const NodeChanges = z.strictObject({
 })
 
 /**
+ * `tree` with node `nodeId` (and what it holds) replaced by `nodes` in its place, or, without `nodeId`, `nodes` as its
+ * whole content. The node goes first, so its ids and those inside it are free for the new nodes; each new node is
+ * parsed as an insert parses it.
+ */
+export function replaceNodes(tree: NodeTree, nodeId: string | undefined, nodes: readonly unknown[]): NodeTree {
+  const found = nodeId === undefined ? null : findNode(tree, nodeId)
+  if (nodeId !== undefined && !found) throw new TreeOperationError('not-found', `The page's draft has no node "${nodeId}": call website_get_page for its nodes`)
+  const at = found ? { parentId: found.parentId, list: found.list, index: found.index } : { parentId: null, index: 0 }
+  const emptied = found ? removeNode(tree, nodeId!) : { ...tree, nodes: [] }
+  return nodes.reduce<NodeTree>((next, node, offset) => insertNode(next, node, { ...at, index: at.index + offset } as Position), emptied)
+}
+
+/**
  * Loads the page's draft, applies `edit` and saves the result as a new draft version based on the draft it started
  * from (so a concurrent human edit gives CONFLICT instead of being overwritten). With `base` (the `draftVersionId` the
  * model read), a draft that changed since is refused too: the model would otherwise edit a tree it has not seen. An
- * impossible tree operation becomes a VALIDATION error with the operation's message, which the model can act on.
+ * impossible tree operation becomes a VALIDATION error with the operation's message, which the model can act on. A dry
+ * run (`rehearse`) checks it all the same and saves nothing: the draft it names is the one it started from.
  */
-async function editDraft(ctx: ServiceContext, pageId: string, note: string, edit: (tree: NodeTree) => NodeTree, base?: string): Promise<{ pageId: string, draftVersionId: string }> {
+async function editDraft(ctx: ServiceContext, pageId: string, note: string, edit: (tree: NodeTree) => NodeTree, base?: string, dry = false): Promise<{ pageId: string, draftVersionId: string | null, dryRun?: true }> {
   const page = await getPage(ctx, pageId)
   if (base && base.toLowerCase() !== (page.draft?.id ?? null)) {
     throw conflict('The page changed since you read it: call website_get_page again and redo the edit on the current draft')
@@ -81,8 +99,28 @@ async function editDraft(ctx: ServiceContext, pageId: string, note: string, edit
     throw error
   }
   assertFormsCanSend(content)
-  const version = await byNode(content, () => saveDraft(ctx, page.id, { content, baseVersionId: page.draft?.id ?? null, note }))
+  const save = (on: ServiceContext) => saveDraft(on, page.id, { content, baseVersionId: page.draft?.id ?? null, note })
+  if (dry) {
+    await byNode(content, () => rehearse(ctx, save))
+    return { pageId: page.id, draftVersionId: page.draft?.id ?? null, dryRun: true }
+  }
+  const version = await byNode(content, () => save(ctx))
   return { pageId: page.id, draftVersionId: version.id }
+}
+
+/** Thrown to roll a rehearsal back once its work has passed every check. */
+class Rehearsal extends Error {}
+
+/** Runs `work` in a transaction that is then rolled back: its checks and errors are a save's, and nothing of it stays. */
+async function rehearse(ctx: ServiceContext, work: (ctx: ServiceContext) => Promise<unknown>): Promise<void> {
+  try {
+    await inTransaction(ctx, async (tx) => {
+      await work(tx)
+      throw new Rehearsal('Rolled back: a dry run')
+    })
+  } catch (error) {
+    if (!(error instanceof Rehearsal)) throw error
+  }
 }
 
 /**
@@ -255,10 +293,10 @@ export const websiteTools: PluginMcpTool[] = [
     description: `Add an element or a text, with what it holds, to a page draft. ${TREE_FORMAT}`,
     action: 'collections.website-pages.update',
     readOnly: false,
-    input: z.strictObject({ pageId: Id, node: z.record(z.string(), z.unknown()), position, baseVersionId }),
+    input: z.strictObject({ pageId: Id, node: z.record(z.string(), z.unknown()), position, baseVersionId, dryRun }),
     handler: async (ctx, input) => {
       // insertNode parses the node (TreeOperationError for a wrong one), as for every caller.
-      const saved = await editDraft(ctx, input.pageId, 'AI added to the page', tree => insertNode(tree, input.node, input.position as Position), input.baseVersionId)
+      const saved = await editDraft(ctx, input.pageId, 'AI added to the page', tree => insertNode(tree, input.node, input.position as Position), input.baseVersionId, input.dryRun)
       return { ...saved, nodeId: input.node.id }
     }
   }),
@@ -267,10 +305,10 @@ export const websiteTools: PluginMcpTool[] = [
     description: 'Change one node of a page draft: an element\'s tag, attributes or classes (each given replaces the old one), a text\'s value (the whole value, every language: { kind: "literal", value: { <language>: "text" } }), or a component instance\'s props or variant. What it holds stays.',
     action: 'collections.website-pages.update',
     readOnly: false,
-    input: z.strictObject({ pageId: Id, nodeId: NodeId, changes: NodeChanges, baseVersionId }),
+    input: z.strictObject({ pageId: Id, nodeId: NodeId, changes: NodeChanges, baseVersionId, dryRun }),
     handler: async (ctx, input) => {
       const patch = Object.fromEntries(Object.entries(input.changes).filter(([, value]) => value !== undefined)) as NodePatch
-      const saved = await editDraft(ctx, input.pageId, 'AI changed the page', tree => updateNode(tree, input.nodeId, patch), input.baseVersionId)
+      const saved = await editDraft(ctx, input.pageId, 'AI changed the page', tree => updateNode(tree, input.nodeId, patch), input.baseVersionId, input.dryRun)
       return { ...saved, nodeId: input.nodeId }
     }
   }),
@@ -279,9 +317,9 @@ export const websiteTools: PluginMcpTool[] = [
     description: 'Move a node (with what it holds) to another position in the same page draft.',
     action: 'collections.website-pages.update',
     readOnly: false,
-    input: z.strictObject({ pageId: Id, nodeId: NodeId, position, baseVersionId }),
+    input: z.strictObject({ pageId: Id, nodeId: NodeId, position, baseVersionId, dryRun }),
     handler: async (ctx, input) => {
-      const saved = await editDraft(ctx, input.pageId, 'AI moved part of the page', tree => moveNode(tree, input.nodeId, input.position as Position), input.baseVersionId)
+      const saved = await editDraft(ctx, input.pageId, 'AI moved part of the page', tree => moveNode(tree, input.nodeId, input.position as Position), input.baseVersionId, input.dryRun)
       return { ...saved, nodeId: input.nodeId }
     }
   }),
@@ -348,8 +386,48 @@ export const websiteTools: PluginMcpTool[] = [
     action: 'collections.website-pages.update',
     readOnly: false,
     destructive: true,
-    input: z.strictObject({ pageId: Id, nodeId: NodeId, baseVersionId }),
-    handler: async (ctx, input) => editDraft(ctx, input.pageId, 'AI removed part of the page', tree => removeNode(tree, input.nodeId), input.baseVersionId)
+    input: z.strictObject({ pageId: Id, nodeId: NodeId, baseVersionId, dryRun }),
+    handler: async (ctx, input) => editDraft(ctx, input.pageId, 'AI removed part of the page', tree => removeNode(tree, input.nodeId), input.baseVersionId, input.dryRun)
+  }),
+  defineMcpTool({
+    name: 'website_replace_nodes',
+    description: `Build or replace a whole part of a page draft in one call: with nodeId, that node (and what it holds) is replaced by \`nodes\` in its place; without it, \`nodes\` become the page's whole content. Ids of what is replaced may be used again (an element keeping its id keeps its own styles and animations). Checked as one change: all of it is saved, or nothing. Use dryRun first to see what saving would say. ${TREE_FORMAT}`,
+    action: 'collections.website-pages.update',
+    readOnly: false,
+    destructive: true,
+    input: z.strictObject({ pageId: Id, nodeId: NodeId.optional(), nodes: z.array(z.record(z.string(), z.unknown())).max(200), baseVersionId, dryRun }),
+    handler: async (ctx, input) => {
+      const note = input.nodeId ? 'AI rebuilt part of the page' : 'AI rebuilt the page'
+      const saved = await editDraft(ctx, input.pageId, note, tree => replaceNodes(tree, input.nodeId, input.nodes), input.baseVersionId, input.dryRun)
+      return { ...saved, nodeIds: input.nodes.map(node => node.id) }
+    }
+  }),
+  defineMcpTool({
+    name: 'website_check_publish',
+    description: 'What publishing a page\'s current draft would say, without publishing (only a person publishes): the accessibility check\'s errors (publishing is refused while there are any) and warnings, each with the node it is about when it has one, or the structure problems that keep the check from running. Saved changes only: save first.',
+    action: 'collections.website-pages.read',
+    readOnly: true,
+    input: z.strictObject({ pageId: Id }),
+    handler: async (ctx, input) => {
+      const page = await getPage(ctx, input.pageId)
+      const accessibility = await checkDraftAccessibility(ctx, page.id, page.draft?.content ?? { version: 2, nodes: [] })
+      return { pageId: page.id, draftVersionId: page.draft?.id ?? null, accessibility }
+    }
+  }),
+  defineMcpTool({
+    name: 'website_set_seo',
+    description: 'Set a page\'s SEO fields in its draft: title (for search results, at most 120 characters), description (at most 320), noindex (true hides it from search engines) and canonical (the address of the page this one copies, else leave it out). A field left out keeps its value; null clears it. With locale (one of the site\'s other languages), the title and description in that language only. A person publishes.',
+    action: 'collections.website-pages.update',
+    readOnly: false,
+    input: z.strictObject({ pageId: Id, locale: z.string().max(10).optional(), seo: PageSeoInput, baseVersionId }),
+    handler: async (ctx, input) => {
+      const page = await getPage(ctx, input.pageId)
+      if (input.baseVersionId && input.baseVersionId.toLowerCase() !== (page.draft?.id ?? null)) {
+        throw conflict('The page changed since you read it: call website_get_page again and redo the edit on the current draft')
+      }
+      const saved = await setSeo(ctx, page.id, { seo: input.seo, ...(input.locale ? { locale: input.locale } : {}), baseVersionId: page.draft?.id ?? null })
+      return { pageId: page.id, draftVersionId: saved.id, seo: saved.seo }
+    }
   }),
   defineMcpTool({
     name: 'website_list_components',
