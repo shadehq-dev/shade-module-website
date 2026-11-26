@@ -42,19 +42,23 @@ pages, headers, footers and components are trees of HTML elements and components
 - **Publishing a page** compiles the site's styles and runs the accessibility check on the server (in a worker thread,
   30 seconds at most): errors refuse the publish, warnings show in the *Accessibility* panel beside the page.
 - **Theme** (`/plugins/website/theme`): colours, fonts, sizes and web fonts from the media library, previewed on the
-  home page in the canvas. Its tokens are the default variables of the site's styles. A Google Fonts family is
-  imported, never linked: its WOFF2 files are downloaded once into the media library (`server/google-fonts.ts`).
+  home page in the canvas. It is the `website-theme` entry (a hidden singleton with drafts, its one json field
+  `tokens` checked by `website:theme`), so a save keeps a draft and *Publish* puts it on the site, with the entry's
+  history, schedule and release like any other. Its published tokens are the default variables of the site's styles;
+  the Theme page, the visual editor and the canvas show the draft. A Google Fonts family is imported, never linked:
+  its WOFF2 files are downloaded once into the media library (`server/google-fonts.ts`).
 - **Redirects** (`/plugins/website/redirects`): kept by hand, and made when a published page or item moves (SHADE's
   `paths.addresses.moved`) or a plugin with item pages is switched off (`plugins.plugin.switched`); never chains or loops.
 - **Two changes at once** (concurrency pass, 13 November 2026): what is replaced whole carries the revision it was
-  read at and is a CONFLICT when someone saved since: the styles (`revision`), the theme (`revision`, W7: the Theme
-  page's warning with *Reload the theme*), a component and its animations (`revision`, its `updatedAt`, W2:
+  read at and is a CONFLICT when someone saved since: the styles (`revision`), the theme (its entry's
+  `baseVersionId`, W7: the Theme page's warning with *Reload the theme*), a component and its animations (`revision`, its `updatedAt`, W2:
   `website.errors.componentChanged`, the component editor's warning with *Reload the component*), a page's or part's
   animations (`baseVersionId`). Rules over several rows are held by the database or a lock taken first: one item
   template per collection by a unique index, item paths and live templates by the plugin's `lockKey(ctx, 'item-paths')` (saves and template publishes),
   redirects by `lockKey(ctx, 'redirects')` (W5, W6, W10). Rows are locked before they are read for a write: the styles'
-  row by adding a starter (W1) and by the publish that compiles the CSS (W8, `lockStyleSheet`), the styles' row (shared)
-  then the theme's by a theme save, a page's, part's or component's row by a save of its animations (W2, W3), and the
+  row by adding a starter (W1) and by the publish that compiles the CSS (W8, `lockStyleSheet`), the theme's row (by
+  core) then the styles' row (shared, its publish check first) by a theme publish, while a styles save reads the
+  published theme (W7), a page's, part's or component's row by a save of its animations (W2, W3), and the
   components a page or part places by its save (`treeComponentsSaveCheck`, `for key share`, W4). Not locked: a
   non-designer's styles save reads the pages' style locks unlocked (W9; locking them would deadlock with W8's publish).
 - **Builds** (`/plugins/website/builds`): every rebuild calls the site's build hook (a secret setting) and is
@@ -107,10 +111,11 @@ manifest parts of SHADE it fills, its API and read models, and its tests. Paths 
   the accessibility panel) and its
   `permissions` (`WEBSITE_ACTIONS`, editors' grants).
 - `shared/collections.ts`: `website-pages` (its `content` a json field checked by `website:tree`, editor plan C3; `linkable`, `templates`,
-  `ai: false` with `access.ai` for its page tools), `website-navigation` and `website-footer` (singletons, read by the ai role), `website-posts` (item
+  `ai: false` with `access.ai` for its page tools), `website-navigation` and `website-footer` (singletons, read by the ai role), `website-theme` (a hidden singleton,
+  `tokens` checked by `website:theme`, `ai: false` with `access.ai` read and update, the Theme page its editor), `website-posts` (item
   pages, `ai` read and write). `shared/actions.ts`, `shared/pages.ts`, `shared/redirects.ts`, `shared/builds.ts`.
-- `server/collections.generated.sql.ts` (`pnpm collections`), `server/website.sql.ts` (`website_theme`,
-  `website_styles`, `website_local_styles` with a foreign key to its page, `website_components` (with labels, variants
+- `server/collections.generated.sql.ts` (`pnpm collections`, the theme's `website_theme` and its versions too),
+  `server/website.sql.ts` (`website_styles`, `website_local_styles` with a foreign key to its page, `website_components` (with labels, variants
   and a default variant) and `website_component_styles` (a component's own local styles, removed with it),
   `website_redirects`, `website_accessibility`), `migrations/` (one baseline, `0000_website.sql`,
   since 17 November 2026, with every table above: the content columns nullable, as a json field's are; a published
@@ -229,7 +234,7 @@ manifest parts of SHADE it fills, its API and read models, and its tests. Paths 
   language and the paths they link to are kept in the plugin's cache, `pluginCache`, tagged with the site settings and
   every collection they were read from, so a save, publish or delete there clears them; the theme is read every time);
   `server/layout.ts` (the published navigation and footer, read by their published version only), `server/theme.ts` (the
-  theme, the theme's default variables, its media use), `server/styles.ts` (`saveStyles`,
+  published and draft theme, its field, save and publish checks, its changes for the history, its media use), `server/styles.ts` (`saveStyles`,
   `localStylesSaveCheck`, `compileStylesPublishCheck`; a node's local styles stay while its working copy, its
   published version or a version waiting to be published has it, `versionsAwaitingPublish`), `server/accessibility.ts`
   (`accessibilityPrecheck`, `accessibilityPublishCheck`, `accessibilityTask` (the thread task),
@@ -300,8 +305,9 @@ for the AI). A page's `layout` group picks one of each kind, or none.
   compares its address with the page's, which core's data sources get with the language (`DataSourceOptions.page`,
   from the content API's `?page=`, sent per page by `@shadestack/client`'s `renderPublishedPage`, `pageAddress`).
   The starting header (`server/starters.ts`) binds each menu link's `aria-current` to it.
-- `server/styles.ts` and `server/theme.ts`: saving the styles or the theme runs `consentContrastIssues` (the consent
-  banner's `consent-*` variables and the theme colours they fall back to, 4.5:1 in every mode).
+- `server/styles.ts` and `server/theme.ts`: saving the styles, or saving or publishing the theme, runs
+  `consentContrastIssues` (the consent banner's `consent-*` variables and the theme colours they fall back to, 4.5:1
+  in every mode); the theme's save and publish checks also want each web font to be a WOFF2 file.
 - `server/styles.ts`: a part's local styles in `website_part_styles` under the tree id `part-<id>` (`PART_TREE`,
   `partShownIds`, `partStyledNodes`); `server/read.ts`: `resolvePage` gives a page its `header` and `footer` (none on
   the canvas) with their components, media and links, `getPublicLayout` the defaults (`/layout`), and the canvas of a
@@ -348,14 +354,15 @@ Each through `@shadestack/plugin-sdk` ([Writing a plugin](https://docs.shadehq.d
 
 ### API
 
-Session routes under `/api/plugins/website`: `GET`/`PUT /theme`, `POST /theme/preview`, `POST /theme/google-fonts`,
+Session routes under `/api/plugins/website`: `POST /theme/preview`, `POST /theme/google-fonts`,
 `GET`/`PUT /styles`, `POST /pages/:id/preview`, `POST /pages/:id/canvas` (a link to the page on
 the site's edit route, `/preview/canvas`), `GET /pages/overview`,
 `GET /pages/:id/accessibility`, `POST /pages/:id/accessibility/check`, `POST /parts/:id/accessibility/check`, `POST /parts/:id/canvas`, `POST /parts/:id/default`, `POST /parts/start`, `GET`/`POST /redirects`, `DELETE /redirects/:id`, `GET`/`POST /builds`; with the site's
 build token, `POST /builds/report`. Public, under `/api/v1/account/website`: `GET
 /social-image/:locale/:page/:key` and `GET /social-image/:locale/:page/:item/:key` (a page's generated social image,
-PNG). Its pages, navigation, footer and posts use the collection routes
-(`/api/collections/website-pages`, …). Read models under the plugin's prefix, `/api/v1/content/website`: `/pages`,
+PNG). Its pages, navigation, footer, posts and theme use the collection routes
+(`/api/collections/website-pages`, `/api/collections/website-theme/singleton`, …): admins change and publish the
+theme, editors read it. Read models under the plugin's prefix, `/api/v1/content/website`: `/pages`,
 `/pages/by-slug`, `/layout` (the default header and footer), `/preview`, `/canvas` (the draft, for the edit route), `/redirects`, `/theme.css`, `/styles.css` (so `GET /api/v1/content/website/pages`).
 
 ### Tests
@@ -418,7 +425,9 @@ PNG). Its pages, navigation, footer and posts use the collection routes
   307) failing with the words SHADE's frontends use (scheme and host only; none or an unreadable `Location` says "a
   redirect"), Rebuild now, build reports and their purge, only the plugin's own calls in its list. The sweep and the
   retention are SHADE's (its `build-hooks.test.ts`).
-- `test/server/theme.test.ts`: the theme for admins, web fonts, the default variables.
+- `test/server/theme.test.ts`: the draft and the published theme, admins' and editors' rights, the schema, a stale
+  save, WOFF2 and the consent banner's contrast at save and publish, media use, a theme publish beside a styles save
+  (W7), the changes the history lists.
 - `test/server/google-fonts.test.ts`: the Google Fonts CSS addresses asked in order, the latin WOFF2 files read from
   the answer (variable, regular, bold; only on fonts.gstatic.com), an unknown family refused, and the import through
   `pluginFetch` (the network stubbed): admins only, stored once in the media library, reused on a second import.
@@ -550,10 +559,11 @@ Facts the guide used to give, kept here for developers.
   plugin gets none from SHADE and styles itself), with `WebFont` and `DEFAULT_THEME` (the plugin's own default tokens,
   read with the schema; `@shadestack/styles` carries no theme); the site data's `theme` and `fontFaces` are `@shadestack/render`'s `PublishedTheme`; font
   defaults are system-ui / ui-monospace stacks; the colour and font patterns are what keep the generated CSS safe from
-  injection and the code says never to relax them; the editor always sends the whole theme (`PUT /theme`); saving the
-  same values writes nothing, records nothing and does not rebuild; a stored theme missing newer keys is filled in per
-  section from the defaults, an unreadable one falls back to the default theme; a theme change calls `requestRebuild`
-  after the save commits.
+  injection and the code says never to relax them; the Theme page always saves the whole tokens; a stored theme
+  missing newer keys is filled in per section from the defaults; the site, `/theme.css`, SHADE's link page, the social
+  image and the published styles read the published version (the defaults before the first publish), and publishing
+  it rebuilds the site as any entry's publish does. The visual editor sends the canvas the draft's web fonts with
+  the styles.
 - Theme web fonts: `ThemeTokens.webFonts` is `{ family, mediaId, weight, style }`; the public site data
   (`getPublicSite`) carries `fontFaces` (each font's family, weight, style and file address); the layout writes them as
   `@font-face` rules (`fontFacesCss` in `@shadestack/styles`) before the theme's variables, with

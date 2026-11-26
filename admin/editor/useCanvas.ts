@@ -1,7 +1,9 @@
 import type { PreviewLink } from '@shadestack/plugin-sdk/shared'
 import { CANVAS_PROTOCOL_VERSION, CanvasToEditorMessage, type BridgePayload, type CanvasOperation, type EditorToCanvasMessage } from '@shadestack/tree/canvas'
-import { compileStyles, type MediaCondition, type StyleSheet } from '@shadestack/styles'
+import { compileStyles, fontFacesCss, type MediaCondition, type StyleSheet } from '@shadestack/styles'
 import type { NodeTree } from '@shadestack/tree'
+import { THEME } from '../../shared/collections.ts'
+import type { ThemeTokens } from '../../shared/theme.ts'
 import type { Readable, ShownVersion, Translate, Writable } from './context.ts'
 
 export type ColourMode = 'visitor' | 'light' | 'dark'
@@ -72,23 +74,48 @@ export function useCanvas(options: CanvasOptions) {
     return [...ids]
   }
 
+  /*
+   * The theme draft's web fonts. The styles' variables already hold the draft theme, but its @font-face rules are the
+   * theme's own (the site writes the published theme's), so the canvas gets the draft's with the styles.
+   */
+  const webFonts = ref<ThemeTokens['webFonts']>([])
+  const toast = useToast()
+  async function loadWebFonts() {
+    try {
+      const entry = await $fetch<{ data: { tokens: ThemeTokens | null } }>(`/api/collections/${THEME}/singleton`)
+      webFonts.value = entry.data.tokens?.webFonts ?? []
+    } catch (error) {
+      toast.add({ title: errorMessage(error), color: 'warning' })
+    }
+  }
+  /** The web fonts' faces, from their files in the media library; one that is gone from it is left out. */
+  function fontFaces(fonts: ThemeTokens['webFonts']) {
+    return fonts.flatMap((font) => {
+      const url = media.cache.value[font.mediaId]?.url
+      return url ? [{ family: font.family, url, weight: font.weight, style: font.style }] : []
+    })
+  }
+
   /**
    * Sends the canvas the styles as they compile now (unsaved changes too), in place of the CSS the last publish
-   * compiled. Background images are looked up in the media library first; one that is gone is left out. The rules for
-   * a setting the style panel edits are written as if it held, so the change shows.
+   * compiled, with the theme draft's web fonts. Background images and font files are looked up in the media library
+   * first; one that is gone is left out. The rules for a setting the style panel edits are written as if it held, so
+   * the change shows.
    */
   async function sendStyles() {
     const styles = sheet.value
-    await Promise.all(imagesIn(styles).filter(mediaId => !media.cache.value[mediaId]).map(media.load))
-    if (styles !== sheet.value) return
+    const fonts = webFonts.value
+    await Promise.all([...imagesIn(styles), ...fonts.map(font => font.mediaId)].filter(mediaId => !media.cache.value[mediaId]).map(media.load))
+    if (styles !== sheet.value || fonts !== webFonts.value) return
     const result = compileStyles(styles, { resolveMedia: mediaId => media.cache.value[mediaId]?.url ?? null, holding: holding.value })
-    if (result.ok) send({ type: 'styles', css: result.css })
+    if (result.ok) send({ type: 'styles', css: fontFacesCss(fontFaces(fonts)) + result.css })
   }
-  watch([() => sheet.value, () => holding.value], () => void sendStyles())
+  watch([() => sheet.value, () => holding.value, () => webFonts.value], () => void sendStyles())
 
   // The token lasts 10 minutes: a new one before it ends, sent to the canvas for its next renders.
   let renew: ReturnType<typeof setInterval> | undefined
   onMounted(async () => {
+    void loadWebFonts()
     link.value = await fetchLink()
     renew = setInterval(async () => {
       const next = await fetchLink()

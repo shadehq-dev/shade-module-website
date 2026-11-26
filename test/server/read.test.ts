@@ -8,7 +8,8 @@ import { FOOTER, NAVIGATION, PAGES, POSTS } from '../../shared/collections.ts'
 import { itemPathsOverlap } from '../../server/pages.ts'
 import { createCanvasLink, createPreviewLink, createThemePreviewLink } from '../../server/preview.ts'
 import { getStyles, saveStyles } from '../../server/styles.ts'
-import { getTheme, updateTheme } from '../../server/theme.ts'
+import { readPublishedTheme } from '../../server/theme.ts'
+import { publishTheme, saveThemeDraft } from '../testing/theme.ts'
 import { routes } from '../../server/routes.ts'
 import { pngSize } from '../testing/png.ts'
 import { files, publicSite, websiteTest, type WebsiteTest } from '../testing/test-support.ts'
@@ -152,7 +153,11 @@ describe('the website\'s read models', () => {
   it('serves the theme\'s web fonts with the address of their files', async () => {
     expect((await publicSite(site.token())).fontFaces).toEqual([])
     const [font] = await site.test.db.insert(tables.media).values({ filename: 'Inter.woff2', storageKey: 'media/inter.woff2', mime: 'font/woff2', size: 64, width: 0, height: 0 }).returning()
-    await updateTheme(admin(), { ...(await getTheme(admin())), webFonts: [{ family: 'Inter', mediaId: font!.id, weight: 'variable', style: 'italic' }] })
+    const fonts = { ...await readPublishedTheme(site.test.db), webFonts: [{ family: 'Inter', mediaId: font!.id, weight: 'variable' as const, style: 'italic' as const }] }
+    // A draft's web font isn't the site's until the theme is published.
+    await saveThemeDraft(admin(), fonts)
+    expect((await publicSite(site.token())).fontFaces).toEqual([])
+    await publishTheme(admin(), fonts)
     expect((await publicSite(site.token())).fontFaces).toEqual([{ family: 'Inter', url: 'https://admin.example.org/uploads/media/inter.woff2', weight: 'variable', style: 'italic' }])
     // Its CSS, as the Astro site loads it: the font, then the theme's variables.
     const css = await (await site.read<Response>('/theme.css')).text()
@@ -226,8 +231,8 @@ describe('the website\'s read models', () => {
 
       beforeEach(async () => {
         const [font] = await site.test.db.insert(tables.media).values({ filename: 'Geist-Variable.woff2', storageKey: 'geist.woff2', mime: 'font/woff2', size: geist.byteLength, width: 0, height: 0, alt: '' }).returning()
-        const theme = await getTheme(admin())
-        await updateTheme(admin(), { ...theme, fonts: { ...theme.fonts, heading: '"Geist", sans-serif' }, webFonts: [{ family: 'Geist', mediaId: font!.id, weight: 'variable', style: 'normal' }] })
+        const theme = await readPublishedTheme(site.test.db)
+        await publishTheme(admin(), { ...theme, fonts: { ...theme.fonts, heading: '"Geist", sans-serif' }, webFonts: [{ family: 'Geist', mediaId: font!.id, weight: 'variable', style: 'normal' }] })
       })
 
       async function shared(slug: string, seo: Record<string, unknown>, title = 'Over ons'): Promise<PublishedPage> {
@@ -256,7 +261,7 @@ describe('the website\'s read models', () => {
         await expect(draw({ locale: 'nl', page: fallback.id, key: 'x' })).rejects.toMatchObject({ code: 'NOT_FOUND' })
       })
 
-      it('changes its address with the SEO title, the site name and the theme', async () => {
+      it('changes its address with the SEO title, the site name and the published theme', async () => {
         const first = partsOf((await shared('contact', {}, 'Contact')).seo.image!.url)
         const page = await getEntry(admin(), PAGES, first.page)
         await saveEntry(admin(), PAGES, page.id, { data: { title: 'Contact', slug: 'contact', seo: { title: 'Neem contact op' } }, baseVersionId: page.meta.latestVersionId })
@@ -267,8 +272,11 @@ describe('the website\'s read models', () => {
         await updateSettings(admin(), { siteName: 'Ander' })
         const renamed = partsOf((await published('contact')).seo.image!.url)
         expect(renamed.key).not.toBe(retitled.key)
-        const theme = await getTheme(admin())
-        await updateTheme(admin(), { ...theme, colors: { ...theme.colors, background: '#000000' } })
+        // A draft of the theme leaves it as it is; its publish changes it.
+        const theme = await readPublishedTheme(site.test.db)
+        await saveThemeDraft(admin(), { ...theme, colors: { ...theme.colors, background: '#000000' } })
+        expect(partsOf((await published('contact')).seo.image!.url).key).toBe(renamed.key)
+        await publishTheme(admin(), { ...theme, colors: { ...theme.colors, background: '#000000' } })
         expect(partsOf((await published('contact')).seo.image!.url).key).not.toBe(renamed.key)
       })
 
@@ -453,7 +461,7 @@ describe('the site data\'s reads', () => {
     })
     await publishEntry(admin(), FOOTER, '1', {})
     const [font] = await site.test.db.insert(tables.media).values({ filename: 'Inter.woff2', storageKey: 'media/inter.woff2', mime: 'font/woff2', size: 64, width: 0, height: 0 }).returning()
-    await updateTheme(admin(), { ...(await getTheme(admin())), webFonts: [{ family: 'Inter', mediaId: font!.id, weight: 'variable', style: 'normal' }] })
+    await publishTheme(admin(), { ...await readPublishedTheme(site.test.db), webFonts: [{ family: 'Inter', mediaId: font!.id, weight: 'variable', style: 'normal' }] })
   })
   afterAll(async () => {
     await site.drop()

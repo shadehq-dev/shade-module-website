@@ -1,30 +1,36 @@
-import { eq, sql } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
 import {
-  assertCan,
-  conflict,
-  getMedia,
+  findMediaTypes,
   isShadeError,
   parseInput,
-  recordAudit,
-  requestRebuild,
-  teamMemberIdOf,
-  validation,
+  versionsAwaitingPublish,
   type DbOrTx,
+  type FieldCheck,
   type PluginMediaUse,
-  type ServiceContext
+  type PublishCheck,
+  type SaveCheck,
+  type ValueChange,
+  type ValueChanges
 } from '@shadestack/plugin-sdk/server'
 import { consentContrastIssues, themeVariables } from '@shadestack/styles'
+import { THEME } from '../shared/collections.ts'
+import { DEFAULT_THEME, ThemeTokens } from '../shared/theme.ts'
+import { websiteTheme, websiteThemeVersions } from './collections.generated.sql.ts'
 import { readStyleSheet, THEME_COLLECTION } from './styles.ts'
-import { websiteStyles, websiteTheme } from './website.sql.ts'
-import { DEFAULT_THEME, ThemeTokens, type SavedTheme } from '../shared/theme.ts'
+import { websiteStyles } from './website.sql.ts'
 
 /*
- * The theme (decisions 0013, 0015): the site's design tokens, kept by the plugin. The read API's site data gives them
- * to the site (server/read.ts), and its tokens are the default variables of the
- * editor's styles (`themeVariables`, decision 0015).
+ * The theme (decisions 0013, 0015): the site's design tokens, the single entry of the plugin's collection
+ * `website-theme` (shared/collections.ts), saved as a draft and published like any entry. Its one json field `tokens`
+ * is checked here (`website:theme`); its published version is what the site shows (the site data, `/theme.css`,
+ * SHADE's link page, the generated social image, the styles the publish compiles), its latest draft what the editors
+ * show (the Theme page, the visual editor's styles and canvas).
  */
 
+/** The singleton's one row. */
 const ROW_ID = 1
+
+type Issue = { path: string, message: string }
 
 /** Paths (`colors.primary`) whose values differ between two plain objects. */
 function changedPaths(before: unknown, after: unknown, base = ''): string[] {
@@ -39,97 +45,185 @@ function changedPaths(before: unknown, after: unknown, base = ''): string[] {
   return JSON.stringify(before) === JSON.stringify(after) ? [] : [base]
 }
 
-/** Stored theme JSON with per-section fallback to defaults (older rows may lack newer keys). */
-function readTheme(stored: unknown): ThemeTokens {
-  const value = (stored ?? {}) as Record<string, unknown>
+const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value)
+
+/** Tokens with the defaults of the sections or keys they lack (added to the theme after they were saved). */
+function withDefaults(value: Record<string, unknown>): Record<string, unknown> {
   const merged: Record<string, unknown> = {}
   for (const [section, defaults] of Object.entries(DEFAULT_THEME)) {
     const current = value[section]
-    merged[section] = defaults && typeof defaults === 'object' && !Array.isArray(defaults)
-      ? { ...defaults, ...(current && typeof current === 'object' ? current : {}) }
-      : current ?? defaults
+    merged[section] = isRecord(defaults) ? { ...defaults, ...(isRecord(current) ? current : {}) } : current ?? defaults
   }
-  const parsed = ThemeTokens.safeParse(merged)
+  return merged
+}
+
+/** Stored tokens as the readers use them: the defaults where they lack something, `DEFAULT_THEME` for none. */
+function readTokens(stored: unknown): ThemeTokens {
+  if (!isRecord(stored)) return DEFAULT_THEME
+  const parsed = ThemeTokens.safeParse(withDefaults(stored))
   return parsed.success ? parsed.data : DEFAULT_THEME
 }
 
-/** The theme without a permission check, for the plugin's read models (the site data) and its other services. */
-export async function readThemeTokens(db: DbOrTx): Promise<ThemeTokens> {
-  const [row] = await db.select().from(websiteTheme).where(eq(websiteTheme.id, ROW_ID))
-  return row ? readTheme(row.tokens) : DEFAULT_THEME
-}
-
-/** The theme's revision: when its row was last saved (ISO 8601), or null while nothing was saved yet. */
-const revisionOf = (row: { updatedAt: Date } | undefined): string | null => row?.updatedAt.toISOString() ?? null
-
 /**
- * Current theme tokens, with their revision (what the next save is based on).
- * - Permission: `website.theme.read`.
- * - No row yet → `DEFAULT_THEME`, revision null. Stored JSON is parsed with `ThemeTokens`, falling back to defaults per
- *   section.
+ * The published theme, without a permission check, for the plugin's read models and services: the site data and
+ * `/theme.css`, SHADE's link page, the social image and the styles a publish compiles. `DEFAULT_THEME` while it was
+ * never published.
  */
-export async function getTheme(ctx: ServiceContext): Promise<SavedTheme> {
-  assertCan(ctx.actor, 'website.theme.read')
-  const [row] = await ctx.db.select().from(websiteTheme).where(eq(websiteTheme.id, ROW_ID))
-  return { ...(row ? readTheme(row.tokens) : DEFAULT_THEME), revision: revisionOf(row) }
+export async function readPublishedTheme(db: DbOrTx): Promise<ThemeTokens> {
+  const [row] = await db.select({ tokens: websiteThemeVersions.tokens })
+    .from(websiteTheme)
+    .innerJoin(websiteThemeVersions, eq(websiteThemeVersions.id, websiteTheme.publishedVersionId))
+    .where(eq(websiteTheme.id, ROW_ID))
+  return readTokens(row?.tokens)
 }
 
 /**
- * Replaces the theme tokens (the editor always sends the full object).
- * - Permission: `website.theme.update`. Validated with `ThemeTokens`: values end up in CSS, so the schema's hex and
- *   font patterns are the injection guard. Every web font must be a WOFF2 file of the media library.
- * - The body carries the `revision` of the theme it was based on (as `getTheme` gave it; null when none was saved
- *   yet), else VALIDATION. When someone saved the theme since, CONFLICT and nothing changes, since this replaces every
- *   token (W7). The row is locked for the check, so two saves never both pass it.
- * - The consent banner's colours fall back to the theme's: checked against the site's styles as they are in the
- *   transaction, whose row it locks (shared) first, so a styles save at the same moment either comes before and is
- *   seen, or waits and sees this theme (W7).
- * - Upserts row id 1. Audits `website.theme.update` with the changed token paths.
- * - After commit asks for a rebuild: the theme is baked into the static site. No change → no write.
+ * The theme's latest draft (the entry's working copy), without a permission check, for what the editors show: the
+ * visual editor's styles and canvas. `DEFAULT_THEME` while it was never saved.
  */
-export async function updateTheme(ctx: ServiceContext, input: unknown): Promise<SavedTheme> {
-  assertCan(ctx.actor, 'website.theme.update')
-  const body = input && typeof input === 'object' && !Array.isArray(input) ? input as { revision?: unknown } : {}
-  const { revision } = body
-  if (revision === undefined || (revision !== null && typeof revision !== 'string')) {
-    throw validation('Invalid input', [{ path: 'revision', message: 'The revision of the theme this change is based on is needed (a string, or null when none was saved yet)' }])
-  }
-  const tokens = parseInput(ThemeTokens, input)
-  const issues: { path: string, message: string }[] = []
-  for (const [index, font] of tokens.webFonts.entries()) {
-    const mime = await getMedia(ctx, font.mediaId).then(media => media.mime, (error: unknown) => {
-      if (isShadeError(error) && error.code === 'NOT_FOUND') return null
-      throw error
-    })
-    if (mime !== 'font/woff2') issues.push({ path: `webFonts.${index}.mediaId`, message: 'Choose a WOFF2 font file from the media library' })
-  }
-  if (issues.length) throw validation('Invalid input', issues)
-  let changed: string[] = []
-  let saved: Date | null = null
-  await ctx.db.transaction(async (tx) => {
-    // The styles' row first, then the theme's: the order a styles save takes them in, so the two never deadlock.
-    await tx.select({ id: websiteStyles.id }).from(websiteStyles).where(eq(websiteStyles.id, ROW_ID)).for('share')
-    const [row] = await tx.select().from(websiteTheme).where(eq(websiteTheme.id, ROW_ID)).for('update')
-    if (revisionOf(row) !== revision) throw conflict('The theme was changed by someone else since you read it: read it again and redo the change')
-    // The consent banner's colours fall back to the theme's: a theme that makes the site's banner unreadable is refused.
-    const sheet = await readStyleSheet(tx)
-    const unreadable = consentContrastIssues({ variables: [themeVariables(tokens), ...sheet.variables.filter(collection => collection.id !== THEME_COLLECTION)] })
-    if (unreadable.length) throw validation('Invalid input', unreadable.map(issue => ({ path: 'colors', message: issue.message })))
-    changed = changedPaths(row ? readTheme(row.tokens) : DEFAULT_THEME, tokens)
-    if (!changed.length) return
-    saved = new Date()
-    await tx.insert(websiteTheme)
-      .values({ id: ROW_ID, tokens, updatedBy: teamMemberIdOf(ctx), updatedAt: saved })
-      .onConflictDoUpdate({ target: websiteTheme.id, set: { tokens, updatedBy: teamMemberIdOf(ctx), updatedAt: saved } })
-    await recordAudit(tx, ctx, { action: 'website.theme.update', targetType: 'theme', summary: 'Updated the theme', meta: { changed } })
+export async function readDraftTheme(db: DbOrTx): Promise<ThemeTokens> {
+  const [row] = await db.select({ tokens: websiteTheme.tokens }).from(websiteTheme).where(eq(websiteTheme.id, ROW_ID))
+  return readTokens(row?.tokens)
+}
+
+// ─── the field check ─────────────────────────────────────────────────────────────────────────────
+
+/** A token's name for a person, by its path (`website.theme.changes.paths.*` in the admin). */
+const PATHS: Record<string, string> = {
+  'colors.primary': 'Primary colour',
+  'colors.primaryContrast': 'Text on primary',
+  'colors.secondary': 'Secondary colour',
+  'colors.accent': 'Accent colour',
+  'colors.background': 'Background colour',
+  'colors.surface': 'Surface colour',
+  'colors.text': 'Text colour',
+  'colors.muted': 'Muted text colour',
+  'colors.border': 'Border colour',
+  'darkColors': 'Dark colours',
+  'defaultMode': 'Starting mode',
+  'fonts.heading': 'Heading font',
+  'fonts.body': 'Body font',
+  'fonts.mono': 'Monospace font',
+  'typeScale.base': 'Base font size',
+  'typeScale.ratio': 'Type scale ratio',
+  'spacingUnit': 'Spacing unit',
+  'radius': 'Corner radius',
+  'containerWidth': 'Container width',
+  'webFonts': 'Web fonts'
+}
+
+/** A token's path as a person reads it: a dark colour is its light one's name in dark mode. */
+function labelOf(path: string): ValueChange['label'] {
+  const dark = path.startsWith('darkColors.')
+  const own = dark ? `colors.${path.slice('darkColors.'.length)}` : path
+  const words = PATHS[own]
+  if (!words) return { message: path }
+  return dark ? { message: `${words} (dark)`, key: `website.theme.changes.dark.${own.slice('colors.'.length)}` } : { message: words, key: `website.theme.changes.paths.${own}` }
+}
+
+/** A token's value in a few words: a colour or number as it is, the web fonts by family. */
+function wordsOf(path: string, value: unknown): string {
+  if (value === undefined || value === null) return '–'
+  if (path === 'webFonts' && Array.isArray(value)) return value.map(font => (isRecord(font) ? String(font.family) : '')).join(', ') || '–'
+  if (path === 'darkColors' && isRecord(value)) return String(value.primary ?? '')
+  return typeof value === 'object' ? JSON.stringify(value) : String(value)
+}
+
+const at = (value: unknown, path: string): unknown => path.split('.').reduce<unknown>((part, key) => (isRecord(part) ? part[key] : undefined), value)
+
+/**
+ * What changed between two versions of the theme, for SHADE's version history, reviews and AI changes: each changed
+ * token with its old and new value ("Primary colour #1a2b3c → #22334d"); the dark colours added or removed as a whole.
+ */
+export function themeChanges(before: unknown, after: unknown): ValueChanges {
+  const old = readTokens(before)
+  const now = readTokens(after)
+  const paths = changedPaths(old, now)
+  const changes = paths.map((path): ValueChange => {
+    const kind = path === 'darkColors' ? (old.darkColors ? 'removed' : 'added') : 'changed'
+    const excerpt = kind === 'changed' ? `${wordsOf(path, at(old, path))} → ${wordsOf(path, at(now, path))}` : undefined
+    return { kind, label: labelOf(path), ...(excerpt ? { excerpt: excerpt.slice(0, 200) } : {}) }
   })
-  if (changed.length) requestRebuild(ctx, 'update theme')
-  return { ...tokens, revision: saved ? revisionOf({ updatedAt: saved }) : revision }
+  return { changes, more: 0 }
 }
 
-/** Where the theme uses a media item (its web fonts), for the item's usage (the manifest's `mediaUsers`). */
+/**
+ * The check of the theme's json field `tokens` (`website:theme`), at every save, restore and publish: the tokens as
+ * `ThemeTokens` parses them, since they end up in CSS and its hex and font patterns are the injection guard. Refused,
+ * never repaired, except that a section or key added to the theme later takes its default. A missing value is the
+ * default theme (the editor always sends the whole theme).
+ */
+export const themeCheck: FieldCheck = {
+  empty: () => structuredClone(DEFAULT_THEME),
+  changes: themeChanges,
+  check: (value) => {
+    if (!isRecord(value)) return { value, issues: [{ path: '', message: 'Not a theme: its tokens are an object' }] }
+    try {
+      return { value: parseInput(ThemeTokens, withDefaults(value)), issues: [] }
+    } catch (error) {
+      if (isShadeError(error) && error.code === 'VALIDATION') return { value, issues: error.issues ?? [] }
+      throw error
+    }
+  }
+}
+
+// ─── the save and publish checks ────────────────────────────────────────────────────────────────
+
+/** Every web font a WOFF2 file of the media library. */
+async function webFontIssues(db: DbOrTx, tokens: ThemeTokens): Promise<Issue[]> {
+  if (!tokens.webFonts.length) return []
+  const mimes = await findMediaTypes(db, [...new Set(tokens.webFonts.map(font => font.mediaId))])
+  return tokens.webFonts.flatMap((font, index) => (mimes.get(font.mediaId) === 'font/woff2'
+    ? []
+    : [{ path: `tokens.webFonts.${index}.mediaId`, message: 'Choose a WOFF2 font file from the media library' }]))
+}
+
+/** The consent banner's colours fall back to the theme's: a theme that makes the site's banner unreadable is refused. */
+async function consentIssues(db: DbOrTx, tokens: ThemeTokens): Promise<Issue[]> {
+  const sheet = await readStyleSheet(db)
+  return consentContrastIssues({ variables: [themeVariables(tokens), ...sheet.variables.filter(collection => collection.id !== THEME_COLLECTION)] })
+    .map(issue => ({ path: 'tokens.colors', message: issue.message }))
+}
+
+/** The tokens of an entry being written or published, once its field check passed them; null otherwise (it said why). */
+const tokensOf = (data: Record<string, unknown>): ThemeTokens | null => {
+  const parsed = ThemeTokens.safeParse(data.tokens)
+  return parsed.success ? parsed.data : null
+}
+
+/**
+ * Saving a draft of the theme: its web fonts are WOFF2 files of the media library, and the consent banner stays
+ * readable against the site's styles as they are, an early answer the publish gives again.
+ */
+export const themeSaveCheck: SaveCheck = async (tx, entry) => {
+  const tokens = tokensOf(entry.data)
+  if (!tokens) return []
+  return [...await webFontIssues(tx, tokens), ...await consentIssues(tx, tokens)]
+}
+
+/**
+ * Publishing the theme (a person's publish, a schedule's or a release's): the save's checks again, since the styles or
+ * the media may have changed since the version was saved. The styles' row is locked (shared) first, the order a
+ * styles save takes it in (W7): a styles save at the same moment either comes before and is seen, or waits for this
+ * publish and checks against the theme it put live.
+ */
+export const themePublishCheck: PublishCheck = async (tx, entry) => {
+  await tx.select({ id: websiteStyles.id }).from(websiteStyles).where(eq(websiteStyles.id, ROW_ID)).for('share')
+  const tokens = tokensOf(entry.data)
+  if (!tokens) return []
+  return [...await webFontIssues(tx, tokens), ...await consentIssues(tx, tokens)]
+}
+
+/**
+ * Where the theme uses a media item (its web fonts), for the item's usage (the manifest's `mediaUsers`): in its latest
+ * draft, its published version, or a version waiting to be published (a schedule's, a release's), so a font one of
+ * them needs is kept.
+ */
 export async function themeMediaUses(db: DbOrTx, mediaId: string): Promise<PluginMediaUse[]> {
-  const [row] = await db.select({ tokens: websiteTheme.tokens }).from(websiteTheme).where(sql`${websiteTheme.id} = ${ROW_ID}`)
-  const fonts = ((row?.tokens as { webFonts?: { mediaId?: string, family?: string }[] } | undefined)?.webFonts ?? []).filter(font => font.mediaId === mediaId)
-  return fonts.length ? [{ title: 'Theme', locations: fonts.map(font => `webFonts.${font.family ?? ''}`) }] : []
+  const [row] = await db.select({ tokens: websiteTheme.tokens, publishedVersionId: websiteTheme.publishedVersionId }).from(websiteTheme).where(eq(websiteTheme.id, ROW_ID))
+  if (!row) return []
+  const versionIds = [...new Set([row.publishedVersionId, ...await versionsAwaitingPublish(db, THEME, String(ROW_ID))].filter((id): id is string => !!id))]
+  const versions = versionIds.length ? await db.select({ tokens: websiteThemeVersions.tokens }).from(websiteThemeVersions).where(inArray(websiteThemeVersions.id, versionIds)) : []
+  const families = new Set([row.tokens, ...versions.map(version => version.tokens)].flatMap(tokens => (tokens?.webFonts ?? []).filter(font => font.mediaId === mediaId).map(font => font.family)))
+  return families.size ? [{ title: 'Theme', locations: [...families].map(family => `webFonts.${family}`) }] : []
 }

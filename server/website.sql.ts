@@ -4,24 +4,13 @@ import { createdAt, id, teamMemberReference } from '@shadestack/plugin-sdk/serve
 import type { StyleSheet } from '@shadestack/styles'
 import type { ComponentInterface, NodeTree } from '@shadestack/tree'
 import { websitePages, websiteParts } from './collections.generated.sql.ts'
-import type { ThemeTokens } from '../shared/theme.ts'
 
 /*
- * The website plugin's own tables (decision 0013), beside its collections' generated ones: the theme, the site's
+ * The website plugin's own tables (decision 0013), beside its collections' generated ones (the theme is one): the site's
  * styles (decision 0015) and the local styles of its trees, the component library (editor plan C5) and its components'
  * local styles, redirects
  * (decision 0013), and the accessibility report of each published page (decision 0016).
  */
-
-/** Single row (id = 1). Missing row means `DEFAULT_THEME`. */
-export const websiteTheme = pgTable('website_theme', {
-  id: integer('id').primaryKey().default(1),
-  tokens: jsonb('tokens').$type<ThemeTokens>().notNull(),
-  updatedBy: teamMemberReference('updated_by'),
-  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
-}, t => [
-  check('website_theme_singleton', sql`${t.id} = 1`)
-])
 
 /**
  * The site's styles (decision 0015), single row (id = 1): breakpoints, container queries, variables and classes as
@@ -208,7 +197,6 @@ export const websitePublishedPartInteractions = pgTable('website_published_part_
 })
 
 export const websiteTables = {
-  websiteTheme,
   websiteStyles,
   websiteLocalStyles,
   websiteComponents,

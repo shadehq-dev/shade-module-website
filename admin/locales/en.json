@@ -49,9 +49,58 @@
     },
     "theme": {
       "title": "Theme",
-      "lead": "The site's colours, fonts, sizes and corner radii, with the home page beside them following every change. Saving stores them and rebuilds the site.",
-      "saved": "Theme saved",
+      "lead": "The site's colours, fonts, sizes and corner radii, with the home page beside them following every change. Saving keeps them as a draft; the site shows them once you publish.",
+      "saved": "Theme draft saved",
       "saveFailed": "Could not save the theme",
+      "published": "Theme published",
+      "publishFailed": "The theme couldn't be published",
+      "history": "History",
+      "restore": {
+        "title": "Restore this version?",
+        "description": "Your unsaved changes are replaced by the restored version. Save first to keep them in the history.",
+        "confirm": "Restore anyway"
+      },
+      "changes": {
+        "paths": {
+          "colors": {
+            "primary": "Primary colour",
+            "primaryContrast": "Text on primary",
+            "secondary": "Secondary colour",
+            "accent": "Accent colour",
+            "background": "Background colour",
+            "surface": "Surface colour",
+            "text": "Text colour",
+            "muted": "Muted text colour",
+            "border": "Border colour"
+          },
+          "darkColors": "Dark colours",
+          "defaultMode": "Starting mode",
+          "fonts": {
+            "heading": "Heading font",
+            "body": "Body font",
+            "mono": "Monospace font"
+          },
+          "typeScale": {
+            "base": "Base font size",
+            "ratio": "Type scale ratio"
+          },
+          "spacingUnit": "Spacing unit",
+          "radius": "Corner radius",
+          "containerWidth": "Container width",
+          "webFonts": "Web fonts"
+        },
+        "dark": {
+          "primary": "Primary colour (dark)",
+          "primaryContrast": "Text on primary (dark)",
+          "secondary": "Secondary colour (dark)",
+          "accent": "Accent colour (dark)",
+          "background": "Background colour (dark)",
+          "surface": "Surface colour (dark)",
+          "text": "Text colour (dark)",
+          "muted": "Muted text colour (dark)",
+          "border": "Border colour (dark)"
+        }
+      },
       "conflict": {
         "title": "Someone else changed the theme meanwhile",
         "description": "Your changes are not saved, so theirs are not lost. Reload to see the theme as it is now; your changes here go.",

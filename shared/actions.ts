@@ -1,5 +1,5 @@
 /**
- * Permissions of the website plugin (decision 0013). Pages, the navigation, the footer and posts have their
+ * Permissions of the website plugin (decision 0013). Pages, the navigation, the footer, posts and the theme have their
  * collections' own (`collections.website-pages.*` …); these are the rest of the website.
  *
  * The editor's roles (editor plan C6, decision 0022) on pages: a designer (`website.pages.design`) changes anything,
@@ -15,10 +15,6 @@ export const WEBSITE_ACTIONS = {
   'website.pages.design': [],
   /** Place, move and remove components on a page, and fill their slots (C6). */
   'website.pages.build': [],
-  /** See the theme. */
-  'website.theme.read': [],
-  /** Change the theme (decision 0013): admins by default, as before. */
-  'website.theme.update': [],
   /** See the site's styles (classes, variables, breakpoints; decision 0015). */
   'website.styles.read': [],
   /** Change the site's styles. */
@@ -45,8 +41,6 @@ declare module '@shadestack/plugin-sdk/shared' {
   interface ActionRegistry {
     'website.pages.design': true
     'website.pages.build': true
-    'website.theme.read': true
-    'website.theme.update': true
     'website.styles.read': true
     'website.styles.update': true
     'website.redirects.read': true

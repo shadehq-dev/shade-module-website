@@ -1,6 +1,6 @@
 import { and, desc, eq } from 'drizzle-orm'
 import { assertCan, conflict, createPreviewToken, getEntry, getEntryVersion, notFound, notInTrash, readPreviewToken, readSiteSettings, validation, type PreviewLink, type ServiceContext } from '@shadestack/plugin-sdk/server'
-import { PAGES, PARTS } from '../shared/collections.ts'
+import { PAGES, PARTS, THEME } from '../shared/collections.ts'
 import { websitePages } from './collections.generated.sql.ts'
 import { websiteComponents } from './website.sql.ts'
 import { siteAddresses } from './settings.ts'
@@ -92,11 +92,11 @@ async function hostedCanvasLink(ctx: ServiceContext, subject: string): Promise<P
 /**
  * A canvas link for the theme screen (decision 0021): the home page (or else the most recently changed page) on the
  * site's edit route, in the default language, with its id, so the screen sends the canvas its tree and the unsaved
- * theme as styles. Permissions `website.theme.read`, `content.read`, `collections.website-pages.read`. NOT_FOUND when
- * the site has no pages yet.
+ * theme as styles. Permissions `collections.website-theme.read`, `content.read`, `collections.website-pages.read`.
+ * NOT_FOUND when the site has no pages yet.
  */
 export async function createThemePreviewLink(ctx: ServiceContext): Promise<PreviewLink & { pageId: string }> {
-  assertCan(ctx.actor, 'website.theme.read')
+  assertCan(ctx.actor, `collections.${THEME}.read`)
   assertCan(ctx.actor, 'content.read')
   const [home] = await ctx.db.select({ id: websitePages.id }).from(websitePages).where(and(eq(websitePages.slug, ''), notInTrash(PAGES, websitePages.id))).limit(1)
   const [latest] = home ? [home] : await ctx.db.select({ id: websitePages.id }).from(websitePages).where(notInTrash(PAGES, websitePages.id)).orderBy(desc(websitePages.updatedAt)).limit(1)

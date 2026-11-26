@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { listAudit, stubPluginNetwork, tables } from '@shadestack/plugin-sdk/testing'
 import { findGoogleFontFiles, googleFontFilename, googleFontsCssUrls, importGoogleFont, parseGoogleFontsCss, type FontFetch } from '../../server/google-fonts.ts'
-import { updateTheme } from '../../server/theme.ts'
+import { saveThemeDraft } from '../testing/theme.ts'
 import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
 import { DEFAULT_THEME } from '../../shared/theme.ts'
 
@@ -108,7 +108,7 @@ describe('importing a Google font', () => {
     expect(media.map(item => [item.filename, item.mime]).sort()).toEqual([['Lora (Google Fonts).woff2', 'font/woff2'], ['Lora Italic (Google Fonts).woff2', 'font/woff2']])
     expect((await listAudit(site.ctx('admin'), { search: 'Google Fonts' })).items.filter(entry => entry.action === 'media.upload')).toHaveLength(2)
     // The theme takes them as they are.
-    await updateTheme(site.ctx('admin'), { ...DEFAULT_THEME, webFonts: fonts, revision: null })
+    await saveThemeDraft(site.ctx('admin'), { ...DEFAULT_THEME, webFonts: fonts })
 
     // Again: the same media items, no files downloaded twice.
     calls.length = 0
