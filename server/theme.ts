@@ -1,6 +1,11 @@
 import { eq, inArray } from 'drizzle-orm'
+import * as z from 'zod'
 import {
+  assertCan,
+  conflict,
   findMediaTypes,
+  saveEntry,
+  type ServiceContext,
   isShadeError,
   parseInput,
   versionsAwaitingPublish,
@@ -14,7 +19,7 @@ import {
 } from '@shadestack/plugin-sdk/server'
 import { consentContrastIssues, themeVariables } from '@shadestack/styles'
 import { THEME } from '../shared/collections.ts'
-import { DEFAULT_THEME, ThemeTokens } from '../shared/theme.ts'
+import { DEFAULT_THEME, ThemeColors, ThemeTokens } from '../shared/theme.ts'
 import { websiteTheme, websiteThemeVersions } from './collections.generated.sql.ts'
 import { readStyleSheet, THEME_COLLECTION } from './styles.ts'
 import { websiteStyles } from './website.sql.ts'
@@ -84,6 +89,75 @@ export async function readPublishedTheme(db: DbOrTx): Promise<ThemeTokens> {
 export async function readDraftTheme(db: DbOrTx): Promise<ThemeTokens> {
   const [row] = await db.select({ tokens: websiteTheme.tokens }).from(websiteTheme).where(eq(websiteTheme.id, ROW_ID))
   return readTokens(row?.tokens)
+}
+
+// ─── the AI's tools ──────────────────────────────────────────────────────────────────────────────
+
+/** What `website_save_theme_draft` may change: sections or single tokens, strictly (a key it doesn't know is refused). */
+export const ThemeChanges = z.strictObject({
+  colors: z.strictObject(ThemeColors.shape).partial().optional(),
+  darkColors: z.strictObject(ThemeColors.shape).partial().nullable().optional(),
+  defaultMode: ThemeTokens.shape.defaultMode.optional(),
+  fonts: z.strictObject(ThemeTokens.shape.fonts.shape).partial().optional(),
+  typeScale: z.strictObject(ThemeTokens.shape.typeScale.shape).partial().optional(),
+  spacingUnit: ThemeTokens.shape.spacingUnit.optional(),
+  radius: ThemeTokens.shape.radius.optional(),
+  containerWidth: ThemeTokens.shape.containerWidth.optional(),
+  webFonts: ThemeTokens.shape.webFonts.optional()
+})
+export type ThemeChanges = z.infer<typeof ThemeChanges>
+
+/** The schema's rules in a line, for the model (`website_get_theme`). */
+export const THEME_RULES = 'Colours are hex (#rgb or #rrggbb). Fonts are family names with commas and quotes only, no semicolons or braces. typeScale.base is 12 to 24, typeScale.ratio 1.05 to 1.618, spacingUnit a whole number 2 to 16, radius 0 to 48, containerWidth a whole number 640 to 1920. darkColors is a full set of colours or null for no dark look; a first darkColors change starts from the light colours. webFonts (at most 12) name WOFF2 files of the media library by mediaId, and replace the list as a whole. The consent banner must stay readable against the site\'s styles.'
+
+/**
+ * `tokens` with `changes` merged in: a section's keys one by one (dark colours starting from the light ones when there
+ * are none), a single token or the web fonts list replaced. The result is checked as a whole by the save.
+ */
+export function mergeTheme(tokens: ThemeTokens, changes: ThemeChanges): ThemeTokens {
+  const merged: ThemeTokens = { ...tokens }
+  if (changes.colors) merged.colors = { ...tokens.colors, ...changes.colors }
+  if (changes.darkColors !== undefined) merged.darkColors = changes.darkColors && { ...(tokens.darkColors ?? tokens.colors), ...changes.darkColors }
+  if (changes.fonts) merged.fonts = { ...tokens.fonts, ...changes.fonts }
+  if (changes.typeScale) merged.typeScale = { ...tokens.typeScale, ...changes.typeScale }
+  for (const key of ['defaultMode', 'spacingUnit', 'radius', 'containerWidth', 'webFonts'] as const) {
+    if (changes[key] !== undefined) Object.assign(merged, { [key]: changes[key] })
+  }
+  return merged
+}
+
+/** The theme's draft and published tokens with their versions, for an actor who may read it (`website_get_theme`). */
+export async function getThemeState(ctx: ServiceContext) {
+  assertCan(ctx.actor, `collections.${THEME}.read`)
+  const [row] = await ctx.db.select({ latestVersionId: websiteTheme.latestVersionId, publishedVersionId: websiteTheme.publishedVersionId }).from(websiteTheme).where(eq(websiteTheme.id, ROW_ID))
+  const latest = row?.latestVersionId ?? null
+  const published = row?.publishedVersionId ?? null
+  return {
+    draftVersionId: latest,
+    draft: await readDraftTheme(ctx.db),
+    publishedVersionId: published,
+    published: await readPublishedTheme(ctx.db),
+    hasUnpublishedChanges: latest !== null && latest !== published,
+    rules: THEME_RULES
+  }
+}
+
+/**
+ * Saves `changes` merged onto the theme's draft as a new draft version (never published: that is a person's). With
+ * `baseVersionId` (the `draftVersionId` the model read) a draft that changed since is a CONFLICT; the entry's own save
+ * checks the merged theme as a whole. Returns the version it saved.
+ */
+export async function saveThemeChanges(ctx: ServiceContext, changes: ThemeChanges, options: { baseVersionId?: string, note?: string } = {}): Promise<string> {
+  const state = await getThemeState(ctx)
+  if (options.baseVersionId && options.baseVersionId.toLowerCase() !== state.draftVersionId) {
+    throw conflict('The theme changed since you read it: call website_get_theme again and redo the change on the current draft')
+  }
+  const saved = await saveEntry(ctx, THEME, String(ROW_ID), {
+    data: { tokens: mergeTheme(state.draft, changes) },
+    baseVersionId: state.draftVersionId,
+    ...(options.note ? { note: options.note } : {})
+  })
+  return saved.meta.latestVersionId!
 }
 
 // ─── the field check ─────────────────────────────────────────────────────────────────────────────
