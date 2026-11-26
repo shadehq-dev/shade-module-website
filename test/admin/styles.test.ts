@@ -333,6 +333,31 @@ describe('sides and what applies', () => {
     expect(applies('flex-grow', block)).toBe(true)
     expect(applies('opacity', block)).toBe(true)
   })
+
+  it('lists each property that depends on another only with that one set, to something other than none or normal', () => {
+    const values = (applied: Record<string, StyleValue>) => (property: string) => applied[property] ?? null
+    const keyword = (value: string): StyleValue => ({ kind: 'keyword', value })
+    const image: StyleValue = { kind: 'image', path: '/hero.png' }
+    const length: StyleValue = { kind: 'length', value: 12, unit: 'rem' }
+    const cases: [string[], Record<string, StyleValue>, Record<string, StyleValue>][] = [
+      [['flex-direction', 'flex-wrap'], { display: keyword('inline-flex') }, { display: keyword('inline-grid') }],
+      [['align-items', 'align-content', 'justify-items', 'row-gap', 'column-gap'], { display: keyword('inline-grid') }, { display: keyword('inline') }],
+      [['grid-template-rows', 'grid-template-areas', 'grid-auto-flow'], { display: keyword('grid') }, { display: keyword('flex') }],
+      [['right', 'bottom', 'left'], { position: keyword('absolute') }, { position: keyword('static') }],
+      [['text-decoration-style', 'text-decoration-thickness', 'text-underline-offset'], { 'text-decoration-line': keyword('underline') }, { 'text-decoration-line': keyword('none') }],
+      [['background-size', 'background-position', 'background-repeat'], { 'background-image': image }, { 'background-image': keyword('none') }],
+      [['column-rule-width', 'column-rule-style', 'column-rule-color'], { 'column-count': { kind: 'number', value: 2 } }, {}],
+      [['column-rule-width', 'column-rule-style', 'column-rule-color'], { 'column-width': length }, { 'column-count': keyword('normal') }],
+      [['outline-color', 'outline-offset'], { 'outline-style': keyword('solid') }, { 'outline-style': keyword('none') }],
+      [['transition-duration', 'transition-timing-function', 'transition-delay'], { 'transition-property': keyword('all') }, { 'transition-property': keyword('none') }]
+    ]
+    for (const [properties, on, off] of cases) {
+      for (const property of properties) {
+        expect(applies(property, values(on)), `${property} with ${JSON.stringify(on)}`).toBe(true)
+        expect(applies(property, values(off)), `${property} with ${JSON.stringify(off)}`).toBe(false)
+      }
+    }
+  })
 })
 
 describe('the Link class (UI review 6c)', () => {
