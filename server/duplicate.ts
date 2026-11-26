@@ -61,6 +61,100 @@ interface PageFields {
   templateFor: string | null
 }
 
+type Translations = NonNullable<z.output<typeof DuplicatePageInput>['translations']>
+type Faq = NonNullable<NonNullable<PageFields['structuredData']>['faq']>
+
+/** Refuses a language that is not one of the site's other languages. */
+function checkLanguages(translations: Translations | undefined, others: readonly { code: string }[]): void {
+  const unknown = Object.keys(translations ?? {}).filter(code => !others.some(other => other.code === code))
+  if (unknown.length) throw validation('Invalid input', unknown.map(code => ({ path: `translations.${code}`, message: 'Not one of the site\'s other languages' })))
+}
+
+/**
+ * What a copy is created from, in the default language: the page's fields with a new title and slug, and its FAQ
+ * entries without their ids (the copy's own). Not an item template, and not what makes a page a template or its design.
+ */
+async function copiedData(tx: ServiceContext, data: PageFields & Record<string, unknown>, input: z.output<typeof DuplicatePageInput>): Promise<Record<string, unknown>> {
+  if (data.templateFor) throw validation('A template for item pages can\'t be copied: a collection has one', [{ path: 'pageId', message: 'This page is the template for the items of a collection' }])
+  const slug = input.slug ?? copySlug(data.slug ?? '', await slugsLike(tx, data.slug ?? ''))
+  const { templateFor: _templateFor, itemPath: _itemPath, design: _design, ...kept } = data as Record<string, unknown>
+  const structured = (data.structuredData ?? {}) as Record<string, unknown>
+  return {
+    ...kept,
+    title: input.title ?? copyTitle(data.title ?? ''),
+    slug,
+    // Items of a repeater get new ids: the copy's own.
+    structuredData: { ...structured, faq: (data.structuredData?.faq ?? []).map(({ question, answer }) => ({ question, answer })) }
+  }
+}
+
+/** The SEO texts of a language that have a translation. */
+const translatedSeo = (text: PageFields, missing: ReadonlySet<string>) => ({
+  ...(!missing.has('seo.title') && text.seo?.title ? { title: text.seo.title } : {}),
+  ...(!missing.has('seo.description') && text.seo?.description ? { description: text.seo.description } : {})
+})
+
+/** The FAQ entries of a language that have a translation, on the ids of the copy's entries (`madeFaq`, in the same order). */
+function translatedFaq(text: PageFields, missing: ReadonlySet<string>, madeFaq: Faq) {
+  return (text.structuredData?.faq ?? []).flatMap((item, index) => {
+    const target = madeFaq[index]
+    const question = !missing.has(`structuredData.faq.${index}.question`) ? item.question : null
+    const answer = !missing.has(`structuredData.faq.${index}.answer`) ? item.answer : null
+    return target && (question || answer) ? [{ id: target.id, ...(question ? { question } : {}), ...(answer ? { answer } : {}) }] : []
+  })
+}
+
+/** The structured data of a language that has a translation: the article's author and the FAQ entries. */
+function translatedStructured(text: PageFields, missing: ReadonlySet<string>, madeFaq: Faq) {
+  const faq = translatedFaq(text, missing, madeFaq)
+  const author = !missing.has('structuredData.articleAuthor') ? text.structuredData?.articleAuthor : null
+  return author || faq.length ? { structuredData: { ...(author ? { articleAuthor: author } : {}), ...(faq.length ? { faq } : {}) } } : {}
+}
+
+/**
+ * What a copy takes from the page in one other language: a title and slug (given, or the page's with `-copy` when it has
+ * its own), its SEO and structured data that have a translation. Empty when there is nothing.
+ */
+async function translationOf(tx: ServiceContext, id: string, code: string, given: Translations[string] | undefined, madeFaq: Faq): Promise<Record<string, unknown>> {
+  const there = await getEntry(tx, PAGES, id, { locale: code })
+  const missing = new Set(there.meta.missing ?? [])
+  const text = there.data as unknown as PageFields
+  const title = given?.title ?? (!missing.has('title') && text.title ? copyTitle(text.title) : undefined)
+  const own = !missing.has('slug') && text.slug !== null
+  const translatedSlug = given?.slug ?? (own ? copySlug(text.slug!, await slugsLike(tx, text.slug!, code)) : undefined)
+  const seo = translatedSeo(text, missing)
+  return {
+    ...(title ? { title } : {}),
+    ...(translatedSlug ? { slug: translatedSlug } : {}),
+    ...(Object.keys(seo).length ? { seo } : {}),
+    ...translatedStructured(text, missing, madeFaq)
+  }
+}
+
+/** Saves the copy's other languages from the page's, one version after the other. */
+async function copyTranslations(tx: ServiceContext, id: string, made: Awaited<ReturnType<typeof createEntry>>, others: readonly { code: string }[], given: Translations | undefined): Promise<void> {
+  let latest = made.meta.latestVersionId
+  const madeFaq = ((await getEntry(tx, PAGES, made.id)).data as unknown as PageFields).structuredData?.faq ?? []
+  for (const { code } of others) {
+    const translation = await translationOf(tx, id, code, given?.[code], madeFaq)
+    if (!Object.keys(translation).length) continue
+    latest = (await saveEntry(tx, PAGES, made.id, { data: translation, baseVersionId: latest, locale: code })).meta.latestVersionId
+  }
+}
+
+/** The own styles and animations of the page, for the copy: when the caller may change them. */
+async function copyDesign(tx: ServiceContext, id: string, madeId: string): Promise<void> {
+  if (can(tx.actor, 'website.styles.update')) {
+    const sheet = await getStyles(tx)
+    const own = sheet.local?.[id]
+    if (own && Object.keys(own).length) await saveStyles(tx, { ...sheet, local: { ...sheet.local, [madeId]: structuredClone(own) } })
+  }
+  if (can(tx.actor, 'website.styles.update') && can(tx.actor, 'website.pages.design')) {
+    const animations = await getTreeInteractions(tx, id)
+    if (animations.length) await saveTreeInteractions(tx, madeId, { interactions: animations })
+  }
+}
+
 /**
  * A new draft page from a page's latest draft, in every language: its title, slug and SEO per language, its content
  * (whose texts hold every language), header and footer, structured data, and, when the caller may change them, its own
@@ -71,63 +165,12 @@ interface PageFields {
 export async function duplicatePage(ctx: ServiceContext, id: string, raw: z.input<typeof DuplicatePageInput>): Promise<PageWithDraft> {
   const input = parseInput(DuplicatePageInput, raw)
   const { languages } = await readSiteSettings(ctx.db)
-  const unknown = Object.keys(input.translations ?? {}).filter(code => !languages.others.some(other => other.code === code))
-  if (unknown.length) throw validation('Invalid input', unknown.map(code => ({ path: `translations.${code}`, message: 'Not one of the site\'s other languages' })))
+  checkLanguages(input.translations, languages.others)
   const created = await inTransaction(ctx, async (tx) => {
     const source = await getEntry(tx, PAGES, id)
-    const data = source.data as unknown as PageFields & Record<string, unknown>
-    if (data.templateFor) throw validation('A template for item pages can\'t be copied: a collection has one', [{ path: 'pageId', message: 'This page is the template for the items of a collection' }])
-    const slug = input.slug ?? copySlug(data.slug ?? '', await slugsLike(tx, data.slug ?? ''))
-    const { templateFor: _templateFor, itemPath: _itemPath, design: _design, ...kept } = data as Record<string, unknown>
-    const structured = (data.structuredData ?? {}) as Record<string, unknown>
-    const made = await createEntry(tx, PAGES, {
-      data: {
-        ...kept,
-        title: input.title ?? copyTitle(data.title ?? ''),
-        slug,
-        // Items of a repeater get new ids: the copy's own.
-        structuredData: { ...structured, faq: (data.structuredData?.faq ?? []).map(({ question, answer }) => ({ question, answer })) }
-      }
-    })
-    let latest = made.meta.latestVersionId
-    const madeFaq = ((await getEntry(tx, PAGES, made.id)).data as unknown as PageFields).structuredData?.faq ?? []
-    for (const { code } of languages.others) {
-      const there = await getEntry(tx, PAGES, id, { locale: code })
-      const missing = new Set(there.meta.missing ?? [])
-      const text = there.data as unknown as PageFields
-      const given = input.translations?.[code]
-      const title = given?.title ?? (!missing.has('title') && text.title ? copyTitle(text.title) : undefined)
-      const own = !missing.has('slug') && text.slug !== null
-      const translatedSlug = given?.slug ?? (own ? copySlug(text.slug!, await slugsLike(tx, text.slug!, code)) : undefined)
-      const seo = {
-        ...(!missing.has('seo.title') && text.seo?.title ? { title: text.seo.title } : {}),
-        ...(!missing.has('seo.description') && text.seo?.description ? { description: text.seo.description } : {})
-      }
-      const faq = (text.structuredData?.faq ?? []).flatMap((item, index) => {
-        const target = madeFaq[index]
-        const question = !missing.has(`structuredData.faq.${index}.question`) ? item.question : null
-        const answer = !missing.has(`structuredData.faq.${index}.answer`) ? item.answer : null
-        return target && (question || answer) ? [{ id: target.id, ...(question ? { question } : {}), ...(answer ? { answer } : {}) }] : []
-      })
-      const author = !missing.has('structuredData.articleAuthor') ? text.structuredData?.articleAuthor : null
-      const translation = {
-        ...(title ? { title } : {}),
-        ...(translatedSlug ? { slug: translatedSlug } : {}),
-        ...(Object.keys(seo).length ? { seo } : {}),
-        ...(author || faq.length ? { structuredData: { ...(author ? { articleAuthor: author } : {}), ...(faq.length ? { faq } : {}) } } : {})
-      }
-      if (!Object.keys(translation).length) continue
-      latest = (await saveEntry(tx, PAGES, made.id, { data: translation, baseVersionId: latest, locale: code })).meta.latestVersionId
-    }
-    if (can(tx.actor, 'website.styles.update')) {
-      const sheet = await getStyles(tx)
-      const own = sheet.local?.[id]
-      if (own && Object.keys(own).length) await saveStyles(tx, { ...sheet, local: { ...sheet.local, [made.id]: structuredClone(own) } })
-    }
-    if (can(tx.actor, 'website.styles.update') && can(tx.actor, 'website.pages.design')) {
-      const animations = await getTreeInteractions(tx, id)
-      if (animations.length) await saveTreeInteractions(tx, made.id, { interactions: animations })
-    }
+    const made = await createEntry(tx, PAGES, { data: await copiedData(tx, source.data as unknown as PageFields & Record<string, unknown>, input) })
+    await copyTranslations(tx, id, made, languages.others, input.translations)
+    await copyDesign(tx, id, made.id)
     return made.id
   })
   return getPage(ctx, created)
