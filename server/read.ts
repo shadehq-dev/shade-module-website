@@ -264,6 +264,98 @@ async function itemPathIn(ctx: ServiceContext, index: PathIndex, entry: Publishe
   }
 }
 
+type PageItem = ReturnType<typeof asItem>
+
+/** A page's slug and path. An item page stands at its template's address, in the language. */
+function pageAddress(index: PathIndex, pageId: string, locale: string, data: Data, entry: PublishedEntry | undefined): { slug: string, path: string } {
+  const slug = entry ? `${(index.templates.get(entry.collection)?.bases[locale]) ?? ''}/${String(entry.data[getCollection(entry.collection)?.slugField ?? ''] ?? '')}` : (data.slug as string | null) ?? ''
+  const path = entry ? pathOf(index.languages, locale, slug) : pathIn(index, pageId, locale) ?? pathOf(index.languages, locale, slug)
+  return { slug, path }
+}
+
+/**
+ * Its header and footer (the site's header and footer as trees): its own pick, else the defaults; none on the canvas,
+ * where the editor shows the page alone. Their components, media and links are the page's.
+ */
+async function pageParts(ctx: ServiceContext, data: Data, other: string | undefined, canvas: boolean) {
+  const header = canvas ? null : await partFor(ctx, 'header', data.layout as never, other)
+  const footer = canvas ? null : await partFor(ctx, 'footer', data.layout as never, other)
+  return { header, footer }
+}
+
+/** The media the trees, the components and the social image use (an item page's own come first). */
+async function pageMedia(ctx: ServiceContext, item: PageItem | undefined, trees: readonly NodeTree[], components: Awaited<ReturnType<typeof componentsForTrees>>, imageId: string | null, other: string | undefined): Promise<PublishedPage['media']> {
+  return {
+    ...item?.media,
+    ...await getPublicMediaById(ctx, [...trees.flatMap(one => findMediaReferences(one).map(ref => ref.mediaId)), ...componentMedia(components), ...(imageId ? [imageId] : [])], other)
+  }
+}
+
+/** The page's tree and its header's and footer's, the trees whose components, media and links the page carries. */
+const treesOf = (tree: NodeTree, header: { tree: NodeTree } | null, footer: { tree: NodeTree } | null): NodeTree[] => [tree, ...(header ? [header.tree] : []), ...(footer ? [footer.tree] : [])]
+
+/** The page's address in every visible language that has one. */
+async function pageAlternates(ctx: ServiceContext, index: PathIndex, pageId: string, entry: PublishedEntry | undefined): Promise<Record<string, string>> {
+  const alternates: Record<string, string> = {}
+  for (const code of [index.languages.default, ...index.languages.visible]) {
+    const other = entry ? await itemPathIn(ctx, index, entry, code) : pathIn(index, pageId, code)
+    if (other) alternates[code] = other
+  }
+  return alternates
+}
+
+/** When the page was published and last changed. A draft in preview has no publication yet: its version's time stands in. Item pages: the item's. */
+function pageDates(index: PathIndex, pageId: string, entry: PublishedEntry | undefined, preview: boolean, versionCreatedAt: string): { publishedAt: string, updatedAt: string } {
+  const published = index.pages.get(pageId)
+  return {
+    publishedAt: entry && !preview ? entry.publishedAt : published ? toIso(published.publishedAt) : versionCreatedAt,
+    updatedAt: entry && !preview ? entry.updatedAt : published ? toIso(published.updatedAt) : versionCreatedAt
+  }
+}
+
+/** The page's structured data (WS3): the presets of a page's own, from its own fields; item pages have none. */
+function pageStructuredData(settings: SiteSettings, index: PathIndex, data: Data, locale: string, address: { slug: string, path: string }, text: { title: string, seoTitle: string | null | undefined, description: string, siteName: string }, imageUrl: string | null, dates: { publishedAt: string, updatedAt: string }): ReturnType<typeof structuredDataOf> {
+  return structuredDataOf({
+    group: data.structuredData as never,
+    locale,
+    siteUrl: settings.siteUrl,
+    siteName: text.siteName,
+    path: address.path,
+    title: text.seoTitle || text.title,
+    description: text.description,
+    imageUrl,
+    publishedAt: dates.publishedAt,
+    updatedAt: dates.updatedAt,
+    crumbs: breadcrumbsOf(index, locale, address.slug, text.title, address.path, text.siteName)
+  })
+}
+
+/** The seo of a page as the site reads it: the template of its language, the image, the search engines' flags, the structured data. */
+function pageSeo(settings: SiteSettings, locale: string, page: { seo: Seo, title: string, description: string, path: string, preview: boolean, image: PublishedPage['seo']['image'], structuredData: ReturnType<typeof structuredDataOf> }): PublishedPage['seo'] {
+  return {
+    // The page's language's template and description, else the default language's (known issue 3.7).
+    title: settingsIn(settings, locale).titleTemplate.replace('%s', page.seo.title || page.title),
+    description: page.description,
+    image: page.image,
+    noindex: page.preview || !!page.seo.noindex,
+    canonical: page.seo.canonical || `${settings.siteUrl}${page.path === '/' ? '' : page.path}`,
+    ...(page.structuredData.length ? { structuredData: page.structuredData } : {})
+  }
+}
+
+/** Its interactions: as its last publish kept them, a preview's from the draft, the canvas's none (the editor plays them there). */
+async function pageInteractions(ctx: ServiceContext, pageId: string, tree: NodeTree, preview: boolean, canvas: boolean): Promise<PublishedPage['interactions']> {
+  return canvas ? null : preview ? await interactionsOfPage(ctx.db, pageId, tree) : await publishedInteractions(ctx.db, pageId)
+}
+
+/**
+ * What the tree's bindings read as `entry`: the page's own fields, or on an item page the item it is
+ * built for, as an Each reads one (decision 0013).
+ */
+function pageEntry(item: PageItem | undefined, data: Data, path: string): PublishedPage['entry'] {
+  return item ? sourceItemValue({ id: item.id, data: bindableValues(getCollection(item.collection)?.fields ?? [], item.data), path }) : bindableValues(pages.fields, data)
+}
+
 /**
  * The shared resolution of `getPublicPage` and `getPreviewPage`: a page version in a language, with SEO defaults
  * applied, its media inlined and its page links as paths.
@@ -276,49 +368,22 @@ async function resolvePage(ctx: ServiceContext, settings: SiteSettings, index: P
   // Built from elements (editor plan C3): the tree as saved; the block view (`content`) is empty.
   const tree = asNodeTree(data.content)
   const seo = (item ? itemSeo(entry!) : data.seo ?? {}) as Seo
-  const slug = item ? `${(index.templates.get(entry!.collection)?.bases[locale]) ?? ''}/${String(entry!.data[getCollection(entry!.collection)?.slugField ?? ''] ?? '')}` : (data.slug as string | null) ?? ''
-  const path = item ? pathOf(index.languages, locale, slug) : pathIn(index, pageId, locale) ?? pathOf(index.languages, locale, slug)
+  const address = pageAddress(index, pageId, locale, data, entry)
+  const { slug, path } = address
   const imageId = seo.image?.mediaId ?? settings.defaultSeo.image?.mediaId ?? null
-  // Its header and footer (the site's header and footer as trees): its own pick, else the defaults; none on the canvas,
-  // where the editor shows the page alone. Their components, media and links are the page's.
   const other = locale === index.languages.default ? undefined : locale
-  const header = canvas ? null : await partFor(ctx, 'header', data.layout as never, other)
-  const footer = canvas ? null : await partFor(ctx, 'footer', data.layout as never, other)
-  const trees = [tree, ...(header ? [header.tree] : []), ...(footer ? [footer.tree] : [])]
+  const { header, footer } = await pageParts(ctx, data, other, canvas)
+  const trees = treesOf(tree, header, footer)
   // The library components the trees use (editor plan C5); on the canvas, the whole library, as any may be added.
   const components = await componentsForTrees(ctx.db, trees, canvas)
-  const media = {
-    ...item?.media,
-    ...await getPublicMediaById(ctx, [...trees.flatMap(one => findMediaReferences(one).map(ref => ref.mediaId)), ...componentMedia(components), ...(imageId ? [imageId] : [])], other)
-  }
-  const alternates: Record<string, string> = {}
-  for (const code of [index.languages.default, ...index.languages.visible]) {
-    const other = item ? await itemPathIn(ctx, index, entry!, code) : pathIn(index, pageId, code)
-    if (other) alternates[code] = other
-  }
-  const title = item ? itemTitle(entry!) : (data.title as string | null) ?? ''
-  const published = index.pages.get(pageId)
-  // A draft in preview has no publication yet: its version's time stands in. Item pages: the item's.
-  const publishedAt = entry && !preview ? entry.publishedAt : published ? toIso(published.publishedAt) : version.createdAt
-  const updatedAt = entry && !preview ? entry.updatedAt : published ? toIso(published.updatedAt) : version.createdAt
+  const media = await pageMedia(ctx, item, trees, components, imageId, other)
+  const alternates = await pageAlternates(ctx, index, pageId, entry)
+  const title = entry ? itemTitle(entry) : (data.title as string | null) ?? ''
+  const dates = pageDates(index, pageId, entry, preview, version.createdAt)
   const description = seo.description || settingsIn(settings, locale).description
   const siteName = settingsIn(settings, locale).siteName
-  // Its structured data (WS3): the presets of a page's own, from its own fields; item pages have none.
-  const structuredData = item
-    ? []
-    : structuredDataOf({
-        group: data.structuredData as never,
-        locale,
-        siteUrl: settings.siteUrl,
-        siteName,
-        path,
-        title: seo.title || title,
-        description,
-        imageUrl: imageId ? media[imageId]?.url ?? null : null,
-        publishedAt,
-        updatedAt,
-        crumbs: breadcrumbsOf(index, locale, slug, title, path, siteName)
-      })
+  const image = imageId ? media[imageId] ?? null : null
+  const structuredData = item ? [] : pageStructuredData(settings, index, data, locale, address, { title, seoTitle: seo.title, description, siteName }, image?.url ?? null, dates)
   return {
     id: pageId,
     locale,
@@ -326,30 +391,18 @@ async function resolvePage(ctx: ServiceContext, settings: SiteSettings, index: P
     path,
     alternates,
     title,
-    seo: {
-      // The page's language's template and description, else the default language's (known issue 3.7).
-      title: settingsIn(settings, locale).titleTemplate.replace('%s', seo.title || title),
-      description,
-      image: imageId ? media[imageId] ?? null : null,
-      noindex: preview || !!seo.noindex,
-      canonical: seo.canonical || `${settings.siteUrl}${path === '/' ? '' : path}`,
-      ...(structuredData.length ? { structuredData } : {})
-    },
+    seo: pageSeo(settings, locale, { seo, title, description, path, preview, image, structuredData }),
     tree,
     localStyles: await localStyledNodes(ctx.db, pageId, tree, preview),
-    // Its interactions (editor plan C7): as its last publish kept them, a preview's from the draft, the canvas's none
-    // (the editor plays them there).
-    interactions: canvas ? null : preview ? await interactionsOfPage(ctx.db, pageId, tree) : await publishedInteractions(ctx.db, pageId),
-    // What the tree's bindings read as `entry` (editor plan C4): the page's own fields, or on an item page the item it
-    // is built for, as an Each reads one (decision 0013).
-    entry: item ? sourceItemValue({ id: item.id, data: bindableValues(getCollection(item.collection)?.fields ?? [], item.data), path }) : bindableValues(pages.fields, data),
+    interactions: await pageInteractions(ctx, pageId, tree, preview, canvas),
+    entry: pageEntry(item, data, path),
     components,
     ...(canvas ? {} : { header, footer }),
     media,
     links: { ...item?.links, ...await linksIn(ctx, index, trees, locale) },
     ...(item ? { item } : {}),
-    publishedAt,
-    updatedAt
+    publishedAt: dates.publishedAt,
+    updatedAt: dates.updatedAt
   }
 }
 
