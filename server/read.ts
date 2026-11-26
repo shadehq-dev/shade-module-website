@@ -1,4 +1,5 @@
 import {
+  accountApiUrl,
   assertCan,
   findEntryLinks,
   findMediaReferences,
@@ -41,6 +42,7 @@ import { listPublicRedirects } from './redirects.ts'
 import { breadcrumbsOf, structuredDataOf } from './structured-data.ts'
 import { compiledStylesCss, localStyledNodes, partStyledNodes, PART_TREE } from './styles.ts'
 import { readThemeTokens } from './theme.ts'
+import { SOCIAL_IMAGE_HEIGHT, SOCIAL_IMAGE_WIDTH, socialImageInput, socialImageKey, socialImagePng } from './social-image.ts'
 import { sourceItemValue, type PublishedPage } from '@shadestack/render/published'
 import { fontFacesCss, themeToCss } from '@shadestack/styles'
 
@@ -382,7 +384,9 @@ async function resolvePage(ctx: ServiceContext, settings: SiteSettings, index: P
   const dates = pageDates(index, pageId, entry, preview, version.createdAt)
   const description = seo.description || settingsIn(settings, locale).description
   const siteName = settingsIn(settings, locale).siteName
-  const image = imageId ? media[imageId] ?? null : null
+  // Without an image of its own or the site's default, a published page is shared with its title drawn on the theme.
+  const image = (imageId ? media[imageId] : undefined)
+    ?? (preview ? null : await generatedImage(ctx, settings, locale, { page: pageId, ...(entry ? { item: entry.id } : {}) }, seo.title || title))
   const structuredData = item ? [] : pageStructuredData(settings, index, data, locale, address, { title, seoTitle: seo.title, description, siteName }, image?.url ?? null, dates)
   return {
     id: pageId,
@@ -404,6 +408,62 @@ async function resolvePage(ctx: ServiceContext, settings: SiteSettings, index: P
     publishedAt: dates.publishedAt,
     updatedAt: dates.updatedAt
   }
+}
+
+// ─── the generated social image ──────────────────────────────────────────────────────────────────
+
+/** Whose generated social image: a page by its id, an item page by its template's id and the item's. */
+export interface SocialImageSource { page: string, item?: string }
+
+/**
+ * A published page's social image when it has neither its own nor the site's default: its title (its SEO title, else
+ * its title) drawn on the theme (server/social-image.ts), at the plugin's public route
+ * (`/api/v1/account/website/social-image/<locale>/<page>[/<item>]/<key>`), whose last part is the image's key, so the
+ * address changes with what it shows. Null when the theme has no web font to draw it in, or SHADE's own address is
+ * not set (`SHADE_API_URL`).
+ */
+async function generatedImage(ctx: ServiceContext, settings: SiteSettings, locale: string, source: SocialImageSource, title: string): Promise<NonNullable<PublishedPage['seo']['image']> | null> {
+  const input = socialImageInput(await readThemeTokens(ctx.db), title, settingsIn(settings, locale).siteName)
+  if (!input) return null
+  const key = socialImageKey(input)
+  const url = accountApiUrl(ctx, 'website', ['social-image', locale, source.page, ...(source.item ? [source.item] : []), key].join('/'))
+  return url ? { id: `social-image-${key}`, url, mime: 'image/png', width: SOCIAL_IMAGE_WIDTH, height: SOCIAL_IMAGE_HEIGHT, alt: input.title, focal: null, variants: [] } : null
+}
+
+/** The title and image a page is shared with, published in a language: a page's own, or an item page's from its item. NOT_FOUND when it isn't public there. */
+async function sharedSeo(ctx: ServiceContext, index: PathIndex, locale: string, source: SocialImageSource): Promise<{ title: string, image: string | null }> {
+  const options = locale === index.languages.default ? {} : { locale }
+  if (source.item) {
+    const template = [...index.templates.values()].find(candidate => candidate.pageId === source.page)
+    if (!template) throw notFound('Page not found')
+    const entry = await getPublicEntry(ctx, template.collection, source.item, options)
+    if (!itemSlug(template, entry, locale)) throw notFound('Page not found')
+    const seo = itemSeo(entry)
+    return { title: seo.title ?? '', image: seo.image?.mediaId ?? null }
+  }
+  const published = index.pages.get(source.page)
+  if (!published || !pathIn(index, source.page, locale)) throw notFound('Page not found')
+  const data: Data = (await getEntryVersion(ctx, PAGES, source.page, published.versionId, options)).data
+  const seo = (data.seo ?? {}) as Seo
+  return { title: seo.title || ((data.title as string | null) ?? ''), image: seo.image?.mediaId ?? null }
+}
+
+/**
+ * The generated social image of a published page in a language, as PNG (`generatedImage`'s address): drawn as the page
+ * is now, whatever key the address names, and kept in memory by its key (`socialImagePng`). NOT_FOUND for a page that
+ * isn't public there, one with an image of its own or the site's default, and a theme without a web font.
+ */
+export async function getSocialImage(ctx: ServiceContext, locale: string, source: SocialImageSource): Promise<Response> {
+  assertCan(ctx.actor, 'content.read')
+  const settings = await readSiteSettings(ctx.db)
+  const languages = languagesOf(settings)
+  const code = publicLocale(languages, locale)
+  const { title, image } = await sharedSeo(ctx, await pathIndex(ctx.db, languages), code, source)
+  const imageId = image ?? settings.defaultSeo.image?.mediaId ?? null
+  if (imageId && (await getPublicMediaById(ctx, [imageId], code === languages.default ? undefined : code))[imageId]) throw notFound('The page has an image of its own')
+  const input = socialImageInput(await readThemeTokens(ctx.db), title, settingsIn(settings, code).siteName)
+  if (!input) throw notFound('The theme has no web font to draw the image in')
+  return new Response(new Blob([await socialImagePng(ctx, input) as Uint8Array<ArrayBuffer>]), { headers: { 'content-type': 'image/png' } })
 }
 
 // ─── preview ─────────────────────────────────────────────────────────────────────────────────────
