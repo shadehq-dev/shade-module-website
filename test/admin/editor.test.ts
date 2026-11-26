@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { emptyStyleSheet } from '@shadestack/styles'
 import { createExpressionChecker, findNode, insertNode, SCHEMA_VERSION, updateNode, validateTree, WIDGETS, type NodeTree, type TreeNode, type WidgetName } from '@shadestack/tree'
-import { attributesOf, clipboardText, ELEMENT_KINDS, flagOf, History, insertOperation, listOfRow, moveOperation, moveTarget, nodesFromClipboard, outline, stylesFromClipboard, rangeOf, rowIcon, rowSummary, settingSection, tagChoices, textOf, topSelected, updateOperation, widgetEntries, withNewIds } from '../../admin/editor.ts'
+import { animationsFromClipboard, attributesOf, clipboardText, ELEMENT_KINDS, flagOf, History, insertOperation, listOfRow, moveOperation, moveTarget, nodesFromClipboard, outline, stylesFromClipboard, rangeOf, rowIcon, rowSummary, settingSection, tagChoices, textOf, topSelected, updateOperation, widgetEntries, withNewIds } from '../../admin/editor.ts'
 import { ownStylesOf, withCopiedStyles } from '../../shared/copying.ts'
 import en from '../../admin/locales/en.json'
 import nl from '../../admin/locales/nl.json'
@@ -174,6 +174,17 @@ describe('the clipboard', () => {
   it('carries copied nodes as JSON another tab can read back', () => {
     const nodes = [findNode(tree, 'title')!.node, findNode(tree, 'end')!.node]
     expect(nodesFromClipboard(clipboardText(nodes))).toEqual(nodes)
+  })
+
+  it('carries the animations that go with copied nodes, and only what is shaped like one', () => {
+    const fade = { id: 'fade', trigger: { on: 'load' }, targets: ['title'], animation: { kind: 'keyframes', keyframes: [], timing: { duration: { kind: 'time', value: 300, unit: 'ms' } } } }
+    const glow = { id: 'glow', trigger: { on: 'pointer', node: 'title' } }
+    const text = clipboardText([findNode(tree, 'title')!.node], {}, [fade, glow] as never)
+    expect(animationsFromClipboard(text)).toEqual([fade, glow])
+    expect(animationsFromClipboard(clipboardText([findNode(tree, 'title')!.node]))).toEqual([])
+    const odd = JSON.stringify({ kind: 'shade:nodes', v: 1, nodes: [{}], animations: [null, { id: 1 }, { id: 'a', trigger: { on: 'load' }, targets: [3], animation: {} }, { id: 'b', trigger: { on: 'load' }, targets: [], animation: { kind: 'timeline', steps: [{ targets: 'x' }] } }, glow] })
+    expect(animationsFromClipboard(odd)).toEqual([glow])
+    expect(animationsFromClipboard('Sky days')).toEqual([])
   })
 
   it('takes nothing else: other text, another kind, no nodes, too many', () => {

@@ -4,6 +4,7 @@ import type { CanvasOperation } from '@shadestack/tree/canvas'
 import type { LibraryEntry } from '../shared/components.ts'
 import { LINK_CLASS } from './styles.ts'
 
+import type { Interaction } from '@shadestack/interactions'
 import type { OwnStyles } from '../shared/copying.ts'
 
 export { componentSelection, withNewIds } from '../shared/copying.ts'
@@ -237,9 +238,36 @@ export class History<T = NodeTree> {
 const CLIPBOARD_KIND = 'shade:nodes'
 const MAX_CLIPBOARD_NODES = 100
 
-/** Copied nodes as clipboard text, with their own styles (by node id) so a paste on another page keeps their look. */
-export function clipboardText(nodes: readonly TreeNode[], styles: OwnStyles = {}): string {
-  return JSON.stringify({ kind: CLIPBOARD_KIND, v: 1, nodes, ...(Object.keys(styles).length ? { styles } : {}) })
+/**
+ * Copied nodes as clipboard text, with their own styles (by node id) and the animations that go with them, so a paste
+ * on another page keeps their look and motion.
+ */
+export function clipboardText(nodes: readonly TreeNode[], styles: OwnStyles = {}, animations: readonly Interaction[] = []): string {
+  return JSON.stringify({ kind: CLIPBOARD_KIND, v: 1, nodes, ...(Object.keys(styles).length ? { styles } : {}), ...(animations.length ? { animations } : {}) })
+}
+
+/**
+ * The animations in clipboard text: those shaped enough to copy (an id, a trigger, and the targets and animation of
+ * one that plays). What the copies become is still untrusted: the editor checks them as typed, the save again.
+ */
+export function animationsFromClipboard(text: string): Interaction[] {
+  try {
+    const { animations } = JSON.parse(text) as { animations?: unknown }
+    if (!Array.isArray(animations)) return []
+    return animations.filter((item: unknown): item is Interaction => {
+      const value = item as Record<string, unknown> | null
+      if (!value || typeof value !== 'object' || typeof value.id !== 'string') return false
+      const trigger = value.trigger as Record<string, unknown> | null
+      if (!trigger || typeof trigger !== 'object' || typeof trigger.on !== 'string' || (trigger.node !== undefined && typeof trigger.node !== 'string')) return false
+      if (trigger.on === 'pointer') return true
+      const animation = value.animation as Record<string, unknown> | null
+      const strings = (list: unknown) => Array.isArray(list) && list.every(entry => typeof entry === 'string')
+      return strings(value.targets) && !!animation && typeof animation === 'object'
+        && (animation.kind !== 'timeline' || (Array.isArray(animation.steps) && animation.steps.every((step: unknown) => !!step && typeof step === 'object' && ((step as { targets?: unknown }).targets === undefined || strings((step as { targets?: unknown }).targets)))))
+    })
+  } catch {
+    return []
+  }
 }
 
 /** The own styles in clipboard text (by the copied nodes' ids); what the insert and the styles' check take is untrusted. */

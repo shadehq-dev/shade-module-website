@@ -10,8 +10,11 @@ import {
   validation,
   type ServiceContext
 } from '@shadestack/plugin-sdk/server'
+import type { Interaction } from '@shadestack/interactions'
+import type { TreeNode } from '@shadestack/tree'
 import * as z from 'zod'
 import { PAGES } from '../shared/collections.ts'
+import { copiedInteractions, playedIn, withRenamedPlays } from '../shared/copying.ts'
 import { DuplicatePageInput, type PageWithDraft } from '../shared/pages.ts'
 import { websitePages, websitePagesLocales } from './collections.generated.sql.ts'
 import { getTreeInteractions, saveTreeInteractions } from './interactions.ts'
@@ -19,7 +22,7 @@ import { getPage } from './pages.ts'
 import { getStyles, saveStyles } from './styles.ts'
 
 /*
- * Copies (WS1): a page as a new draft, and the own styles of copied nodes. A copy keeps what the page is made of and
+ * Copies: a page as a new draft, and the own styles and animations of copied nodes. A copy keeps what the page is made of and
  * none of what it has been: not its publication, not its redirects.
  */
 
@@ -143,6 +146,22 @@ export async function copyOwnStyles(ctx: ServiceContext, from: string, to: strin
   const copied = Object.fromEntries([...ids].flatMap(([old, copy]) => own[old] ? [[copy, structuredClone(own[old])]] : []))
   if (!Object.keys(copied).length) return
   await saveStyles(ctx, { ...sheet, local: { ...sheet.local, [to]: { ...sheet.local?.[to], ...copied } } })
+}
+
+/**
+ * The animations of tree `to` once the copies of nodes of tree `from` are in it: its own, and copies of those of
+ * `from` that go with the copied nodes (`copiedInteractions`; `ids` maps each old node id to its copy's). The
+ * `playInteraction`s in `copies` (fresh copies: changed in place) are renamed to match. Undefined when none go, or
+ * the caller may not change animations: then the copies are saved without them, as before.
+ */
+export async function animationsForCopy(ctx: ServiceContext, from: string, to: string, copies: readonly TreeNode[], ids: ReadonlyMap<string, string>): Promise<Interaction[] | undefined> {
+  if (!can(ctx.actor, 'website.styles.update') || !can(ctx.actor, 'website.pages.design')) return undefined
+  const source = await getTreeInteractions(ctx, from)
+  const there = from === to ? source : await getTreeInteractions(ctx, to)
+  const copied = copiedInteractions(source, ids, there.map(interaction => interaction.id), playedIn(copies))
+  if (!copied.interactions.length) return undefined
+  withRenamedPlays(copies, copied.renamed)
+  return [...there, ...copied.interactions]
 }
 
 /** The ids of `ids` that have own styles in tree `treeId`; none when the caller may not read styles. */

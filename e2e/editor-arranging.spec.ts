@@ -87,6 +87,42 @@ test('arranges a page\'s elements: add, move by keyboard and by dragging, copy a
   }
 })
 
+test('takes a node\'s animations along when it is duplicated or pasted, under new ids, and saves them', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  const { site, server } = await standIn()
+  try {
+    const { id, order, row } = await openEditor(page, site, `Motion copy ${Date.now()}`, linesTree())
+    const fade = { id: 'fade', trigger: { on: 'load' }, targets: ['s1'], animation: { kind: 'keyframes', keyframes: [{ opacity: { kind: 'number', value: 0 } }, { opacity: { kind: 'number', value: 1 } }], timing: { duration: { kind: 'time', value: 300, unit: 'ms' } } } }
+    expect((await page.request.put(`/api/plugins/website/interactions/${id}`, { data: { interactions: [fade] } })).ok()).toBe(true)
+    await page.reload()
+    // The stand-in clicks once it loads: wait for that click before selecting, as opening the editor does.
+    await expect.poll(async () => page.frames().find(frame => frame.url().startsWith(site))?.evaluate(() => (window as unknown as { clicked?: string | null }).clicked)).not.toBeUndefined()
+    await expect.poll(order).toEqual(['sec', 'gap', 's1', 's2'])
+
+    await row('s1').click()
+    await page.keyboard.press('Control+d')
+    await expect.poll(async () => (await order()).length).toBe(5)
+    const copy = (await order())[3]!
+    await page.getByTestId('website-editor-save').click()
+    await expect(page.getByText('Page saved as a new draft').first()).toBeVisible()
+    const stored = await (await page.request.get(`/api/plugins/website/interactions/${id}`)).json() as { id: string, targets: string[] }[]
+    expect(stored.map(item => [item.id, item.targets])).toEqual([['fade', ['s1']], ['fade-copy', [copy]]])
+
+    // Copied and pasted, it takes them along too: the clipboard carries them.
+    await row('s1').click()
+    await page.keyboard.press('Control+c')
+    await page.keyboard.press('Control+v')
+    await expect.poll(async () => (await order()).length).toBe(6)
+    const pasted = (await order())[3]!
+    await page.getByTestId('website-editor-save').click()
+    await expect.poll(async () => ((await (await page.request.get(`/api/plugins/website/interactions/${id}`)).json()) as { id: string, targets: string[] }[]).map(item => [item.id, item.targets]))
+      .toEqual([['fade', ['s1']], ['fade-copy', [copy]], ['fade-copy-2', [pasted]]])
+  } finally {
+    await settings(page.request, { previewUrl: 'http://localhost:4321' })
+    server.close()
+  }
+})
+
 test('acts on elements from the element menu (a row\'s ⋮ and a right-click), and folds and unfolds everything', async ({ page }) => {
   const { site, server } = await standIn()
   try {

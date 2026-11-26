@@ -399,7 +399,7 @@ function previewInteraction(interaction: AnimatedInteraction) {
   send({ type: 'play', interactions: played })
 }
 
-const { placeFor, firstList, insertAll, remove, duplicate, move, moveSelected } = useArranging({ change, draft, selected, currentList, rules, slotsOf, sheet, treeId, stylesEditable, t })
+const { placeFor, firstList, insertAll, remove, duplicate, move, moveSelected } = useArranging({ change, draft, selected, currentList, rules, slotsOf, sheet, treeId, stylesEditable, interactions, motionEditable, t })
 
 /** A change from the style panel to the styles alone. */
 function changeStyles(next: StyleSheet) {
@@ -551,7 +551,7 @@ async function duplicatePage() {
 
 // ─── the clipboard ───────────────────────────────────────────────────────────────────────────────
 
-const { copy, cut, paste } = useClipboard({ draft, selected, remove, insertAll, sheet, treeId, t, toast })
+const { copy, cut, paste } = useClipboard({ draft, selected, remove, insertAll, sheet, interactions, treeId, t, toast })
 
 // ─── adding elements ─────────────────────────────────────────────────────────────────────────────
 
