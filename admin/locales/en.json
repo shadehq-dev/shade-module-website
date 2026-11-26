@@ -538,9 +538,18 @@
         "placeholder": "Placeholder text",
         "marker": "List marker"
       },
-      "containers": {
-        "label": "Container query",
-        "none": "No container query"
+      "condition": {
+        "label": "Condition",
+        "none": "No condition: the screen width above the page",
+        "forced-colors": "High contrast (forced colours)",
+        "reduced-motion": "Reduced motion",
+        "supports": "When the browser supports a feature",
+        "forced-colorsHint": "For visitors with high contrast or other forced colours (Windows). The canvas shows these rules, but not the system colours the browser puts in place of the site's: check them in Windows' contrast themes.",
+        "reduced-motionHint": "For visitors who ask for less motion. The canvas shows these rules as if they did.",
+        "property": "Property to test",
+        "value": "Value to test",
+        "not": "When the browser doesn't support it",
+        "testHint": "Pick a property and a value to test first; the browser uses these styles only when it takes them."
       },
       "search": "Find a property",
       "groups": {

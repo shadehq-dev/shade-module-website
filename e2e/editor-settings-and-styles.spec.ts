@@ -267,6 +267,63 @@ test('styles a checked state with a radial gradient and a width that subtracts a
   }
 })
 
+test('styles for a visitor\'s setting and a feature test, the canvas showing the setting as if it held', async ({ page }) => {
+  const { site, server } = await standIn()
+  const before = await (await page.request.get('/api/plugins/website/styles')).json() as Record<string, unknown>
+  try {
+    const content = { version: 2, nodes: [{ id: 'sec', type: 'element', tag: 'section', children: [] }] }
+    const { id, row, sent } = await openEditor(page, site, `Conditions ${Date.now()}`, content)
+    const css = async () => (await sent() as { type: string, css?: string }[]).filter(message => message.type === 'styles').at(-1)?.css ?? ''
+    const panel = page.getByTestId('website-style-panel')
+    const node = `[data-s="${treeHook(id)}:sec"]`
+    await row('sec').click()
+    await page.getByRole('tab', { name: 'Style' }).click()
+    const condition = panel.getByRole('combobox', { name: 'Condition' })
+    const find = panel.getByRole('textbox', { name: 'Find a property' })
+
+    // Reduced motion: the canvas writes its rules as if the visitor asked for it, until another condition is picked.
+    await condition.click()
+    await page.getByRole('option', { name: 'Reduced motion' }).click()
+    await expect(panel.getByTestId('website-style-condition-hint')).toContainText('less motion')
+    await expect(panel.getByTestId('website-style-where')).toContainText('Reduced motion')
+    await find.fill('Opacity')
+    const opacityRow = panel.getByTestId('website-style-opacity')
+    await opacityRow.getByRole('button', { name: 'Opacity: Kind of value' }).click()
+    await page.getByRole('menuitem', { name: 'Number' }).click()
+    const opacity = opacityRow.getByRole('spinbutton', { name: 'Opacity' })
+    await opacity.fill('0.5')
+    await opacity.press('Tab')
+    await expect.poll(css).toContain(`${node}{opacity:.5}`)
+    await expect.poll(css).not.toContain('prefers-reduced-motion')
+    // High contrast says what the canvas can't show.
+    await condition.click()
+    await page.getByRole('option', { name: 'High contrast (forced colours)' }).click()
+    await expect(panel.getByTestId('website-style-condition-hint')).toContainText('system colours')
+    await expect.poll(css).toContain(`@media (prefers-reduced-motion:reduce){${node}{opacity:.5}}`)
+
+    // A feature test: nothing to change until it has a property and a value.
+    await condition.click()
+    await page.getByRole('option', { name: 'When the browser supports a feature' }).click()
+    await expect(opacityRow.getByRole('button', { name: 'Opacity: Kind of value' })).toBeDisabled()
+    await panel.getByRole('button', { name: 'Property to test' }).click()
+    await page.getByRole('option', { name: 'Display', exact: true }).click()
+    await panel.getByTestId('website-style-test').getByRole('combobox', { name: 'Value to test' }).click()
+    await page.getByRole('option', { name: 'grid', exact: true }).click()
+    await panel.getByRole('checkbox', { name: 'When the browser doesn\'t support it' }).click()
+    await expect(panel.getByTestId('website-style-where')).toContainText('@supports not (display:grid)')
+    await opacityRow.getByRole('button', { name: 'Opacity: Kind of value' }).click()
+    await page.getByRole('menuitem', { name: 'Number' }).click()
+    await opacity.fill('0.25')
+    await opacity.press('Tab')
+    await expect.poll(css).toContain(`@supports not (display:grid){${node}{opacity:.25}}`)
+    await expectAccessible(page)
+  } finally {
+    await page.request.put('/api/plugins/website/styles', { data: { ...before, revision: ((await (await page.request.get('/api/plugins/website/styles')).json()) as { revision: string | null }).revision } })
+    await settings(page.request, { previewUrl: 'http://localhost:4321' })
+    server.close()
+  }
+})
+
 test('locks parts of a page as a designer, and holds a content editor to texts and to the locks (C6)', async ({ page, browser }) => {
   const { site, server } = await standIn()
   const stamp = Date.now()

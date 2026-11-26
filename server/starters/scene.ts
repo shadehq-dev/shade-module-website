@@ -6,7 +6,8 @@ import type { BuildContext, Starter } from './helpers.ts'
 /*
  * Scroll scenes: a section several screens long whose frame stays on screen (sticky) while its parts move with the
  * scroll, by a `scrollProgress` timeline tied to the stretch the frame is pinned for. On a phone nothing is pinned and
- * the timeline doesn't play: the parts sit in order. Under reduced motion the timeline shows its end state at once.
+ * the timeline doesn't play: the parts sit in order. Under reduced motion the scene is laid out as on a phone at every
+ * width (`calm`), so nothing is held on screen while the page scrolls, and the timeline shows its end state at once.
  */
 
 /** How many screens long a scene may be: its variants, each a class setting the section's height. */
@@ -37,6 +38,9 @@ export function phoneRules(wide: Declarations, phone: Declarations, sheet: Build
   }
   return rules
 }
+
+/** A rule for visitors who ask for less motion: the phone's layout, written over what the wider screens set. */
+const calm = (declarations: Declarations): StyleRule => ({ media: 'reduced-motion', declarations })
 
 /** The widths a scene's timeline plays at: every one but a phone's (`phoneRules`' narrowest band). */
 export function beyondPhone(sheet: BuildContext['sheet']): Interaction['scope'] {
@@ -71,13 +75,13 @@ export const SCENE_STARTERS: readonly Starter[] = [
           { 'display': kw('block'), 'position': kw('absolute'), 'top': vh(100), 'bottom': vh(100), 'left': px(0), 'right': px(0), 'visibility': kw('hidden'), 'pointer-events': kw('none') },
           { display: kw('none') },
           sheet
-        ) },
+        ).concat(calm({ display: kw('none') })) },
         'pinned-scene-frame': { rules: phoneRules(
           { 'position': kw('sticky'), 'top': px(0), 'height': vh(100), 'overflow-x': kw('hidden'), 'overflow-y': kw('hidden'), 'grid-template-columns': columns(2), 'align-items': kw('center') },
           {},
           sheet,
           { ...stack('space-8'), ...sides('padding', v('space-12'), v('space-4')), 'max-width': v('container'), 'margin-left': kw('auto'), 'margin-right': kw('auto') }
-        ) },
+        ).concat(calm({ 'position': kw('static'), 'height': kw('auto'), 'overflow-x': kw('visible'), 'overflow-y': kw('visible'), 'grid-template-columns': kw('none'), 'align-items': kw('normal') })) },
         'pinned-scene-text': style(stack('space-4')),
         'pinned-scene-stage': style({ 'display': kw('grid'), 'perspective': px(1200), 'justify-items': kw('center') }),
         'pinned-scene-stack': style({ ...stack('space-4'), 'width': pct(100), 'max-width': rem(28), 'transform-style': kw('preserve-3d') }),
@@ -87,7 +91,7 @@ export const SCENE_STARTERS: readonly Starter[] = [
           {},
           sheet,
           { ...sides('padding', v('space-6'), v('space-6')), 'background-color': v('color-surface'), ...themeBorder(), ...radius(v('radius')), 'backface-visibility': kw('hidden') }
-        ) } satisfies LocalStyle]))
+        ).concat(calm({ 'grid-column': kw('auto'), 'grid-row': kw('auto') })) } satisfies LocalStyle]))
       }
       const scope = beyondPhone(sheet)
       const timeline: Interaction = {
@@ -138,8 +142,8 @@ export const SCENE_STARTERS: readonly Starter[] = [
           defaults: {}
         },
         local,
-        // A scene's length, by variant: n screens beyond a phone, as long as its parts on one.
-        classes: SCENE_SCREENS.map(n => ({ id: `pinned-scene-${n}`, name: `Pinned scene, ${n} screens`, rules: phoneRules({ height: vh(n * 100) }, {}, sheet) })),
+        // A scene's length, by variant: n screens beyond a phone, as long as its parts on one or under reduced motion.
+        classes: SCENE_SCREENS.map(n => ({ id: `pinned-scene-${n}`, name: `Pinned scene, ${n} screens`, rules: [...phoneRules({ height: vh(n * 100) }, {}, sheet), calm({ height: kw('auto') })] })),
         interactions: [timeline]
       }
     }

@@ -2,7 +2,7 @@
 import { slugify } from '@shadestack/plugin-sdk/shared'
 import { childrenIn, createNodeId, findNode, idsIn, insertNode, isWidgetName, mayChangeField, removeNode, updateNode, walkNodes, WIDGETS, type ComponentInterface, type EditorRole, type ListName, type NodePatch, type NodeTree, type TreeNode, type TreeRules, type WidgetName } from '@shadestack/tree'
 import { validateTreeInteractions, type Interaction } from '@shadestack/interactions'
-import { emptyStyleSheet, type StyleSheet } from '@shadestack/styles'
+import { emptyStyleSheet, type MediaCondition, type StyleSheet } from '@shadestack/styles'
 import { PAGES, PARTS } from '../shared/collections'
 import { ComponentKey, type LibraryEntry } from '../shared/components'
 import type { EditorData } from '../shared/data'
@@ -221,11 +221,13 @@ const modeItems = computed(() => [
   { label: t('website.editor.modes.dark'), value: 'dark' }
 ])
 const mode = ref<ColourMode>('visitor')
+/** The visitor's setting the style panel edits rules for, shown on the canvas as if it held. */
+const holding = shallowRef<readonly MediaCondition[]>([])
 
 // ─── the canvas ──────────────────────────────────────────────────────────────────────────────────
 
 const media = useMedia()
-const canvas = useCanvas({ id, componentName, isComponent, isPart, draft, sheet, showing, mode, media: { cache: media.cache, load: media.load }, errorMessage: apiErrorMessage })
+const canvas = useCanvas({ id, componentName, isComponent, isPart, draft, sheet, showing, mode, holding, media: { cache: media.cache, load: media.load }, errorMessage: apiErrorMessage })
 const { frame, link, linkError, renderError, send, sendChange } = canvas
 
 // ─── live values, for the Data tab ───────────────────────────────────────────────────────────────
@@ -1071,6 +1073,7 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
                   :editable="stylesEditable"
                   @styles="changeStyles"
                   @classes="changeClasses"
+                  @holding="(settings: MediaCondition[]) => holding = settings"
                 />
                 <MotionPanel
                   v-else-if="current?.type === 'element' && panel === 'motion'"

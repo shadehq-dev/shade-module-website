@@ -5,7 +5,7 @@ import nl from '../../admin/locales/nl.json'
 import { applies, areaNameOf, choicesOf, classIdFor, describeValue, entriesOf, GROUPS, itemSpecOf, KEYWORD_ICONS, nextItem, propertiesIn, ruleFor, segmentedKeywords, SIDE_SETS, startingList, startingValue, stepped, typedNumber, unitGroups, valueChoices, viewportsOf, withClassName, withContainer, withDeclaration, withLinkClass, withNewClass, LINK_CLASS, type RuleContext } from '../../admin/styles.ts'
 import { variablesFor } from '../testing/style-variables.ts'
 
-const base: RuleContext = { breakpoint: null, container: null, state: null, pseudo: null }
+const base: RuleContext = { breakpoint: null, container: null, media: null, supports: null, state: null, pseudo: null }
 const local: StyleSource = { kind: 'local', treeId: 'page-1', nodeId: 'title' }
 const red = { kind: 'color', hex: '#ff0000' } as const
 const valid = (sheet: StyleSheet) => {
@@ -37,6 +37,23 @@ describe('changing one declaration', () => {
     expect(styled.classes[0]).toEqual({ id, name: 'Button primary', rules: [{ pseudo: 'before', declarations: { content: { kind: 'string', value: '→' } } }] })
     valid(styled)
     expect(() => withDeclaration(sheet, { kind: 'class', id: 'nope' }, base, 'color', red)).toThrow(/no class/)
+  })
+
+  it('writes to the rule for a visitor\'s setting or a feature test, one per test whatever the order of its keys', () => {
+    const forced = withDeclaration(emptyStyleSheet(), local, { ...base, media: 'forced-colors' }, 'color', red)
+    expect(ruleFor(forced, local, { ...base, media: 'forced-colors' })).toEqual({ media: 'forced-colors', declarations: { color: red } })
+    expect(ruleFor(forced, local, base)).toBeUndefined()
+    valid(forced)
+
+    const grid = { property: 'display', value: { kind: 'keyword', value: 'grid' } } as const
+    const tested = withDeclaration(forced, local, { ...base, supports: grid }, 'display', { kind: 'keyword', value: 'grid' })
+    const again = withDeclaration(tested, local, { ...base, supports: { value: { value: 'grid', kind: 'keyword' }, property: 'display' } }, 'color', red)
+    expect(again.local?.['page-1']?.title?.rules).toEqual([
+      { media: 'forced-colors', declarations: { color: red } },
+      { supports: grid, declarations: { display: { kind: 'keyword', value: 'grid' }, color: red } }
+    ])
+    expect(ruleFor(again, local, { ...base, supports: { ...grid, not: true } })).toBeUndefined()
+    valid(again)
   })
 })
 

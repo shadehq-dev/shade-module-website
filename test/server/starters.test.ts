@@ -194,6 +194,14 @@ describe('the starter components', () => {
     expect(wide).toContain('height:100vh;position:sticky;top:0px}')
     expect(wide).toContain('#pinned-scene-track{display:block;visibility:hidden;position:absolute;top:100vh;right:0px;bottom:100vh;left:0px;pointer-events:none}')
     expect(wide).toContain('#pinned-scene-layer-1{grid-column:1;grid-row:1}')
+    // Under reduced motion, laid out as on a phone at every width: nothing pinned, tall or in one cell.
+    const calm = css.slice(css.indexOf('@media (prefers-reduced-motion:reduce){'))
+    expect(calm).toContain('.pinned-scene-5{height:auto}')
+    expect(calm).toContain('#pinned-scene-track{display:none}')
+    expect(calm).toMatch(/#pinned-scene-frame\{[^}]*position:static/)
+    expect(calm).toMatch(/#pinned-scene-frame\{[^}]*height:auto/)
+    expect(calm).toMatch(/#pinned-scene-frame\{[^}]*grid-template-columns:none/)
+    expect(calm).toContain('#pinned-scene-layer-1{grid-column:auto;grid-row:auto}')
 
     // The marker spans the pinned stretch at every length: the runtime's progress through it (0 as its top enters at
     // the bottom of the screen, 1 as its bottom leaves at the top) is 0 when the section's top reaches the top of the

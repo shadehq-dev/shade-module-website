@@ -538,9 +538,18 @@
         "placeholder": "Voorbeeldtekst",
         "marker": "Lijstteken"
       },
-      "containers": {
-        "label": "Containerquery",
-        "none": "Geen containerquery"
+      "condition": {
+        "label": "Voorwaarde",
+        "none": "Geen voorwaarde: de schermbreedte boven de pagina",
+        "forced-colors": "Hoog contrast (afgedwongen kleuren)",
+        "reduced-motion": "Minder beweging",
+        "supports": "Als de browser een functie ondersteunt",
+        "forced-colorsHint": "Voor bezoekers met hoog contrast of andere afgedwongen kleuren (Windows). Het canvas toont deze regels, maar niet de systeemkleuren die de browser in plaats van die van de site zet: controleer ze in de contrastthema's van Windows.",
+        "reduced-motionHint": "Voor bezoekers die om minder beweging vragen. Het canvas toont deze regels alsof ze dat doen.",
+        "property": "Eigenschap om te testen",
+        "value": "Waarde om te testen",
+        "not": "Als de browser het niet ondersteunt",
+        "testHint": "Kies eerst een eigenschap en een waarde om te testen; de browser gebruikt deze stijlen alleen als hij ze aankan."
       },
       "search": "Zoek een eigenschap",
       "groups": {

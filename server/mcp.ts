@@ -411,7 +411,7 @@ export const websiteTools: PluginMcpTool[] = [
   }),
   defineMcpTool({
     name: 'website_set_element_style',
-    description: 'Set (or with null remove) one element\'s own styles on a page: { rules: [{ breakpoint?, state?, declarations: { <css property>: <typed value> } }] }, a breakpoint by its id. The properties and the values each takes are in website_get_site. The element must be in the page\'s saved draft. Refused with the reason when a value or property isn\'t allowed. A change is a new draft version of the page (use the draftVersionId it gives back) and goes live when the page is published.',
+    description: 'Set (or with null remove) one element\'s own styles on a page: { rules: [{ breakpoint?, media?, supports?, state?, declarations: { <css property>: <typed value> } }] }, a breakpoint by its id; media is a visitor\'s setting ("forced-colors" or "reduced-motion") and supports a feature test ({ property, value, not? }: a property from website_get_site with a typed value it takes, never a variable or an image); a rule has at most one of breakpoint, media and supports. The properties and the values each takes are in website_get_site. The element must be in the page\'s saved draft. Refused with the reason when a value or property isn\'t allowed. A change is a new draft version of the page (use the draftVersionId it gives back) and goes live when the page is published.',
     action: 'website.styles.update',
     readOnly: false,
     input: z.strictObject({ pageId: Id, nodeId: NodeId, style: z.record(z.string(), z.unknown()).nullable() }),
