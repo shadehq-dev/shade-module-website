@@ -1,6 +1,7 @@
 import {
   assertCan,
   callBuildHook,
+  inTransaction,
   listBuildHooks,
   purgeSiteCaches,
   recordAudit,
@@ -68,7 +69,7 @@ export async function reportBuild(ctx: ServiceContext, input: z.input<typeof Rep
 export async function rebuildNow(ctx: ServiceContext): Promise<void> {
   assertCan(ctx.actor, 'website.builds.trigger')
   if (!(await siteAddresses(ctx)).buildHookUrl) throw validation('No build hook configured', [{ path: 'buildHookUrl', message: 'Add the site\'s build hook in the plugin\'s settings first' }])
-  await recordAudit(ctx.db, ctx, { action: 'website.builds.trigger', targetType: 'build', summary: 'Asked for a rebuild of the site' })
+  await inTransaction(ctx, inTx => recordAudit(inTx.db, ctx, { action: 'website.builds.trigger', targetType: 'build', summary: 'Asked for a rebuild of the site' }))
   requestRebuild(ctx, 'manual rebuild')
   await ctx.rebuild.flush()
 }
