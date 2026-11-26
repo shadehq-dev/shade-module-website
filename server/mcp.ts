@@ -24,6 +24,7 @@ import { listStarters } from './starters/index.ts'
 import { getTreeInteractions, saveTreeInteractions } from './interactions.ts'
 import { getPublishedLayout } from './layout.ts'
 import { checkDraftAccessibility } from './accessibility.ts'
+import { seoWarnings } from './seo.ts'
 import { createPage, getPage, listPages, saveDraft, setSeo, setStructuredData, translatePageTexts, untranslatedTexts } from './pages.ts'
 import { getStyles, saveStyles } from './styles.ts'
 
@@ -419,14 +420,15 @@ export const websiteTools: PluginMcpTool[] = [
   }),
   defineMcpTool({
     name: 'website_check_publish',
-    description: 'What publishing a page\'s current draft would say, without publishing (only a person publishes): the accessibility check\'s errors (publishing is refused while there are any) and warnings, each with the node it is about when it has one, or the structure problems that keep the check from running. Saved changes only: save first.',
+    description: 'What publishing a page\'s current draft would say, without publishing (only a person publishes): the accessibility check\'s errors (publishing is refused while there are any) and warnings, each with the node it is about when it has one, or the structure problems that keep the check from running; and the search engine warnings (seo), which never refuse a publish: no meta description, a title another page has, noindex on, a canonical address other than its own. Saved changes only: save first.',
     action: 'collections.website-pages.read',
     readOnly: true,
     input: z.strictObject({ pageId: Id }),
     handler: async (ctx, input) => {
       const page = await getPage(ctx, input.pageId)
       const accessibility = await checkDraftAccessibility(ctx, page.id, page.draft?.content ?? { version: 2, nodes: [] })
-      return { pageId: page.id, draftVersionId: page.draft?.id ?? null, accessibility }
+      const seo = (await seoWarnings(ctx, page.id)).map(({ rule, message }) => ({ rule, message }))
+      return { pageId: page.id, draftVersionId: page.draft?.id ?? null, accessibility, seo }
     }
   }),
   defineMcpTool({

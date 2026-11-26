@@ -226,6 +226,8 @@ describe('the website\'s MCP tools', () => {
     const check = await call('website_check_publish', { pageId: page.id }) as { draftVersionId: string, accessibility: { status: string, errors: { nodeId?: string }[], warnings: unknown[] } }
     expect(check.accessibility.status).toBe('done')
     expect(check.accessibility.errors).toEqual([expect.objectContaining({ nodeId: 'pic' })])
+    // The search engine warnings come along, never refusing: this page has no description.
+    expect((check as unknown as { seo: { rule: string }[] }).seo).toEqual([expect.objectContaining({ rule: 'seo-description' })])
     expect(check.draftVersionId).toBe((await getPage(admin(), page.id)).draft!.id)
     expect((await getPage(admin(), page.id)).hasUnpublishedChanges).toBe(true)
   })
