@@ -149,9 +149,12 @@ describe('the website\'s MCP tools', () => {
   })
 
   it('lists a page\'s untranslated texts and translates them, keeping the other languages (decision 0008)', async () => {
+    const target = await createPage(admin(), { title: 'Target', slug: 'target', content: { version: 2, nodes: [] } as never })
     const page = await createPage(admin(), { title: 'Photo', slug: 'photo', content: { version: 2, nodes: [
       heading('one', 'Een'),
-      { id: 'pic', type: 'element', tag: 'img', attributes: { alt: { kind: 'literal', value: { nl: 'Een voorbeeld' } } } }
+      { id: 'pic', type: 'element', tag: 'img', attributes: { alt: { kind: 'literal', value: { nl: 'Een voorbeeld' } } } },
+      // A link to a page follows the page in each language: no text to translate.
+      { id: 'more', type: 'element', tag: 'a', attributes: { href: { kind: 'literal', value: { id: target.id, kind: 'entry', collection: 'website-pages' } } } }
     ] } as never })
     const before = await call('website_get_page', { pageId: page.id, locale: 'en' }) as { untranslated: unknown[] }
     expect(before.untranslated).toEqual([{ nodeId: 'one-text' }, { nodeId: 'pic', attribute: 'alt' }])

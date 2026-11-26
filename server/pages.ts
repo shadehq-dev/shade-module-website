@@ -174,7 +174,7 @@ export interface TreeText {
 /** A literal text in every language (`{ nl: 'Hallo' }`), as opposed to a binding or a media library image. */
 function translatedOf(value: unknown): Record<string, string> | null {
   const literal = value as { kind?: unknown, value?: unknown } | null
-  if (literal?.kind !== 'literal' || !literal.value || typeof literal.value !== 'object' || 'mediaId' in literal.value) return null
+  if (literal?.kind !== 'literal' || !literal.value || typeof literal.value !== 'object' || 'mediaId' in literal.value || 'kind' in literal.value) return null
   return literal.value as Record<string, string>
 }
 
