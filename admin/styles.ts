@@ -5,12 +5,14 @@ import {
   breakpointsInOrder,
   CLASS_ID,
   DEFAULT_FLUID_RANGE,
+  islandKey,
   isObjectMember,
   isReserved,
   PROPERTIES,
   RESERVED_AREA_NAMES,
   RESERVED_CLASS_PREFIXES,
   supportsKey,
+  type IslandCondition,
   type LengthUnit,
   type MediaCondition,
   type PropertyGroup,
@@ -18,6 +20,7 @@ import {
   type PseudoElement,
   type SingleValue,
   type State,
+  type StateNumberValue,
   type StyleRule,
   type StyleSheet,
   type StyleSource,
@@ -36,13 +39,14 @@ import {
 
 /**
  * Where a change goes besides its source: its condition (the breakpoint, null for the base, or a container query, a
- * visitor's setting or a feature test; at most one of them is set), the state, the pseudo-element.
+ * visitor's setting, a feature test or an island's state; at most one of them is set), the state, the pseudo-element.
  */
 export interface RuleContext {
   breakpoint: string | null
   container: string | null
   media: MediaCondition | null
   supports: SupportsCondition | null
+  island: IslandCondition | null
   state: State | null
   pseudo: PseudoElement | null
 }
@@ -53,6 +57,7 @@ const sameTest = (sheet: StyleSheet, a: SupportsCondition | undefined, b: Suppor
 const sameContext = (sheet: StyleSheet, rule: StyleRule, context: RuleContext) =>
   (rule.breakpoint ?? null) === context.breakpoint && (rule.container ?? null) === context.container
   && (rule.media ?? null) === context.media && sameTest(sheet, rule.supports, context.supports)
+  && (rule.island ? islandKey(rule.island) : null) === (context.island ? islandKey(context.island) : null)
   && (rule.state ?? null) === context.state && (rule.pseudo ?? null) === context.pseudo
 
 /** The rules of a class or of a node's local styles; none when it has none (yet). */
@@ -82,6 +87,7 @@ export function withDeclaration(sheet: StyleSheet, source: StyleSource, context:
     ...(context.container ? { container: context.container } : {}),
     ...(context.media ? { media: context.media } : {}),
     ...(context.supports ? { supports: context.supports } : {}),
+    ...(context.island ? { island: context.island } : {}),
     ...(context.state ? { state: context.state } : {}),
     ...(context.pseudo ? { pseudo: context.pseudo } : {}),
     declarations
@@ -205,6 +211,7 @@ export function propertiesIn(group: PropertyGroup): string[] {
 export type ValueChoice
   = | 'keyword' | 'length' | 'calc' | 'number' | 'color' | 'var' | 'fluid' | 'font' | 'angle' | 'time' | 'shadow' | 'image'
     | 'gradient' | 'radial-gradient' | 'tracks' | 'placement' | 'ratio' | 'string' | 'areas' | 'area' | 'filter' | 'clip'
+    | 'state-number'
 
 export function valueChoices(spec: ValueSpec): ValueChoice[] {
   const choices: ValueChoice[] = []
@@ -233,13 +240,56 @@ export function valueChoices(spec: ValueSpec): ValueChoice[] {
   return choices
 }
 
+// ─── what styles read of an island ───────────────────────────────────────────────────────────────
+
+/** A number state with a range, of the island around the element: what a number from the island may read. */
+export interface IslandNumber { name: string, range: { min: number, max: number } }
+/** A text state of a fixed set, of the island around the element: what a rule for the island's state may be for. */
+export interface IslandChoice { name: string, options: readonly string[] }
+/** What styles may read of the island around the element: none outside a client island. */
+export interface IslandStyleStates { choices: IslandChoice[], numbers: IslandNumber[] }
+
+/** The states of a client island that styles may read, by name. */
+export function islandStyleStates(state: Readonly<Record<string, { type: string, options?: readonly string[] | undefined, range?: { min: number, max: number } | undefined }>> | undefined): IslandStyleStates {
+  const entries = Object.entries(state ?? {}).sort(([a], [b]) => a.localeCompare(b))
+  return {
+    choices: entries.flatMap(([name, item]) => item.type === 'text' && item.options ? [{ name, options: item.options }] : []),
+    numbers: entries.flatMap(([name, item]) => item.type === 'number' && item.range ? [{ name, range: item.range }] : [])
+  }
+}
+
+/**
+ * The unit a number from an island is written in for a property, or undefined when the property takes none: none for a
+ * property that takes a number that need not be whole, else its first length unit (not `fr`), else degrees for an angle.
+ */
+export function stateNumberUnit(spec: ValueSpec): { unit: StateNumberValue['unit'], range: { min?: number | undefined, max?: number | undefined } } | undefined {
+  if (spec.names) return undefined
+  if (spec.number && !spec.number.integer) return { unit: undefined, range: spec.number }
+  const unit = spec.length?.units.includes('px') ? 'px' : spec.length?.units.find(item => item !== 'fr')
+  if (unit && spec.length) return { unit, range: spec.length }
+  return spec.angle ? { unit: 'deg', range: { min: -3600, max: 3600 } } : undefined
+}
+
+/** A number from the island's `state`, which the property takes: its range kept to the property's, at rest at its first end. */
+export function startingStateNumber(spec: ValueSpec, state: IslandNumber): StateNumberValue | null {
+  const fit = stateNumberUnit(spec)
+  if (!fit) return null
+  const min = clampTo(state.range.min, fit.range)
+  const max = clampTo(state.range.max, fit.range)
+  if (min >= max) return null
+  return { kind: 'state-number', state: state.name, min, max, rest: min, ...(fit.unit ? { unit: fit.unit } : {}) }
+}
+
 /**
  * The kinds the panel offers for a property: a turn as an angle, or about an axis (a list of the axis and the angle);
  * another property that takes a list edits its items one by one; else its kinds of single value.
  */
-export function choicesOf(spec: ValueSpec): (ValueChoice | 'list')[] {
+export function choicesOf(spec: ValueSpec, islandNumbers = false): (ValueChoice | 'list')[] {
   if (spec.axis) return ['angle', 'list', 'keyword']
-  return spec.list ? ['list', 'keyword'] : valueChoices(spec)
+  if (spec.list) return ['list', 'keyword']
+  const choices = valueChoices(spec)
+  // A number from the island around the element, where it has one and the property takes it; before the keywords.
+  return islandNumbers && stateNumberUnit(spec) ? [...choices.slice(0, -1), 'state-number', 'keyword'] : choices
 }
 
 /**
@@ -283,7 +333,7 @@ export function variableChoices(sheet: StyleSheet): VariableChoice[] {
 }
 
 const firstUnit = (spec: ValueSpec): LengthUnit => (spec.length?.units.includes('px') ? 'px' : spec.length?.units[0] ?? 'px')
-const clampTo = (value: number, range: { min?: number | undefined, max?: number | undefined } | undefined) => Math.min(range?.max ?? value, Math.max(range?.min ?? value, value))
+const clampTo = (value: number, range: { min?: number | undefined, max?: number | undefined } | undefined) => Math.min(range?.max ?? Infinity, Math.max(range?.min ?? -Infinity, value))
 
 /** A value of kind `choice` to start from, which the property takes: what the panel sets when that kind is picked. */
 export function startingValue(choice: ValueChoice, spec: ValueSpec, variables: readonly VariableChoice[] = []): SingleValue | null {
@@ -315,6 +365,8 @@ export function startingValue(choice: ValueChoice, spec: ValueSpec, variables: r
     case 'area': return { kind: 'area', name: 'main' }
     case 'filter': return { kind: 'filter', functions: [{ name: 'blur', radius: px(4) }] }
     case 'clip': return { kind: 'clip', shape: 'inset', top: px(0), right: px(0), bottom: px(0), left: px(0) }
+    // It needs the island's state: `startingStateNumber`.
+    case 'state-number': return null
   }
 }
 
@@ -415,6 +467,7 @@ export function describeValue(value: StyleValue): string {
     case 'area': return value.name
     case 'filter': return value.functions.map(item => item.name).join(' ')
     case 'clip': return value.shape
+    case 'state-number': return `${value.state} · ${value.min}–${value.max}${value.unit ?? ''}`
     case 'list': return value.items.map(describeValue).join(' ')
   }
 }

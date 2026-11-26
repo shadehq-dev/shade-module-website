@@ -549,7 +549,9 @@
         "property": "Property to test",
         "value": "Value to test",
         "not": "When the browser doesn't support it",
-        "testHint": "Pick a property and a value to test first; the browser uses these styles only when it takes them."
+        "testHint": "Pick a property and a value to test first; the browser uses these styles only when it takes them.",
+        "island": "While {state} is {is}",
+        "islandHint": "For while the island's state {state} is {is}: the canvas shows these rules only while the island is so."
       },
       "search": "Find a property",
       "groups": {
@@ -602,7 +604,15 @@
         "areas": "Named areas",
         "area": "Area",
         "filter": "Filters",
-        "clip": "Shape"
+        "clip": "Shape",
+        "state-number": "The island's number"
+      },
+      "stateNumber": {
+        "state": "Number it follows",
+        "min": "From",
+        "max": "To",
+        "rest": "Before it runs",
+        "hint": "Follows one of the island's numbers, kept between the two ends. Before the island runs, and in the editor, it shows its value before it runs."
       },
       "unit": "unit",
       "variable": "variable",
@@ -1051,6 +1061,12 @@
       "answerHelp": "It is empty until the route answers. Call the route from an element's actions and choose this value to keep its answer.",
       "firstValue": "First value of {name}",
       "listStartsEmpty": "A list starts empty.",
+      "options": "Fixed options",
+      "optionsPlaceholder": "site, all-plugins",
+      "range": "Range",
+      "rangeFrom": "{name} from",
+      "rangeTo": "{name} to",
+      "forStyles": "For styles; never kept",
       "newState": "New value",
       "newStateType": "Type of the new value",
       "addState": "Add",

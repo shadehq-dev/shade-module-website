@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { emptyStyleSheet, PROPERTIES, propertySpec, STATES, validateStyles, type StyleSheet, type StyleSource, type StyleValue } from '@shadestack/styles'
 import en from '../../admin/locales/en.json'
 import nl from '../../admin/locales/nl.json'
-import { applies, areaNameOf, choicesOf, classIdFor, describeValue, entriesOf, GROUPS, itemSpecOf, KEYWORD_ICONS, nextItem, propertiesIn, ruleFor, segmentedKeywords, SIDE_SETS, startingList, startingValue, stepped, typedNumber, unitGroups, valueChoices, viewportsOf, withClassName, withContainer, withDeclaration, withLinkClass, withNewClass, LINK_CLASS, type RuleContext } from '../../admin/styles.ts'
+import { applies, areaNameOf, choicesOf, classIdFor, describeValue, entriesOf, GROUPS, islandStyleStates, itemSpecOf, KEYWORD_ICONS, nextItem, propertiesIn, ruleFor, segmentedKeywords, SIDE_SETS, startingList, startingStateNumber, startingValue, stepped, typedNumber, unitGroups, valueChoices, viewportsOf, withClassName, withContainer, withDeclaration, withLinkClass, withNewClass, LINK_CLASS, type RuleContext } from '../../admin/styles.ts'
 import { variablesFor } from '../testing/style-variables.ts'
 
-const base: RuleContext = { breakpoint: null, container: null, media: null, supports: null, state: null, pseudo: null }
+const base: RuleContext = { breakpoint: null, container: null, media: null, supports: null, island: null, state: null, pseudo: null }
 const local: StyleSource = { kind: 'local', treeId: 'page-1', nodeId: 'title' }
 const red = { kind: 'color', hex: '#ff0000' } as const
 const valid = (sheet: StyleSheet) => {
@@ -54,6 +54,44 @@ describe('changing one declaration', () => {
     ])
     expect(ruleFor(again, local, { ...base, supports: { ...grid, not: true } })).toBeUndefined()
     valid(again)
+  })
+
+  it('writes to the rule for an island\'s state, one per state and option, with a state of the element too', () => {
+    const site = { ...base, island: { state: 'picked', is: 'site' } }
+    const picked = withDeclaration(emptyStyleSheet(), local, { ...site, state: 'hover' }, 'color', red)
+    const again = withDeclaration(picked, local, { ...site, island: { is: 'site', state: 'picked' }, state: 'hover' }, 'opacity', { kind: 'number', value: 0.5 })
+    expect(again.local?.['page-1']?.title?.rules).toEqual([{ island: { state: 'picked', is: 'site' }, state: 'hover', declarations: { color: red, opacity: { kind: 'number', value: 0.5 } } }])
+    expect(ruleFor(again, local, site)).toBeUndefined()
+    expect(ruleFor(again, local, { ...site, island: { state: 'picked', is: 'all' }, state: 'hover' })).toBeUndefined()
+    valid(again)
+  })
+})
+
+describe('what styles read of an island', () => {
+  it('lists a client island\'s fixed sets and numbers with a range, by name', () => {
+    expect(islandStyleStates(undefined)).toEqual({ choices: [], numbers: [] })
+    expect(islandStyleStates({
+      size: { type: 'number', range: { min: 0, max: 96 } },
+      picked: { type: 'text', options: ['all', 'site'] },
+      count: { type: 'number' },
+      query: { type: 'text' }
+    })).toEqual({ choices: [{ name: 'picked', options: ['all', 'site'] }], numbers: [{ name: 'size', range: { min: 0, max: 96 } }] })
+  })
+
+  it('starts a number from the island in a unit the property takes, within its range, or offers none', () => {
+    const size = { name: 'size', range: { min: -10, max: 200 } }
+    expect(startingStateNumber(propertySpec('width')!, size)).toEqual({ kind: 'state-number', state: 'size', min: 0, max: 200, rest: 0, unit: 'px' })
+    expect(startingStateNumber(propertySpec('opacity')!, size)).toEqual({ kind: 'state-number', state: 'size', min: 0, max: 1, rest: 0 })
+    expect(startingStateNumber(propertySpec('rotate')!, size)).toMatchObject({ unit: 'deg', min: -10, max: 200 })
+    expect(startingStateNumber(propertySpec('z-index')!, size)).toBeNull()
+    expect(startingStateNumber(propertySpec('opacity')!, { name: 'size', range: { min: 2, max: 3 } })).toBeNull()
+    expect(choicesOf(propertySpec('width')!, true)).toContain('state-number')
+    expect(choicesOf(propertySpec('width')!)).not.toContain('state-number')
+    expect(choicesOf(propertySpec('z-index')!, true)).not.toContain('state-number')
+    for (const property of ['width', 'opacity', 'rotate', 'font-size', 'letter-spacing']) {
+      const value = startingStateNumber(propertySpec(property)!, size)!
+      valid(withDeclaration(emptyStyleSheet(), local, base, property, value))
+    }
   })
 })
 

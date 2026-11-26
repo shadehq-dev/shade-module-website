@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { MEDIA_CONDITIONS, originsOf, PROPERTIES, propertySpec, PSEUDO_ELEMENTS, STATES, supportsKey, type Breakpoint, type ContainerQuery, type Contribution, type MediaCondition, type Origin, type PropertyGroup, type PseudoElement, type State, type StyleClass, type StyleSheet, type StyleSource, type StyleValue, type SupportsCondition } from '@shadestack/styles'
+import { MEDIA_CONDITIONS, originsOf, PROPERTIES, propertySpec, PSEUDO_ELEMENTS, STATES, supportsKey, type Breakpoint, type ContainerQuery, type Contribution, type IslandCondition, type MediaCondition, type Origin, type PropertyGroup, type PseudoElement, type State, type StyleClass, type StyleSheet, type StyleSource, type StyleValue, type SupportsCondition } from '@shadestack/styles'
 import StyleSides from './StyleSides.vue'
 import StyleValueInput from './StyleValueInput.vue'
-import { applies, describeValue, entriesOf, GROUPS, KEYWORD_ICONS, PRIMARY_KEYWORDS, propertiesIn, ruleFor, variableChoices, withClassName, withContainer, withDeclaration, withNewClass, type RuleContext, type StyleEntry } from './styles'
+import { applies, describeValue, entriesOf, GROUPS, KEYWORD_ICONS, PRIMARY_KEYWORDS, propertiesIn, ruleFor, variableChoices, withClassName, withContainer, withDeclaration, withNewClass, type IslandChoice, type IslandStyleStates, type RuleContext, type StyleEntry } from './styles'
 
 /**
  * The style panel (editor plan C3, decision 0015): how the selected element looks. It styles one source at a time:
@@ -10,7 +10,8 @@ import { applies, describeValue, entriesOf, GROUPS, KEYWORD_ICONS, PRIMARY_KEYWO
  * change goes to that source's rule for the screen previewed (`breakpoint`, the editor's width buttons), the state
  * and the pseudo-element picked here, or for the condition picked instead of the screen: a container query, a
  * visitor's setting (forced colours, reduced motion; `holding` tells the editor, whose canvas then shows those rules
- * as if it held) or a feature test (a property and a value the browser takes). Each allowed property has its control; the dot beside
+ * as if it held), a feature test (a property and a value the browser takes) or, inside a client island, one of its
+ * states of a fixed set being one of its options (`island`), whose numbers with a range a value may also follow. Each allowed property has its control; the dot beside
  * it says where its value comes from (`originsOf`, the same order the compiled CSS has): set here, from a wider screen
  * or the base, from without the state, from another class, from the element's own styles, or nothing (an inherited
  * property then comes from the parent). Classes are added (picked, or made by typing a new name), renamed and taken
@@ -26,6 +27,8 @@ const props = defineProps<{
   /** The breakpoint whose rules the previewed screen edits (null: the base). */
   breakpoint: string | null
   editable: boolean
+  /** What styles may read of the client island around the element (none outside one). */
+  island?: IslandStyleStates | undefined
 }>()
 const emit = defineEmits<{
   styles: [sheet: StyleSheet]
@@ -55,6 +58,12 @@ const SUPPORTS = '__supports'
 const condition = ref<string>(NONE)
 const container = computed(() => (condition.value.startsWith('container:') ? condition.value.slice('container:'.length) : null))
 const setting = computed(() => MEDIA_CONDITIONS.find(item => condition.value === `media:${item}`) ?? null)
+/** The island's state picked (`island:<state>:<option>`), when it is still one of the island's. */
+const islandState = computed<IslandCondition | null>(() => {
+  if (!condition.value.startsWith('island:')) return null
+  const [state, is] = condition.value.slice('island:'.length).split(':')
+  return props.island?.choices.some((item: IslandChoice) => item.name === state && item.options.includes(is!)) ? { state: state!, is: is! } : null
+})
 const testProperty = ref<string | null>(null)
 const testValue = ref<StyleValue | null>(null)
 const testNot = ref(false)
@@ -81,8 +90,12 @@ const conditionItems = computed(() => [
   { label: t('website.styles.condition.none'), value: NONE },
   ...containers.value.map((item: ContainerQuery) => ({ label: item.label ?? item.id, value: `container:${item.id}` })),
   ...MEDIA_CONDITIONS.map(item => ({ label: t(`website.styles.condition.${item}`), value: `media:${item}` })),
-  { label: t('website.styles.condition.supports'), value: SUPPORTS }
+  { label: t('website.styles.condition.supports'), value: SUPPORTS },
+  ...(props.island?.choices ?? []).flatMap((item: IslandChoice) => item.options.map(is => ({ label: t('website.styles.condition.island', { state: item.name, is }), value: `island:${item.name}:${is}` })))
 ])
+watch(() => props.island, () => {
+  if (condition.value.startsWith('island:') && !islandState.value) condition.value = NONE
+})
 watch(containers, (now) => {
   if (container.value && !now.some((item: ContainerQuery) => item.id === container.value)) condition.value = NONE
 })
@@ -93,6 +106,7 @@ const context = computed<RuleContext>(() => ({
   container: container.value,
   media: setting.value,
   supports: test.value,
+  island: islandState.value,
   state: state.value,
   pseudo: pseudo.value
 }))
@@ -102,10 +116,11 @@ const breakpointLabel = (id: string | null | undefined) => {
   return point ? `${point.label ?? point.id} · ${point.width}px` : id
 }
 /** The condition (or the screen) a contribution or the edited rule is for, in words. */
-function conditionLabel(of: { container?: string | null | undefined, media?: MediaCondition | null | undefined, supports?: SupportsCondition | null | undefined, breakpoint?: string | null | undefined }): string {
+function conditionLabel(of: { container?: string | null | undefined, media?: MediaCondition | null | undefined, supports?: SupportsCondition | null | undefined, island?: IslandCondition | null | undefined, breakpoint?: string | null | undefined }): string {
   if (of.container) return conditionItems.value.find(item => item.value === `container:${of.container}`)?.label ?? of.container
   if (of.media) return t(`website.styles.condition.${of.media}`)
   if (of.supports) return `@supports ${supportsKey(props.sheet, of.supports)}`
+  if (of.island) return t('website.styles.condition.island', { state: of.island.state, is: of.island.is })
   return breakpointLabel(of.breakpoint)
 }
 const where = computed(() => (condition.value === SUPPORTS && !test.value ? t('website.styles.condition.supports') : conditionLabel(context.value)))
@@ -118,6 +133,7 @@ const origins = computed(() => originsOf(props.sheet, { treeId: props.treeId, no
   container: container.value,
   setting: setting.value,
   test: test.value,
+  island: islandState.value,
   state: state.value,
   pseudo: pseudo.value,
   containers: container.value ? [container.value] : []
@@ -372,6 +388,9 @@ function toggle(group: PropertyGroup, open: boolean) {
       <p v-if="setting" class="text-xs text-muted" data-testid="website-style-condition-hint">
         {{ t(`website.styles.condition.${setting}Hint`) }}
       </p>
+      <p v-if="islandState" class="text-xs text-muted" data-testid="website-style-condition-hint">
+        {{ t('website.styles.condition.islandHint', { state: islandState.state, is: islandState.is }) }}
+      </p>
       <div v-if="condition === SUPPORTS" class="flex flex-col gap-2 rounded-md p-2 ring ring-default" data-testid="website-style-test">
         <UFormField :label="t('website.styles.condition.property')" size="xs">
           <USelectMenu
@@ -462,6 +481,7 @@ function toggle(group: PropertyGroup, open: boolean) {
               :spec="propertySpec(entry.property)!"
               :variables="variables"
               :label="label(entry.property)"
+              :numbers="island?.numbers"
               :disabled="!canEdit"
               @update:model-value="(value: StyleValue) => setValue(entry.property, value)"
             />
