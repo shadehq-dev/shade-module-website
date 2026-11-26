@@ -249,6 +249,15 @@ test('styles a checked state with a radial gradient and a width that subtracts a
     await page.getByRole('option', { name: 'px', exact: true }).click()
     await imageRow.getByRole('checkbox', { name: 'Repeat the colours' }).click()
     await expect.poll(css).toContain('repeating-radial-gradient(circle,#ffffff 1px,#000000)')
+    // Its centre follows the pointer, resting where it is; it rests elsewhere, and stays there when it no longer follows.
+    await imageRow.getByTestId('website-gradient-pointer').click()
+    await expect.poll(css).toContain('repeating-radial-gradient(circle at var(--shade-pointer-x,50%) var(--shade-pointer-y,50%),#ffffff 1px,#000000)')
+    const rest = imageRow.getByRole('spinbutton', { name: 'Rests across (%)' })
+    await rest.fill('72')
+    await rest.press('Tab')
+    await expect.poll(css).toContain('circle at var(--shade-pointer-x,72%) var(--shade-pointer-y,50%)')
+    await imageRow.getByTestId('website-gradient-pointer').click()
+    await expect.poll(css).toContain('repeating-radial-gradient(circle at 72% 50%,#ffffff 1px,#000000)')
 
     // A mask, in its own section: a gradient only (no image), written as the standard property on the canvas.
     await find.fill('mask')
@@ -453,6 +462,38 @@ test('animates an element in the Motion tab: a preset, its timing and targets, p
       animation: expect.objectContaining({ keyframes: [expect.objectContaining({ translateY: { kind: 'length', value: 40, unit: 'px' } }), expect.anything()], timing: expect.objectContaining({ duration: { kind: 'time', value: 800, unit: 'ms' } }) })
     })])
 
+    await expectAccessible(page)
+  } finally {
+    await settings(page.request, { previewUrl: 'http://localhost:4321' })
+    server.close()
+  }
+})
+
+test('follows the pointer over an element in the Motion tab: nothing to play, what leaving does, saved', async ({ page }) => {
+  const { site, server } = await standIn()
+  try {
+    const content = { version: 2, nodes: [{ id: 'hero', type: 'element', tag: 'section', children: [{ id: 'words', type: 'text', value: { kind: 'literal', value: { nl: 'Welkom' } } }] }] }
+    const { id, row } = await openEditor(page, site, `Pointer ${Date.now()}`, content)
+    await row('hero').click()
+    await page.getByRole('tab', { name: 'Motion' }).click()
+    const motion = page.getByTestId('website-motion')
+    await motion.getByTestId('website-motion-add').click()
+    await page.getByRole('option', { name: 'Fade in' }).click()
+    const card = motion.getByTestId('website-motion-fadeIn')
+    await card.getByRole('combobox').first().click()
+    await page.getByRole('option', { name: 'Follow the pointer' }).click()
+    // Nothing plays: no targets, timing, preview or reduced-motion choice, and the help says who it leaves at rest.
+    await expect(card.getByTestId('website-motion-pick')).toHaveCount(0)
+    await expect(card.getByTestId('website-motion-duration')).toHaveCount(0)
+    await expect(card.getByTestId('website-motion-preview')).toHaveCount(0)
+    await expect(card).toContainText('visitors who ask for less motion')
+    await card.getByTestId('website-motion-leave').click()
+    await page.getByRole('option', { name: 'The light goes back to its rest' }).click()
+
+    await page.getByTestId('website-editor-save').click()
+    await expect(page.getByText('Page saved as a new draft').first()).toBeVisible()
+    const stored = await (await page.request.get(`/api/plugins/website/interactions/${id}`)).json() as unknown[]
+    expect(stored).toEqual([{ id: 'fadeIn', label: 'Fade in', trigger: { on: 'pointer', node: 'hero', leave: 'rest' } }])
     await expectAccessible(page)
   } finally {
     await settings(page.request, { previewUrl: 'http://localhost:4321' })

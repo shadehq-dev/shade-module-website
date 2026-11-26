@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { slugify } from '@shadestack/plugin-sdk/shared'
 import { childrenIn, createNodeId, findNode, idsIn, insertNode, isWidgetName, mayChangeField, removeNode, updateNode, walkNodes, WIDGETS, type ComponentInterface, type EditorRole, type ListName, type NodePatch, type NodeTree, type TreeNode, type TreeRules, type WidgetName } from '@shadestack/tree'
-import { validateTreeInteractions, type Interaction } from '@shadestack/interactions'
+import { followsPointer, validateTreeInteractions, type AnimatedInteraction, type Interaction } from '@shadestack/interactions'
 import { emptyStyleSheet, type MediaCondition, type StyleSheet } from '@shadestack/styles'
 import { PAGES, PARTS } from '../shared/collections'
 import { ComponentKey, type LibraryEntry } from '../shared/components'
@@ -343,7 +343,7 @@ function onSelect(rowId: string, how: 'only' | 'toggle' | 'range') {
     const node = findNode(draft.value, rowId)?.node
     if (node?.type !== 'element') return
     const id = picking.value
-    changeInteractions(interactions.value.map(item => item.id !== id
+    changeInteractions(interactions.value.map(item => item.id !== id || followsPointer(item)
       ? item
       : { ...item, targets: item.targets.includes(rowId) ? item.targets.length > 1 ? item.targets.filter(target => target !== rowId) : item.targets : [...item.targets, rowId] }))
     return
@@ -384,7 +384,7 @@ function changeInteractions(next: readonly Interaction[]) {
 }
 
 /** Plays one animation on the canvas, from its start, whatever its trigger (C7). */
-function previewInteraction(interaction: Interaction) {
+function previewInteraction(interaction: AnimatedInteraction) {
   const played = previewOf(interaction, treeId.value, sheet.value)
   if (!played) {
     toast.add({ title: t('website.motion.cannotPreview'), color: 'warning' })

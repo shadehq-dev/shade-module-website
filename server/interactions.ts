@@ -16,8 +16,10 @@ import {
 import {
   INTERACTIONS_VERSION,
   interactionLookup,
+  followsPointer,
   interactionReferences,
   pageInteractions,
+  untrackedPointers,
   validateTreeInteractions,
   type Interaction,
   type PageInteractions,
@@ -180,7 +182,7 @@ export async function saveTreeInteractions(ctx: ServiceContext, treeId: string, 
 
 /** Keeps of `list` the interactions whose nodes are all in `shown`. */
 const keptOf = (list: readonly Interaction[], shown: ReadonlySet<string>) => list.filter(interaction =>
-  ('node' in interaction.trigger && interaction.trigger.node !== undefined ? [interaction.trigger.node] : []).concat(interaction.targets).every(node => shown.has(node)))
+  ('node' in interaction.trigger && interaction.trigger.node !== undefined ? [interaction.trigger.node] : []).concat(followsPointer(interaction) ? [] : interaction.targets).every(node => shown.has(node)))
 
 /**
  * What differs between a page's interactions and a header's or footer's: the tables and their key columns (`key` and
@@ -248,6 +250,12 @@ export const partInteractionsSaveCheck = saveCheckOf(PART_SIDE)
  * Null for none.
  */
 export async function interactionsOfPage(db: DbOrTx, pageId: string, tree: NodeTree): Promise<PageInteractions | null> {
+  const { trees, site, styles } = await shownInteractions(db, pageId, tree)
+  return pageInteractions(site, [...trees.keys()], styles)
+}
+
+/** A page's tree and its components' by tree id, their interactions without those that name a missing node, and the styles. */
+async function shownInteractions(db: DbOrTx, pageId: string, tree: NodeTree) {
   const components = await componentsForTrees(db, [tree])
   const trees = new Map<string, NodeTree>([[pageId, tree], ...Object.entries(components).map(([name, component]) => [`${COMPONENT_TREE}${name}`, component.tree] as const)])
   const site = await readInteractions(db, [...trees.keys()])
@@ -255,16 +263,38 @@ export async function interactionsOfPage(db: DbOrTx, pageId: string, tree: NodeT
     const broken = new Set(interactionReferences(site, treeId, trees.get(treeId)!).map(reference => reference.interaction))
     site.trees[treeId] = list.filter(interaction => !broken.has(interaction.id))
   }
-  return pageInteractions(site, [...trees.keys()], await readStyleSheet(db))
+  return { trees, site, styles: await readStyleSheet(db) }
+}
+
+/**
+ * Gradients whose centre follows the pointer on a node no interaction follows the pointer over (nor one around it):
+ * they would never move, so the publish is refused with where they are (`untrackedPointers`).
+ */
+function untrackedIssues(pageId: string, tree: NodeTree, { trees, site, styles }: Awaited<ReturnType<typeof shownInteractions>>): { path: string, message: string }[] {
+  const component = (name: string) => {
+    const treeId = `${COMPONENT_TREE}${name}`
+    const found = trees.get(treeId)
+    return found ? { treeId, tree: found } : undefined
+  }
+  return untrackedPointers(pageId, tree, site, styles, component).slice(0, 20).map(({ tree: treeId, node }) => ({
+    path: `interactions.${treeId}.${node}`,
+    message: `The element ${node}${treeId === pageId ? '' : ` (in ${treeId})`} has a light that follows the pointer, but the pointer isn't followed over it or an element around it, so it would never move: follow the pointer over it in the Motion tab, or give the gradient a fixed centre.`
+  }))
 }
 
 /**
  * Publishing keeps what the published version shows of its interactions, for the site; none: no row. A version that
- * doesn't carry the current mark of its animations (an older one) keeps those last published (U1).
+ * doesn't carry the current mark of its animations (an older one) keeps those last published (U1). A gradient that
+ * follows the pointer where the pointer isn't followed refuses the publish.
  */
 const publishCheckOf = (side: InteractionsSide): PublishCheck => async (tx, { id, data }) => {
   if (!await designIsCurrent(tx, side.design(id), data)) return []
-  const page = await interactionsOfPage(tx, side.treeId(id), NodeTree.safeParse(data.content).data ?? { version: 2, nodes: [] } as NodeTree)
+  const tree = NodeTree.safeParse(data.content).data ?? { version: 2, nodes: [] } as NodeTree
+  const treeId = side.treeId(id)
+  const shown = await shownInteractions(tx, treeId, tree)
+  const untracked = untrackedIssues(treeId, tree, shown)
+  if (untracked.length) return untracked
+  const page = pageInteractions(shown.site, [...shown.trees.keys()], shown.styles)
   if (!page) {
     await tx.delete(side.published).where(eq(side.publishedColumn, id))
     return []

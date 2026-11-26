@@ -405,7 +405,7 @@ export function describeValue(value: StyleValue): string {
     case 'shadow': return value.layers.map(layer => `${describeValue(layer.x)} ${describeValue(layer.y)}`).join(', ')
     case 'image': return 'mediaId' in value ? 'image' : value.path
     case 'gradient': return `${value.repeating ? '↻ ' : ''}${value.angle}deg`
-    case 'radial-gradient': return `${value.repeating ? '↻ ' : ''}${value.shape ?? 'ellipse'}`
+    case 'radial-gradient': return `${value.repeating ? '↻ ' : ''}${value.shape ?? 'ellipse'}${value.position === 'pointer' ? ' · pointer' : ''}`
     case 'calc': return `${describeValue(value.left)} ${value.operator === '-' ? '−' : '+'} ${describeValue(value.right)}`
     case 'tracks': return value.tracks.map(track => (track.kind === 'minmax' ? `minmax(${describeValue(track.min)}, ${describeValue(track.max)})` : describeValue(track))).join(' ')
     case 'placement': return [value.start, value.end ?? (value.span ? `span ${value.span}` : undefined)].filter(part => part !== undefined).join(' / ')

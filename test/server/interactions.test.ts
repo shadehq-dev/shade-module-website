@@ -138,6 +138,19 @@ describe('the site\'s interactions', () => {
     await expect(saveTreeInteractions(admin(), page.id, { interactions: [], baseVersionId: 7 })).rejects.toMatchObject({ code: 'VALIDATION' })
   })
 
+  it('refuse a publish where a light follows the pointer but the pointer is not followed over it', async () => {
+    const lit = { kind: 'radial-gradient', position: 'pointer', rest: { x: 72, y: 34 }, stops: [{ color: { kind: 'color', hex: '#ffffff' } }, { color: { kind: 'color', hex: '#00000000' } }] }
+    await saveLatestStyles(admin(), { ...emptyStyleSheet(), classes: [{ id: 'lit', name: 'Lit', rules: [{ declarations: { 'background-image': lit } }] }] })
+    const hero = { id: 'hero', type: 'element', tag: 'section', classes: ['lit'], children: [heading()] }
+    const page = await createEntry(admin(), PAGES, { data: { title: 'Welkom', slug: '', content: tree(hero) } })
+    expect(await issuesOf(publishEntry(admin(), PAGES, page.id, {}))).toEqual([expect.stringContaining('The element hero has a light that follows the pointer')])
+    // Followed over the hero, it publishes, and the site follows the pointer there.
+    await saveTreeInteractions(admin(), page.id, { interactions: [{ id: 'light', trigger: { on: 'pointer', node: 'hero' } }] })
+    await publishEntry(admin(), PAGES, page.id, {})
+    const live = await site.read<PublishedPage>('/pages/by-slug', { slug: '' })
+    expect(live.interactions).toEqual({ version: 1, interactions: [{ tree: page.id, id: 'light', trigger: { on: 'pointer', node: 'hero', leave: 'stay' } }] })
+  })
+
   it('keep the breakpoints and colours they use in the styles, and go with a component\'s nodes', async () => {
     const page = await createEntry(admin(), PAGES, { data: { title: 'Welkom', slug: '', content: tree(heading()) } })
     await saveTreeInteractions(admin(), page.id, { interactions: [fade('in', 'h', { scope: { base: true, breakpoints: ['tablet'] } })] })

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { validateTreeInteractions } from '@shadestack/interactions'
+import { validateTreeInteractions, type Interaction } from '@shadestack/interactions'
 import { emptyStyleSheet } from '@shadestack/styles'
 import type { NodeTree, TreeNode } from '@shadestack/tree'
-import { changed, clickable, interactionsOf, isFromTo, newInteraction, partNumber, partValue, previewOf, PRESETS, triggerFor, usedParts, withState, withTrigger } from '../../admin/motion.ts'
+import { changed, clickable, followsElsewhere, interactionsOf, isFromTo, newInteraction, partNumber, partValue, previewOf, PRESETS, triggerFor, usedParts, withState, withTrigger } from '../../admin/motion.ts'
 
 /* The Motion tab's model (editor plan C7): presets, from/to states, what an element starts or moves, and the preview. */
 const heading: TreeNode = { id: 'h', type: 'element', tag: 'h1', children: [{ id: 't', type: 'text', value: { kind: 'literal', value: { en: 'Hi' } } }] }
@@ -51,14 +51,32 @@ describe('the Motion tab', () => {
   it('keeps "Repeat forever" where the new trigger can repeat forever, and drops it where it cannot', () => {
     const spin = newInteraction('spin', 'a', [], 'Spin')
     const forever = { ...spin, animation: { ...spin.animation, timing: { ...(spin.animation as { timing: object }).timing, iterations: 'infinite' } } } as typeof spin
-    const timing = (interaction: typeof spin) => (interaction.animation.kind === 'keyframes' ? interaction.animation.timing.iterations : null)
+    const timing = (interaction: Interaction) => (isFromTo(interaction) ? interaction.animation.timing.iterations : null)
     for (const on of ['hover', 'load', 'inView', 'action'] as const) expect(timing(withTrigger(forever, on, 'a')), on).toBe('infinite')
     for (const on of ['click', 'scrollProgress'] as const) expect(timing(withTrigger(forever, on, 'a')), on).toBeUndefined()
     expect(withTrigger(forever, 'click', 'a').trigger).toEqual({ on: 'click', node: 'a' })
     // On hover it saves without a pause control; the preview plays it twice instead of forever.
     expect(validateTreeInteractions('page-1', [withTrigger(forever, 'hover', 'a')], { trees: () => tree, styles }).ok).toBe(true)
     expect(validateTreeInteractions('page-1', [withTrigger(forever, 'load', 'a')], { trees: () => tree, styles }).ok).toBe(false)
-    expect(previewOf(forever, 'page-1', styles)!.interactions[0]!.steps[0]!.iterations).toBe(2)
+    const [played] = previewOf(forever, 'page-1', styles)!.interactions
+    expect(played && 'steps' in played && played.steps[0]!.iterations).toBe(2)
+  })
+
+  it('follows the pointer with nothing to play, and starts a fade again when it no longer does', () => {
+    const grow = { ...newInteraction('grow', 'h', [], 'Glow'), scope: { base: false, breakpoints: ['desktop'] } }
+    const light = withTrigger(grow, 'pointer', 'h')
+    expect(light).toEqual({ id: 'grow', label: 'Glow', scope: { base: false, breakpoints: ['desktop'] }, trigger: { on: 'pointer', node: 'h' } })
+    expect(validateTreeInteractions('page-1', [light], { trees: () => tree, styles }).ok).toBe(true)
+    expect(isFromTo(light)).toBe(false)
+    expect(usedParts(light)).toEqual([])
+    expect(interactionsOf([light], 'h')).toEqual([light])
+    expect(interactionsOf([light], 'a')).toEqual([])
+    // A tree follows one node: a second is offered only to the one that follows it already.
+    expect(followsElsewhere([light, grow], 'other')).toBe(true)
+    expect(followsElsewhere([light], light.id)).toBe(false)
+    const back = withTrigger(light, 'hover', 'h')
+    expect(back).toMatchObject({ id: 'grow', label: 'Glow', trigger: { on: 'hover', node: 'h' }, targets: ['h'], animation: { kind: 'keyframes' } })
+    expect(isFromTo(back) && usedParts(back)).toEqual(['opacity'])
   })
 
   it('previews one animation as starting at once, at every width', () => {
