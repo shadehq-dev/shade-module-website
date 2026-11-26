@@ -3,7 +3,7 @@ import type { DataSourceInfo } from '@shadestack/plugin-sdk/shared'
 import type { SourceLiteral } from '@shadestack/tree'
 
 /**
- * A data source with its settings (decision 0005): which source, and its choices and numbers (sort, how many). An
+ * A data source with its settings (decision 0008): which source, and its choices and numbers (sort, how many). An
  * Each's in the Data tab, and a component's source property in a use's Settings (editor plan C5b), where the
  * component names the one source it takes (`fixed`): then only its settings show. A relation filter is set in the
  * page's form for now. `change` gives the whole value.

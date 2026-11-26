@@ -20,10 +20,10 @@ import { kw, num, px, radius, rem, sides, stack, style, v } from '@shadestack/st
 // package imports it from here or the SDK docs name it, not before.
 export { binary, bound, call, each, el, formula, lit, literal, not, on, path, show, slot, tree, use, when, words } from '@shadestack/tree/build'
 export { ch, columns, fit, kw, num, pct, px, radius, rem, row, sides, stack, style, v } from '@shadestack/styles/build'
-/** A node tree, as this plugin keeps one in a json field (SHADE decision 0014), and one of its nodes. */
+/** A node tree, as this plugin keeps one in a json field (SHADE decision 0015), and one of its nodes. */
 export type { NodeTree, TreeNode } from '@shadestack/tree'
 /**
- * Whether a bound control name may be rendered (SHADE decision 0014, the tree's `html.ts`): key-shaped and never a
+ * Whether a bound control name may be rendered (SHADE decision 0015, the tree's `html.ts`): key-shaped and never a
  * property of the page or a form, which would shadow it (DOM clobbering). A plugin whose starter names controls from
  * its data refuses other names where they are made, as the renderer would leave them out.
  */

@@ -108,7 +108,7 @@ test('builds a page bound to data: its own title, the site\'s name and the newes
   await expect(page.locator('main')).not.toContainText('Nog geen nieuws')
 })
 
-test('builds each post\'s own page from the posts\' template, linked from the news list (decision 0013)', async ({ page }) => {
+test('builds each post\'s own page from the posts\' template, linked from the news list (decision website:0001)', async ({ page }) => {
   await page.goto('/nieuws')
   await page.getByRole('article').filter({ hasText: 'De werkplaats is open' }).getByRole('link', { name: 'Lees verder' }).click()
   await expect(page).toHaveURL(/\/berichten\/de-werkplaats-is-open\/?$/)

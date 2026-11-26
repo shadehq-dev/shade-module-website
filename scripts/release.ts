@@ -1,9 +1,9 @@
-// Publishes this plugin's package, `@shadestack/plugin-website`, to npm, public, under @shadestack (SHADE decision 0020):
+// Publishes this plugin's package, `@shadestack/plugin-website`, to npm, public, under @shadestack (SHADE decision 0005):
 //
 //   pnpm release [--dry-run]  → stages the package, packs it and checks it; publishes nothing
 //   pnpm release --publish    → the same, then publishes it, with npm provenance (the release workflow only)
 //
-// The package has a version line of its own (decisions 0009 point 7 and 0013 point 20), so it is released alone, with
+// The package has a version line of its own (decisions 0012 point 7 and website:0001 point 20), so it is released alone, with
 // the rules SHADE's `pnpm release:packages` holds a framework adapter to (shade: scripts/release-packages.mjs):
 // - its version is a version, with a `## <version>` section in CHANGELOG.md;
 // - it takes SHADE's plugin SDK as a peer, never a dependency, with one caret range that holds the SDK version in the
@@ -86,7 +86,7 @@ export function manifestProblems(manifest: Manifest, sdkVersion: string, shadeRa
   const problems: string[] = []
   const { name, version } = manifest
   if (!VERSION.test(version ?? '')) problems.push(`${name}: its version ${JSON.stringify(version)} is no version`)
-  if (manifest.versioning !== 'own') problems.push(`${name}: it has a version line of its own (versioning: 'own', decision 0009 point 7)`)
+  if (manifest.versioning !== 'own') problems.push(`${name}: it has a version line of its own (versioning: 'own', decision 0012 point 7)`)
   if (manifest.license !== LICENCE) problems.push(`${name}: its license is ${JSON.stringify(manifest.license)}, not ${LICENCE}`)
   if (manifest.publishConfig?.access !== 'public') problems.push(`${name}: its publishConfig says access ${JSON.stringify(manifest.publishConfig?.access)}, not "public"`)
   if (manifest.dependencies?.[SDK]) problems.push(`${name} depends on ${SDK}; it takes the SDK as a peer, with the SHADE versions it supports`)

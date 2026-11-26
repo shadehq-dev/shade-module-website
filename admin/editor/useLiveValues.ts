@@ -44,7 +44,7 @@ export function useLiveValues(options: LiveValuesOptions) {
     if (tree === draft.value) firstItems.value = Object.fromEntries(found)
   }, { immediate: true })
 
-  /** The collection this page is the item template of (decision 0013), as its source: its `entry` is each item. */
+  /** The collection this page is the item template of (decision website:0001), as its source: its `entry` is each item. */
   const templateSource = computed(() => {
     const collection = entry.value?.data.templateFor
     return typeof collection === 'string' && collection ? `collection:${collection}` : null

@@ -1,7 +1,7 @@
 import { BuildHookDelivery, ReportBuildHookInput } from '@shadestack/plugin-sdk/shared'
 
 /*
- * The site's builds (decision 0013: the plugin's rebuild target): its calls of the site's build hook, kept in core's
+ * The site's builds (decision website:0001: the plugin's rebuild target): its calls of the site's build hook, kept in core's
  * one delivery log of build hooks, and what the site's builder reported back. The shapes are core's.
  */
 

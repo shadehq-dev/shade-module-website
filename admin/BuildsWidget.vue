@@ -4,7 +4,7 @@ import type { Build } from '../shared/builds'
 import { onItsWay, STATE_STYLE, stateOf } from './build-state'
 
 /**
- * The site on the dashboard (decision 0013; the sidebar's build status before): whether it is up to date, and "Rebuild
+ * The site on the dashboard (decision website:0001; the sidebar's build status before): whether it is up to date, and "Rebuild
  * now". "Site up to date" only once the builder reported a successful build (the site runner does); a build that was
  * sent but not reported shows "Sent to the builder", and a failed build "Build failed". While one is on its way it is
  * read again every 10 seconds.

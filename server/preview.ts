@@ -6,7 +6,7 @@ import { websiteComponents } from './website.sql.ts'
 import { siteAddresses } from './settings.ts'
 
 /*
- * Preview links (decision 0013): a page version on the site's preview server, `<Preview address>/preview?token=…`,
+ * Preview links (decision website:0001): a page version on the site's preview server, `<Preview address>/preview?token=…`,
  * with a token this plugin signs through core (`createPreviewToken`) and only this plugin reads back (the read API's
  * `/preview`). The Preview address is the plugin's setting; without one there is no live preview.
  */
@@ -38,7 +38,7 @@ export async function createPreviewLink(ctx: ServiceContext, pageId: string, ver
 }
 
 /**
- * A link to a page's draft on the site's edit route, for the website editor's canvas (decision 0021):
+ * A link to a page's draft on the site's edit route, for the website editor's canvas (decision website:0002):
  * `<Preview address>/preview/canvas?token=…`, the token as `createPreviewLink`'s (the page's latest version, so a page
  * that was never saved has none). The canvas renders whatever draft the editor sends it with this token; the token
  * says which page and language it is for.
@@ -90,7 +90,7 @@ async function hostedCanvasLink(ctx: ServiceContext, subject: string): Promise<P
 }
 
 /**
- * A canvas link for the theme screen (decision 0021): the home page (or else the most recently changed page) on the
+ * A canvas link for the theme screen (decision website:0002): the home page (or else the most recently changed page) on the
  * site's edit route, in the default language, with its id, so the screen sends the canvas its tree and the unsaved
  * theme as styles. Permissions `collections.website-theme.read`, `content.read`, `collections.website-pages.read`.
  * NOT_FOUND when the site has no pages yet.

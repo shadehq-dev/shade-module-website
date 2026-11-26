@@ -8,8 +8,8 @@ type Cell = { row: { original: Build } }
 import { onItsWay, STATE_TONES, stateOf } from './build-state'
 
 /**
- * The site's builds (decision 0013): every call of its build hook, newest first, why it was asked for and what the
- * builder reported back; "Rebuild now" for those who may, and "Clear cache now" beside it (SHADE decision 0017 point 11.8:
+ * The site's builds (decision website:0001): every call of its build hook, newest first, why it was asked for and what the
+ * builder reported back; "Rebuild now" for those who may, and "Clear cache now" beside it (SHADE decision 0016 point 11.8:
  * every cache in front of the site, the frontends, the API and media, at once). Read again every 10 seconds while the
  * latest is on its way.
  */

@@ -45,7 +45,7 @@ const COMPONENT_TREE = 'component-'
 export const PART_TREE = 'part-'
 
 /*
- * The site's styles (decisions 0013, 0015), kept beside the trees: breakpoints, container queries, variables and
+ * The site's styles (decisions website:0001, 0015), kept beside the trees: breakpoints, container queries, variables and
  * classes in `website_styles`, each node's local styles in `website_local_styles`, by tree id (the page's id) and node
  * id. The theme's tokens are the default variables (`themeVariables`): its collection `theme` always comes first and is
  * never stored, so the theme screen stays where the theme is changed. The editors see the theme's latest draft, the
@@ -64,7 +64,7 @@ export const PART_TREE = 'part-'
  *   there when the version published carries their mark. A save of the styles that changes a page's or part's own
  *   styles saves a new version of it (`markDesign`). Classes, variables, breakpoints and components' own styles are the
  *   site's design, live with the next publish of anything.
- * - A node's `styles` lock (editor plan C6, decision 0022) keeps its own styles: only a designer
+ * - A node's `styles` lock (editor plan C6, decision website:0003) keeps its own styles: only a designer
  *   (`website.pages.design`) changes the local styles of a node of a page, header or footer that is locked in its working copy.
  */
 
@@ -194,7 +194,7 @@ async function lockedSheet(tx: DbOrTx, revision: string | null): Promise<{ sheet
 }
 
 /**
- * The consent banner's own variables keep it readable (decision 0018: restyled, never hidden), against the theme as it
+ * The consent banner's own variables keep it readable (decision 0017: restyled, never hidden), against the theme as it
  * is live (a draft is checked when it is published): a theme publish holds the styles' row (shared) until it commits,
  * so one at the same moment is seen (W7).
  */

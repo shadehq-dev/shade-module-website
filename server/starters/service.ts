@@ -14,7 +14,7 @@ import { buildStarter, sourceShape, starterList, starterNamed } from './library.
 
 /**
  * The starter components (editor plan C5b), the website's own and those other plugins that are on give it (SHADE
- * decision 0009), in `locale`, and which the library has. Permission `website.components.read`.
+ * decision 0012), in `locale`, and which the library has. Permission `website.components.read`.
  */
 export async function listStarters(ctx: ServiceContext, locale: string): Promise<StarterInfo[]> {
   assertCan(ctx.actor, 'website.components.read')
@@ -26,7 +26,7 @@ export async function listStarters(ctx: ServiceContext, locale: string): Promise
 }
 
 /**
- * The items an admin picks from for a given starter with a pick (SHADE decision 0053 point 4): its source's items, by
+ * The items an admin picks from for a given starter with a pick (SHADE decision 0012 point 26): its source's items, by
  * title (an item without one by its id), with whether the library has the starter for it already. Permission
  * `website.components.read`; NOT_FOUND for a starter without a pick.
  */
@@ -45,9 +45,9 @@ async function pickItems(ctx: ServiceContext, source: string): Promise<{ id: str
 }
 
 /**
- * Adds a starter another plugin gives (SHADE decision 0009), with the ones it holds that the library lacks: its
+ * Adds a starter another plugin gives (SHADE decision 0012), with the ones it holds that the library lacks: its
  * component checked as any component (a plugin can't give what an admin couldn't build), its styles as any styles.
- * One with a pick (SHADE decision 0053 point 4) needs `item`, one of its source's items: its source property shows that
+ * One with a pick (SHADE decision 0012 point 26) needs `item`, one of its source's items: its source property shows that
  * item, and it is added once per item.
  */
 async function addGivenStarter(ctx: ServiceContext, given: GivenStarter, locale: string, item: string | undefined): Promise<LibraryEntry> {

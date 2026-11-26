@@ -5,7 +5,7 @@ const heading = (words: Record<string, string>) => ({ id: 'h', type: 'element', 
 const tree = (...nodes: unknown[]) => ({ version: 2, nodes })
 const note = { message: 'Styles and animations are kept with the site, not in versions: publishing puts their latest state live.', key: 'website.changes.note' }
 
-// What SHADE's version history, reviews and AI changes list for a page's tree (editor plan C8, SHADE decision 0005).
+// What SHADE's version history, reviews and AI changes list for a page's tree (editor plan C8, SHADE decision 0008).
 describe('treeChanges', () => {
   it('lists a tree\'s changes node by node, with words in the language asked for and the fields by their texts', () => {
     expect(treeChanges(tree(heading({ nl: 'Welkom', en: 'Welcome' })), tree(heading({ nl: 'Hallo', en: 'Welcome' })), { locale: 'en' })).toEqual({

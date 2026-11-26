@@ -3,7 +3,7 @@ import type { WebsiteSettingValues } from '../shared/settings.ts'
 
 /** The plugin's settings that say where the site is built and previewed. */
 export interface SiteAddresses {
-  /** Where the site's preview server answers (decision 0013): `<previewUrl>/preview?token=…`. Empty: no live preview. */
+  /** Where the site's preview server answers (decision website:0001): `<previewUrl>/preview?token=…`. Empty: no live preview. */
   previewUrl: string | null
   /** The site's build hook (Coolify's, or the site runner's `/rebuild`); empty: no automatic rebuilds of the site. */
   buildHookUrl: string | null

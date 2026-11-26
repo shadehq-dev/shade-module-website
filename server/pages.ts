@@ -29,7 +29,7 @@ import { groupOf, PageStructuredData, presetsOf, type StructuredDataGroup } from
 import { websitePages, websitePagesVersions } from './collections.generated.sql.ts'
 
 /*
- * Pages are the `website-pages` collection (decision 0013), written through the collection service like any entries,
+ * Pages are the `website-pages` collection (decision website:0001), written through the collection service like any entries,
  * so every route keeps the page rules below (save and publish checks). These functions are typed views for the
  * plugin's MCP tools. A page's content is a tree of elements and text (editor plan C3), its text in every language.
  */
@@ -209,7 +209,7 @@ function withText(tree: NodeTree, target: TreeText, locale: string, text: string
 }
 
 /**
- * Translates texts of a page draft into another of the site's languages (decision 0005; the AI's
+ * Translates texts of a page draft into another of the site's languages (decision 0008; the AI's
  * `website_translate_texts`): each text node or translatable attribute named gets its text in `locale`; the other
  * languages and texts keep theirs. Permission `collections.website-pages.update`. VALIDATION for the default language,
  * a language the site doesn't have, or a node that isn't such a text; CONFLICT when the draft changed since
@@ -301,7 +301,7 @@ export const pageSaveCheck: SaveCheck = async (tx, { id, data }, ctx) => {
     else {
       const [other] = await tx.select({ id: websitePages.id, title: websitePages.title }).from(websitePages)
         .where(and(eq(websitePages.templateFor, collection), id ? sql`${websitePages.id} <> ${id}` : undefined)).limit(1)
-      // A page in the trash keeps being the template until it is restored or deleted forever (decision 0005 point 14).
+      // A page in the trash keeps being the template until it is restored or deleted forever (decision 0008 point 14).
       if (other) throw conflict((await trashedEntryIds(tx, PAGES, [other.id])).has(other.id)
         ? `"${other.title}" in the trash is the template for these items still: restore it, or delete it forever first`
         : `"${other.title}" is already the template for these items`)

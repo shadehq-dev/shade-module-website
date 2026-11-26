@@ -37,7 +37,7 @@ const props = defineProps<{
   defaultLocale: string
   editable: boolean
   focus?: string | null
-  /** The collection the page is the item template of: then `entry` is each of its items (decision 0013). */
+  /** The collection the page is the item template of: then `entry` is each of its items (decision website:0001). */
   template?: string | null
   /** Whose tree it is: a page's, or a component's own (C5), whose formulas read `props`. */
   kind?: 'page' | 'component'

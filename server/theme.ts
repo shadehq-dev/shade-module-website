@@ -25,7 +25,7 @@ import { readStyleSheet, THEME_COLLECTION } from './styles.ts'
 import { websiteStyles } from './website.sql.ts'
 
 /*
- * The theme (decisions 0013, 0015): the site's design tokens, the single entry of the plugin's collection
+ * The theme (decisions website:0001, 0015): the site's design tokens, the single entry of the plugin's collection
  * `website-theme` (shared/collections.ts), saved as a draft and published like any entry. Its one json field `tokens`
  * is checked here (`website:theme`); its published version is what the site shows (the site data, `/theme.css`,
  * SHADE's link page, the generated social image, the styles the publish compiles), its latest draft what the editors

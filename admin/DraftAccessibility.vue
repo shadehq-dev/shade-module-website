@@ -4,10 +4,10 @@ import type { AccessibilityCheck } from './editor/useSaving'
 import type { SeoWarning } from '../shared/seo'
 
 /**
- * Accessibility in the visual editor (editor plan C8, decision 0016): "Check the page" runs the check a publish runs
+ * Accessibility in the visual editor (editor plan C8, decision 0015): "Check the page" runs the check a publish runs
  * on the draft as it is now, saved or not, and lists its errors (which stop a publish) and warnings. One that is about
  * an element of the page selects it (`select`). A refused publish opens it with what the publish said (`refusal`)
- * and checks again; a publish with warnings, which never stop it (decision 0016), opens it with them (`published`). A
+ * and checks again; a publish with warnings, which never stop it (decision 0015), opens it with them (`published`). A
  * header's or footer's (`part`) is checked alone, around an empty page, in its own words. A page's check also lists
  * the search engine warnings on its saved fields (title, description, noindex, canonical), which never stop a publish.
  */

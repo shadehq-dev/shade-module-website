@@ -3,7 +3,7 @@ import type { NodeTree } from '@shadestack/tree'
 import type { ThemeTokens } from './theme.ts'
 
 /*
- * The website's content (decision 0013): pages, the navigation and footer around them, and posts with pages of their
+ * The website's content (decision website:0001): pages, the navigation and footer around them, and posts with pages of their
  * own. Collections like any plugin's, with generated tables (`pnpm collections`) in this plugin's migrations. A page's
  * content is a tree of HTML elements and text (editor plan C3), built in the website editor; its form keeps the rest.
  */
@@ -20,7 +20,7 @@ const content = { kind: 'json', name: 'content', label: 'Content', check: 'websi
  */
 const design = { kind: 'json', name: 'design', label: 'Own styles and animations', check: 'website:design', help: 'Changes when its own styles or animations change, so they go live with it.' } as const
 
-/** The site's pages: each lives at its slug (the empty slug is the home page), in every language (decision 0005). */
+/** The site's pages: each lives at its slug (the empty slug is the home page), in every language (decision 0008). */
 export const pages = defineCollection({
   slug: 'website-pages',
   labels: { singular: 'Page', plural: 'Pages' },
@@ -106,7 +106,7 @@ export const pages = defineCollection({
         { kind: 'toggle', name: 'noFooter', label: 'No footer' }
       ]
     },
-    // Item templates (decision 0013): checked by the plugin's save checks (server/pages.ts).
+    // Item templates (decision website:0001): checked by the plugin's save checks (server/pages.ts).
     { kind: 'text', name: 'templateFor', label: 'Template for', maxLength: 64, translatable: false, help: 'A collection with item pages; empty for a normal page.' },
     { kind: 'slug', name: 'itemPath', label: 'Address of the items', help: 'Items live at /<address>/<slug>.' }
   ],
@@ -118,7 +118,7 @@ export const pages = defineCollection({
   },
   // Whether a page is an item template is SHADE's business, not the site's.
   publicApi: { fields: ['title', 'slug', 'seo', 'content'] },
-  // Entries with an address of their own: links point at them, data tokens never get them (decision 0006).
+  // Entries with an address of their own: links point at them, data tokens never get them (decision 0010).
   linkable: true,
   templates: { collection: 'templateFor', path: 'itemPath' },
   // One item template per collection, held by the database (W5; pageSaveCheck says which page it is first).
@@ -249,7 +249,7 @@ export const footer = defineCollection({
 })
 
 /**
- * The theme (decisions 0013, 0015): the site's design tokens as the single entry of a collection with drafts, so it is
+ * The theme (decisions website:0001, 0015): the site's design tokens as the single entry of a collection with drafts, so it is
  * saved as a draft, published, kept in versions and scheduled like any entry. One json field holds every token, checked
  * by the plugin (`website:theme`, server/theme.ts) with `ThemeTokens`, whose hex and font patterns keep the CSS it
  * becomes injection-safe. Its published version is what the site shows; the Theme page is its editor.
@@ -270,7 +270,7 @@ export const theme = defineCollection({
 })
 
 /**
- * Posts (news, blog), each on its own page built from an item template (decision 0013). A page marked as the
+ * Posts (news, blog), each on its own page built from an item template (decision website:0001). A page marked as the
  * posts' template decides how a post looks and where posts live (`/nieuws/<slug>`).
  */
 export const posts = defineCollection({

@@ -11,7 +11,7 @@ import { websiteAccessibility, websiteLocalStyles } from '../../server/website.s
 import { websitePagesVersions } from '../../server/collections.generated.sql.ts'
 
 /*
- * The accessibility check on publish (decisions 0013, 0016): the page, built from elements (editor plan C3), checked
+ * The accessibility check on publish (decisions website:0001, 0015): the page, built from elements (editor plan C3), checked
  * by `checkAccessibility` on the server, as the plugin's thread task with its budget. Errors refuse the publish,
  * whichever way it is asked for; warnings are kept beside the page; a run past the budget or one that failed refuses
  * and goes to the error log.
@@ -171,7 +171,7 @@ describe('the accessibility check on publish', () => {
     // A result for another input (other styles, another library).
     await expect(accessibilityPublishCheck(site.test.db, { ...entry, prechecked: { input: '{}', result: done } }, admin())).rejects.toMatchObject({ code: 'CONFLICT' })
     // The precheck's own result for this page, as it is: no second run. Each run is the plugin's thread task
-    // `accessibility`, with the 30-second budget (SHADE decision 0010 point 26).
+    // `accessibility`, with the 30-second budget (SHADE decision 0013 point 21).
     const ran: unknown[] = []
     const counting = { run: async (run: unknown) => {
       ran.push(run)

@@ -92,7 +92,7 @@ const sources = ref<{ label: string, value: string }[]>([])
 
 /**
  * Adds a starter (List and Cards first ask for their data, C5c; a starter another plugin gives with a pick for its
- * item, SHADE decision 0053 point 4: the items it isn't added for yet), then opens it.
+ * item, SHADE decision 0012 point 26: the items it isn't added for yet), then opens it.
  */
 async function addStarter(starter: StarterInfo, chosen?: string) {
   if ((starter.source || starter.pick) && !chosen) {

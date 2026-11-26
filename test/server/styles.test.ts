@@ -13,7 +13,7 @@ import { websiteLocalStyles, websitePartStyles, websiteStyles } from '../../serv
 import { websitePages } from '../../server/collections.generated.sql.ts'
 
 /*
- * The site's styles beside its trees (decisions 0013, 0015): validated on save, local styles keyed by tree id (the
+ * The site's styles beside its trees (decisions website:0001, 0015): validated on save, local styles keyed by tree id (the
  * page) and node id, those of nodes that are gone removed in the page's save, compiled on publish.
  */
 describe('the site\'s styles', () => {
@@ -45,7 +45,7 @@ describe('the site\'s styles', () => {
   it('stores what validation gives back, with the theme\'s variables first, and refuses invalid styles', async () => {
     const page = await createEntry(admin(), PAGES, { data: { title: 'Welkom', slug: '', content: { version: 2, nodes: [spacer('a')] } } })
     const saved = await saveLatestStyles(admin(), sheet(page.id, ['a']))
-    // The theme's tokens are the default variables (decision 0013); a sent `theme` collection is the theme's.
+    // The theme's tokens are the default variables (decision website:0001); a sent `theme` collection is the theme's.
     expect(saved.variables[0]!.id).toBe('theme')
     expect(saved.classes.map(style => style.id)).toEqual(['note'])
     expect(saved.local).toEqual({ [page.id]: { a: red } })
@@ -182,7 +182,7 @@ describe('the site\'s styles', () => {
   it('keeps a page\'s local styles while it is in the trash, and removes them with the page', async () => {
     const page = await createEntry(admin(), PAGES, { data: { title: 'Weg', slug: 'weg', content: { version: 2, nodes: [spacer('a')] } } })
     await saveLatestStyles(admin(), sheet(page.id, ['a']))
-    // In the trash it can be restored as it was (decision 0005 point 14); deleted forever, its row goes, and they with it.
+    // In the trash it can be restored as it was (decision 0008 point 14); deleted forever, its row goes, and they with it.
     await deleteEntry(admin(), PAGES, page.id)
     expect(await localNodes()).toHaveLength(1)
     await site.test.db.delete(websitePages).where(eq(websitePages.id, page.id))

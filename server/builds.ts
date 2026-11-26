@@ -18,7 +18,7 @@ import type { Build, ReportBuildInput } from '../shared/builds.ts'
 import { siteAddresses } from './settings.ts'
 
 /*
- * The site's builds (decision 0013). Core's rebuild trigger gathers every request for a rebuild into one burst;
+ * The site's builds (decision website:0001). Core's rebuild trigger gathers every request for a rebuild into one burst;
  * this plugin's part of each burst (the manifest's `rebuild`) calls the site's build hook, a secret setting of the
  * plugin, on core's one build-hook path (`callBuildHook`): each call is kept in core's delivery log of build hooks,
  * beside the frontends' calls, swept and purged there. The site's builder reports back how the build went
@@ -52,7 +52,7 @@ export async function listBuilds(ctx: ServiceContext, query: z.input<typeof List
  * hook call's answer is written). That is what "Site up to date" in the admin waits for.
  * - Permission: `build.report`, which only a build token gets: not a read token, not a signed-in user.
  * - Audit `build.report` with the outcome and how many builds it settled.
- * - A build that `succeeded` purges the caches in front of the site (SHADE decision 0017 point 11.2): only then, since
+ * - A build that `succeeded` purges the caches in front of the site (SHADE decision 0016 point 11.2): only then, since
  *   purging earlier would let the CDN fetch the old pages again. A failed build purges nothing.
  */
 export async function reportBuild(ctx: ServiceContext, input: z.input<typeof ReportBuildInput>): Promise<{ builds: number }> {

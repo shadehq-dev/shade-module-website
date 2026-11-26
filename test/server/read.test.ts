@@ -16,7 +16,7 @@ import { files, publicSite, websiteTest, type WebsiteTest } from '../testing/tes
 import type { PublishedPage } from '@shadestack/render/published'
 
 /*
- * The website's read models (decision 0013): the pages, the site data's layout and theme, previews; read as the read
+ * The website's read models (decision website:0001): the pages, the site data's layout and theme, previews; read as the read
  * API serves them (a read token, the plugin's reader). Moved from core's content-delivery/server/public.test.ts.
  */
 describe('the website\'s read models', () => {
@@ -344,7 +344,7 @@ describe('the website\'s read models', () => {
     await expect(createPreviewLink(site.ctx('editor', { actor: { id: '00000000-0000-0000-0000-000000000000', role: 'editor', name: 'Pia', token: { kind: 'data', actions: ['collections.website-posts.read'] } } }), page.id, undefined)).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })
 
-  it('gives the canvas the draft with its node tree, on the site\'s edit route (decision 0021)', async () => {
+  it('gives the canvas the draft with its node tree, on the site\'s edit route (decision website:0002)', async () => {
     const page = await createEntry(admin(), PAGES, { data: { title: 'Concept', slug: 'concept', content: { version: 2, nodes: [hero('h1', 'Welkom')] } } })
     const link = await createCanvasLink(admin(), page.id)
     expect(link.url).toMatch(/^https:\/\/preview\.example\.org\/preview\/canvas\?token=/)

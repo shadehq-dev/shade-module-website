@@ -4,7 +4,7 @@ import { PREVIEW_FILE } from '@shadestack/e2e/site-paths'
 import { rgbOf } from './colours.ts'
 
 /*
- * The website editor's canvas on SHADE's built site (editor plan C1, decision 0021): the home page's draft on
+ * The website editor's canvas on SHADE's built site (editor plan C1, decision website:0002): the home page's draft on
  * /preview/canvas, framed by a page on the admin's origin that plays the editor (it sends the protocol's messages and
  * keeps what the canvas sends back). The page, built from elements (editor plan C3), renders on `@shadestack/render`,
  * every element marked; a tree and patches from the editor are rendered by the site's server and swapped in.

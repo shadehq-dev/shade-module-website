@@ -219,7 +219,7 @@ describe('headers and footers', () => {
     await expect(deleteEntry(admin(), PARTS, picked.id)).rejects.toMatchObject({ code: 'CONFLICT' })
   })
 
-  it('keeps a default in the trash the default, and says so to the next one (decision 0005 point 14)', async () => {
+  it('keeps a default in the trash the default, and says so to the next one (decision 0008 point 14)', async () => {
     const top = await part('Top', 'header', 'Bovenkant', { default: true })
     await deleteEntry(admin(), PARTS, top.id)
     const next = await part('Next', 'header', 'Nieuw')

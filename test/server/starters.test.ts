@@ -225,7 +225,7 @@ describe('the starter components', () => {
     }
   })
 
-  it('places a pasted YouTube, Vimeo or OpenStreetMap address as an embed behind its provider\'s consent (SHADE decision 0018 point 6)', async () => {
+  it('places a pasted YouTube, Vimeo or OpenStreetMap address as an embed behind its provider\'s consent (SHADE decision 0017 point 6)', async () => {
     await addStarter(admin(), 'video-or-map', { locale: 'nl' })
     const component = await getComponent(admin(), 'video-or-map')
     const render = (props: Record<string, unknown>) => {
@@ -250,7 +250,7 @@ describe('the starter components', () => {
     expect(render({ provider: 'vimeo', address: { nl: 'https://www.youtube.com/watch?v=abc123' }, title: { nl: 'Mis' } })).not.toContain('shade-embed')
   })
 
-  it('declares each provider as a consent category with its frame host as a site source (SHADE decision 0018 point 6)', () => {
+  it('declares each provider as a consent category with its frame host as a site source (SHADE decision 0017 point 6)', () => {
     expect(website.consent?.categories?.map(category => category.key)).toEqual(['youtube', 'vimeo', 'maps'])
     expect(website.allowedSources?.site?.frame).toEqual(['https://www.youtube-nocookie.com', 'https://player.vimeo.com', 'https://www.openstreetmap.org'])
     for (const category of website.consent?.categories ?? []) expect(category.privacyUrl).toMatch(/^https:\/\//)

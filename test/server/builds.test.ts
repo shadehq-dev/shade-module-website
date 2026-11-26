@@ -6,7 +6,7 @@ import { listBuilds, reportBuild, rebuildNow, siteRebuild } from '../../server/b
 import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
 
 /*
- * The site's builds (decision 0013): the plugin's part of every rebuild calls the site's build hook (a secret
+ * The site's builds (decision website:0001): the plugin's part of every rebuild calls the site's build hook (a secret
  * setting) on core's one build-hook path (`callBuildHook`, through `pluginFetch`), kept in core's log of build hooks;
  * the builder reports back. The sweep and the retention of that log are core's (its build-hooks.test.ts). The network
  * is a stand-in (`stubPluginNetwork`): nothing leaves the machine.
@@ -163,7 +163,7 @@ describe('the site\'s builds', () => {
     expect(audit.map(entry => entry.summary).sort()).toEqual(['Build failed: astro build exited with 1 (1 build)', 'Build succeeded (1 build)'])
   })
 
-  it('purges the caches in front of the site after a build that succeeded, never after one that failed (decision 0017 point 11.2)', async () => {
+  it('purges the caches in front of the site after a build that succeeded, never after one that failed (decision 0016 point 11.2)', async () => {
     const builder = site.ctx('editor', { actor: { id: SYSTEM_ACTOR_ID, role: 'editor', name: 'Site build', token: { kind: 'build' as const, actions: [] } }, via: 'api' })
     const [target] = await site.test.db.insert(tables.purgeTargets).values({ name: 'Site CDN', fronts: 'site', driver: 'cloudflare', cdnId: '0123456789abcdef0123456789abcdef', tokenSealed: site.ctx().vault!.seal('cf-token-only-cache-purge-0123456789') }).returning()
     const waiting = async () => (await site.test.db.select().from(tables.purgeTargets).where(eq(tables.purgeTargets.id, target!.id)))[0]!.pending
@@ -173,7 +173,7 @@ describe('the site\'s builds', () => {
     await runQueuedJobs(site.ctx())
     expect(await waiting()).toBeNull()
     expect(await jobs()).toBe(0)
-    // A build that succeeded is the event content-delivery.build.succeeded, which the purge hears on the worker (decision 0051).
+    // A build that succeeded is the event content-delivery.build.succeeded, which the purge hears on the worker (decision 0014).
     await reportBuild(builder, { ok: true, startedAt: new Date().toISOString() })
     await runQueuedJobs(site.ctx())
     expect(await waiting()).toEqual({ everything: true })

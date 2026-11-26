@@ -120,7 +120,7 @@ export async function makeDefaultPart(ctx: ServiceContext, id: string): Promise<
   // One transaction: if the new default cannot be saved, the old one stays.
   await inTransaction(ctx, async (tx) => {
     const others = await tx.db.select({ id: websiteParts.id, title: websiteParts.title }).from(websiteParts).where(and(eq(websiteParts.kind, kind), eq(websiteParts.default, true), ne(websiteParts.id, id)))
-    // One in the trash keeps being the default until it is restored or deleted forever (decision 0005 point 14).
+    // One in the trash keeps being the default until it is restored or deleted forever (decision 0008 point 14).
     const trashed = await trashedEntryIds(tx.db, PARTS, others.map(other => other.id))
     const inTrash = others.find(other => trashed.has(other.id))
     if (inTrash) throw conflict(defaultInTrash(inTrash.title, kind))

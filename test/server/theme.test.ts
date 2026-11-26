@@ -12,7 +12,7 @@ import { THEME } from '../../shared/collections.ts'
 import { DEFAULT_THEME, type ThemeTokens } from '../../shared/theme.ts'
 
 /*
- * The theme (decisions 0013, 0015): the single entry of the plugin's collection `website-theme`, saved as a draft and
+ * The theme (decisions website:0001, 0015): the single entry of the plugin's collection `website-theme`, saved as a draft and
  * published like any entry. The site shows its published version, the editors its latest draft.
  */
 describe('the theme', () => {
@@ -100,7 +100,7 @@ describe('the theme', () => {
     expect(await themeMediaUses(site.test.db, lora.id)).toEqual([{ title: 'Theme', locations: ['webFonts.Lora'] }])
   })
 
-  it('keeps the consent banner readable: checked at the save, and at the publish against the styles as they are then (decision 0018)', async () => {
+  it('keeps the consent banner readable: checked at the save, and at the publish against the styles as they are then (decision 0017)', async () => {
     const admin = site.core('admin')
     // A dark banner behind the published theme's dark text is refused; a light one is fine.
     await expect(saveLatestStyles(site.ctx('admin'), banner('#1f2937'))).rejects.toMatchObject({ code: 'VALIDATION', issues: expect.arrayContaining([expect.objectContaining({ message: expect.stringContaining('consent banner') })]) })

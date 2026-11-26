@@ -47,14 +47,14 @@ import { sourceItemValue, type PublishedPage } from '@shadestack/render/publishe
 import { fontFacesCss, themeToCss } from '@shadestack/styles'
 
 /*
- * The website's read models (decision 0013), the plugin's part of the read API (the manifest's `read`): its pages, the
+ * The website's read models (decision website:0001), the plugin's part of the read API (the manifest's `read`): its pages, the
  * layout and theme in the site data, redirects, the theme's and the styles' CSS, and drafts for /preview. Served
  * under the plugin's prefix, where SHADE's site and the framework packages read them (`/api/v1/content/website/pages`
  * …), in `@shadestack/render`'s shapes (`PublishedPage`, `PublishedLayout`, `PublishedTheme` for its keys of core's
  * `PublishedSiteData`). They run as the plugin's reader, behind a read or build token: they read what the
  * manifest's `uses` lists, and never serve drafts except through a preview token this plugin signed.
  *
- * Languages (decision 0005): the default language lives at `/<slug>`, every visible other language at `/<code>/<slug>`.
+ * Languages (decision 0008): the default language lives at `/<slug>`, every visible other language at `/<code>/<slug>`.
  * Hidden languages ("being prepared") are not public; preview links can show them.
  */
 
@@ -72,7 +72,7 @@ function publicLocale(languages: PublishedLanguages, locale: string | undefined)
 
 /**
  * Paths of linked entries in a language, by id: pages by the path index, items through their collection's template
- * (decision 0013). Entries that are not public there are left out (the site renders the link as plain text).
+ * (decision website:0001). Entries that are not public there are left out (the site renders the link as plain text).
  */
 async function entryPaths(ctx: ServiceContext, index: PathIndex, links: readonly { collection: string, id: string }[], locale: string): Promise<Map<string, string>> {
   const out = await itemLinkPaths(ctx, index.templates, index.languages, links, locale)
@@ -96,7 +96,7 @@ export async function linksIn(ctx: ServiceContext, index: PathIndex, values: unk
  * of each file (the build copies them into the site), WOFF2 files only.
  *
  * The site build and every server island read it, so the navigation and footer and their links are kept in the plugin's
- * cache (decision 0003 point 3), each tagged with every collection it was read from: a save, publish, unpublish or
+ * cache (decision 0007 point 3), each tagged with every collection it was read from: a save, publish, unpublish or
  * delete there, or a change of the site settings (`site`), clears them in every container. The links' key names the
  * entries linked and which of their collections are on, so it never outlives a change of the layout or a plugin switch.
  * The theme (one row) and its font files are read every time.
@@ -128,7 +128,7 @@ async function themeWithFonts(ctx: ServiceContext) {
 
 /**
  * The theme as CSS variables, with the web fonts: the Astro site's `/theme.css`, and SHADE's own link page (the
- * manifest's `links.theme`, decision 0055 point 7.8), so a signed link's page looks like the site.
+ * manifest's `links.theme`, decision 0002 point 21.8), so a signed link's page looks like the site.
  */
 export async function themeStyles(ctx: ServiceContext): Promise<string> {
   const { theme, fontFaces } = await themeWithFonts(ctx)
@@ -171,7 +171,7 @@ export async function getPublicLayout(ctx: ServiceContext, locale?: string) {
   return { locale: code, header, footer, components, media, links: await linksIn(ctx, await pathIndex(ctx.db, languages), trees, code) }
 }
 
-/** The theme as CSS variables, with the web fonts, as the Astro site uses it (decision 0017). */
+/** The theme as CSS variables, with the web fonts, as the Astro site uses it (decision 0016). */
 export async function themeCss(ctx: ServiceContext): Promise<Response> {
   assertCan(ctx.actor, 'content.read')
   return new Response(await themeStyles(ctx), { headers: { 'content-type': 'text/css; charset=utf-8' } })
@@ -352,7 +352,7 @@ async function pageInteractions(ctx: ServiceContext, pageId: string, tree: NodeT
 
 /**
  * What the tree's bindings read as `entry`: the page's own fields, or on an item page the item it is
- * built for, as an Each reads one (decision 0013).
+ * built for, as an Each reads one (decision website:0001).
  */
 function pageEntry(item: PageItem | undefined, data: Data, path: string): PublishedPage['entry'] {
   return item ? sourceItemValue({ id: item.id, data: bindableValues(getCollection(item.collection)?.fields ?? [], item.data), path }) : bindableValues(pages.fields, data)
@@ -569,7 +569,7 @@ async function partCanvas(ctx: ServiceContext, settings: SiteSettings, index: Pa
 }
 
 /**
- * A draft for the site's edit route, the website editor's canvas (decision 0021): the page as `getPreviewPage` gives it,
+ * A draft for the site's edit route, the website editor's canvas (decision website:0002): the page as `getPreviewPage` gives it,
  * with its stored node tree (`tree`), which the edit route renders with `@shadestack/render` in edit mode (the editor
  * then sends its unsaved tree in its place). Same token rules as `getPreviewPage`.
  */

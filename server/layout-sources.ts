@@ -37,7 +37,7 @@ export const PLATFORMS: Readonly<Record<string, { label: string, icon: string }>
 
 /** The published navigation or footer in `locale`, with a resolver for its links. */
 async function layoutIn<K extends 'navigation' | 'footer'>(caller: ServiceContext, part: K, locale: string | undefined) {
-  // Public content: read as the plugin itself, with the grants it declares (decision 0008), whoever renders the site.
+  // Public content: read as the plugin itself, with the grants it declares (decision 0011), whoever renders the site.
   const ctx = actAsPlugin(caller)
   const languages = languagesOf(await readSiteSettings(ctx.db))
   const code = locale && locale !== languages.default ? locale : languages.default

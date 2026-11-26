@@ -4,7 +4,7 @@ import * as z from 'zod'
 import shadeTheme from './shade-theme.website.json' with { type: 'json' }
 
 /*
- * The theme (decisions 0013, 0015): the site's design tokens, kept by this plugin alone. Core keeps no theme: a
+ * The theme (decisions website:0001, 0015): the site's design tokens, kept by this plugin alone. Core keeps no theme: a
  * frontend without the website plugin styles itself. The tokens are the default variables of the editor's styles
  * (`@shadestack/styles`' `themeVariables`), and `themeToCss` and `fontFacesCss` (`@shadestack/styles`, given again by
  * `@shadestack/render`) write them as CSS for the site. The schema is what keeps that CSS injection-safe: the hex and

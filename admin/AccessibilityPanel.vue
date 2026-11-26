@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * A page's accessibility (decisions 0013, 0016), beside the page's form: the warnings of its last publish. Errors
+ * A page's accessibility (decisions website:0001, 0015), beside the page's form: the warnings of its last publish. Errors
  * never get this far: they stop the publish, and the refusal lists them. Read again when the entry changes (a publish).
  * A request that fails says so, with a retry: not read is not "not checked".
  */

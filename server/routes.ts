@@ -54,7 +54,7 @@ export const routes: PluginRoute[] = [
   { method: 'GET', path: '/interactions/:tree', handler: (ctx, request) => getTreeInteractions(ctx, request.params.tree ?? '') },
   { method: 'PUT', path: '/interactions/:tree', handler: (ctx, request) => saveTreeInteractions(ctx, request.params.tree ?? '', request.body) },
 
-  // ─── previews (decision 0013) ───
+  // ─── previews (decision website:0001) ───
   {
     method: 'POST',
     path: '/pages/:id/preview',
@@ -63,13 +63,13 @@ export const routes: PluginRoute[] = [
       return createPreviewLink(ctx, request.params.id ?? '', versionId, locale)
     }
   },
-  // `{ token, url, expiresAt }`: the page on the site's edit route, for the website editor's canvas (decision 0021).
+  // `{ token, url, expiresAt }`: the page on the site's edit route, for the website editor's canvas (decision website:0002).
   { method: 'POST', path: '/pages/:id/canvas', handler: (ctx, request) => createCanvasLink(ctx, request.params.id ?? '', parseInput(CanvasInput, request.body ?? {}).locale) },
 
   // `{ title?, slug? }` → the copy of a page, a new draft (WS1).
   { method: 'POST', path: '/pages/:id/duplicate', handler: (ctx, request) => duplicatePage(ctx, request.params.id ?? '', request.body ?? {}) },
 
-  // ─── pages: the dashboard's overview, a page's accessibility warnings (decision 0016) ───
+  // ─── pages: the dashboard's overview, a page's accessibility warnings (decision 0015) ───
   {
     method: 'GET',
     path: '/pages/overview',
@@ -123,7 +123,7 @@ export const routes: PluginRoute[] = [
   { method: 'GET', path: '/components', handler: ctx => listComponents(ctx) },
   // The starter components (C5b), before `:name`: a starter is not a component until it is added.
   { method: 'GET', path: '/components/starters', handler: (ctx, request) => listStarters(ctx, String(request.query.locale ?? 'en')) },
-  // What a starter with a pick (SHADE decision 0053 point 4) is added for: its giver's data source's items.
+  // What a starter with a pick (SHADE decision 0012 point 26) is added for: its giver's data source's items.
   { method: 'GET', path: '/components/starters/:name/pick', handler: (ctx, request) => listStarterPicks(ctx, request.params.name ?? '') },
   { method: 'POST', path: '/components/starters/:name', handler: (ctx, request) => addStarter(ctx, request.params.name ?? '', request.body) },
   { method: 'GET', path: '/components/:name', handler: (ctx, request) => getComponent(ctx, request.params.name ?? '') },
@@ -157,7 +157,7 @@ export const routes: PluginRoute[] = [
     handler: (ctx, request) => getSocialImage(ctx, request.params.locale ?? '', { page: request.params.page ?? '', ...(request.params.item ? { item: request.params.item } : {}) })
   }))),
 
-  // ─── redirects (decision 0013) ───
+  // ─── redirects (decision website:0001) ───
   { method: 'GET', path: '/redirects', handler: (ctx, request) => listRedirects(ctx, parseInput(RedirectListQuery, request.query)) },
   { method: 'POST', path: '/redirects', handler: (ctx, request) => createRedirect(ctx, parseInput(CreateRedirectInput, request.body)) },
   { method: 'DELETE', path: '/redirects/:id', handler: async (ctx, request) => (await deleteRedirect(ctx, request.params.id ?? ''), null) },
@@ -166,7 +166,7 @@ export const routes: PluginRoute[] = [
   { method: 'GET', path: '/builds', handler: (ctx, request) => listBuilds(ctx, parseInput(ListQuery, request.query)) },
   { method: 'POST', path: '/builds', handler: async ctx => (await rebuildNow(ctx), null) },
   {
-    // The site builder reports how a build went, with the site's build token (decision 0013).
+    // The site builder reports how a build went, with the site's build token (decision website:0001).
     method: 'POST',
     path: '/builds/report',
     auth: 'token',

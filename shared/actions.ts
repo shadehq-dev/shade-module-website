@@ -1,14 +1,14 @@
 /**
- * Permissions of the website plugin (decision 0013). Pages, the navigation, the footer, posts and the theme have their
+ * Permissions of the website plugin (decision website:0001). Pages, the navigation, the footer, posts and the theme have their
  * collections' own (`collections.website-pages.*` …); these are the rest of the website.
  *
- * The editor's roles (editor plan C6, decision 0022) on pages: a designer (`website.pages.design`) changes anything,
+ * The editor's roles (editor plan C6, decision website:0003) on pages: a designer (`website.pages.design`) changes anything,
  * locks included; a builder (`website.pages.build`) places, moves and removes components from the library and fills
  * their slots; whoever else may change a page is a content editor: texts, media and properties. Admins and editors
  * and the AI are designers; a custom role makes builders and content editors, and a data token that may write pages
  * is a content editor.
  *
- * Each action with its classes (decision 0050 point 4): none of them has any.
+ * Each action with its classes (decision 0010 point 4): none of them has any.
  */
 export const WEBSITE_ACTIONS = {
   /** Change anything on a page: elements, styles, logic, and the locks (C6). */
@@ -20,7 +20,7 @@ export const WEBSITE_ACTIONS = {
   /** Change the site's styles. */
   'website.styles.update': [],
   'website.redirects.read': [],
-  /** Add and remove redirects (decision 0013); moved pages add theirs automatically. */
+  /** Add and remove redirects (decision website:0001); moved pages add theirs automatically. */
   'website.redirects.manage': [],
   /** See the site's builds and whether it is up to date. */
   'website.builds.read': [],
