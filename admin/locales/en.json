@@ -554,6 +554,7 @@
         "background": "Background",
         "border": "Border",
         "effects": "Effects",
+        "mask": "Mask",
         "forms": "Forms",
         "columns": "Text columns",
         "scroll": "Scrolling"
@@ -861,6 +862,10 @@
         "backdrop-filter": "Backdrop filter",
         "mix-blend-mode": "Blend",
         "clip-path": "Clip to a shape",
+        "mask-image": "Mask gradient",
+        "mask-size": "Mask size",
+        "mask-position": "Mask position",
+        "mask-repeat": "Mask repeat",
         "scroll-margin-top": "Anchor offset top",
         "scroll-margin-right": "Anchor offset right",
         "scroll-margin-bottom": "Anchor offset bottom",

@@ -204,6 +204,18 @@ describe('3D transforms in the panel', () => {
     expect(validateStyles({ ...emptyStyleSheet(), classes: [{ id: 'near', name: 'Near', rules: [{ declarations: { translate: { kind: 'list', items: [...items, nextItem(translate, [...items])] } } }] }] }).ok).toBe(true)
   })
 
+  it('lists the mask as a section of its own after the effects, its image a gradient only, which goes in and out of the sheet', () => {
+    expect(propertiesIn('mask')).toEqual(['mask-image', 'mask-size', 'mask-position', 'mask-repeat'])
+    expect(GROUPS.indexOf('mask')).toBe(GROUPS.indexOf('effects') + 1)
+    expect(choicesOf(PROPERTIES['mask-image']!)).toEqual(['gradient', 'radial-gradient', 'keyword'])
+    expect(choicesOf(PROPERTIES['mask-size']!)).toEqual(choicesOf(PROPERTIES['background-size']!))
+    const glow: StyleValue = { kind: 'radial-gradient', shape: 'circle', position: { x: 30, y: 40 }, stops: [{ color: { kind: 'var', name: 'color-primary' } }, { color: { kind: 'color', hex: '#0000' }, at: 100 }] }
+    const source: StyleSource = { kind: 'local', treeId: 'page-1', nodeId: 'words' }
+    const masked = withDeclaration(emptyStyleSheet(), source, base, 'mask-image', glow)
+    expect(ruleFor(masked, source, base)?.declarations['mask-image']).toEqual(glow)
+    expect(withDeclaration(masked, source, base, 'mask-image', null)).toEqual(emptyStyleSheet())
+  })
+
   it('lists the perspective, its origin, children in 3D and the back side with the effects; the origin with a perspective', () => {
     expect(propertiesIn('effects')).toEqual(expect.arrayContaining(['perspective', 'perspective-origin', 'transform-style', 'backface-visibility']))
     expect(applies('perspective-origin', () => undefined)).toBe(false)
@@ -246,6 +258,13 @@ describe('sides and what applies', () => {
     // A text outline's colour needs its width.
     expect(applies('text-stroke-color', values({}))).toBe(false)
     expect(applies('text-stroke-color', values({ 'text-stroke-width': { kind: 'length', value: 2, unit: 'px' } }))).toBe(true)
+    // A mask's size, place and repeat need a mask.
+    const fade: StyleValue = { kind: 'gradient', angle: 180, stops: [{ color: { kind: 'color', hex: '#000' } }, { color: { kind: 'color', hex: '#0000' } }] }
+    for (const property of ['mask-size', 'mask-position', 'mask-repeat']) {
+      expect(applies(property, values({})), property).toBe(false)
+      expect(applies(property, values({ 'mask-image': keyword('none') })), property).toBe(false)
+      expect(applies(property, values({ 'mask-image': fade })), property).toBe(true)
+    }
     // An item's own flex properties, and anything not listed, always apply.
     expect(applies('flex-grow', block)).toBe(true)
     expect(applies('opacity', block)).toBe(true)
