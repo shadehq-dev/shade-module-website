@@ -8,40 +8,12 @@ and the plugin's `shade` range) and what changed for plugins built on its SDK (`
 
 Not released yet.
 
-- The **Pinned scene** starter (25 November 2026): a section two to five screens long whose frame stays on screen while
-  layers tilt and part with the scroll; in order on a phone, at its end at once under reduced motion. Starters may
-  bring animations, checked as the editor checks them.
-- **Decorative (hidden from screen readers)** under an element's Accessibility (25 November 2026): sets `aria-hidden`.
-- 3D transforms (25 November 2026, experimental): **Perspective**, **Perspective origin**, **Children in 3D** and
-  **Back side** under Effects; **Rotate** about an axis and **Move** with a depth; **Move closer**, **Tilt** and
-  **Swing** in the Motion tab; described by the MCP tools.
-- A mask (26 November 2026, experimental): a **Mask** section after Effects (a gradient, its size, position and
-  repeat); `website_get_site` lists the four `mask-*` properties.
-- A text outline in the style panel (25 November 2026, experimental): **Text outline** and **Text outline colour**
-  under Text, beside the text colour (the colour shows once a width is set); `website_get_site` lists
-  `text-stroke-width` and `text-stroke-color` for the MCP style tools, marked "experimental: may change", as it now
-  marks every experimental property.
-- The SDK entry names what it hands over (25 November 2026): the tree builders `binary`, `bound`, `call`, `each`, `el`, `formula`, `lit`, `literal`, `not`, `on`, `path`,
-  `show`, `slot`, `tree`, `use`, `when`, `words` and the style builders `ch`, `columns`, `fit`, `kw`, `num`, `pct`, `px`, `radius`, `rem`, `row`, `sides`, `stack`,
-  `style`, `v`, instead of every export of `@shadestack/tree/build` and `@shadestack/styles/build`; `em` and `fr` are no longer handed over.
-- Copying (25 November 2026): a page can be duplicated from the editor's menu and over MCP (`website_duplicate_page`), keeping
-  every language's title, address and SEO, its own styles and animations; copied and pasted elements keep their own
-  styles, and `website_duplicate_node` copies one in a page or into another; "Make component" is done by the server
-  (`POST /components/:name/make`), and the AI makes components with `website_make_component` (its role holds
-  `website.components.manage`, 25 November 2026).
-- Structured data per page (25 November 2026): a `structuredData` group on pages with typed presets (article, breadcrumb,
-  frequently asked questions, software application), written as JSON-LD in `PublishedSeo.structuredData`, and the MCP
-  tool `website_set_structured_data`; `website_get_page` returns them.
-- A new site's theme starts from SHADE's own look (17 November 2026): the colours, fonts, spacing and radius of
-  `shared/shade-theme.website.json`, generated from SHADE's brand tokens, instead of blue on white with system fonts;
-  switching dark mode on gives the default colours SHADE's dark ones (`DEFAULT_DARK_COLORS`).
-- The plugin's migrations start again from one baseline, `0000_website.sql` (17 November 2026); a database migrated
-  by the earlier history is refused at start with a message to reset it.
-- Videos and maps behind the visitor's consent (SHADE decision 0018 point 6): consent categories `website.youtube`,
-  `website.vimeo` and `website.maps` (OpenStreetMap) with their frame hosts as site sources, and the "Video or map"
-  starter placing SHADE's `shade:embed` widget, turning a pasted YouTube or Vimeo link into its embed address.
+The first release: the website plugin (decision 0013) for SHADE `^0.1.0`. A business's site in SHADE's admin:
+pages, posts, the navigation and footer, the theme, redirects and builds, edited in the visual editor over the real
+site and by AI assistants over MCP, with an accessibility check before every publish. Elements, typed styles (a
+few of them experimental, as the MCP tools say), animations, components and starters, structured data per page, and
+videos and maps behind the visitor's consent.
 
-- The first release: the website plugin (decision 0013) for SHADE `^0.1.0`, with the website editor's SDK for plugins
-  that give it starter components: `@shadestack/plugin-website/sdk` (the tree and style builders, the starter helpers,
-  `NodeTree`, `TreeNode` and the binding types, from SHADE's plugin SDK) and `@shadestack/plugin-website/sdk/testing`
-  (`checkComponent`, from SHADE's plugin SDK's testing entry).
+For plugins that give the editor starter components: `@shadestack/plugin-website/sdk` (the tree and style builders,
+the starter helpers, `NodeTree`, `TreeNode` and the binding types) and `@shadestack/plugin-website/sdk/testing`
+(`checkComponent`).
