@@ -109,7 +109,7 @@ test('styles the selected element: its own styles and a class, at a breakpoint, 
     const panel = page.getByTestId('website-style-panel')
 
     // The editor has the whole window: no admin sidebar, its own header with the way back to the pages.
-    await expect(page.getByRole('link', { name: 'Dashboard' })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'Home', exact: true })).toHaveCount(0)
     await expect(page.getByTestId('website-editor-back')).toHaveAttribute('href', '/collections/website-pages')
 
     await row('title').click()
