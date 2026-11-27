@@ -2,10 +2,12 @@ import { and, eq, isNotNull, ne } from 'drizzle-orm'
 import {
   conflict,
   createEntry,
+  deleteEntry,
   getEntry,
   getEntryVersion,
   inTransaction,
   listEntries,
+  notFound,
   languagesOf,
   publishEntry,
   readSiteSettings,
@@ -192,6 +194,27 @@ export async function makeDefaultPart(ctx: ServiceContext, id: string): Promise<
     await saveEntry(tx, PARTS, id, { data: { ...part.data, default: true }, baseVersionId: part.meta.latestVersionId })
   })
   requestRebuild(ctx, `The default ${kind} changed`)
+}
+
+/**
+ * Moves a header or footer to the trash, where a person restores it or removes it for good, refusing one the site still
+ * shows: the default of its kind (shown on every page that picks no other; it stays the default from the trash) with
+ * CONFLICT, and one a page picks with core's CONFLICT naming the page. In one transaction with the part's row locked
+ * first, so it can't become the default between the check and the delete. Permission `collections.website-parts.delete`;
+ * NOT_FOUND.
+ */
+export async function deletePart(ctx: ServiceContext, id: string): Promise<{ partId: string, title: string, trashed: true }> {
+  const entry = await getEntry(ctx, PARTS, id)
+  return inTransaction(ctx, async (tx) => {
+    const [row] = await tx.db.select({ title: websiteParts.title, kind: websiteParts.kind, default: websiteParts.default }).from(websiteParts).where(eq(websiteParts.id, entry.id)).for('update')
+    if (!row) throw notFound('There is no such header or footer')
+    const title = row.title ?? ''
+    if (row.default === true) {
+      throw conflict(`"${title}" is the default ${row.kind === 'footer' ? 'footer' : 'header'}, shown on every page that picks no other: make another one the default first`)
+    }
+    await deleteEntry(tx, PARTS, entry.id)
+    return { partId: entry.id, title, trashed: true as const }
+  })
 }
 
 /** A page's picks: its header is a header and its footer a footer. */

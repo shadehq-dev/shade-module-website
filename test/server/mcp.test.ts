@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createEntry, indexSearch, publishEntry, tables } from '@shadestack/plugin-sdk/testing'
-import { deleteEntry, getEntry, publishMany, saveEntry, type ServiceContext } from '@shadestack/plugin-sdk/server'
+import { deleteEntry, getEntry, publishMany, saveEntry, SYSTEM_ACTOR_ID, trashedEntryIds, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import type { NodeTree } from '@shadestack/tree'
 import { findNode, type TreeNode } from '@shadestack/tree'
 import website from '../../plugin.ts'
@@ -57,6 +57,7 @@ describe('the website\'s MCP tools (static)', () => {
       'website_set_element_style',
       'website_get_animations',
       'website_set_animations',
+      'website_delete_part',
       'website_translate_texts',
       'website_get_theme',
       'website_save_theme_draft'
@@ -65,13 +66,14 @@ describe('the website\'s MCP tools (static)', () => {
       expect(tool.exposure).toBe('safe-for-ai')
       // The pages', navigation's and theme's collection actions, and since C8 the library's and the styles' (which hold the animations).
       // A fixed action (core's rule for a tool safe for the AI); a header's or footer's read and save ask for the parts'
-      // actions in the entry service ("lists, reads and edits a header as a page…").
-      expect(tool.spec.action).toMatch(/^(collections\.website-(pages|parts|navigation|theme)\.(read|create|update)|website\.components\.(read|manage)|website\.styles\.(read|update))$/)
+      // actions in the entry service ("lists, reads and edits a header as a page…"). Deleting one too (its collection
+      // says aiDeletes, Dimitri, 27 November 2026); never publishing.
+      expect(tool.spec.action).toMatch(/^(collections\.website-(pages|parts|navigation|theme)\.(read|create|update)|collections\.website-parts\.delete|website\.components\.(read|manage)|website\.styles\.(read|update))$/)
       // Only reading tools are read-only.
       expect(tool.spec.readOnly).toBe(String(tool.spec.action).endsWith('.read'))
     }
     // Only removing and replacing nodes are destructive, so the AI client asks first.
-    expect(websiteTools.filter(tool => tool.spec.destructive).map(tool => tool.spec.name)).toEqual(['website_remove_node_from_draft', 'website_replace_nodes'])
+    expect(websiteTools.filter(tool => tool.spec.destructive).map(tool => tool.spec.name)).toEqual(['website_remove_node_from_draft', 'website_replace_nodes', 'website_delete_part'])
   })
 
   it('refuses a key a tool doesn\'t know instead of dropping it', () => {
@@ -103,7 +105,8 @@ describe('the website\'s MCP tools', () => {
   })
 
   const admin = () => site.ctx('admin')
-  const mcp = (): ServiceContext => site.ctx('ai', { via: 'mcp' })
+  /** As core's MCP server makes it: the AI member with its MCP token, `via: 'mcp'`. */
+  const mcp = (): ServiceContext => site.ctx('ai', { via: 'mcp', actor: { id: SYSTEM_ACTOR_ID, role: 'ai', name: 'ai', token: { kind: 'mcp', actions: [] } } })
   /** Calls a tool the way core's MCP server does: input parsed with the tool's schema first. */
   const call = (name: string, input: Record<string, unknown>, ctx = mcp()) => {
     const tool = websiteTools.find(candidate => candidate.spec.name === name)!.spec
@@ -420,8 +423,7 @@ describe('the website\'s MCP tools', () => {
       expect(draft.meta.hasUnpublishedChanges).toBe(true)
       expect((draft.data.content as NodeTree).nodes.map(node => node.id)).toEqual(['two'])
       await expect(publishEntry(mcp(), PARTS, part.id, {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
-      // Nor does it remove one: core keeps deleting from the AI (decision 0010 point 4).
-      await expect(deleteEntry(mcp(), PARTS, part.id)).rejects.toMatchObject({ code: 'FORBIDDEN' })
+      // It removes one only through website_delete_part, which refuses one in use ("deleting a header or footer").
     })
 
     it('makes a header or footer, unpublished and not the default, which a person publishes', async () => {
@@ -525,6 +527,48 @@ describe('the website\'s MCP tools', () => {
       site = await call('website_get_site', {}) as typeof site
       expect(site.classes.map(item => item.id)).not.toContain('note')
       expect(site.variables.map(item => item.name)).not.toContain('ink')
+    })
+  })
+
+  describe('deleting a header or footer (Dimitri, 27 November 2026: "Let it delete")', () => {
+    const part = async (title: string, kind: 'header' | 'footer', extra: Record<string, unknown> = {}) => {
+      const made = await createEntry(admin(), PARTS, { data: { title, kind, content: { version: 2, nodes: [] }, ...extra } })
+      await publishEntry(admin(), PARTS, made.id, {})
+      return made
+    }
+
+    it('moves one nothing uses to the trash, where a person can restore it', async () => {
+      const spare = await part('Spare', 'footer')
+      expect(await call('website_delete_part', { partId: spare.id })).toEqual({ partId: spare.id, title: 'Spare', trashed: true })
+      expect(await trashedEntryIds(site.test.db, PARTS, [spare.id])).toEqual(new Set([spare.id]))
+      // Audited as the AI member's, over MCP.
+      // (The test's AI member has no team row, so its name stands for it.)
+      const audited = await site.test.db.select({ action: tables.auditLog.action, actorName: tables.auditLog.actorName, via: tables.auditLog.via }).from(tables.auditLog).where(eq(tables.auditLog.targetId, spare.id))
+      expect(audited).toContainEqual({ action: 'collections.website-parts.trash', actorName: mcp().actor!.name, via: 'mcp' })
+    })
+
+    it('refuses the default one, and one a page picks, saying why', async () => {
+      const top = await part('Top', 'header', { default: true })
+      await expect(call('website_delete_part', { partId: top.id })).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('default header') })
+      const picked = await part('Picked', 'footer')
+      await createEntry(admin(), PAGES, { data: { title: 'Contact', slug: 'contact', content: { version: 2, nodes: [] }, layout: { footer: picked.id } } })
+      await expect(call('website_delete_part', { partId: picked.id })).rejects.toMatchObject({ code: 'CONFLICT' })
+      // Both are still there.
+      expect((await getEntry(admin(), PARTS, top.id)).id).toBe(top.id)
+      expect((await getEntry(admin(), PARTS, picked.id)).id).toBe(picked.id)
+    })
+
+    it('deletes through the AI\'s own tool, and still never publishes', async () => {
+      const spare = await part('Spare', 'header')
+      await expect(publishEntry(mcp(), PARTS, spare.id, {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
+      // Only over its MCP token, through this tool: an AI member's data token (the data API's delete) is refused, so the
+      // default and in-use checks can't be gone around (decision 0010 point 4).
+      const dataToken = site.ctx('ai', { via: 'api', actor: { id: SYSTEM_ACTOR_ID, role: 'ai', name: 'ai', token: { kind: 'data', actions: ['collections.website-parts.read', 'collections.website-parts.delete'] } } })
+      await expect(deleteEntry(dataToken, PARTS, spare.id)).rejects.toMatchObject({ code: 'FORBIDDEN' })
+      expect(await call('website_delete_part', { partId: spare.id })).toMatchObject({ trashed: true })
+      // A page is still not the AI's to delete.
+      const page = await pageWithHeadings()
+      await expect(deleteEntry(mcp(), PAGES, page.id)).rejects.toMatchObject({ code: 'FORBIDDEN' })
     })
   })
 

@@ -156,11 +156,15 @@ export const parts = defineCollection({
   // Their own screen (Header and footer), not the generic collection list.
   admin: { section: 'website', group: 'Website', icon: 'i-lucide-panels-top-left', hidden: true },
   // Not core's entry tools: the AI makes and changes a header's or footer's tree with the website's tools (partId), as a
-  // page's (website:0001's amendment of 27 November 2026). It drafts; a person publishes and removes one.
+  // page's (website:0001's amendment of 27 November 2026). It drafts and makes one; a person publishes it.
   ai: false,
+  // The AI moves a header or footer it no longer needs to the trash (Dimitri, 27 November 2026: "Let it delete"),
+  // through website_delete_part, which refuses one in use; core's ceiling lets it for this collection only (decision
+  // 0010 point 4). Restoring, removing for good and publishing stay a person's.
+  aiDeletes: true,
   access: {
     editor: ['read', 'create', 'update', 'publish', 'delete'],
-    ai: ['read', 'create', 'update']
+    ai: ['read', 'create', 'update', 'delete']
   }
 })
 

@@ -28,7 +28,7 @@ import { getPublishedLayout } from './layout.ts'
 import { checkDraftAccessibility } from './accessibility.ts'
 import { seoWarnings } from './seo.ts'
 import { createPage, getPage, listPages, saveDraft, setSeo, setStructuredData, translatedTree, translatePageTexts, untranslatedTexts } from './pages.ts'
-import { createPartDraft, getPartDraft, listPartSummaries, savePartDraft } from './parts.ts'
+import { createPartDraft, deletePart, getPartDraft, listPartSummaries, savePartDraft } from './parts.ts'
 import { getStyles, PART_TREE, saveStyles, THEME_COLLECTION } from './styles.ts'
 import { getThemeState, saveThemeChanges, ThemeChanges } from './theme.ts'
 
@@ -812,6 +812,15 @@ export const websiteTools: PluginMcpTool[] = [
       const animations = await withPaths(`trees.${target.treeId}.`, 'animations.', () => saveTreeInteractions(ctx, target.treeId, { interactions: input.animations }))
       return { ...named(target), animations, draftVersionId: await draftVersionOf(ctx, target) }
     }
+  }),
+  defineMcpTool({
+    name: 'website_delete_part',
+    description: 'Delete a header or footer: it goes to the trash, where a person restores it or removes it for good. Refused for the default header or footer (shown on every page that picks no other: a person makes another the default first) and for one a page picks, naming the page. Find it with website_list_parts (its id, title, kind and whether it is the default).',
+    action: 'collections.website-parts.delete',
+    readOnly: false,
+    destructive: true,
+    input: z.strictObject({ partId: Id }),
+    handler: async (ctx, input) => deletePart(ctx, input.partId)
   }),
   defineMcpTool({
     name: 'website_translate_texts',
