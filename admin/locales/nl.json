@@ -1686,7 +1686,8 @@
         "label": "Navigatie",
         "props": {
           "label": "Naam voor schermlezers",
-          "toggleLabel": "Tekst van de menuknop"
+          "toggleLabel": "Tekst van de menuknop",
+          "foldAt": "Klapt in onder het breekpunt (de id; leeg voor 48rem)"
         },
         "slots": {
           "items": "Onderdelen"

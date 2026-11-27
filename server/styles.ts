@@ -19,6 +19,7 @@ import {
   type ServiceContext
 } from '@shadestack/plugin-sdk/server'
 import { INTERACTIONS_VERSION, missingStyles, type Interaction, type SiteInteractions } from '@shadestack/interactions'
+import { navigationFoldCss } from '@shadestack/render/navigation-fold'
 import { compileStyles, consentContrastIssues, emptyStyleSheet, styleReferences, themeVariables, validateStyles, type LocalStyle, type StyleSheet } from '@shadestack/styles'
 import { asNodeTree, idsIn, walkNodes, type NodeTree } from '@shadestack/tree'
 import { PAGES } from '../shared/collections.ts'
@@ -484,8 +485,10 @@ async function compileInto(tx: DbOrTx, ctx: ServiceContext): Promise<{ path: str
   // The theme's variables are left out: the site writes them once, from the published theme (`themeToCss`).
   const result = compileStyles(sheet, { resolveMedia: id => (media as Record<string, { url: string }>)[id]?.url ?? null, omitCollections: [THEME_COLLECTION] })
   if (!result.ok) return result.issues.slice(0, 20).map(issue => ({ path: `styles.${issue.path}`, message: `The site's styles don't compile: ${issue.message}` }))
-  await tx.insert(websiteStyles).values({ id: ROW_ID, sheet: emptyStyleSheet(), compiledCss: result.css, compiledAt: new Date() })
-    .onConflictDoUpdate({ target: websiteStyles.id, set: { compiledCss: result.css, compiledAt: new Date() } })
+  // Then where a navigation folds at each breakpoint (`foldAt`), which render.css can't know.
+  const compiledCss = result.css + navigationFoldCss(sheet.breakpoints, sheet.base)
+  await tx.insert(websiteStyles).values({ id: ROW_ID, sheet: emptyStyleSheet(), compiledCss, compiledAt: new Date() })
+    .onConflictDoUpdate({ target: websiteStyles.id, set: { compiledCss, compiledAt: new Date() } })
   return []
 }
 

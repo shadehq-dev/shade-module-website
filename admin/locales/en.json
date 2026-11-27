@@ -1686,7 +1686,8 @@
         "label": "Navigation",
         "props": {
           "label": "Name for screen readers",
-          "toggleLabel": "Menu button text"
+          "toggleLabel": "Menu button text",
+          "foldAt": "Folds below the breakpoint (its id; empty for 48rem)"
         },
         "slots": {
           "items": "Items"

@@ -47,7 +47,9 @@ pages, headers, footers and components are trees of HTML elements and components
   as a collection's template gives each published item a page at `/<item path>/<slug>`, for any collection with item
   pages (the shop's products too). Its save checks keep the site's own paths free and one template per collection.
 - **Publishing a page** compiles the site's styles and runs the accessibility check on the server (in a worker thread,
-  30 seconds at most): errors refuse the publish, warnings show in the *Accessibility* panel beside the page.
+  30 seconds at most): errors refuse the publish, warnings show in the *Accessibility* panel beside the page. The
+  compiled styles end with where a navigation folds at each breakpoint (`navigationFoldCss`, for its `foldAt`), as
+  the canvas's do (`admin/editor/useCanvas.ts`).
 - **Theme** (`/plugins/website/theme`): colours, fonts, sizes and web fonts from the media library, previewed on the
   home page in the canvas. It is the `website-theme` entry (a hidden singleton with drafts, its one json field
   `tokens` checked by `website:theme`), so a save keeps a draft and *Publish* puts it on the site, with the entry's

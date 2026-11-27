@@ -1,5 +1,6 @@
 import type { PreviewLink } from '@shadestack/plugin-sdk/shared'
 import { CANVAS_PROTOCOL_VERSION, CanvasToEditorMessage, type BridgePayload, type CanvasOperation, type EditorToCanvasMessage } from '@shadestack/tree/canvas'
+import { navigationFoldCss } from '@shadestack/render/navigation-fold'
 import { compileStyles, fontFacesCss, type MediaCondition, type StyleSheet } from '@shadestack/styles'
 import type { NodeTree } from '@shadestack/tree'
 import { THEME } from '../../shared/collections.ts'
@@ -108,7 +109,7 @@ export function useCanvas(options: CanvasOptions) {
     await Promise.all([...imagesIn(styles), ...fonts.map(font => font.mediaId)].filter(mediaId => !media.cache.value[mediaId]).map(media.load))
     if (styles !== sheet.value || fonts !== webFonts.value) return
     const result = compileStyles(styles, { resolveMedia: mediaId => media.cache.value[mediaId]?.url ?? null, holding: holding.value })
-    if (result.ok) send({ type: 'styles', css: fontFacesCss(fontFaces(fonts)) + result.css })
+    if (result.ok) send({ type: 'styles', css: fontFacesCss(fontFaces(fonts)) + result.css + navigationFoldCss(styles.breakpoints, styles.base) })
   }
   watch([() => sheet.value, () => holding.value, () => webFonts.value], () => void sendStyles())
 

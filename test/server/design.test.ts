@@ -65,12 +65,12 @@ describe('own styles and animations', () => {
     // B's publish compiles the sheet: A's live styles are as A last published them.
     await publishEntry(admin(), PAGES, b.id, {})
     expect(await css()).toContain('#0b6e4f')
-    expect(await css()).not.toContain('display:none')
+    expect(await css()).not.toContain(':x"]{display:none}')
     expect((await site.read<PublishedPage>('/pages/by-slug', { slug: '' })).localStyles).toEqual(['x'])
 
     // A's publish puts them live.
     await publishEntry(admin(), PAGES, a.id, {})
-    expect(await css()).toContain('display:none')
+    expect(await css()).toContain(':x"]{display:none}')
     expect(await css()).not.toContain('#0b6e4f')
   })
 
