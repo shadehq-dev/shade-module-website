@@ -1,10 +1,11 @@
 import { and, eq, ne, sql } from 'drizzle-orm'
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
-import { validation, type DbOrTx, type SaveCheck } from '@shadestack/plugin-sdk/server'
+import { validation, versionsAwaitingPublish, type DbOrTx, type SaveCheck } from '@shadestack/plugin-sdk/server'
 import { emptyStyleSheet, NO_FOLD, type StyleSheet } from '@shadestack/styles'
 import { asNodeTree, walkNodes } from '@shadestack/tree'
 import { websitePages, websitePagesVersions, websiteParts, websitePartsVersions } from './collections.generated.sql.ts'
-import { websiteComponents, websiteStyles } from './website.sql.ts'
+import { PAGES, PARTS } from '../shared/collections.ts'
+import { STYLES_ROW_ID, websiteComponents, websiteStyles } from './website.sql.ts'
 
 /*
  * Where navigations fold (`shade:navigation`'s `foldAt`): a breakpoint of the site's styles, or `none` for never. A
@@ -25,6 +26,12 @@ export function foldsIn(tree: unknown): Map<string, string> {
   return folds
 }
 
+/** Whether the breakpoints a tree's navigations fold at differ between `before` (null: none yet) and `after`. */
+export function foldsChanged(before: unknown, after: unknown): boolean {
+  const at = (tree: unknown) => [...new Set(tree === null ? [] : foldsIn(tree).values())].sort().join(' ')
+  return at(before) !== at(after)
+}
+
 /** The issues of the navigations in `tree` that fold at a breakpoint `breakpoints` doesn't have. */
 export function foldIssues(tree: unknown, breakpoints: readonly { id: string }[], path = 'content'): { path: string, message: string }[] {
   const known = new Set(breakpoints.map(breakpoint => breakpoint.id))
@@ -38,7 +45,7 @@ export function foldIssues(tree: unknown, breakpoints: readonly { id: string }[]
  * then sees what it holds (`assertFoldBreakpointsKept`).
  */
 async function sharedBreakpoints(tx: DbOrTx): Promise<StyleSheet['breakpoints']> {
-  const [row] = await tx.select({ sheet: websiteStyles.sheet }).from(websiteStyles).for('share')
+  const [row] = await tx.select({ sheet: websiteStyles.sheet }).from(websiteStyles).where(eq(websiteStyles.id, STYLES_ROW_ID)).for('share')
   // Before the styles are first saved, the site has the usual breakpoints.
   return (row?.sheet ?? emptyStyleSheet()).breakpoints
 }
@@ -60,26 +67,48 @@ export async function assertComponentFolds(tx: DbOrTx, tree: unknown): Promise<v
 export interface Publishing { kind: 'page' | 'part', id: string, tree: unknown }
 
 /**
- * Where each breakpoint is used: the names of the pages, headers, footers and components that fold at it. Their working
- * copies and published versions, for a styles save. With `live`, for the compiled styles: only what is on the site,
- * with `live.publishing`'s tree in place of what it last published.
+ * Where each breakpoint is used: the names of the pages, headers, footers and components that fold at it. For a styles
+ * save: their working copies, live versions and versions waiting to be published (a review, a release, a schedule),
+ * as `componentUses` counts them. With `live`, for the compiled styles: only what is on the site, with
+ * `live.publishing`'s tree in place of what it last published.
  */
-export async function usedFolds(db: DbOrTx, live?: { publishing: Publishing }): Promise<Map<string, string[]>> {
-  const publishing = live?.publishing
+export async function usedFolds(db: DbOrTx, live?: { publishing?: Publishing | undefined }): Promise<Map<string, string[]>> {
+  const trees: { name: string | null, tree: unknown }[] = []
   const named = (tree: AnyPgColumn) => sql`${tree}::text like '%"foldAt"%'`
-  // Only the trees that name a fold are read; the entry being published is read from what it publishes.
-  const [pages, livePages, parts, liveParts, components] = await Promise.all([
-    live ? [] : db.select({ name: websitePages.title, tree: websitePages.content }).from(websitePages).where(named(websitePages.content)),
-    db.select({ name: websitePages.title, tree: websitePagesVersions.content }).from(websitePages).innerJoin(websitePagesVersions, eq(websitePagesVersions.id, websitePages.publishedVersionId))
-      .where(publishing?.kind === 'page' ? and(named(websitePagesVersions.content), ne(websitePages.id, publishing.id)) : named(websitePagesVersions.content)),
-    live ? [] : db.select({ name: websiteParts.title, tree: websiteParts.content }).from(websiteParts).where(named(websiteParts.content)),
-    db.select({ name: websiteParts.title, tree: websitePartsVersions.content }).from(websiteParts).innerJoin(websitePartsVersions, eq(websitePartsVersions.id, websiteParts.publishedVersionId))
-      .where(publishing?.kind === 'part' ? and(named(websitePartsVersions.content), ne(websiteParts.id, publishing.id)) : named(websitePartsVersions.content)),
-    db.select({ name: websiteComponents.label, tree: websiteComponents.tree }).from(websiteComponents).where(named(websiteComponents.tree))
-  ])
+  // Only the trees that name a fold are read.
+  const components = db.select({ name: websiteComponents.label, tree: websiteComponents.tree }).from(websiteComponents).where(named(websiteComponents.tree))
+  if (live) {
+    const publishing = live.publishing
+    const [pages, parts] = await Promise.all([
+      db.select({ name: websitePages.title, tree: websitePagesVersions.content }).from(websitePages).innerJoin(websitePagesVersions, eq(websitePagesVersions.id, websitePages.publishedVersionId))
+        .where(publishing?.kind === 'page' ? and(named(websitePagesVersions.content), ne(websitePages.id, publishing.id)) : named(websitePagesVersions.content)),
+      db.select({ name: websiteParts.title, tree: websitePartsVersions.content }).from(websiteParts).innerJoin(websitePartsVersions, eq(websitePartsVersions.id, websiteParts.publishedVersionId))
+        .where(publishing?.kind === 'part' ? and(named(websitePartsVersions.content), ne(websiteParts.id, publishing.id)) : named(websitePartsVersions.content))
+    ])
+    trees.push(...pages, ...parts, ...await components)
+    if (publishing) trees.push({ name: null, tree: publishing.tree })
+  } else {
+    const [pages, pageVersions, parts, partVersions] = await Promise.all([
+      db.select({ name: websitePages.title, tree: websitePages.content }).from(websitePages).where(named(websitePages.content)),
+      db.select({ id: websitePages.id, versionId: websitePagesVersions.id, name: websitePages.title, tree: websitePagesVersions.content, current: sql<boolean>`${websitePages.latestVersionId} = ${websitePagesVersions.id} or ${websitePages.publishedVersionId} = ${websitePagesVersions.id}` })
+        .from(websitePagesVersions).innerJoin(websitePages, eq(websitePages.id, websitePagesVersions.parentId)).where(named(websitePagesVersions.content)),
+      db.select({ name: websiteParts.title, tree: websiteParts.content }).from(websiteParts).where(named(websiteParts.content)),
+      db.select({ id: websiteParts.id, versionId: websitePartsVersions.id, name: websiteParts.title, tree: websitePartsVersions.content, current: sql<boolean>`${websiteParts.latestVersionId} = ${websitePartsVersions.id} or ${websiteParts.publishedVersionId} = ${websitePartsVersions.id}` })
+        .from(websitePartsVersions).innerJoin(websiteParts, eq(websiteParts.id, websitePartsVersions.parentId)).where(named(websitePartsVersions.content))
+    ])
+    // An older version counts only while a release, a schedule or a review holds it to publish.
+    const waiting = new Map<string, Promise<string[]>>()
+    const held = async (collection: string, version: { id: string, versionId: string, current: boolean | null }) => {
+      if (version.current) return true
+      const key = `${collection}:${version.id}`
+      if (!waiting.has(key)) waiting.set(key, versionsAwaitingPublish(db, collection, version.id))
+      return (await waiting.get(key)!).includes(version.versionId.toLowerCase())
+    }
+    for (const version of pageVersions) if (await held(PAGES, version)) trees.push(version)
+    for (const version of partVersions) if (await held(PARTS, version)) trees.push(version)
+    trees.push(...pages, ...parts, ...await components)
+  }
   const used = new Map<string, string[]>()
-  const trees: { name: string | null, tree: unknown }[] = [...pages, ...livePages, ...parts, ...liveParts, ...components]
-  if (publishing) trees.push({ name: null, tree: publishing.tree })
   for (const { name, tree } of trees) {
     for (const foldAt of new Set(foldsIn(tree).values())) {
       if (foldAt === NO_FOLD) continue

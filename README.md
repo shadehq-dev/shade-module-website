@@ -49,12 +49,14 @@ pages, headers, footers and components are trees of HTML elements and components
 - **Publishing a page** compiles the site's styles and runs the accessibility check on the server (in a worker thread,
   30 seconds at most): errors refuse the publish, warnings show in the *Accessibility* panel beside the page. The
   compiled styles end with the fold rules (`navigationFoldCss`) of the breakpoints the live navigations fold at (their
-  `foldAt`: published pages, headers and footers, the one being published and the components); the canvas's have
-  every breakpoint's (`admin/editor/useCanvas.ts`).
+  `foldAt`: published pages, headers and footers, the one being published and the components), after a marker so a
+  component save whose fold changed writes them again alone (`refreshFoldRules`: a component is live once saved, the
+  rest of the styles only with a publish); the canvas's have every breakpoint's (`admin/editor/useCanvas.ts`).
 - **Where navigations fold** (`server/navigation-folds.ts`): a navigation's `foldAt` is one of the styles'
   breakpoints or `none`. A page, header or footer save (`navigationFoldSaveCheck`, the styles' row locked for share)
   and a component save (`assertComponentFolds`) refuse another; a styles save refuses taking away a breakpoint one
-  folds at, in a draft or live (`assertFoldBreakpointsKept`, naming where); the editor offers the breakpoints, the
+  folds at, in a draft, live or in a version waiting to be published (`assertFoldBreakpointsKept`, naming where); a
+  `foldAt` bound to a component's property isn't checked; the editor offers the breakpoints, the
   default and never (`admin/InstanceSettings.vue`, which also sets a component instance's classes). Tests:
   `test/server/navigation-folds.test.ts`.
 - **Theme** (`/plugins/website/theme`): colours, fonts, sizes and web fonts from the media library, previewed on the

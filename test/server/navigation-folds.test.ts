@@ -1,9 +1,10 @@
+import { sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createEntry, publishEntry } from '@shadestack/plugin-sdk/testing'
-import { saveEntry } from '@shadestack/plugin-sdk/server'
+import { definePlugin, saveEntry } from '@shadestack/plugin-sdk/server'
 import { emptyStyleSheet } from '@shadestack/styles'
 import { PAGES, PARTS } from '../../shared/collections.ts'
-import { createComponent } from '../../server/components.ts'
+import { createComponent, updateComponent } from '../../server/components.ts'
 import { getStyles } from '../../server/styles.ts'
 import { saveLatestStyles } from '../testing/styles.ts'
 import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
@@ -66,11 +67,43 @@ describe('where navigations fold', () => {
 
     const home = await createEntry(admin(), PAGES, { data: { title: 'Home', slug: '', content: content('wide') } })
     await publishEntry(admin(), PAGES, home.id, {})
-    expect(await css()).toContain('@media (min-width:1100px){.shade-navigation[data-shade-fold="wide"]')
+    expect(await css()).toContain('@media (max-width:1099.98px){.shade-navigation[data-shade-fold="wide"]')
     expect(await css()).not.toContain('[data-shade-fold="tablet"]')
     // Never folding needs no rule of its own: render.css keeps such a navigation in a row.
     await saveEntry(admin(), PAGES, home.id, { data: { ...home.data, content: content('none') }, baseVersionId: home.meta.latestVersionId })
     await publishEntry(admin(), PAGES, home.id, {})
     expect(await css()).not.toContain('data-shade-fold')
+  })
+
+  it('recompiles only the fold rules when the fold of a component changes, since a component is live once saved', async () => {
+    await withWide()
+    const plain = await createEntry(admin(), PAGES, { data: { title: 'Plain', slug: 'plain', content: { version: 2, nodes: [] } } })
+    await publishEntry(admin(), PAGES, plain.id, {})
+    // A class saved since stays off the site until a page is published: a component's save doesn't put it live.
+    const sheet = await getStyles(admin())
+    await saveLatestStyles(admin(), { ...sheet, classes: [...sheet.classes, { id: 'later', name: 'Later', rules: [{ declarations: { color: { kind: 'color', hex: '#123456' } } }] }] })
+
+    const menu = (foldAt: string) => ({ label: 'Menu', tree: content(foldAt), props: {}, slots: {}, variants: {} })
+    const made = await createComponent(admin(), 'menu', menu('wide'))
+    expect(await css()).toContain('@media (max-width:1099.98px){.shade-navigation[data-shade-fold="wide"]')
+    expect(await css()).not.toContain('#123456')
+
+    await updateComponent(admin(), 'menu', { ...menu('none'), revision: made.updatedAt })
+    expect(await css()).not.toContain('data-shade-fold')
+  })
+
+  it('keeps a breakpoint a version waiting to be published folds at (a review, a release, a schedule), until nothing holds it', async () => {
+    const held = new Set<string>()
+    const holder = definePlugin({ name: 'holder', version: '0.1.0', shade: '^0.1.0', description: 'Holds versions for the test.', keptVersions: () => sql`select unnest(string_to_array(${[...held].join(',')}, ',')) as v` })
+    await site.drop()
+    site = await websiteTest({ plugins: [holder] })
+    await withWide()
+    const page = await createEntry(admin(), PAGES, { data: { title: 'Held', slug: 'held', content: content('wide') } })
+    held.add(page.meta.latestVersionId!.toLowerCase())
+    // The draft moves on without the fold; the version that folds at wide waits to be published.
+    await saveEntry(admin(), PAGES, page.id, { data: { ...page.data, content: content('none') }, baseVersionId: page.meta.latestVersionId })
+    await expect(saveLatestStyles(admin(), emptyStyleSheet())).rejects.toMatchObject({ issues: [{ path: 'breakpoints', message: 'The breakpoint wide is where the navigation folds on Held' }] })
+    held.clear()
+    await saveLatestStyles(admin(), emptyStyleSheet())
   })
 })

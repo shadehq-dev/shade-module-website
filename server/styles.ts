@@ -28,18 +28,7 @@ import { websitePages, websitePagesVersions, websiteParts, websitePartsVersions 
 import { readDraftTheme, readPublishedTheme } from './theme.ts'
 import { designIsCurrent, markDesign } from './design.ts'
 import { assertFoldBreakpointsKept, usedFolds, type Publishing } from './navigation-folds.ts'
-import {
-  websiteComponentInteractions,
-  websiteComponents,
-  websiteComponentStyles,
-  websiteLocalStyles,
-  websitePageInteractions,
-  websitePartInteractions,
-  websitePartStyles,
-  websitePublishedLocalStyles,
-  websitePublishedPartStyles,
-  websiteStyles
-} from './website.sql.ts'
+import { STYLES_ROW_ID, websiteComponentInteractions, websiteComponents, websiteComponentStyles, websiteLocalStyles, websitePageInteractions, websitePartInteractions, websitePartStyles, websitePublishedLocalStyles, websitePublishedPartStyles, websiteStyles } from './website.sql.ts'
 
 /** The tree id a component's own nodes' local styles are kept under (editor plan C5): `component-<name>`. */
 const COMPONENT_TREE = 'component-'
@@ -70,7 +59,7 @@ export const PART_TREE = 'part-'
  *   (`website.pages.design`) changes the local styles of a node of a page, header or footer that is locked in its working copy.
  */
 
-const ROW_ID = 1
+const ROW_ID = STYLES_ROW_ID
 export const THEME_COLLECTION = 'theme'
 
 /**
@@ -476,6 +465,31 @@ export const compileStylesPublishCheck = compileStylesCheckOf(PAGE_STYLES, page 
 export const partCompileStylesPublishCheck = compileStylesCheckOf(PART_STYLES, part => ({ part }), false)
 
 /** Compiles the published sheet and keeps its CSS for the site; the issues when it doesn't compile. */
+/** Where the fold rules start in the compiled CSS: the rest is the compiler's, kept as it is when only they change. */
+const FOLD_RULES = '/*shade:navigation-folds*/'
+
+/**
+ * Where navigations fold (`foldAt`), which render.css can't know, after `FOLD_RULES`: only at the breakpoints the
+ * site's live navigations name (with `publishing`'s tree in place of what it last published).
+ */
+async function foldRules(tx: DbOrTx, sheet: StyleSheet, publishing?: Publishing): Promise<string> {
+  const folds = await usedFolds(tx, { publishing })
+  return FOLD_RULES + navigationFoldCss(sheet.breakpoints.filter(breakpoint => folds.has(breakpoint.id)), sheet.base)
+}
+
+/**
+ * Writes the fold rules again, and nothing else of the compiled CSS, after a component's fold changed: a component is
+ * live once saved, but the rest of the styles go live only with a publish. Nothing before the styles first compiled.
+ * The styles' row is locked first, as for a publish (W8).
+ */
+export async function refreshFoldRules(tx: DbOrTx): Promise<void> {
+  await lockStyleSheet(tx)
+  const [row] = await tx.select({ css: websiteStyles.compiledCss }).from(websiteStyles).where(eq(websiteStyles.id, ROW_ID))
+  if (row?.css == null) return
+  const compiledCss = row.css.split(FOLD_RULES)[0]! + await foldRules(tx, await readStyleSheet(tx, true))
+  await tx.update(websiteStyles).set({ compiledCss }).where(eq(websiteStyles.id, ROW_ID))
+}
+
 async function compileInto(tx: DbOrTx, ctx: ServiceContext, publishing: Publishing): Promise<{ path: string, message: string }[]> {
   const sheet = await readStyleSheet(tx, true)
   const imageIds = new Set<string>()
@@ -487,9 +501,7 @@ async function compileInto(tx: DbOrTx, ctx: ServiceContext, publishing: Publishi
   // The theme's variables are left out: the site writes them once, from the published theme (`themeToCss`).
   const result = compileStyles(sheet, { resolveMedia: id => (media as Record<string, { url: string }>)[id]?.url ?? null, omitCollections: [THEME_COLLECTION] })
   if (!result.ok) return result.issues.slice(0, 20).map(issue => ({ path: `styles.${issue.path}`, message: `The site's styles don't compile: ${issue.message}` }))
-  // Then where navigations fold (`foldAt`), which render.css can't know: only at the breakpoints they name.
-  const folds = await usedFolds(tx, { publishing })
-  const compiledCss = result.css + navigationFoldCss(sheet.breakpoints.filter(breakpoint => folds.has(breakpoint.id)), sheet.base)
+  const compiledCss = result.css + await foldRules(tx, sheet, publishing)
   await tx.insert(websiteStyles).values({ id: ROW_ID, sheet: emptyStyleSheet(), compiledCss, compiledAt: new Date() })
     .onConflictDoUpdate({ target: websiteStyles.id, set: { compiledCss, compiledAt: new Date() } })
   return []

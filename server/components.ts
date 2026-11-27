@@ -49,7 +49,8 @@ import { websitePages, websitePagesVersions, websiteParts, websitePartsVersions 
 import { websiteComponentInteractions, websiteComponents, websiteComponentStyles, type ComponentLabels } from './website.sql.ts'
 import { treeTypes } from './bindings.ts'
 import type { PublishedComponent } from '@shadestack/render/published'
-import { assertComponentFolds } from './navigation-folds.ts'
+import { assertComponentFolds, foldsChanged } from './navigation-folds.ts'
+import { refreshFoldRules } from './styles.ts'
 
 /*
  * The component library (decision 0015: components are data; editor plan C5). A component is a node tree with typed
@@ -344,6 +345,7 @@ export async function createComponent(ctx: ServiceContext, name: string, raw: un
     if (taken) throw conflict(`There is already a component named ${key}`)
     const tree = await checkedTree(tx, key, input, embedRule(ctx, null))
     const [row] = await tx.insert(websiteComponents).values({ name: key, ...columnsOf(input, tree), updatedBy: teamMemberIdOf(ctx) }).returning()
+    if (foldsChanged(null, tree)) await refreshFoldRules(tx)
     await recordAudit(tx, ctx, { action: 'website.components.create', targetType: 'component', targetId: key, summary: `Made the component ${input.label}` })
     return entryOf(row!)
   })
@@ -386,6 +388,7 @@ export async function updateComponent(ctx: ServiceContext, name: string, raw: un
     if (byVariants.length) throw stillUsed('A variant that is removed is still chosen', byVariants)
     const [row] = await tx.update(websiteComponents).set({ ...columnsOf(input, tree), updatedBy: teamMemberIdOf(ctx), updatedAt: new Date() }).where(eq(websiteComponents.name, name)).returning()
     await tidyInteractions(tx, name, tree)
+    if (foldsChanged(current.tree, tree)) await refreshFoldRules(tx)
     await recordAudit(tx, ctx, { action: 'website.components.update', targetType: 'component', targetId: name, summary: `Changed the component ${input.label}` })
     return entryOf(row!)
   })
