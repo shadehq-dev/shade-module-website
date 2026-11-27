@@ -13,7 +13,7 @@ import {
   type ServiceContext
 } from '@shadestack/plugin-sdk/server'
 import { PROPERTIES, type PropertySpec } from '@shadestack/styles'
-import { findNode, idsIn, insertNode, moveNode, removeNode, TreeOperationError, updateNode, walkNodes, NodeTree as NodeTreeSchema, WIDGETS, type NodePatch, type NodeTree, type Position, type TreeNode, type WidgetName } from '@shadestack/tree'
+import { findNode, idsIn, insertNode, migrateTree, moveNode, removeNode, TreeOperationError, updateNode, walkNodes, NodeTree as NodeTreeSchema, WIDGETS, type NodePatch, type NodeTree, type Position, type TreeNode, type WidgetName } from '@shadestack/tree'
 import * as z from 'zod'
 import { PARTS } from '../shared/collections.ts'
 import { ComponentKey } from '../shared/components.ts'
@@ -214,8 +214,11 @@ async function rehearse(ctx: ServiceContext, work: (ctx: ServiceContext) => Prom
  * from the library (an instance of a form component, whose tree is the component's own), so this names that way.
  */
 export function assertFormsCanSend(tree: NodeTree): void {
-  // A tree that isn't one is the save check's to refuse, with its issues: only a parsed tree is walked here.
-  const parsed = NodeTreeSchema.safeParse(tree)
+  // Brought to the current version first, as the save reads it, so an older tree is checked as a current one; a tree that
+  // doesn't migrate or parse is the save check's to refuse, with its issues: only a parsed tree is walked here.
+  const migrated = migrateTree(tree)
+  if (!migrated.ok) return
+  const parsed = NodeTreeSchema.safeParse(migrated.tree)
   if (!parsed.success) return
   const stray: string[] = []
   walkNodes(parsed.data, (node) => {
@@ -563,7 +566,7 @@ export const websiteTools: PluginMcpTool[] = [
   }),
   defineMcpTool({
     name: 'website_check_publish',
-    description: 'What publishing a page\'s current draft would say, without publishing (only a person publishes): the accessibility check\'s errors (publishing is refused while there are any) and warnings, each with the node it is about when it has one, or the structure problems that keep the check from running; and for a page the search engine warnings (seo), which never refuse a publish: no meta description, a title another page has, noindex on, a canonical address other than its own. A header or footer (partId) is checked around an empty page. Saved changes only: save first. With partId, the parts\' read and update are checked (each tool declares the pages\' action, as core wants one fixed action).',
+    description: 'What publishing a page\'s current draft would say, without publishing (only a person publishes): the accessibility check\'s errors (publishing is refused while there are any) and warnings, each with the node it is about when it has one, or the structure problems that keep the check from running; and for a page the search engine warnings (seo), which never refuse a publish: no meta description, a title another page has, noindex on, a canonical address other than its own. A header or footer (partId) is checked around an empty page. Saved changes only: save first. With partId, the parts\' read is checked (the tool declares the pages\' action, as core wants one fixed action).',
     action: 'collections.website-pages.read',
     readOnly: true,
     input: z.strictObject(TreeTarget),
@@ -757,7 +760,7 @@ export const websiteTools: PluginMcpTool[] = [
   }),
   defineMcpTool({
     name: 'website_get_styles',
-    description: 'Get a page\'s, or a header\'s or footer\'s (partId), elements\' own styles, by node id. The site\'s classes, variables, breakpoints and properties are in website_get_site.',
+    description: 'Get a page\'s, or a header\'s or footer\'s (partId), elements\' own styles, by node id. The site\'s classes, variables, breakpoints and properties are in website_get_site. With partId, the parts\' read is checked as well (the tool declares its own action, as core wants one fixed action).',
     action: 'website.styles.read',
     readOnly: true,
     input: z.strictObject(TreeTarget),
@@ -769,7 +772,7 @@ export const websiteTools: PluginMcpTool[] = [
   }),
   defineMcpTool({
     name: 'website_set_element_style',
-    description: 'Set (or with null remove) one element\'s own styles on a page, or a header or footer (partId): { rules: [{ breakpoint?, media?, supports?, island?, state?, declarations: { <css property>: <typed value> } }] }, a breakpoint by its id; media is a visitor\'s setting ("forced-colors" or "reduced-motion") and supports a feature test ({ property, value, not? }: a property from website_get_site with a typed value it takes, never a variable or an image), and island a state of the client island around the element ({ state, is }: while the client island around the element has its text state with fixed options at that option); a rule has at most one of breakpoint, media, supports and island. The properties and the values each takes are in website_get_site. The element must be in the page\'s or part\'s saved draft. Refused with the reason when a value or property isn\'t allowed. A change is a new draft version of the page or part (use the draftVersionId it gives back) and goes live when it is published.',
+    description: 'Set (or with null remove) one element\'s own styles on a page, or a header or footer (partId): { rules: [{ breakpoint?, media?, supports?, island?, state?, declarations: { <css property>: <typed value> } }] }, a breakpoint by its id; media is a visitor\'s setting ("forced-colors" or "reduced-motion") and supports a feature test ({ property, value, not? }: a property from website_get_site with a typed value it takes, never a variable or an image), and island a state of the client island around the element ({ state, is }: while the client island around the element has its text state with fixed options at that option); a rule has at most one of breakpoint, media, supports and island. The properties and the values each takes are in website_get_site. The element must be in the page\'s or part\'s saved draft. Refused with the reason when a value or property isn\'t allowed. A change is a new draft version of the page or part (use the draftVersionId it gives back) and goes live when it is published. With partId, the parts\' read is checked as well (the tool declares its own action, as core wants one fixed action).',
     action: 'website.styles.update',
     readOnly: false,
     input: z.strictObject({ ...TreeTarget, nodeId: NodeId, style: z.record(z.string(), z.unknown()).nullable() }),
@@ -789,7 +792,7 @@ export const websiteTools: PluginMcpTool[] = [
   }),
   defineMcpTool({
     name: 'website_get_animations',
-    description: 'Get a page\'s, or a header\'s or footer\'s (partId), animations (decision 0015). Each is { id, label?, trigger, targets: [node ids], animation, scope?, reducedMotion? }. trigger: { on: "load" } | { on: "action" } | { on: "hover", node } | { on: "click", node, toggle? } (buttons and links only) | { on: "inView", node, threshold: 0–1, once? } | { on: "scrollProgress", node?, start: 0–1, end: 0–1 } | { on: "pointer", node, leave?: "stay" | "rest" } (follows the mouse over the node for gradients whose centre is "pointer": no targets, animation or reducedMotion; one per page, not inside a list). animation: { kind: "keyframes", keyframes, timing } or { kind: "timeline", steps: [{ targets?, at?: <time>, keyframes, timing }] }. A keyframe is { offset?: 0–1, opacity?: <number>, translateX?: <length>, translateY?: <length>, translateZ?: <length, no %>, scale?: <number>, rotate?: <angle>, rotateX?: <angle>, rotateY?: <angle> (one of rotate, rotateX, rotateY per keyframe; X, Y and Z show depth under a parent with a perspective style; experimental), blur?: <length>, color?: <colour var>, backgroundColor?: <colour var> }, typed as styles are: { kind: "number", value }, { kind: "length", value, unit }, { kind: "angle", value, unit: "deg" }, { kind: "var", name }. timing: { duration: { kind: "time", value, unit: "ms" | "s" }, delay?: <time>, easing?, iterations?: 1–10 | "infinite", direction? }. Example: { id: "in", trigger: { on: "inView", node: "features", threshold: 0.2 }, targets: ["features"], animation: { kind: "keyframes", keyframes: [{ opacity: { kind: "number", value: 0 } }, { opacity: { kind: "number", value: 1 } }], timing: { duration: { kind: "time", value: 400, unit: "ms" } } } }.',
+    description: 'Get a page\'s, or a header\'s or footer\'s (partId), animations (decision 0015). Each is { id, label?, trigger, targets: [node ids], animation, scope?, reducedMotion? }. trigger: { on: "load" } | { on: "action" } | { on: "hover", node } | { on: "click", node, toggle? } (buttons and links only) | { on: "inView", node, threshold: 0–1, once? } | { on: "scrollProgress", node?, start: 0–1, end: 0–1 } | { on: "pointer", node, leave?: "stay" | "rest" } (follows the mouse over the node for gradients whose centre is "pointer": no targets, animation or reducedMotion; one per page, not inside a list). animation: { kind: "keyframes", keyframes, timing } or { kind: "timeline", steps: [{ targets?, at?: <time>, keyframes, timing }] }. A keyframe is { offset?: 0–1, opacity?: <number>, translateX?: <length>, translateY?: <length>, translateZ?: <length, no %>, scale?: <number>, rotate?: <angle>, rotateX?: <angle>, rotateY?: <angle> (one of rotate, rotateX, rotateY per keyframe; X, Y and Z show depth under a parent with a perspective style; experimental), blur?: <length>, color?: <colour var>, backgroundColor?: <colour var> }, typed as styles are: { kind: "number", value }, { kind: "length", value, unit }, { kind: "angle", value, unit: "deg" }, { kind: "var", name }. timing: { duration: { kind: "time", value, unit: "ms" | "s" }, delay?: <time>, easing?, iterations?: 1–10 | "infinite", direction? }. Example: { id: "in", trigger: { on: "inView", node: "features", threshold: 0.2 }, targets: ["features"], animation: { kind: "keyframes", keyframes: [{ opacity: { kind: "number", value: 0 } }, { opacity: { kind: "number", value: 1 } }], timing: { duration: { kind: "time", value: 400, unit: "ms" } } } }. With partId, the parts\' read is checked as well (the tool declares its own action, as core wants one fixed action).',
     action: 'website.styles.read',
     readOnly: true,
     input: z.strictObject(TreeTarget),
@@ -800,7 +803,7 @@ export const websiteTools: PluginMcpTool[] = [
   }),
   defineMcpTool({
     name: 'website_set_animations',
-    description: 'Replace a page\'s, or a header\'s or footer\'s (partId), animations with `animations` (as website_get_animations gives them), checked against the page\'s or part\'s saved draft and the site\'s styles: what starts by itself runs at most 5 seconds unless it repeats forever ("infinite": on hover, or on load, inView or action only when the page has a shade:pause-motion widget), nothing flashes more than 3 times a second, clicks only on buttons and links. Refused with the reasons. A change is a new draft version of the page or part (use the draftVersionId it gives back) and goes live when it is published.',
+    description: 'Replace a page\'s, or a header\'s or footer\'s (partId), animations with `animations` (as website_get_animations gives them), checked against the page\'s or part\'s saved draft and the site\'s styles: what starts by itself runs at most 5 seconds unless it repeats forever ("infinite": on hover, or on load, inView or action only when the page has a shade:pause-motion widget), nothing flashes more than 3 times a second, clicks only on buttons and links. Refused with the reasons. A change is a new draft version of the page or part (use the draftVersionId it gives back) and goes live when it is published. With partId, the parts\' read is checked as well (the tool declares its own action, as core wants one fixed action).',
     action: 'website.styles.update',
     readOnly: false,
     input: z.strictObject({ ...TreeTarget, animations: z.array(z.unknown()).max(512) }),

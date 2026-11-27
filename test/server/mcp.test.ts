@@ -437,6 +437,11 @@ describe('the website\'s MCP tools', () => {
       // Refused by the collection's own save check too: a tag the tree doesn't allow, or a tree that isn't one.
       await expect(call('website_create_part', { title: 'Script', kind: 'header', content: { version: 2, nodes: [{ id: 's', type: 'element', tag: 'script', children: [] }] } })).rejects.toMatchObject({ code: 'VALIDATION', issues: [expect.objectContaining({ path: expect.stringContaining('node s') })] })
       await expect(call('website_create_part', { title: 'Broken', kind: 'header', content: { version: 2, nodes: [{ id: 'x', type: 'nothing' }] } })).rejects.toMatchObject({ code: 'VALIDATION' })
+      // A tree of an older version is migrated first, so a stray form in it is refused as in a current one.
+      const oldForm = { version: 1, nodes: [{ id: 'f', type: 'element', tag: 'form', children: [] }] }
+      await expect(call('website_create_part', { title: 'Old', kind: 'header', content: oldForm })).rejects.toMatchObject({ code: 'VALIDATION', message: 'A form here would send nothing' })
+      await expect(call('website_create_draft_page', { title: 'Old', slug: 'old', content: oldForm })).rejects.toMatchObject({ code: 'VALIDATION', message: 'A form here would send nothing' })
+      await expect(call('website_create_draft_page', { title: 'Broken', slug: 'broken', content: { version: 2, nodes: [{ id: 'x', type: 'nothing' }] } })).rejects.toMatchObject({ code: 'VALIDATION' })
       expect((await call('website_list_parts', {}) as { title: string }[]).map(part => part.title)).toEqual(['Slim'])
     })
 
