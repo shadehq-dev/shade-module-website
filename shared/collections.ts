@@ -156,9 +156,13 @@ export const parts = defineCollection({
   // Their own screen (Header and footer), not the generic collection list.
   admin: { section: 'website', group: 'Website', icon: 'i-lucide-panels-top-left', hidden: true },
   ai: false,
+  // The AI removes a header or footer it no longer needs (Dimitri, 27 November 2026: "Let it delete"), through
+  // website_delete_part, which refuses one in use; core's ceiling lets it for this collection only (decision 0010
+  // point 4). Publishing stays a person's.
+  aiDeletes: true,
   access: {
     editor: ['read', 'create', 'update', 'publish', 'delete'],
-    ai: ['read']
+    ai: ['read', 'delete']
   }
 })
 

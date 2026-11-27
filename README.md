@@ -335,7 +335,8 @@ manifest parts of SHADE it fills, its API and read models, and its tests. Paths 
 
 The site's headers and footers are trees (decision website:0001's amendment), in the collection
 `website-parts` (`PARTS` in `shared/collections.ts`: title, kind, default, content; hidden from the content menu, not
-for the AI). A page's `layout` group picks one of each kind, or none (`noHeader`, `noFooter`). The old globals (the
+in core's entry tools; `aiDeletes`: the AI deletes one nothing shows with `website_delete_part`, `deletePart` in
+`server/parts.ts`). A page's `layout` group picks one of each kind, or none (`noHeader`, `noFooter`). The old globals (the
 `/globals` screens, `/api/globals/*`, the globals service and the `globals.*` actions) stay removed.
 
 - `server/parts.ts`: `partFor` (the part a page shows: none, its own published pick of the right kind, the published

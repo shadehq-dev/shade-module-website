@@ -28,6 +28,7 @@ import { checkDraftAccessibility } from './accessibility.ts'
 import { seoWarnings } from './seo.ts'
 import { createPage, getPage, listPages, saveDraft, setSeo, setStructuredData, translatePageTexts, untranslatedTexts } from './pages.ts'
 import { getStyles, saveStyles } from './styles.ts'
+import { deletePart } from './parts.ts'
 import { getThemeState, saveThemeChanges, ThemeChanges } from './theme.ts'
 
 /*
@@ -587,6 +588,15 @@ export const websiteTools: PluginMcpTool[] = [
       const animations = await withPaths(`trees.${input.pageId}.`, 'animations.', () => saveTreeInteractions(ctx, input.pageId, { interactions: input.animations }))
       return { pageId: input.pageId, animations, draftVersionId: await draftVersionOf(ctx, input.pageId) }
     }
+  }),
+  defineMcpTool({
+    name: 'website_delete_part',
+    description: 'Delete a header or footer: it goes to the trash, where a person can restore it. Refused for the default header or footer (shown on every page that picks no other: a person makes another the default first) and for one a page picks, naming the page. Read the site\'s headers and footers with the read API\'s layout, or ask the person which one.',
+    action: 'collections.website-parts.delete',
+    readOnly: false,
+    destructive: true,
+    input: z.strictObject({ partId: Id }),
+    handler: async (ctx, input) => deletePart(ctx, input.partId)
   }),
   defineMcpTool({
     name: 'website_translate_texts',

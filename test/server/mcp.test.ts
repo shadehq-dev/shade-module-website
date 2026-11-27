@@ -1,11 +1,11 @@
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { indexSearch, publishEntry, tables } from '@shadestack/plugin-sdk/testing'
-import { publishMany, type ServiceContext } from '@shadestack/plugin-sdk/server'
+import { createEntry, indexSearch, publishEntry, tables } from '@shadestack/plugin-sdk/testing'
+import { deleteEntry, getEntry, publishMany, trashedEntryIds, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import type { NodeTree } from '@shadestack/tree'
 import { findNode, type TreeNode } from '@shadestack/tree'
 import website from '../../plugin.ts'
-import { PAGES, THEME } from '../../shared/collections.ts'
+import { PAGES, PARTS, THEME } from '../../shared/collections.ts'
 import { DEFAULT_THEME, type ThemeTokens } from '../../shared/theme.ts'
 import { readPublishedTheme } from '../../server/theme.ts'
 import { createComponent } from '../../server/components.ts'
@@ -50,6 +50,7 @@ describe('the website\'s MCP tools (static)', () => {
       'website_set_element_style',
       'website_get_animations',
       'website_set_animations',
+      'website_delete_part',
       'website_translate_texts',
       'website_get_theme',
       'website_save_theme_draft'
@@ -57,12 +58,13 @@ describe('the website\'s MCP tools (static)', () => {
     for (const tool of websiteTools) {
       expect(tool.exposure).toBe('safe-for-ai')
       // The pages', navigation's and theme's collection actions, and since C8 the library's and the styles' (which hold the animations).
-      expect(tool.spec.action).toMatch(/^(collections\.website-(pages|navigation|theme)\.(read|create|update)|website\.components\.(read|manage)|website\.styles\.(read|update))$/)
+      // Deleting a header or footer too (its collection says aiDeletes, Dimitri, 27 November 2026); never publishing.
+      expect(tool.spec.action).toMatch(/^(collections\.website-(pages|navigation|theme)\.(read|create|update)|collections\.website-parts\.delete|website\.components\.(read|manage)|website\.styles\.(read|update))$/)
       // Only reading tools are read-only.
       expect(tool.spec.readOnly).toBe(String(tool.spec.action).endsWith('.read'))
     }
     // Only removing and replacing nodes are destructive, so the AI client asks first.
-    expect(websiteTools.filter(tool => tool.spec.destructive).map(tool => tool.spec.name)).toEqual(['website_remove_node_from_draft', 'website_replace_nodes'])
+    expect(websiteTools.filter(tool => tool.spec.destructive).map(tool => tool.spec.name)).toEqual(['website_remove_node_from_draft', 'website_replace_nodes', 'website_delete_part'])
   })
 
   it('refuses a key a tool doesn\'t know instead of dropping it', () => {
@@ -376,6 +378,39 @@ describe('the website\'s MCP tools', () => {
     // One that starts by itself and runs too long is refused with the reason.
     const long = { ...fade, animation: { ...fade.animation, timing: { duration: { kind: 'time', value: 9000, unit: 'ms' } } } }
     await expect(call('website_set_animations', { pageId: page.id, animations: [long] })).rejects.toMatchObject({ code: 'VALIDATION' })
+  })
+
+  describe('deleting a header or footer (Dimitri, 27 November 2026: "Let it delete")', () => {
+    const part = async (title: string, kind: 'header' | 'footer', extra: Record<string, unknown> = {}) => {
+      const made = await createEntry(admin(), PARTS, { data: { title, kind, content: { version: 2, nodes: [] }, ...extra } })
+      await publishEntry(admin(), PARTS, made.id, {})
+      return made
+    }
+
+    it('moves one nothing uses to the trash, where a person can restore it', async () => {
+      const spare = await part('Spare', 'footer')
+      expect(await call('website_delete_part', { partId: spare.id })).toEqual({ partId: spare.id, title: 'Spare', trashed: true })
+      expect(await trashedEntryIds(site.test.db, PARTS, [spare.id])).toEqual(new Set([spare.id]))
+    })
+
+    it('refuses the default one, and one a page picks, saying why', async () => {
+      const top = await part('Top', 'header', { default: true })
+      await expect(call('website_delete_part', { partId: top.id })).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('default header') })
+      const picked = await part('Picked', 'footer')
+      await createEntry(admin(), PAGES, { data: { title: 'Contact', slug: 'contact', content: { version: 2, nodes: [] }, layout: { footer: picked.id } } })
+      await expect(call('website_delete_part', { partId: picked.id })).rejects.toMatchObject({ code: 'CONFLICT' })
+      // Both are still there.
+      expect((await getEntry(admin(), PARTS, top.id)).id).toBe(top.id)
+      expect((await getEntry(admin(), PARTS, picked.id)).id).toBe(picked.id)
+    })
+
+    it('deletes through the AI\'s own tool, and still never publishes', async () => {
+      const spare = await part('Spare', 'header')
+      await expect(publishEntry(mcp(), PARTS, spare.id, {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
+      // A page is still not the AI's to delete.
+      const page = await pageWithHeadings()
+      await expect(deleteEntry(mcp(), PAGES, page.id)).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    })
   })
 
   describe('the theme', () => {

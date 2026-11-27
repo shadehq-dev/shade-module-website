@@ -2,6 +2,7 @@ import { and, eq, isNotNull, ne } from 'drizzle-orm'
 import {
   conflict,
   createEntry,
+  deleteEntry,
   getEntry,
   getEntryVersion,
   inTransaction,
@@ -134,6 +135,22 @@ export async function makeDefaultPart(ctx: ServiceContext, id: string): Promise<
 }
 
 /** A page's picks: its header is a header and its footer a footer. */
+/**
+ * Moves a header or footer to the trash, where a person can restore it, refusing one the site still shows: the default
+ * of its kind (shown on every page that picks no other; it stays the default from the trash) with CONFLICT, and one a
+ * page picks with core's CONFLICT naming the page. Permission `collections.website-parts.delete`; NOT_FOUND.
+ */
+export async function deletePart(ctx: ServiceContext, id: string): Promise<{ partId: string, title: string, trashed: true }> {
+  const entry = await getEntry(ctx, PARTS, id)
+  const title = typeof entry.data.title === 'string' ? entry.data.title : ''
+  if (entry.data.default === true) {
+    const kind = entry.data.kind === 'footer' ? 'footer' : 'header'
+    throw conflict(`"${title}" is the default ${kind}, shown on every page that picks no other: make another one the default first`)
+  }
+  await deleteEntry(ctx, PARTS, entry.id)
+  return { partId: entry.id, title, trashed: true }
+}
+
 export const pageLayoutSaveCheck: SaveCheck = async (tx, { data }) => {
   const layout = (data.layout ?? {}) as Layout
   const issues: { path: string, message: string }[] = []
