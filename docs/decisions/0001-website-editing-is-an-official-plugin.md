@@ -65,8 +65,9 @@ schedule; **team members** (except the `editor` role and the visual editor) and 
      entry tools. It never publishes a header or footer; a person does. It may delete one nothing shows (Dimitri: "Let
      it delete", confirmed "Correct"): never the default of its kind, never one a page picks; it goes to the trash,
      where a person restores it or removes it for good. The collection opts in with `aiDeletes` (SHADE decision 0010
-     point 4): core allows the AI's delete only over its MCP token and in this plugin's own MCP tool, so
-     `website_delete_part`'s checks can't be gone around.
+     point 4): core allows the AI's delete only over its MCP token and in a context core made for this plugin:
+     `website_delete_part`, or this plugin's own offered calls, checks and data sources running in that request. Only
+     `website_delete_part` deletes a part, so its checks can't be gone around.
 4. **Item templates and item pages.** A collection opts in to item pages, which needs a slug field and a public API;
    plugins do the same for theirs (commerce's products).
    - A page becomes a collection's template in its page settings, with an address for the items, translated like a
