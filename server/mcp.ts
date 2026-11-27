@@ -591,7 +591,7 @@ export const websiteTools: PluginMcpTool[] = [
   }),
   defineMcpTool({
     name: 'website_delete_part',
-    description: 'Delete a header or footer: it goes to the trash, where a person can restore it. Refused for the default header or footer (shown on every page that picks no other: a person makes another the default first) and for one a page picks, naming the page. Read the site\'s headers and footers with the read API\'s layout, or ask the person which one.',
+    description: 'Delete a header or footer: it goes to the trash, where a person restores it or removes it for good. Refused for the default header or footer (shown on every page that picks no other: a person makes another the default first) and for one a page picks, naming the page. Read the site\'s headers and footers with the read API\'s layout, or ask the person which one.',
     action: 'collections.website-parts.delete',
     readOnly: false,
     destructive: true,

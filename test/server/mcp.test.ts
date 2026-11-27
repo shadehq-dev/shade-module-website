@@ -391,6 +391,10 @@ describe('the website\'s MCP tools', () => {
       const spare = await part('Spare', 'footer')
       expect(await call('website_delete_part', { partId: spare.id })).toEqual({ partId: spare.id, title: 'Spare', trashed: true })
       expect(await trashedEntryIds(site.test.db, PARTS, [spare.id])).toEqual(new Set([spare.id]))
+      // Audited as the AI member's, over MCP.
+      // (The test's AI member has no team row, so its name stands for it.)
+      const audited = await site.test.db.select({ action: tables.auditLog.action, actorName: tables.auditLog.actorName, via: tables.auditLog.via }).from(tables.auditLog).where(eq(tables.auditLog.targetId, spare.id))
+      expect(audited).toContainEqual({ action: 'collections.website-parts.trash', actorName: mcp().actor!.name, via: 'mcp' })
     })
 
     it('refuses the default one, and one a page picks, saying why', async () => {

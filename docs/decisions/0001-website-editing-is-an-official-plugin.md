@@ -61,8 +61,8 @@ schedule; **team members** (except the `editor` role and the visual editor) and 
    - What old 0008 removed stays removed: the globals screens, routes, service and actions. Layout changes are saved
      and published on their own, never together with a page. The AI can read the layout but never draft or publish it.
      It may delete a header or footer nothing shows (Dimitri, 27 November 2026: "Let it delete", confirmed
-     "Correct"): never the default of its kind, never one a page picks; it goes to the trash, where a person can
-     restore it. The collection opts in with `aiDeletes` (SHADE decision 0010 point 4).
+     "Correct"): never the default of its kind, never one a page picks; it goes to the trash, where a person restores
+     it or removes it for good. The collection opts in with `aiDeletes` (SHADE decision 0010 point 4).
 4. **Item templates and item pages.** A collection opts in to item pages, which needs a slug field and a public API;
    plugins do the same for theirs (commerce's products).
    - A page becomes a collection's template in its page settings, with an address for the items, translated like a
