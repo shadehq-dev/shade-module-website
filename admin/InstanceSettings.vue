@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { NO_FOLD, type Breakpoint, type BreakpointBase } from '@shadestack/styles'
-import { isBinding, type ComponentNode, type Expression, type NodePatch, type SourceLiteral } from '@shadestack/tree'
+import { isBinding, WIDGETS, type ComponentNode, type Expression, type NodePatch, type SourceLiteral, type WidgetName } from '@shadestack/tree'
 import type { LibraryEntry } from '../shared/components'
 import type { EditorData } from '../shared/data'
 import { formulaOf } from './bindings'
@@ -77,6 +77,19 @@ const foldItems = computed(() => {
   if (typeof current === 'string' && current && !items.some(item => item.value === current)) items.push({ label: t('website.instance.fold.missing', { id: current }), value: current })
   return withNone(t('website.instance.fold.default'), items)
 })
+/** The inner elements of a SHADE widget a site may give classes (`parts`), with their names in the editor. */
+const widgetParts = computed(() => {
+  const name = props.node.component
+  if (!Object.hasOwn(WIDGETS, name)) return []
+  return (WIDGETS[name as WidgetName].parts ?? []).map(part => ({ part, label: t(`website.builtins.${name.slice('shade:'.length)}.parts.${part}`) }))
+})
+/** The instance's parts with `part`'s classes set to `chosen` (none: the part has none). */
+function setPart(part: string, chosen: string[]) {
+  const next = { ...props.node.parts }
+  if (chosen.length) next[part] = chosen
+  else delete next[part]
+  emit('change', { parts: Object.keys(next).length ? next : undefined } as NodePatch)
+}
 const addressOf = (name: string) => {
   const value = literalOf(name) as { kind?: string, url?: string } | undefined
   return value?.kind === 'url' ? value.url ?? '' : ''
@@ -106,6 +119,27 @@ const addressOf = (name: string) => {
           @update:model-value="(chosen: string[]) => emit('change', { classes: chosen } as NodePatch)"
         />
       </UFormField>
+      <fieldset v-if="widgetParts.length" class="flex flex-col gap-2">
+        <legend class="text-sm font-medium">
+          {{ t('website.instance.parts') }}
+        </legend>
+        <p class="text-xs text-muted">
+          {{ t('website.instance.partsHelp') }}
+        </p>
+        <UFormField v-for="{ part, label } in widgetParts" :key="part" :label="label">
+          <USelectMenu
+            :model-value="[...(node.parts?.[part] ?? [])]"
+            :items="classes"
+            value-key="value"
+            multiple
+            :disabled="off('classes')"
+            :placeholder="t('website.instance.noClasses')"
+            class="w-full"
+            :data-testid="`website-instance-part-${part}`"
+            @update:model-value="(chosen: string[]) => setPart(part, chosen)"
+          />
+        </UFormField>
+      </fieldset>
       <template v-for="(property, name) in component.props" :key="name">
         <UFormField v-if="formulaFor(String(name))" :label="property.label">
           <div class="flex items-center gap-2">

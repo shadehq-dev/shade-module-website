@@ -579,6 +579,9 @@
         "focus-visible": "Focus met toetsenbord",
         "active": "Ingedrukt",
         "checked": "Aangevinkt, of met iets aangevinkts erin",
+        "selected": "Gekozen (een tabblad)",
+        "expanded": "Open (de knop van een menu)",
+        "current": "De getoonde pagina (een link)",
         "disabled": "Uitgeschakeld"
       },
       "pseudo": {
@@ -1356,7 +1359,9 @@
         "below": "Onder {name} ({width} px)",
         "atAndBelow": "Op en onder {name} ({width} px)",
         "missing": "{id}: geen breekpunt van de site"
-      }
+      },
+      "parts": "Klassen van de onderdelen",
+      "partsHelp": "De stijlklassen van de site op de elementen erin: een tabblad, een knop."
     },
     "embed": {
       "help": "HTML voor wat geen element of component dekt, zoals een kaart of een boekingswidget. Scripts, event handlers en scriptlinks worden geweigerd bij het opslaan, en de rest wordt opgeschoond als de pagina wordt getoond.",
@@ -1621,6 +1626,10 @@
         },
         "slots": {
           "content": "Inhoud"
+        },
+        "parts": {
+          "summary": "De samenvatting (de regel waarop je klikt)",
+          "content": "Wat er opengaat"
         }
       },
       "accordion": {
@@ -1642,6 +1651,13 @@
         },
         "slots": {
           "content": "Inhoud"
+        },
+        "parts": {
+          "button": "De knop",
+          "dialog": "Het venster",
+          "title": "De titel van het venster",
+          "close": "De sluitknop",
+          "body": "De inhoud van het venster"
         }
       },
       "tabs": {
@@ -1651,6 +1667,11 @@
         },
         "slots": {
           "tabs": "Tabbladen"
+        },
+        "parts": {
+          "list": "De rij tabbladen",
+          "tab": "Elk tabblad",
+          "panel": "Elk paneel"
         }
       },
       "tab": {
@@ -1665,17 +1686,25 @@
       "menu": {
         "label": "Menu",
         "props": {
-          "label": "Knoptekst"
+          "label": "Knoptekst",
+          "icon": "Pictogram voor het label (Lucide-naam, zoals globe)"
         },
         "slots": {
           "items": "Onderdelen"
+        },
+        "parts": {
+          "button": "De knop",
+          "list": "De lijst die opengaat",
+          "item": "Elke link"
         }
       },
       "menu-item": {
         "label": "Menuonderdeel",
         "props": {
           "label": "Tekst",
-          "link": "Link"
+          "link": "Link",
+          "language": "De taal ervan (hreflang en lang, zoals nl)",
+          "current": "De getoonde pagina (aria-current)"
         }
       },
       "skip-link": {
@@ -1701,6 +1730,11 @@
         },
         "slots": {
           "items": "Onderdelen"
+        },
+        "parts": {
+          "toggle": "De menuknop",
+          "nav": "Het menu",
+          "content": "Wat het menu bevat"
         }
       },
       "year": {
@@ -1712,12 +1746,18 @@
           "label": "Naam voor schermlezers (voor de modus)",
           "light": "Licht",
           "dark": "Donker"
+        },
+        "parts": {
+          "button": "De knop"
         }
       },
       "pause-motion": {
         "label": "Knop animaties pauzeren",
         "props": {
           "label": "Knoptekst"
+        },
+        "parts": {
+          "button": "De knop"
         }
       },
       "code": {

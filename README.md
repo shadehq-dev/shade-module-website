@@ -57,7 +57,8 @@ pages, headers, footers and components are trees of HTML elements and components
   and a component save (`assertComponentFolds`) refuse another; a styles save refuses taking away a breakpoint one
   folds at, in a draft, live or in a version waiting to be published (`assertFoldBreakpointsKept`, naming where); a
   `foldAt` bound to a component's property isn't checked; the editor offers the breakpoints, the
-  default and never (`admin/InstanceSettings.vue`, which also sets a component instance's classes). Tests:
+  default and never (`admin/InstanceSettings.vue`, which also sets a component instance's classes and a widget's
+  parts' classes, `website.builtins.<widget>.parts.<part>`). Tests:
   `test/server/navigation-folds.test.ts`.
 - **Theme** (`/plugins/website/theme`): colours, fonts, sizes and web fonts from the media library, previewed on the
   home page in the canvas. It is the `website-theme` entry (a hidden singleton with drafts, its one json field
@@ -88,7 +89,8 @@ pages, headers, footers and components are trees of HTML elements and components
   `.entry`, `.components`, `.header` and `.footer`; the shapes (`PublishedPage`, `PublishedPart`, `PublishedLayout`,
   `PublishedComponent`, and `PublishedTheme` for the theme's keys) are `@shadestack/render`'s, and a frontend reads them
   with `@shadestack/client/render`'s `createSiteClient` (`layout()`, `canvas(token)`, …).
-- **MCP tools** for AI clients: list and read pages and the layout, make draft pages, add, change, move and remove
+- **MCP tools** for AI clients (`website_list_components` lists SHADE's widgets after the library, with what each
+  renders and its parts, `WIDGET_ABOUT`): list and read pages and the layout, make draft pages, add, change, move and remove
   nodes one at a time, read the component library, set an element's own styles and a page's animations, and
   translate a page's texts by node. Never publishing. The tools: `website_list_pages`, `website_get_page`,
   `website_get_layout`, `website_create_draft_page`, `website_add_node`, `website_update_node`, `website_move_node`,

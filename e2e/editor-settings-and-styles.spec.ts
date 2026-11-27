@@ -554,7 +554,8 @@ test('follows the pointer over an element in the Motion tab: nothing to play, wh
   }
 })
 
-test('sets where a navigation folds, from the site\'s breakpoints or never, and its classes', async ({ page }) => {
+test('sets where a navigation folds, from the site\'s breakpoints or never, its classes and its parts\' classes', async ({ page }) => {
+  test.setTimeout(60_000)
   const { site, server } = await standIn()
   const stamp = Date.now()
   const styles = await (await page.request.get('/api/plugins/website/styles')).json() as { revision: string | null, base: string, breakpoints: { id: string, label?: string, width: number }[], classes: { id: string, name: string, rules: unknown[] }[] }
@@ -578,12 +579,17 @@ test('sets where a navigation folds, from the site\'s breakpoints or never, and 
     await panel.getByTestId('website-instance-classes').click()
     await page.getByRole('option', { name: `Menu ${stamp}` }).click()
     await page.keyboard.press('Escape')
+    // A class for one of its parts: the Menu button (Escape also let go of the navigation).
+    await row('menu').click()
+    await panel.getByTestId('website-instance-part-toggle').click()
+    await page.getByRole('option', { name: `Menu ${stamp}` }).click()
+    await page.keyboard.press('Escape')
     await expectAccessible(page)
 
     await page.getByTestId('website-editor-save').click()
     await expect(page.getByText('Page saved as a new draft').first()).toBeVisible()
     const stored = await (await page.request.get(`/api/collections/website-pages/${id}`)).json() as { data: { content: { nodes: { props?: Record<string, unknown>, classes?: string[] }[] } } }
-    expect(stored.data.content.nodes[0]).toMatchObject({ props: { foldAt: { kind: 'literal', value: 'none' } }, classes: [menuClass] })
+    expect(stored.data.content.nodes[0]).toMatchObject({ props: { foldAt: { kind: 'literal', value: 'none' } }, classes: [menuClass], parts: { toggle: [menuClass] } })
   } finally {
     const now = await (await page.request.get('/api/plugins/website/styles')).json() as typeof styles
     await page.request.put('/api/plugins/website/styles', { data: { ...now, classes: now.classes.filter(item => item.id !== menuClass) } })

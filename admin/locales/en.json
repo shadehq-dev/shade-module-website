@@ -579,6 +579,9 @@
         "focus-visible": "Focused by keyboard",
         "active": "Pressed",
         "checked": "Checked, or holding a checked one",
+        "selected": "Selected (a tab)",
+        "expanded": "Open (a menu's button)",
+        "current": "The page shown (a link)",
         "disabled": "Disabled"
       },
       "pseudo": {
@@ -1356,7 +1359,9 @@
         "below": "Below {name} ({width} px)",
         "atAndBelow": "At and below {name} ({width} px)",
         "missing": "{id}: not one of the site's breakpoints"
-      }
+      },
+      "parts": "Classes of its parts",
+      "partsHelp": "The site's style classes on its inner elements: a tab, a button."
     },
     "embed": {
       "help": "HTML for what no element or component covers, such as a map or a booking widget. Scripts, event handlers and script links are refused when you save, and the rest is cleaned when the page is shown.",
@@ -1621,6 +1626,10 @@
         },
         "slots": {
           "content": "Content"
+        },
+        "parts": {
+          "summary": "Its summary (the line clicked)",
+          "content": "What it opens"
         }
       },
       "accordion": {
@@ -1642,6 +1651,13 @@
         },
         "slots": {
           "content": "Content"
+        },
+        "parts": {
+          "button": "Its button",
+          "dialog": "The dialog",
+          "title": "The dialog's title",
+          "close": "The close button",
+          "body": "The dialog's content"
         }
       },
       "tabs": {
@@ -1651,6 +1667,11 @@
         },
         "slots": {
           "tabs": "Tabs"
+        },
+        "parts": {
+          "list": "The row of tabs",
+          "tab": "Each tab",
+          "panel": "Each panel"
         }
       },
       "tab": {
@@ -1665,17 +1686,25 @@
       "menu": {
         "label": "Menu",
         "props": {
-          "label": "Button text"
+          "label": "Button text",
+          "icon": "Icon before its label (Lucide name, such as globe)"
         },
         "slots": {
           "items": "Items"
+        },
+        "parts": {
+          "button": "Its button",
+          "list": "The list that opens",
+          "item": "Each link"
         }
       },
       "menu-item": {
         "label": "Menu item",
         "props": {
           "label": "Text",
-          "link": "Link"
+          "link": "Link",
+          "language": "Its language (hreflang and lang, such as en)",
+          "current": "The page shown (aria-current)"
         }
       },
       "skip-link": {
@@ -1701,6 +1730,11 @@
         },
         "slots": {
           "items": "Items"
+        },
+        "parts": {
+          "toggle": "The Menu button",
+          "nav": "The menu",
+          "content": "What the menu holds"
         }
       },
       "year": {
@@ -1712,12 +1746,18 @@
           "label": "Name for screen readers (before the mode)",
           "light": "Light",
           "dark": "Dark"
+        },
+        "parts": {
+          "button": "Its button"
         }
       },
       "pause-motion": {
         "label": "Pause animations button",
         "props": {
           "label": "Button text"
+        },
+        "parts": {
+          "button": "Its button"
         }
       },
       "code": {
