@@ -18,7 +18,7 @@ import * as z from 'zod'
 import { PARTS } from '../shared/collections.ts'
 import { ComponentKey } from '../shared/components.ts'
 import { componentSelection, withNewIds } from '../shared/copying.ts'
-import { CreatePageInput, DuplicatePageInput, PageSeoInput, PageStatus } from '../shared/pages.ts'
+import { CreatePageInput, DuplicatePageInput, PageContentInput, PageSeoInput, PageStatus } from '../shared/pages.ts'
 import { PageStructuredData } from '../shared/structured-data.ts'
 import { listComponents, makeComponent } from './components.ts'
 import { animationsForCopy, copyOwnStyles, duplicatePage, moveOwnStyles, ownStyledAmong } from './duplicate.ts'
@@ -28,7 +28,7 @@ import { getPublishedLayout } from './layout.ts'
 import { checkDraftAccessibility } from './accessibility.ts'
 import { seoWarnings } from './seo.ts'
 import { createPage, getPage, listPages, saveDraft, setSeo, setStructuredData, translatedTree, translatePageTexts, untranslatedTexts } from './pages.ts'
-import { getPartDraft, listPartSummaries, savePartDraft } from './parts.ts'
+import { createPartDraft, getPartDraft, listPartSummaries, savePartDraft } from './parts.ts'
 import { getStyles, PART_TREE, saveStyles, THEME_COLLECTION } from './styles.ts'
 import { getThemeState, saveThemeChanges, ThemeChanges } from './theme.ts'
 
@@ -395,6 +395,19 @@ export const websiteTools: PluginMcpTool[] = [
     }
   }),
   defineMcpTool({
+    name: 'website_create_part',
+    description: `Make a header or footer: a title, its kind (header or footer) and optionally its content. ${TREE_FORMAT} It is made unpublished and not the default: a person publishes it, and makes it the default or picks it on a page. Then change it with the node tools given its partId.`,
+    action: 'collections.website-parts.create',
+    readOnly: false,
+    input: z.strictObject({ title: z.string().trim().min(1).max(120), kind: z.enum(['header', 'footer']), content: PageContentInput.optional() }),
+    handler: async (ctx, input) => {
+      const content = (input.content ?? { version: 2, nodes: [] }) as NodeTree
+      if (input.content) assertFormsCanSend(content)
+      const part = await byNode(content, () => createPartDraft(ctx, { title: input.title, kind: input.kind, content }))
+      return { partId: part.id, title: part.title, kind: part.kind, default: part.default, status: part.status, draftVersionId: part.draft?.id ?? null }
+    }
+  }),
+  defineMcpTool({
     name: 'website_create_draft_page',
     description: `Create a new unpublished page. A human must review and publish it. Slugs are lowercase words separated by dashes. ${TREE_FORMAT}`,
     action: 'collections.website-pages.create',
@@ -702,6 +715,37 @@ export const websiteTools: PluginMcpTool[] = [
       const saved = await saveStyles(ctx, { ...sheet, variables: found ? sheet.variables.map(item => (item.id === input.collection ? next as never : item)) : [...sheet.variables, next as never] })
       const kept = saved.variables.find(item => item.id === input.collection)?.variables.find(variable => variable.name === name) ?? null
       return { collection: input.collection, name, removed: input.remove === true, variable: kept, revision: saved.revision }
+    }
+  }),
+  defineMcpTool({
+    name: 'website_set_breakpoint',
+    description: 'Add or change one of the site\'s breakpoints, or remove it: { breakpoint: { id, label?, width } } replaces the breakpoint with that id (or adds it; a label left out keeps the one it has), its width in pixels (from it up on a mobile-first site, up to it on a desktop-first one, as website_get_site\'s base says); { id, remove: true } removes it, refused while a style, an animation or a navigation\'s foldAt uses it. An id is lowercase letters, digits and dashes, never none. Checked as a save of the styles on the Site styles screen. Pass the revision from website_get_site: refused when the styles changed since. Live with the next publish.',
+    action: 'website.styles.update',
+    readOnly: false,
+    input: z.strictObject({
+      breakpoint: z.strictObject({ id: z.string().max(32), label: z.string().max(120).optional(), width: z.number() }).optional(),
+      id: z.string().max(32).optional(),
+      remove: z.literal(true).optional(),
+      revision: z.string().nullable().describe('The revision from website_get_site (null while the styles were never saved)')
+    }),
+    handler: async (ctx, input) => {
+      const sheet = await currentSheet(ctx, input.revision)
+      if (input.breakpoint !== undefined && input.id !== undefined && input.breakpoint.id !== input.id) {
+        throw validation('Invalid input', [{ path: 'id', message: 'The breakpoint\'s id and the id given differ: give one' }])
+      }
+      const id = input.breakpoint?.id ?? input.id
+      if (!id || (input.remove === true) === (input.breakpoint !== undefined)) {
+        throw validation('Invalid input', [{ path: 'breakpoint', message: 'Give a breakpoint to add or change, or the id of one with remove: true' }])
+      }
+      const before = sheet.breakpoints.find(item => item.id === id)
+      if (input.remove && !before) throw validation('Invalid input', [{ path: 'id', message: `The site has no breakpoint "${id}"` }])
+      // A change that leaves out the label keeps the one it has.
+      const given = input.breakpoint && input.breakpoint.label === undefined && before?.label !== undefined ? { ...input.breakpoint, label: before.label } : input.breakpoint
+      const breakpoints = input.remove
+        ? sheet.breakpoints.filter(item => item.id !== id)
+        : before ? sheet.breakpoints.map(item => (item.id === id ? given! : item)) : [...sheet.breakpoints, given!]
+      const saved = await saveStyles(ctx, { ...sheet, breakpoints })
+      return { id, removed: input.remove === true, breakpoint: saved.breakpoints.find(item => item.id === id) ?? null, revision: saved.revision }
     }
   }),
   defineMcpTool({

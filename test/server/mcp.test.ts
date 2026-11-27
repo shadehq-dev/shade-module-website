@@ -35,6 +35,7 @@ describe('the website\'s MCP tools (static)', () => {
       'website_get_layout',
       'website_list_parts',
       'website_get_part',
+      'website_create_part',
       'website_create_draft_page',
       'website_add_node',
       'website_update_node',
@@ -51,6 +52,7 @@ describe('the website\'s MCP tools (static)', () => {
       'website_get_site',
       'website_set_class',
       'website_set_variable',
+      'website_set_breakpoint',
       'website_get_styles',
       'website_set_element_style',
       'website_get_animations',
@@ -418,9 +420,21 @@ describe('the website\'s MCP tools', () => {
       expect(draft.meta.hasUnpublishedChanges).toBe(true)
       expect((draft.data.content as NodeTree).nodes.map(node => node.id)).toEqual(['two'])
       await expect(publishEntry(mcp(), PARTS, part.id, {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
-      // Nor does it make or remove one: a person does.
-      await expect(createEntry(mcp(), PARTS, { data: { title: 'Other', kind: 'footer', content: { version: 2, nodes: [] } } })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+      // Nor does it remove one: core keeps deleting from the AI (decision 0010 point 4).
       await expect(deleteEntry(mcp(), PARTS, part.id)).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    })
+
+    it('makes a header or footer, unpublished and not the default, which a person publishes', async () => {
+      const made = await call('website_create_part', { title: 'Slim', kind: 'footer', content: { version: 2, nodes: [heading('end', 'Einde')] } }) as { partId: string, draftVersionId: string, status: string, default: boolean }
+      expect(made).toMatchObject({ status: 'draft', default: false })
+      const got = await call('website_get_part', { partId: made.partId }) as { content: NodeTree, kind: string }
+      expect(got.kind).toBe('footer')
+      expect(headings(got.content)).toEqual(['Einde'])
+      await call('website_add_node', { partId: made.partId, node: heading('more', 'Meer'), position: { parentId: null, index: 1 }, baseVersionId: made.draftVersionId })
+      await expect(publishEntry(mcp(), PARTS, made.partId, {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
+      // Its content is checked as any save's: a form that would send nothing is refused, and nothing is made.
+      await expect(call('website_create_part', { title: 'Odd', kind: 'header', content: { version: 2, nodes: [{ id: 'f', type: 'element', tag: 'form' }] } })).rejects.toMatchObject({ code: 'VALIDATION' })
+      expect((await call('website_list_parts', {}) as { title: string }[]).map(part => part.title)).toEqual(['Slim'])
     })
 
     it('refuses an edit or a translation of a header whose draft changed since it was read', async () => {
@@ -479,7 +493,21 @@ describe('the website\'s MCP tools', () => {
       await expect(call('website_set_class', { class: { id: 'not a class', name: 'X', rules: [] }, revision: read })).rejects.toMatchObject({ code: 'VALIDATION' })
       await expect(call('website_set_class', { id: 'other', class: note, revision: read })).rejects.toMatchObject({ code: 'VALIDATION' })
       read = (await call('website_set_class', { id: 'note', remove: true, revision: read }) as { revision: string }).revision
-      await call('website_set_variable', { collection: 'brand', name: 'ink', remove: true, revision: read })
+      read = (await call('website_set_variable', { collection: 'brand', name: 'ink', remove: true, revision: read }) as { revision: string }).revision
+
+      // Breakpoints too (Dimitri, 27 November 2026: "full freedom on design"), validated as the Site styles screen's.
+      read = (await call('website_set_breakpoint', { breakpoint: { id: 'wide', label: 'Wide', width: 1100 }, revision: read }) as { revision: string }).revision
+      read = (await call('website_set_breakpoint', { breakpoint: { id: 'wide', width: 1200 }, revision: read }) as { revision: string }).revision
+      expect((await getStyles(admin())).breakpoints.find(item => item.id === 'wide')).toEqual({ id: 'wide', label: 'Wide', width: 1200 })
+      await expect(call('website_set_breakpoint', { breakpoint: { id: 'none', width: 1300 }, revision: read })).rejects.toMatchObject({ code: 'VALIDATION' })
+      await expect(call('website_set_breakpoint', { id: 'wide', remove: true, revision })).rejects.toMatchObject({ code: 'CONFLICT' })
+      await call('website_set_class', { class: { id: 'wide-only', name: 'Wide only', rules: [{ breakpoint: 'wide', declarations: { color: { kind: 'color', hex: '#000000' } } }] }, revision: read })
+      read = (await call('website_get_site', {}) as { revision: string }).revision
+      // One a style uses stays, as the screen refuses it.
+      await expect(call('website_set_breakpoint', { id: 'wide', remove: true, revision: read })).rejects.toMatchObject({ code: 'VALIDATION' })
+      read = (await call('website_set_class', { id: 'wide-only', remove: true, revision: read }) as { revision: string }).revision
+      await call('website_set_breakpoint', { id: 'wide', remove: true, revision: read })
+      expect((await getStyles(admin())).breakpoints.map(item => item.id)).not.toContain('wide')
       site = await call('website_get_site', {}) as typeof site
       expect(site.classes.map(item => item.id)).not.toContain('note')
       expect(site.variables.map(item => item.name)).not.toContain('ink')

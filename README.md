@@ -93,20 +93,20 @@ pages, headers, footers and components are trees of HTML elements and components
   renders and its parts, `WIDGET_ABOUT`): list and read pages, headers and footers and the layout, make draft pages,
   add, change, move and remove nodes one at a time in a page's or a header's or footer's draft (`pageId` or `partId`,
   one of the two: `targetOf`, `readDraft`, `editDraft`), read the component library, set an element's own styles and
-  animations, translate texts by node, and add, change or remove the site's classes and variables against the
-  styles' revision (`website_set_class`, `website_set_variable`, `currentSheet`). Never publishing. The Navigation and
-  Footer entries take the AI's drafts through core's entry tools (their collections' `ai` option). The tools:
-  `website_list_pages`, `website_get_page`, `website_list_parts`, `website_get_part` (`server/parts.ts`'s
-  `listPartSummaries`, `getPartDraft`, `savePartDraft`),
-  `website_get_layout`, `website_create_draft_page`, `website_add_node`, `website_update_node`, `website_move_node`,
+  animations, translate texts by node, and add, change or remove the site's classes and variables against the styles'
+  revision (`website_set_class`, `website_set_variable`, `currentSheet`). Never publishing. The Navigation and Footer
+  entries take the AI's drafts through core's entry tools (their collections' `ai` option). The tools:
+  `website_list_pages`, `website_get_page`, `website_list_parts`, `website_get_part`, `website_create_part`
+  (`server/parts.ts`'s `listPartSummaries`, `getPartDraft`, `savePartDraft`, `createPartDraft`), `website_get_layout`,
+  `website_create_draft_page`, `website_add_node`, `website_update_node`, `website_move_node`,
   `website_remove_node_from_draft`, `website_replace_nodes` (a node, or the whole content, replaced by a subtree),
   `website_check_publish` (what publishing the saved draft would say: the accessibility check and `seoWarnings`),
   `website_set_seo`, `website_translate_texts`, `website_list_components`, `website_list_starters`, `website_get_site`,
-  `website_set_class`, `website_set_variable`, `website_get_styles`, `website_set_element_style`,
-  `website_get_animations`, `website_set_animations`, `website_get_theme`, `website_save_theme_draft` and those named
-  below (structured data, copying, making a component).
-  A node edit given the `version` from `website_get_page` is refused when the draft changed since; `dryRun` runs a
-  save's checks in a transaction rolled back after them.
+  `website_set_class`, `website_set_variable`, `website_set_breakpoint`, `website_get_styles`,
+  `website_set_element_style`, `website_get_animations`, `website_set_animations`, `website_get_theme`,
+  `website_save_theme_draft` and those named below (structured data, copying, making a component). A node edit given the
+  `version` from `website_get_page` is refused when the draft changed since; `dryRun` runs a save's checks in a
+  transaction rolled back after them.
 - **Settings** on the Plugins screen: the Preview address and the build hook.
 
 ## Working on it
@@ -341,7 +341,8 @@ manifest parts of SHADE it fills, its API and read models, and its tests. Paths 
 
 The site's headers and footers are trees (decision website:0001's amendment), in the collection
 `website-parts` (`PARTS` in `shared/collections.ts`: title, kind, default, content; hidden from the content menu; not
-in core's entry tools, the AI drafts their trees with the website's node tools, its role reading and updating only). A
+in core's entry tools, the AI makes them and drafts their trees with the website's tools, its role reading, making
+and updating only). A
 page's `layout` group picks one of each kind, or none (`noHeader`, `noFooter`). The old globals (the
 `/globals` screens, `/api/globals/*`, the globals service and the `globals.*` actions) stay removed.
 

@@ -60,8 +60,9 @@ schedule; **team members** (except the `editor` role and the visual editor) and 
      a site that has none.
    - What old 0008 removed stays removed: the globals screens, routes, service and actions. Layout changes are saved
      and published on their own, never together with a page. The AI drafts the layout as it drafts pages (27 November
-     2026, so a site can be built over MCP): a header's or footer's tree with the node tools (point 11), the Navigation
-     and Footer entries with core's entry tools. It never publishes, makes or removes a header or footer; a person does.
+     2026, so a site can be built over MCP; Dimitri: "Let it create, full freedom on design."): it makes headers and
+     footers and changes their trees with the node tools (point 11), and the Navigation and Footer entries with core's
+     entry tools. It never publishes or removes a header or footer; a person does.
 4. **Item templates and item pages.** A collection opts in to item pages, which needs a slug field and a public API;
    plugins do the same for theirs (commerce's products).
    - A page becomes a collection's template in its page settings, with an address for the items, translated like a
@@ -183,8 +184,9 @@ schedule; **team members** (except the `editor` role and the visual editor) and 
     header's or footer's tree node by node or a whole part at once (a node, or the whole content, replaced by a subtree
     in one change); place the library's components and SHADE's widgets (their properties, variants, slots and parts);
     translate texts by node; set a page's SEO fields; set an element's own styles and a page's, header's or footer's
-    animations, which go live when a person publishes it (point 6); and add, change or remove the site's classes and
-    variables, against the styles' revision, which go live with the next publish. The Navigation and Footer entries
+    animations, which go live when a person publishes it (point 6); make a header or footer, unpublished and not the
+    default; and add, change or remove the site's classes, variables and breakpoints, against the styles' revision,
+    checked as the Site styles screen's save, which go live with the next publish. The Navigation and Footer entries
     take drafts through core's entry tools.
     - A node edit given the page's version is refused when the draft changed since. A dry run runs every check a save
       runs, in a transaction rolled back after them, and saves nothing. The publish check says what publishing the
@@ -325,7 +327,7 @@ Core's tests are cited by their path in the `shade` repository, the website plug
 | A save check's write surviving a refused save | Save checks run in the save's transaction | `shade/test/features/entries/server/save-checks.test.ts`: "undoes what a check wrote when the save is refused" |
 | A page hiding the preview, search or the islands' path | Slugs and item addresses may not start with the site's own segments (`RESERVED_SLUGS`) | `plugins/website/test/server/read.test.ts`: "keeps page and item addresses apart from the languages, the site and each other"; `plugins/website/e2e/website.spec.ts`: "edits pages as entries of its collection, with the site's own paths kept free" |
 | The admin framing another origin | `frame-src` holds only http(s) origins the plugins that are on name, asked as each plugin | `shade/test/features/plugin-manager/server/admin-parts.test.ts`: "takes the origins that the plugins that are on name, asked as each plugin, and only http(s) origins" |
-| The AI publishing, making or removing what it drafts, or drafting past its role | MCP never reaches a collection's publish or delete, a plugin's included. The AI drafts pages, headers and footers (their trees, own styles and animations), the Navigation and Footer entries, and the site's classes and variables; a person publishes. The `ai` role reads and updates headers and footers, never makes or deletes one. A class or variable change is checked as a save of the styles, against the revision read | `shade/test/features/ai/server/mcp/tools.test.ts`: "never lets MCP publish or delete entries of any collection, a plugin's too"; `plugins/website/test/server/mcp.test.ts`: "creates an unpublished page, from elements and text only", "never publishes a page, and reaches no other role's actions", "lists, reads and edits a header as a page: nodes, own styles, animations, the publish check and translation, as drafts", "lets the AI draft the navigation and the footer, which a person publishes", "adds, changes and removes the site's classes and variables, against the revision it read" |
+| The AI publishing or removing what it drafts, or drafting past its role | MCP never reaches a collection's publish or delete, a plugin's included. The AI drafts pages, headers and footers (it makes them too, unpublished and not the default; their trees, own styles and animations), the Navigation and Footer entries, and the site's classes, variables and breakpoints; a person publishes. The `ai` role reads, makes and updates headers and footers, never deletes one. A class, variable or breakpoint change is checked as a save of the styles, against the revision read | `shade/test/features/ai/server/mcp/tools.test.ts`: "never lets MCP publish or delete entries of any collection, a plugin's too"; `plugins/website/test/server/mcp.test.ts`: "creates an unpublished page, from elements and text only", "never publishes a page, and reaches no other role's actions", "lists, reads and edits a header as a page: nodes, own styles, animations, the publish check and translation, as drafts", "makes a header or footer, unpublished and not the default, which a person publishes", "lets the AI draft the navigation and the footer, which a person publishes", "adds, changes and removes the site's classes and variables, against the revision it read" |
 | A data token reaching pages | Data tokens refuse collections whose entries have an address (`linkable`) | `apps/api/test/routes/data.test.ts`: "needs collections for a data token, and only for a data token" |
 | Redirect chains and loops | Every redirect points at a final target; a loop is refused | `plugins/website/test/server/redirects.test.ts`: "never makes chains or loops" |
 | Core growing a website part again, or naming the plugin | The architecture test and the plugin names rule | `test/scripts/architecture/architecture.test.ts`: "has none of the website’s parts and imports none"; `test/scripts/plugin-names.test.ts` |

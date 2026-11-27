@@ -155,12 +155,12 @@ export const parts = defineCollection({
   indexes: [{ fields: ['kind'], unique: true, where: { default: true } }],
   // Their own screen (Header and footer), not the generic collection list.
   admin: { section: 'website', group: 'Website', icon: 'i-lucide-panels-top-left', hidden: true },
-  // Not core's entry tools: the AI changes a header's or footer's tree with the website's node tools (partId), as a page's
-  // (website:0001's amendment of 27 November 2026). It drafts; a person makes, publishes and removes one.
+  // Not core's entry tools: the AI makes and changes a header's or footer's tree with the website's tools (partId), as a
+  // page's (website:0001's amendment of 27 November 2026). It drafts; a person publishes and removes one.
   ai: false,
   access: {
     editor: ['read', 'create', 'update', 'publish', 'delete'],
-    ai: ['read', 'update']
+    ai: ['read', 'create', 'update']
   }
 })
 

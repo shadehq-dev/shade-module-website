@@ -75,5 +75,7 @@
   "The header or footer changed since you read it: call website_get_part again and redo the edit on the current draft": "De koptekst of voettekst is gewijzigd sinds je die las: roep website_get_part opnieuw aan en doe de wijziging opnieuw op het huidige concept",
   "The site's styles changed since you read them: call website_get_site again and redo the change": "De stijlen van de site zijn gewijzigd sinds je ze las: roep website_get_site opnieuw aan en doe de wijziging opnieuw",
   "The theme's variables are changed with website_save_theme_draft": "De variabelen van het thema wijzig je met website_save_theme_draft",
-  "The class's id and the id given differ: give one": "De id van de klasse en de gegeven id verschillen: geef er een"
+  "The class's id and the id given differ: give one": "De id van de klasse en de gegeven id verschillen: geef er een",
+  "Give a breakpoint to add or change, or the id of one with remove: true": "Geef een breekpunt om toe te voegen of te wijzigen, of de id van een breekpunt met remove: true",
+  "The breakpoint's id and the id given differ: give one": "De id van het breekpunt en de gegeven id verschillen: geef er een"
 }

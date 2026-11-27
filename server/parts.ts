@@ -78,6 +78,15 @@ export async function getPartDraft(ctx: ServiceContext, id: string): Promise<Par
 }
 
 /**
+ * Makes a header or footer, unpublished and not the default (a person publishes it and makes it the default), its
+ * content through the save checks. Permission `collections.website-parts.create`.
+ */
+export async function createPartDraft(ctx: ServiceContext, input: { title: string, kind: PartKind, content: unknown }): Promise<PartWithDraft> {
+  const made = await createEntry(ctx, PARTS, { data: { title: input.title, kind: input.kind, default: false, content: input.content } })
+  return getPartDraft(ctx, made.id)
+}
+
+/**
  * Saves a header's or footer's new content as a new version of its draft, from `baseVersionId` (CONFLICT when
  * someone saved in between), through its save checks as every save. Permission `collections.website-parts.update`.
  */
