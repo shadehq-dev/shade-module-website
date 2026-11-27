@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createEntry, publishEntry } from '@shadestack/plugin-sdk/testing'
+import { createEntry, holdLock, outcomeOf, publishEntry, untilWaiting } from '@shadestack/plugin-sdk/testing'
 import { definePlugin, saveEntry } from '@shadestack/plugin-sdk/server'
 import { emptyStyleSheet } from '@shadestack/styles'
 import { PAGES, PARTS } from '../../shared/collections.ts'
@@ -90,6 +90,19 @@ describe('where navigations fold', () => {
 
     await updateComponent(admin(), 'menu', { ...menu('none'), revision: made.updatedAt })
     expect(await css()).not.toContain('data-shade-fold')
+  })
+
+  it('saves two components whose folds change at once, one after the other (no deadlock on the styles\' row)', async () => {
+    await withWide()
+    const menu = (foldAt: string) => ({ label: 'Menu', tree: content(foldAt), props: {}, slots: {}, variants: {} })
+    // Both stop at their insert, each having read the breakpoints; then both write the fold rules.
+    const release = await holdLock(site.test.db, sql`lock table website_components in exclusive mode`)
+    const first = createComponent(admin(), 'menu-a', menu('tablet'))
+    await untilWaiting(site.test.db, 1, first)
+    const second = createComponent(admin(), 'menu-b', menu('desktop'))
+    await untilWaiting(site.test.db, 2, second)
+    await release()
+    expect(await Promise.all([outcomeOf(first), outcomeOf(second)])).toEqual(['ok', 'ok'])
   })
 
   it('keeps a breakpoint a version waiting to be published folds at (a review, a release, a schedule), until nothing holds it', async () => {

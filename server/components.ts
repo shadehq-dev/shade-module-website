@@ -49,8 +49,8 @@ import { websitePages, websitePagesVersions, websiteParts, websitePartsVersions 
 import { websiteComponentInteractions, websiteComponents, websiteComponentStyles, type ComponentLabels } from './website.sql.ts'
 import { treeTypes } from './bindings.ts'
 import type { PublishedComponent } from '@shadestack/render/published'
-import { assertComponentFolds, foldsChanged } from './navigation-folds.ts'
-import { refreshFoldRules } from './styles.ts'
+import { assertComponentFolds, foldsChanged, foldsIn } from './navigation-folds.ts'
+import { lockStyleSheet, refreshFoldRules } from './styles.ts'
 
 /*
  * The component library (decision 0015: components are data; editor plan C5). A component is a node tree with typed
@@ -343,6 +343,8 @@ export async function createComponent(ctx: ServiceContext, name: string, raw: un
   return ctx.db.transaction(async (tx) => {
     const [taken] = await tx.select({ name: websiteComponents.name }).from(websiteComponents).where(eq(websiteComponents.name, key))
     if (taken) throw conflict(`There is already a component named ${key}`)
+    // The styles' row before the breakpoints are read, as a publish takes it, since its fold rules are written below.
+    if (foldsIn(input.tree).size) await lockStyleSheet(tx)
     const tree = await checkedTree(tx, key, input, embedRule(ctx, null))
     const [row] = await tx.insert(websiteComponents).values({ name: key, ...columnsOf(input, tree), updatedBy: teamMemberIdOf(ctx) }).returning()
     if (foldsChanged(null, tree)) await refreshFoldRules(tx)
@@ -376,6 +378,8 @@ export async function updateComponent(ctx: ServiceContext, name: string, raw: un
     const [current] = await tx.select().from(websiteComponents).where(eq(websiteComponents.name, name)).for('update')
     if (!current) throw notFound('There is no such component')
     if (current.updatedAt.toISOString() !== revision) throw componentChanged()
+    // The styles' row before the breakpoints are read, as a publish takes it, since its fold rules may be written below.
+    if (foldsIn(input.tree).size || foldsIn(current.tree).size) await lockStyleSheet(tx)
     const tree = await checkedTree(tx, name, input, embedRule(ctx, current.tree))
     const uses = await componentUses(tx, name)
     const gone = (kind: 'props' | 'slots' | 'variants', still: (key: string) => boolean) => uses.filter(use => use[kind].some(key => !still(key)))

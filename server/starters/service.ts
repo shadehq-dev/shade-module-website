@@ -6,7 +6,8 @@ import type { NodeTree } from '@shadestack/tree'
 import { ComponentInput, type LibraryEntry } from '../../shared/components.ts'
 import { AddStarterInput, type StarterInfo } from '../../shared/starters.ts'
 import { checkedTree, columnsOf, entryOf, type Row } from '../components.ts'
-import { lockStyleSheet, readStyleSheet } from '../styles.ts'
+import { lockStyleSheet, readStyleSheet, refreshFoldRules } from '../styles.ts'
+import { foldsChanged } from '../navigation-folds.ts'
 import { websiteComponentInteractions, websiteComponents, websiteComponentStyles, websiteStyles } from '../website.sql.ts'
 import { type BuiltStarter, wordsResolver } from './helpers.ts'
 import { buildGivenStarter, givenStarterInfo, givenStarters, pickedName, type GivenStarter } from './given.ts'
@@ -89,6 +90,8 @@ async function addGivenStarter(ctx: ServiceContext, given: GivenStarter, locale:
     }
     const styles = await addStarterStyles(tx, sheet, added, true)
     await addStarterInteractions(tx, ctx, styles, added, trees, true)
+    // A starter is live once added: a navigation in it folds as soon as it is (the styles' row is held already).
+    if ([...trees.values()].some(tree => foldsChanged(null, tree))) await refreshFoldRules(tx)
     await recordAudit(tx, ctx, { action: 'website.components.create', targetType: 'component', targetId: name, summary: `Added the starter component ${added.at(-1)!.input.label}`, meta: { starter: given.starter.name, plugin: given.plugin, with: added.slice(0, -1).map(component => component.name), ...(picked ? { item: picked.id } : {}) } })
     return entryOf(row!)
   })
@@ -144,6 +147,7 @@ export async function addStarter(ctx: ServiceContext, name: string, raw: unknown
     }
     const styles = await addStarterStyles(tx, sheet, added)
     await addStarterInteractions(tx, ctx, styles, added, trees)
+    if ([...trees.values()].some(tree => foldsChanged(null, tree))) await refreshFoldRules(tx)
     await recordAudit(tx, ctx, { action: 'website.components.create', targetType: 'component', targetId: built.name, summary: `Added the starter component ${built.input.label}`, meta: { starter: name, with: added.slice(0, -1).map(component => component.name) } })
     return entryOf(row!)
   })
