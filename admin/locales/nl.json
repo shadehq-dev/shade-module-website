@@ -1702,7 +1702,9 @@
         "label": "Menuonderdeel",
         "props": {
           "label": "Tekst",
-          "link": "Link"
+          "link": "Link",
+          "language": "De taal ervan (hreflang en lang, zoals nl)",
+          "current": "De getoonde pagina (aria-current)"
         }
       },
       "skip-link": {
