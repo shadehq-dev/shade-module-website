@@ -32,8 +32,8 @@ export const FooterContent = z.object({
     platform: z.enum(['facebook', 'instagram', 'linkedin', 'x', 'youtube', 'tiktok', 'github', 'mastodon']),
     url: z.url()
   })).max(10).default([]),
-  /** Plain text; `{year}` is replaced with the current year when rendering. */
-  copyright: z.string().max(200).default('')
+  /** The closing words, plain text: paragraphs between blank lines, `{year}` replaced with the current year when rendering (1,000 at most, as the collection's field). */
+  copyright: z.string().max(1000).default('')
 })
 export type FooterContent = z.infer<typeof FooterContent>
 

@@ -5,6 +5,7 @@ import {
   getEntry,
   getEntryVersion,
   inTransaction,
+  listEntries,
   languagesOf,
   publishEntry,
   readSiteSettings,
@@ -34,6 +35,66 @@ import type { PublishedPart } from '@shadestack/render/published'
  */
 
 export type PartKind = 'header' | 'footer'
+
+/** A header or footer as the AI's tools list it (`website_list_parts`). */
+export interface PartSummary {
+  id: string
+  title: string
+  kind: PartKind
+  default: boolean
+  status: string
+  hasUnpublishedChanges: boolean
+}
+
+/** A header or footer with its latest version as `draft`, as the AI's tools read and change it. */
+export interface PartWithDraft extends PartSummary {
+  draft: { id: string, content: NodeTree } | null
+}
+
+const summaryOf = (entry: { id: string, data: Record<string, unknown>, meta: { status: string, hasUnpublishedChanges: boolean } }): PartSummary => ({
+  id: entry.id,
+  title: typeof entry.data.title === 'string' ? entry.data.title : '',
+  kind: entry.data.kind === 'footer' ? 'footer' : 'header',
+  default: entry.data.default === true,
+  status: entry.meta.status,
+  hasUnpublishedChanges: entry.meta.hasUnpublishedChanges
+})
+
+/** The site's headers and footers, by kind then title. Permission `collections.website-parts.read`. */
+export async function listPartSummaries(ctx: ServiceContext): Promise<PartSummary[]> {
+  const { items } = await listEntries(ctx, PARTS, { page: 1, perPage: 100, sort: 'title' })
+  return items.map(summaryOf).sort((a, b) => a.kind.localeCompare(b.kind) || a.title.localeCompare(b.title))
+}
+
+/** A header or footer with its latest version as `draft`. Permission `collections.website-parts.read`; NOT_FOUND. */
+export async function getPartDraft(ctx: ServiceContext, id: string): Promise<PartWithDraft> {
+  const entry = await getEntry(ctx, PARTS, id)
+  let draft: PartWithDraft['draft'] = null
+  if (entry.meta.latestVersionId) {
+    const version = await getEntryVersion(ctx, PARTS, entry.id, entry.meta.latestVersionId)
+    draft = { id: version.id, content: asNodeTree(version.data.content ?? emptyTree()) }
+  }
+  return { ...summaryOf(entry), draft }
+}
+
+/**
+ * Makes a header or footer, unpublished and not the default (a person publishes it and makes it the default), its
+ * content through the save checks. Permission `collections.website-parts.create`.
+ */
+export async function createPartDraft(ctx: ServiceContext, input: { title: string, kind: PartKind, content: unknown }): Promise<PartWithDraft> {
+  const made = await createEntry(ctx, PARTS, { data: { title: input.title, kind: input.kind, default: false, content: input.content } })
+  return getPartDraft(ctx, made.id)
+}
+
+/**
+ * Saves a header's or footer's new content as a new version of its draft, from `baseVersionId` (CONFLICT when
+ * someone saved in between), through its save checks as every save. Permission `collections.website-parts.update`.
+ */
+export async function savePartDraft(ctx: ServiceContext, id: string, input: { content: unknown, baseVersionId: string | null, note?: string }): Promise<{ id: string }> {
+  const current = await getEntry(ctx, PARTS, id)
+  const saved = await saveEntry(ctx, PARTS, current.id, { data: { ...current.data, content: input.content }, baseVersionId: input.baseVersionId, ...(input.note ? { note: input.note } : {}) })
+  return { id: saved.meta.latestVersionId! }
+}
 
 /** A page's pick of header and footer, as its `layout` field group holds it. */
 interface Layout {
