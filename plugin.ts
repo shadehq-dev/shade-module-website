@@ -207,7 +207,7 @@ export default definePlugin({
     ],
     // Its collections (pages, navigation, footer, posts) are in the content navigation, in their group "Site".
     sidebar: {
-      group: { label: 'website.sidebar.group', icon: 'i-lucide-globe' },
+      group: { label: 'website.sidebar.group', icon: 'i-lucide-globe', section: 'website' },
       entries: [
         { label: 'website.sidebar.redirects', icon: 'i-lucide-signpost', to: '/plugins/website/redirects', requires: 'website.redirects.read' },
         { label: 'website.sidebar.theme', icon: 'i-lucide-palette', to: '/plugins/website/theme', requires: `collections.${THEME}.update` },
