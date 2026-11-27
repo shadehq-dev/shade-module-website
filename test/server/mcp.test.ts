@@ -1,16 +1,17 @@
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { indexSearch, publishEntry, tables } from '@shadestack/plugin-sdk/testing'
-import { publishMany, type ServiceContext } from '@shadestack/plugin-sdk/server'
+import { createEntry, indexSearch, publishEntry, tables } from '@shadestack/plugin-sdk/testing'
+import { getEntry, publishMany, saveEntry, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import type { NodeTree } from '@shadestack/tree'
 import { findNode, type TreeNode } from '@shadestack/tree'
 import website from '../../plugin.ts'
-import { PAGES, THEME } from '../../shared/collections.ts'
+import { FOOTER, NAVIGATION, PAGES, PARTS, THEME } from '../../shared/collections.ts'
 import { DEFAULT_THEME, type ThemeTokens } from '../../shared/theme.ts'
 import { readPublishedTheme } from '../../server/theme.ts'
 import { createComponent } from '../../server/components.ts'
 import { nodePath, websiteTools } from '../../server/mcp.ts'
 import { createPage, getPage, saveDraft } from '../../server/pages.ts'
+import { getStyles } from '../../server/styles.ts'
 import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
 
 /*
@@ -32,6 +33,8 @@ describe('the website\'s MCP tools (static)', () => {
       'website_get_page',
       'website_set_structured_data',
       'website_get_layout',
+      'website_list_parts',
+      'website_get_part',
       'website_create_draft_page',
       'website_add_node',
       'website_update_node',
@@ -46,6 +49,8 @@ describe('the website\'s MCP tools (static)', () => {
       'website_list_components',
       'website_list_starters',
       'website_get_site',
+      'website_set_class',
+      'website_set_variable',
       'website_get_styles',
       'website_set_element_style',
       'website_get_animations',
@@ -57,7 +62,7 @@ describe('the website\'s MCP tools (static)', () => {
     for (const tool of websiteTools) {
       expect(tool.exposure).toBe('safe-for-ai')
       // The pages', navigation's and theme's collection actions, and since C8 the library's and the styles' (which hold the animations).
-      expect(tool.spec.action).toMatch(/^(collections\.website-(pages|navigation|theme)\.(read|create|update)|website\.components\.(read|manage)|website\.styles\.(read|update))$/)
+      expect(tool.spec.action).toMatch(/^(collections\.website-(pages|parts|navigation|theme)\.(read|create|update)|website\.components\.(read|manage)|website\.styles\.(read|update))$/)
       // Only reading tools are read-only.
       expect(tool.spec.readOnly).toBe(String(tool.spec.action).endsWith('.read'))
     }
@@ -376,6 +381,82 @@ describe('the website\'s MCP tools', () => {
     // One that starts by itself and runs too long is refused with the reason.
     const long = { ...fade, animation: { ...fade.animation, timing: { duration: { kind: 'time', value: 9000, unit: 'ms' } } } }
     await expect(call('website_set_animations', { pageId: page.id, animations: [long] })).rejects.toMatchObject({ code: 'VALIDATION' })
+  })
+
+  describe('the header, footer, menu and shared styles', () => {
+    const header = async () => {
+      const created = await createEntry(admin(), PARTS, { data: { title: 'Top', kind: 'header', content: { version: 2, nodes: [heading('one', 'Een')] } } })
+      await publishEntry(admin(), PARTS, created.id, {})
+      return created
+    }
+
+    it('lists, reads and edits a header as a page: nodes, own styles, animations, the publish check and translation, as drafts', async () => {
+      const part = await header()
+      expect(await call('website_list_parts', {})).toEqual([{ id: part.id, title: 'Top', kind: 'header', default: false, status: 'published', hasUnpublishedChanges: false }])
+      const got = await call('website_get_part', { partId: part.id }) as { draftVersionId: string, content: NodeTree, kind: string }
+      expect(got).toMatchObject({ id: part.id, kind: 'header' })
+      expect(headings(got.content)).toEqual(['Een'])
+
+      const added = await call('website_add_node', { partId: part.id, node: heading('two', 'Twee'), position: { parentId: null, index: 1 }, baseVersionId: got.draftVersionId }) as { partId: string, draftVersionId: string }
+      expect(added).toMatchObject({ partId: part.id })
+      await call('website_update_node', { partId: part.id, nodeId: 'two', changes: { tag: 'h3' } })
+      await call('website_move_node', { partId: part.id, nodeId: 'two', position: { parentId: null, index: 0 } })
+      const style = { rules: [{ declarations: { color: { kind: 'color', hex: '#b91c1c' } } }] }
+      expect(await call('website_set_element_style', { partId: part.id, nodeId: 'two', style })).toMatchObject({ partId: part.id, nodeId: 'two', style })
+      expect(await call('website_get_styles', { partId: part.id })).toMatchObject({ partId: part.id, ownStyles: { two: style } })
+      const fade = { id: 'in', trigger: { on: 'load' }, targets: ['two'], animation: { kind: 'keyframes', keyframes: [{ opacity: { kind: 'number', value: 0 } }, { opacity: { kind: 'number', value: 1 } }], timing: { duration: { kind: 'time', value: 400, unit: 'ms' } } } }
+      expect(await call('website_set_animations', { partId: part.id, animations: [fade] })).toMatchObject({ partId: part.id, animations: [{ id: 'in' }] })
+      expect(await call('website_get_animations', { partId: part.id })).toEqual([expect.objectContaining({ id: 'in' })])
+      await call('website_translate_texts', { partId: part.id, locale: 'en', texts: [{ nodeId: 'two-text', text: 'Two' }] })
+      expect(await call('website_check_publish', { partId: part.id })).toMatchObject({ partId: part.id, errors: [] })
+      await call('website_remove_node_from_draft', { partId: part.id, nodeId: 'one' })
+
+      // All of it a draft: the live header is as it was, and only a person publishes it.
+      const draft = await getEntry(admin(), PARTS, part.id)
+      expect(draft.meta.hasUnpublishedChanges).toBe(true)
+      expect((draft.data.content as NodeTree).nodes.map(node => node.id)).toEqual(['two'])
+      await expect(publishEntry(mcp(), PARTS, part.id, {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    })
+
+    it('takes a page or a header, never both and never neither', async () => {
+      const part = await header()
+      const page = await pageWithHeadings()
+      await expect(call('website_add_node', { pageId: page.id, partId: part.id, node: heading('x', 'X'), position: { parentId: null, index: 0 } })).rejects.toMatchObject({ code: 'VALIDATION' })
+      await expect(call('website_get_styles', {})).rejects.toMatchObject({ code: 'VALIDATION' })
+    })
+
+    it('lets the AI draft the navigation and the footer, which a person publishes', async () => {
+      const menu = await saveEntry(mcp(), NAVIGATION, '1', { data: { items: [{ label: 'Docs', link: { kind: 'url', url: 'https://docs.example.com', newTab: false }, children: [] }] }, baseVersionId: null })
+      expect(menu.meta.hasUnpublishedChanges).toBe(true)
+      await expect(publishEntry(mcp(), NAVIGATION, menu.id, {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
+      const footer = await saveEntry(mcp(), FOOTER, '1', { data: { copyright: '© {year} Example' }, baseVersionId: null })
+      await expect(publishEntry(mcp(), FOOTER, footer.id, {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
+      await publishEntry(admin(), NAVIGATION, menu.id, {})
+      expect(await call('website_get_layout', {})).toMatchObject({ navigation: { items: [{ label: 'Docs' }] } })
+    })
+
+    it('adds, changes and removes the site\'s classes and variables, against the revision it read', async () => {
+      const { revision } = await call('website_get_site', {}) as { revision: string | null }
+      const note = { id: 'note', name: 'Note', rules: [{ declarations: { color: { kind: 'var', name: 'ink' } } }] }
+      // A variable first, in a collection of its own (made with the modes the value gives).
+      await call('website_set_variable', { collection: 'brand', variable: { name: 'ink', type: 'color', values: { light: { kind: 'color', hex: '#111111' }, dark: { kind: 'color', hex: '#eeeeee' } } }, revision })
+      await call('website_set_class', { class: note })
+      let site = await call('website_get_site', {}) as { classes: { id: string }[], variables: { name: string }[], revision: string }
+      expect(site.classes.map(item => item.id)).toContain('note')
+      expect(site.variables.map(item => item.name)).toContain('ink')
+      // A change replaces the class's rules; a stale revision is a CONFLICT.
+      await expect(call('website_set_class', { class: { ...note, rules: [] }, revision })).rejects.toMatchObject({ code: 'CONFLICT' })
+      await call('website_set_class', { class: { ...note, name: 'Small note' }, revision: site.revision })
+      expect((await getStyles(admin())).classes.find(item => item.id === 'note')).toMatchObject({ name: 'Small note' })
+      // Refused as a save refuses: a variable a class uses can't go, a theme variable isn't the styles'.
+      await expect(call('website_set_variable', { collection: 'brand', name: 'ink', remove: true })).rejects.toMatchObject({ code: 'VALIDATION' })
+      await expect(call('website_set_variable', { collection: 'theme', variable: { name: 'x', type: 'color', values: { light: { kind: 'color', hex: '#000000' } } } })).rejects.toMatchObject({ code: 'VALIDATION' })
+      await call('website_set_class', { id: 'note', remove: true })
+      await call('website_set_variable', { collection: 'brand', name: 'ink', remove: true })
+      site = await call('website_get_site', {}) as typeof site
+      expect(site.classes.map(item => item.id)).not.toContain('note')
+      expect(site.variables.map(item => item.name)).not.toContain('ink')
+    })
   })
 
   describe('the theme', () => {

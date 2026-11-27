@@ -59,7 +59,9 @@ schedule; **team members** (except the `editor` role and the visual editor) and 
    - Switching the plugin on makes the starting header and footer, published as the defaults; the screen makes them on
      a site that has none.
    - What old 0008 removed stays removed: the globals screens, routes, service and actions. Layout changes are saved
-     and published on their own, never together with a page. The AI can read the layout but never draft or publish it.
+     and published on their own, never together with a page. The AI drafts the layout as it drafts pages (27 November
+     2026, so a site can be built over MCP): a header's or footer's tree with the node tools (point 11), the Navigation
+     and Footer entries with core's entry tools. It never publishes, makes or removes a header or footer; a person does.
 4. **Item templates and item pages.** A collection opts in to item pages, which needs a slug field and a public API;
    plugins do the same for theirs (commerce's products).
    - A page becomes a collection's template in its page settings, with an address for the items, translated like a
@@ -176,11 +178,14 @@ schedule; **team members** (except the `editor` role and the visual editor) and 
       its address ending in a hash of what it shows, so it changes with them. It is laid out as an SVG with its text as
       outlines and drawn as a PNG by the SDK ([0012](https://github.com/shadehq-dev/shade/blob/main/docs/decisions/0012-the-plugin-sdk-and-how-plugins-connect.md) point 19), on the server only, kept in the process's memory, never
       stored; a theme without a web font gets none, since no font of the server is used. Previews get none.
-11. **Its MCP tools**, safe for the AI, drafting only. They list and read pages, the layout, the site, the components
-    and the starters; make a draft page; change pages node by node or a whole part at once (a node, or the whole
-    content, replaced by a subtree in one change); place the library's components (their properties, variants and
-    slots); translate texts by node; set a page's SEO fields; and set an element's own styles and a page's animations,
-    which go live when a person publishes that page (point 6).
+11. **Its MCP tools**, safe for the AI, drafting only. They list and read pages, the headers and footers, the layout,
+    the site, the components (SHADE's widgets with them) and the starters; make a draft page; change a page's or a
+    header's or footer's tree node by node or a whole part at once (a node, or the whole content, replaced by a subtree
+    in one change); place the library's components and SHADE's widgets (their properties, variants, slots and parts);
+    translate texts by node; set a page's SEO fields; set an element's own styles and a page's, header's or footer's
+    animations, which go live when a person publishes it (point 6); and add, change or remove the site's classes and
+    variables, against the styles' revision, which go live with the next publish. The Navigation and Footer entries
+    take drafts through core's entry tools.
     - A node edit given the page's version is refused when the draft changed since. A dry run runs every check a save
       runs, in a transaction rolled back after them, and saves nothing. The publish check says what publishing the
       saved draft would (the accessibility errors and warnings, and point 7's search engine warnings) and publishes

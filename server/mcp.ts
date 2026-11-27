@@ -15,6 +15,7 @@ import {
 import { PROPERTIES, type PropertySpec } from '@shadestack/styles'
 import { findNode, idsIn, insertNode, moveNode, removeNode, TreeOperationError, updateNode, walkNodes, WIDGETS, type NodePatch, type NodeTree, type Position, type TreeNode, type WidgetName } from '@shadestack/tree'
 import * as z from 'zod'
+import { PARTS } from '../shared/collections.ts'
 import { ComponentKey } from '../shared/components.ts'
 import { componentSelection, withNewIds } from '../shared/copying.ts'
 import { CreatePageInput, DuplicatePageInput, PageSeoInput, PageStatus } from '../shared/pages.ts'
@@ -26,8 +27,9 @@ import { getTreeInteractions, saveTreeInteractions } from './interactions.ts'
 import { getPublishedLayout } from './layout.ts'
 import { checkDraftAccessibility } from './accessibility.ts'
 import { seoWarnings } from './seo.ts'
-import { createPage, getPage, listPages, saveDraft, setSeo, setStructuredData, translatePageTexts, untranslatedTexts } from './pages.ts'
-import { getStyles, saveStyles } from './styles.ts'
+import { createPage, getPage, listPages, saveDraft, setSeo, setStructuredData, translatedTree, translatePageTexts, untranslatedTexts } from './pages.ts'
+import { getPartDraft, listPartSummaries, savePartDraft } from './parts.ts'
+import { getStyles, PART_TREE, saveStyles, THEME_COLLECTION } from './styles.ts'
 import { getThemeState, saveThemeChanges, ThemeChanges } from './theme.ts'
 
 /*
@@ -52,7 +54,58 @@ const position = z.strictObject({
   index: z.number().int().min(0).describe('Position among the siblings, 0 = first')
 })
 
-const baseVersionId = Id.optional().describe('The draftVersionId from website_get_page: refused when the draft changed since')
+const baseVersionId = Id.optional().describe('The draftVersionId from website_get_page or website_get_part: refused when the draft changed since')
+
+/**
+ * What the tree tools change: a page, or a header or footer (website:0001's amendment of 27 November 2026), one of the
+ * two. Their drafts are read and saved alike, through their collections' checks, and a person publishes either.
+ */
+const TreeTarget = {
+  pageId: Id.optional().describe('The page, from website_list_pages'),
+  partId: Id.optional().describe('A header or footer, from website_list_parts, in place of pageId')
+}
+
+interface Target {
+  kind: 'page' | 'part'
+  id: string
+  /** Its tree id, which its own styles and animations are kept by: the page's id, or `part-<id>`. */
+  treeId: string
+}
+
+/** The page or the header or footer a tool's input names (VALIDATION unless it names exactly one). */
+function targetOf(input: { pageId?: string | undefined, partId?: string | undefined }): Target {
+  if ((input.pageId === undefined) === (input.partId === undefined)) {
+    throw validation('Invalid input', [{ path: 'pageId', message: 'Give one of pageId (a page) and partId (a header or footer)' }])
+  }
+  return input.pageId !== undefined
+    ? { kind: 'page', id: input.pageId, treeId: input.pageId }
+    : { kind: 'part', id: input.partId!, treeId: `${PART_TREE}${input.partId!}` }
+}
+
+/** A page as a target, for the tools that take pages only. */
+const pageTarget = (pageId: string): Target => ({ kind: 'page', id: pageId, treeId: pageId })
+
+/** How a result names its target: `{ pageId }` or `{ partId }`. */
+const named = (target: Target): { pageId: string } | { partId: string } => (target.kind === 'page' ? { pageId: target.id } : { partId: target.id })
+/** The tool that reads it, for a refusal that says what to do. */
+const readTool = (target: Target) => (target.kind === 'page' ? 'website_get_page' : 'website_get_part')
+/** What it is, in a note on its versions and in a refusal. */
+const whatOf = (target: Target) => (target.kind === 'page' ? 'page' : 'header or footer')
+
+/** The target's latest version (its draft) and its id as stored; NOT_FOUND when there is none. */
+async function readDraft(ctx: ServiceContext, target: Target): Promise<{ target: Target, draftId: string | null, content: NodeTree }> {
+  if (target.kind === 'page') {
+    const page = await getPage(ctx, target.id)
+    return { target: { ...target, id: page.id, treeId: page.id }, draftId: page.draft?.id ?? null, content: page.draft?.content ?? { version: 2, nodes: [] } }
+  }
+  const part = await getPartDraft(ctx, target.id)
+  return { target: { ...target, id: part.id, treeId: `${PART_TREE}${part.id}` }, draftId: part.draft?.id ?? null, content: part.draft?.content ?? { version: 2, nodes: [] } }
+}
+
+/** Saves the target's new content as a new version of its draft, from `baseVersionId`. */
+function saveTargetDraft(ctx: ServiceContext, target: Target, input: { content: unknown, baseVersionId: string | null, note: string }): Promise<{ id: string }> {
+  return target.kind === 'page' ? saveDraft(ctx, target.id, input) : savePartDraft(ctx, target.id, input)
+}
 
 const dryRun = z.boolean().optional().describe('true: check the change as saving it would (every check, the same errors) and save nothing')
 
@@ -116,26 +169,26 @@ export function replaceNodes(tree: NodeTree, nodeId: string | undefined, nodes: 
 }
 
 /**
- * Loads the page's draft, applies `edit` and saves the result as a new draft version based on the draft it started
+ * Loads the target's draft, applies `edit` and saves the result as a new draft version based on the draft it started
  * from (so a concurrent human edit gives CONFLICT instead of being overwritten). With `base` (the `draftVersionId` the
  * model read), a draft that changed since is refused too: the model would otherwise edit a tree it has not seen. An
  * impossible tree operation becomes a VALIDATION error with the operation's message, which the model can act on. A dry
  * run (`rehearse`) checks it all the same and saves nothing: the draft it names is the one it started from.
  */
-async function editDraft(ctx: ServiceContext, pageId: string, note: string, edit: (tree: NodeTree) => NodeTree, base?: string, dry = false): Promise<{ pageId: string, draftVersionId: string | null, dryRun?: true }> {
-  const page = await getPage(ctx, pageId)
-  if (base && base.toLowerCase() !== (page.draft?.id ?? null)) {
-    throw conflict('The page changed since you read it: call website_get_page again and redo the edit on the current draft')
+async function editDraft(ctx: ServiceContext, given: Target, note: string, edit: (tree: NodeTree) => NodeTree, base?: string, dry = false): Promise<({ pageId: string } | { partId: string }) & { draftVersionId: string | null, dryRun?: true }> {
+  const { target, draftId, content: current } = await readDraft(ctx, given)
+  if (base && base.toLowerCase() !== draftId) {
+    throw conflict(`The ${whatOf(target)} changed since you read it: call ${readTool(target)} again and redo the edit on the current draft`)
   }
-  const content = withTreeErrors(() => edit(page.draft?.content ?? { version: 2, nodes: [] }))
+  const content = withTreeErrors(() => edit(current))
   assertFormsCanSend(content)
-  const save = (on: ServiceContext) => saveDraft(on, page.id, { content, baseVersionId: page.draft?.id ?? null, note })
+  const save = (on: ServiceContext) => saveTargetDraft(on, target, { content, baseVersionId: draftId, note })
   if (dry) {
     await byNode(content, () => rehearse(ctx, save))
-    return { pageId: page.id, draftVersionId: page.draft?.id ?? null, dryRun: true }
+    return { ...named(target), draftVersionId: draftId, dryRun: true }
   }
   const version = await byNode(content, () => save(ctx))
-  return { pageId: page.id, draftVersionId: version.id }
+  return { ...named(target), draftVersionId: version.id }
 }
 
 /** Thrown to roll a rehearsal back once its work has passed every check. */
@@ -208,9 +261,9 @@ export function nodePath(tree: NodeTree, path: string): string {
   return rest ? `node ${node.id}: ${rest}` : `node ${node.id}`
 }
 
-/** The page's latest draft version, after a change of its own styles or animations made one. */
-async function draftVersionOf(ctx: ServiceContext, pageId: string): Promise<string | null> {
-  return (await getPage(ctx, pageId)).draft?.id ?? null
+/** The target's latest draft version, after a change of its own styles or animations made one. */
+async function draftVersionOf(ctx: ServiceContext, target: Target): Promise<string | null> {
+  return (await readDraft(ctx, target)).draftId
 }
 
 /** Runs `save`, with the paths of its VALIDATION issues that start with `prefix` starting with `replacement` instead. */
@@ -239,9 +292,16 @@ export function takes(spec: PropertySpec): string {
   return parts.join('; ')
 }
 
+/** The styles as stored, CONFLICT when `revision` (from website_get_site) is given and they were saved since. */
+async function currentSheet(ctx: ServiceContext, revision: string | null | undefined) {
+  const sheet = await getStyles(ctx)
+  if (revision !== undefined && revision !== sheet.revision) throw conflict('The site\'s styles changed since you read them: call website_get_site again and redo the change')
+  return sheet
+}
+
 const VALUE_KINDS = 'Values are typed, never CSS text: { kind: "keyword", value }, { kind: "length", value, unit }, { kind: "number", value }, { kind: "color", hex: "#rrggbb" }, { kind: "var", name }, { kind: "fluid", min: <length>, max: <length> }, { kind: "calc", left: <length>, operator: "+" | "-", right: <length> }, { kind: "angle", value, unit: "deg" }, { kind: "time", value, unit: "ms" | "s" }, { kind: "font", families: [names] }, { kind: "tracks", repeat?: <count> | "auto-fill" | "auto-fit", tracks: [<length> | { kind: "minmax", min, max }] }, { kind: "placement", start?, end?, span? }, { kind: "ratio", width, height }, { kind: "gradient", angle, stops: [{ color, at? }] }, { kind: "radial-gradient", shape?, size?, position?: { x, y } (percent) | "pointer", rest?: { x, y }, stops } (a "pointer" centre follows the mouse over the node an animation { on: "pointer" } names, or inside it, and stays at rest, default the middle, on touch and under reduced motion), { kind: "state-number", state, min, max, rest, unit? } (inside a client island, follows its number state with a range, kept between min and max, rest before the island runs; no unit for a number such as opacity, a length unit or "deg"), { kind: "list", items: [values] }. Only longhands: row-gap and column-gap, not gap; margin-top, not margin.'
 
-const TREE_FORMAT = 'Content is a node tree { version: 2, nodes }. An element is { id, type: "element", tag, attributes?: { <name>: { kind: "literal", value } }, classes?: [class ids], children?: [nodes] }; a text is { id, type: "text", value: { kind: "literal", value: { <language>: "text" } } }, always with the site\'s default language (website_get_site names the languages). Ids are letters, digits, dashes and underscores, starting with a letter, unique in the page. Tags and attributes are HTML\'s, from an allow-list (no script, style, iframe or on* attributes); a link\'s href is a path on the site or an http(s), mailto or tel address. A component instance is { id, type: "component", component: <name from website_list_components>, props?: { <property>: { kind: "literal", value } }, variant?: <variant>, classes?: [class ids], parts?: { <part>: [class ids] }, slots?: { <slot>: [nodes] } }; text properties take { <language>: "text" } as their value. An instance\'s classes go on its component\'s top elements, or on a SHADE widget\'s (shade:…) outermost element. shade:navigation\'s foldAt is the id of a breakpoint from website_get_site, below which it folds behind its Menu button (at and below it on a desktop-first site), or "none" to never fold; without it, it folds below 48rem.'
+const TREE_FORMAT = 'Content (a page\'s, or a header\'s or footer\'s with partId in place of pageId) is a node tree { version: 2, nodes }. An element is { id, type: "element", tag, attributes?: { <name>: { kind: "literal", value } }, classes?: [class ids], children?: [nodes] }; a text is { id, type: "text", value: { kind: "literal", value: { <language>: "text" } } }, always with the site\'s default language (website_get_site names the languages). Ids are letters, digits, dashes and underscores, starting with a letter, unique in the page. Tags and attributes are HTML\'s, from an allow-list (no script, style, iframe or on* attributes); a link\'s href is a path on the site or an http(s), mailto or tel address. A component instance is { id, type: "component", component: <name from website_list_components>, props?: { <property>: { kind: "literal", value } }, variant?: <variant>, classes?: [class ids], parts?: { <part>: [class ids] }, slots?: { <slot>: [nodes] } }; text properties take { <language>: "text" } as their value. An instance\'s classes go on its component\'s top elements, or on a SHADE widget\'s (shade:…) outermost element. shade:navigation\'s foldAt is the id of a breakpoint from website_get_site, below which it folds behind its Menu button (at and below it on a desktop-first site), or "none" to never fold; without it, it folds below 48rem.'
 
 export const websiteTools: PluginMcpTool[] = [
   defineMcpTool({
@@ -296,13 +356,40 @@ export const websiteTools: PluginMcpTool[] = [
   }),
   defineMcpTool({
     name: 'website_get_layout',
-    description: 'Get the website\'s published navigation and footer, for context (read-only; the AI cannot edit the layout).',
+    description: 'Get the website\'s published navigation (the menu\'s items, the call to action) and footer (columns, social links, closing words). To change them, the collections website-navigation and website-footer take drafts through the entry tools (get_entry, update_draft_entry), which a person publishes. The header and footer themselves (their elements) are parts: website_list_parts.',
     action: 'collections.website-navigation.read',
     readOnly: true,
     input: z.strictObject({}),
     handler: async (ctx) => {
       const [navigation, footer] = await Promise.all([getPublishedLayout(ctx, 'navigation'), getPublishedLayout(ctx, 'footer')])
       return { navigation, footer }
+    }
+  }),
+  defineMcpTool({
+    name: 'website_list_parts',
+    description: 'List the site\'s headers and footers (each a node tree, as a page\'s content): id, title, kind (header or footer), whether it is the default (shown on every page that picks no other), status and unpublished changes. Change one with the node tools given its partId in place of pageId; a person publishes it.',
+    action: 'collections.website-parts.read',
+    readOnly: true,
+    input: z.strictObject({}),
+    handler: async ctx => listPartSummaries(ctx)
+  }),
+  defineMcpTool({
+    name: 'website_get_part',
+    description: `Get a header or footer with its current draft content. ${TREE_FORMAT} Call this before editing it. With \`locale\` (one of the site's other languages), \`untranslated\` lists the texts that have nothing in that language yet ({ nodeId, attribute? }).`,
+    action: 'collections.website-parts.read',
+    readOnly: true,
+    input: z.strictObject({ partId: Id, locale: z.string().max(10).optional() }),
+    handler: async (ctx, input) => {
+      const part = await getPartDraft(ctx, input.partId)
+      const content = part.draft?.content ?? { version: 2, nodes: [] }
+      const { draft, ...summary } = part
+      return {
+        ...summary,
+        // Pass this back as `baseVersionId` to the write tools: they refuse when the draft changed since.
+        draftVersionId: draft?.id ?? null,
+        content,
+        ...(input.locale ? { locale: input.locale, untranslated: untranslatedTexts(content, input.locale) } : {})
+      }
     }
   }),
   defineMcpTool({
@@ -320,36 +407,39 @@ export const websiteTools: PluginMcpTool[] = [
   }),
   defineMcpTool({
     name: 'website_add_node',
-    description: `Add an element or a text, with what it holds, to a page draft. ${TREE_FORMAT}`,
+    description: `Add an element or a text, with what it holds, to a page's or a header's or footer's draft. ${TREE_FORMAT}`,
     action: 'collections.website-pages.update',
     readOnly: false,
-    input: z.strictObject({ pageId: Id, node: z.record(z.string(), z.unknown()), position, baseVersionId, dryRun }),
+    input: z.strictObject({ ...TreeTarget, node: z.record(z.string(), z.unknown()), position, baseVersionId, dryRun }),
     handler: async (ctx, input) => {
+      const target = targetOf(input)
       // insertNode parses the node (TreeOperationError for a wrong one), as for every caller.
-      const saved = await editDraft(ctx, input.pageId, 'AI added to the page', tree => insertNode(tree, input.node, input.position as Position), input.baseVersionId, input.dryRun)
+      const saved = await editDraft(ctx, target, `AI added to the ${whatOf(target)}`, tree => insertNode(tree, input.node, input.position as Position), input.baseVersionId, input.dryRun)
       return { ...saved, nodeId: input.node.id }
     }
   }),
   defineMcpTool({
     name: 'website_update_node',
-    description: 'Change one node of a page draft: an element\'s tag, attributes or classes (each given replaces the old one), a text\'s value (the whole value, every language: { kind: "literal", value: { <language>: "text" } }), or a component instance\'s props, variant, classes or parts (a widget\'s inner elements: { <part>: [class ids] }, from website_list_components). What it holds stays.',
+    description: 'Change one node of a page\'s or a header\'s or footer\'s draft: an element\'s tag, attributes or classes (each given replaces the old one), a text\'s value (the whole value, every language: { kind: "literal", value: { <language>: "text" } }), or a component instance\'s props, variant, classes or parts (a widget\'s inner elements: { <part>: [class ids] }, from website_list_components). What it holds stays.',
     action: 'collections.website-pages.update',
     readOnly: false,
-    input: z.strictObject({ pageId: Id, nodeId: NodeId, changes: NodeChanges, baseVersionId, dryRun }),
+    input: z.strictObject({ ...TreeTarget, nodeId: NodeId, changes: NodeChanges, baseVersionId, dryRun }),
     handler: async (ctx, input) => {
+      const target = targetOf(input)
       const patch = Object.fromEntries(Object.entries(input.changes).filter(([, value]) => value !== undefined)) as NodePatch
-      const saved = await editDraft(ctx, input.pageId, 'AI changed the page', tree => updateNode(tree, input.nodeId, patch), input.baseVersionId, input.dryRun)
+      const saved = await editDraft(ctx, target, `AI changed the ${whatOf(target)}`, tree => updateNode(tree, input.nodeId, patch), input.baseVersionId, input.dryRun)
       return { ...saved, nodeId: input.nodeId }
     }
   }),
   defineMcpTool({
     name: 'website_move_node',
-    description: 'Move a node (with what it holds) to another position in the same page draft.',
+    description: 'Move a node (with what it holds) to another position in the same draft (a page\'s, or a header\'s or footer\'s).',
     action: 'collections.website-pages.update',
     readOnly: false,
-    input: z.strictObject({ pageId: Id, nodeId: NodeId, position, baseVersionId, dryRun }),
+    input: z.strictObject({ ...TreeTarget, nodeId: NodeId, position, baseVersionId, dryRun }),
     handler: async (ctx, input) => {
-      const saved = await editDraft(ctx, input.pageId, 'AI moved part of the page', tree => moveNode(tree, input.nodeId, input.position as Position), input.baseVersionId, input.dryRun)
+      const target = targetOf(input)
+      const saved = await editDraft(ctx, target, `AI moved part of the ${whatOf(target)}`, tree => moveNode(tree, input.nodeId, input.position as Position), input.baseVersionId, input.dryRun)
       return { ...saved, nodeId: input.nodeId }
     }
   }),
@@ -373,7 +463,7 @@ export const websiteTools: PluginMcpTool[] = [
       const where = (input.position ?? { parentId: found.parentId, list: found.list, index: found.index + 1 }) as Position
       const animations = await animationsForCopy(ctx, input.pageId, target, [copy], ids)
       const saved = await inTransaction(ctx, async (tx) => {
-        if (!animations) return editDraft(tx, target, 'AI copied part of a page', tree => insertNode(tree, copy, where), target === input.pageId ? source.draft?.id : undefined)
+        if (!animations) return editDraft(tx, pageTarget(target), 'AI copied part of a page', tree => insertNode(tree, copy, where), target === input.pageId ? source.draft?.id : undefined)
         // The animations first, checked against the tree with the copy: the copy's islands may play one of them.
         const current = (await getPage(tx, target)).draft
         if (target === input.pageId && (current?.id ?? null) !== (source.draft?.id ?? null)) {
@@ -381,7 +471,7 @@ export const websiteTools: PluginMcpTool[] = [
         }
         const edited = withTreeErrors(() => insertNode(current?.content ?? { version: 2, nodes: [] }, copy, where))
         await saveTreeInteractions(tx, target, { interactions: animations, tree: edited })
-        return editDraft(tx, target, 'AI copied part of a page', () => edited)
+        return editDraft(tx, pageTarget(target), 'AI copied part of a page', () => edited)
       })
       await copyOwnStyles(ctx, input.pageId, target, ids)
       return { ...saved, nodeId: copy.id }
@@ -410,7 +500,7 @@ export const websiteTools: PluginMcpTool[] = [
       const saved = await inTransaction(ctx, async (tx) => {
         // The page's animations first, checked against the tree without the moved nodes.
         if (made.remaining.length !== animations.length) await saveTreeInteractions(tx, input.pageId, { interactions: made.remaining, tree: made.tree })
-        return editDraft(tx, input.pageId, 'AI made a component', () => made.tree, (await getPage(tx, input.pageId)).draft?.id)
+        return editDraft(tx, pageTarget(input.pageId), 'AI made a component', () => made.tree, (await getPage(tx, input.pageId)).draft?.id)
       })
       return { ...saved, component: input.name, instanceId: made.instanceId, movedAnimations: made.animations.map(item => item.id), droppedAnimations: made.dropped }
     }
@@ -429,37 +519,45 @@ export const websiteTools: PluginMcpTool[] = [
   }),
   defineMcpTool({
     name: 'website_remove_node_from_draft',
-    description: 'Remove a node (and what it holds) from a page draft. The published page is unaffected, and history keeps the old version.',
+    description: 'Remove a node (and what it holds) from a page\'s or a header\'s or footer\'s draft. What is published is unaffected, and history keeps the old version.',
     action: 'collections.website-pages.update',
     readOnly: false,
     destructive: true,
-    input: z.strictObject({ pageId: Id, nodeId: NodeId, baseVersionId, dryRun }),
-    handler: async (ctx, input) => editDraft(ctx, input.pageId, 'AI removed part of the page', tree => removeNode(tree, input.nodeId), input.baseVersionId, input.dryRun)
+    input: z.strictObject({ ...TreeTarget, nodeId: NodeId, baseVersionId, dryRun }),
+    handler: async (ctx, input) => {
+      const target = targetOf(input)
+      return editDraft(ctx, target, `AI removed part of the ${whatOf(target)}`, tree => removeNode(tree, input.nodeId), input.baseVersionId, input.dryRun)
+    }
   }),
   defineMcpTool({
     name: 'website_replace_nodes',
-    description: `Build or replace a whole part of a page draft in one call: with nodeId, that node (and what it holds) is replaced by \`nodes\` in its place; without it, \`nodes\` become the page's whole content. Ids of what is replaced may be used again (an element keeping its id keeps its own styles and animations). Checked as one change: all of it is saved, or nothing. Use dryRun first to see what saving would say. ${TREE_FORMAT}`,
+    description: `Build or replace a whole part of a page's or a header's or footer's draft in one call: with nodeId, that node (and what it holds) is replaced by \`nodes\` in its place; without it, \`nodes\` become its whole content. Ids of what is replaced may be used again (an element keeping its id keeps its own styles and animations). Checked as one change: all of it is saved, or nothing. Use dryRun first to see what saving would say. ${TREE_FORMAT}`,
     action: 'collections.website-pages.update',
     readOnly: false,
     destructive: true,
-    input: z.strictObject({ pageId: Id, nodeId: NodeId.optional(), nodes: z.array(z.record(z.string(), z.unknown())).max(200), baseVersionId, dryRun }),
+    input: z.strictObject({ ...TreeTarget, nodeId: NodeId.optional(), nodes: z.array(z.record(z.string(), z.unknown())).max(200), baseVersionId, dryRun }),
     handler: async (ctx, input) => {
-      const note = input.nodeId ? 'AI rebuilt part of the page' : 'AI rebuilt the page'
-      const saved = await editDraft(ctx, input.pageId, note, tree => replaceNodes(tree, input.nodeId, input.nodes), input.baseVersionId, input.dryRun)
+      const target = targetOf(input)
+      const note = input.nodeId ? `AI rebuilt part of the ${whatOf(target)}` : `AI rebuilt the ${whatOf(target)}`
+      const saved = await editDraft(ctx, target, note, tree => replaceNodes(tree, input.nodeId, input.nodes), input.baseVersionId, input.dryRun)
       return { ...saved, nodeIds: input.nodes.map(node => node.id) }
     }
   }),
   defineMcpTool({
     name: 'website_check_publish',
-    description: 'What publishing a page\'s current draft would say, without publishing (only a person publishes): the accessibility check\'s errors (publishing is refused while there are any) and warnings, each with the node it is about when it has one, or the structure problems that keep the check from running; and the search engine warnings (seo), which never refuse a publish: no meta description, a title another page has, noindex on, a canonical address other than its own. Saved changes only: save first.',
+    description: 'What publishing a page\'s current draft would say, without publishing (only a person publishes): the accessibility check\'s errors (publishing is refused while there are any) and warnings, each with the node it is about when it has one, or the structure problems that keep the check from running; and for a page the search engine warnings (seo), which never refuse a publish: no meta description, a title another page has, noindex on, a canonical address other than its own. A header or footer (partId) is checked around an empty page. Saved changes only: save first.',
     action: 'collections.website-pages.read',
     readOnly: true,
-    input: z.strictObject({ pageId: Id }),
+    input: z.strictObject(TreeTarget),
     handler: async (ctx, input) => {
-      const page = await getPage(ctx, input.pageId)
-      const accessibility = await checkDraftAccessibility(ctx, page.id, page.draft?.content ?? { version: 2, nodes: [] })
-      const seo = (await seoWarnings(ctx, page.id)).map(({ rule, message }) => ({ rule, message }))
-      return { pageId: page.id, draftVersionId: page.draft?.id ?? null, accessibility, seo }
+      const { target, draftId, content } = await readDraft(ctx, targetOf(input))
+      if (target.kind === 'part') {
+        const accessibility = await checkDraftAccessibility(ctx, target.id, content, PARTS)
+        return { partId: target.id, draftVersionId: draftId, accessibility, errors: accessibility.errors }
+      }
+      const accessibility = await checkDraftAccessibility(ctx, target.id, content)
+      const seo = (await seoWarnings(ctx, target.id)).map(({ rule, message }) => ({ rule, message }))
+      return { pageId: target.id, draftVersionId: draftId, accessibility, seo }
     }
   }),
   defineMcpTool({
@@ -531,6 +629,8 @@ export const websiteTools: PluginMcpTool[] = [
         languages: { default: languages.default, others: languages.others.map(other => other.code) },
         base: sheet.base,
         breakpoints: sheet.breakpoints,
+        // Pass this to website_set_class and website_set_variable: they refuse when the styles changed since.
+        revision: sheet.revision,
         classes: sheet.classes.map(item => ({ id: item.id, name: item.name })),
         variables: sheet.variables.flatMap(collection => collection.variables.map(variable => ({ name: variable.name, type: variable.type }))),
         properties: Object.fromEntries(Object.entries(PROPERTIES).map(([name, spec]) => [name, takes(spec)]))
@@ -538,71 +638,141 @@ export const websiteTools: PluginMcpTool[] = [
     }
   }),
   defineMcpTool({
+    name: 'website_set_class',
+    description: `Add or change one of the site's classes, or remove it: { class: { id, name, rules: [...], container? } } replaces the class with that id (or adds it), its rules as an element's own styles take them (website_set_element_style); { id, remove: true } removes it. Every element and widget part with the class follows on every page, once a page is published (the styles go live with a publish). Checked as a save of the styles: refused with the reasons. Pass the revision from website_get_site to be refused when the styles changed since. ${VALUE_KINDS}`,
+    action: 'website.styles.update',
+    readOnly: false,
+    input: z.strictObject({
+      class: z.record(z.string(), z.unknown()).optional(),
+      id: z.string().max(64).optional(),
+      remove: z.literal(true).optional(),
+      revision: z.string().nullable().optional()
+    }),
+    handler: async (ctx, input) => {
+      const sheet = await currentSheet(ctx, input.revision)
+      const id = typeof input.class?.id === 'string' ? input.class.id : input.id
+      if (!id || (input.remove === true) === (input.class !== undefined)) {
+        throw validation('Invalid input', [{ path: 'class', message: 'Give a class to add or change, or the id of one with remove: true' }])
+      }
+      const at = sheet.classes.findIndex(item => item.id === id)
+      if (input.remove && at < 0) throw validation('Invalid input', [{ path: 'id', message: `The site has no class "${id}"` }])
+      const classes = input.remove
+        ? sheet.classes.filter(item => item.id !== id)
+        : at >= 0 ? sheet.classes.map(item => (item.id === id ? input.class as never : item)) : [...sheet.classes, input.class as never]
+      const saved = await saveStyles(ctx, { ...sheet, classes })
+      return { id, removed: input.remove === true, class: saved.classes.find(item => item.id === id) ?? null, revision: saved.revision }
+    }
+  }),
+  defineMcpTool({
+    name: 'website_set_variable',
+    description: `Add or change one of the site's variables, or remove it: { collection, variable: { name, type, values: { light: <value>, dark?: <value> } } } replaces the variable with that name in that collection (or adds it; a collection that isn't there is made, with a dark mode when the value has one); { collection, name, remove: true } removes it, refused while a style uses it. Types: color, size, font, radius, shadow, number. The theme's variables are the theme's: website_save_theme_draft. Checked as a save of the styles. Pass the revision from website_get_site to be refused when the styles changed since. ${VALUE_KINDS}`,
+    action: 'website.styles.update',
+    readOnly: false,
+    input: z.strictObject({
+      collection: z.string().max(32),
+      variable: z.strictObject({ name: z.string().max(64), type: z.string().max(16), values: z.record(z.string(), z.unknown()) }).optional(),
+      name: z.string().max(64).optional(),
+      remove: z.literal(true).optional(),
+      revision: z.string().nullable().optional()
+    }),
+    handler: async (ctx, input) => {
+      if (input.collection === THEME_COLLECTION) throw validation('Invalid input', [{ path: 'collection', message: 'The theme\'s variables are changed with website_save_theme_draft' }])
+      const name = input.variable?.name ?? input.name
+      if (!name || (input.remove === true) === (input.variable !== undefined)) {
+        throw validation('Invalid input', [{ path: 'variable', message: 'Give a variable to add or change, or the name of one with remove: true' }])
+      }
+      const sheet = await currentSheet(ctx, input.revision)
+      const found = sheet.variables.find(collection => collection.id === input.collection)
+      if (input.remove && !found?.variables.some(variable => variable.name === name)) {
+        throw validation('Invalid input', [{ path: 'name', message: `The collection "${input.collection}" has no variable "${name}"` }])
+      }
+      const collection = found ?? { id: input.collection, modes: Object.hasOwn(input.variable?.values ?? {}, 'dark') ? ['light', 'dark'] : ['light'], variables: [] }
+      const variables = input.remove
+        ? collection.variables.filter(variable => variable.name !== name)
+        : [...collection.variables.filter(variable => variable.name !== name), input.variable as never]
+      const next = { ...collection, variables }
+      const saved = await saveStyles(ctx, { ...sheet, variables: found ? sheet.variables.map(item => (item.id === input.collection ? next as never : item)) : [...sheet.variables, next as never] })
+      const kept = saved.variables.find(item => item.id === input.collection)?.variables.find(variable => variable.name === name) ?? null
+      return { collection: input.collection, name, removed: input.remove === true, variable: kept, revision: saved.revision }
+    }
+  }),
+  defineMcpTool({
     name: 'website_get_styles',
-    description: 'Get a page\'s elements\' own styles, by node id. The site\'s classes, variables, breakpoints and properties are in website_get_site.',
+    description: 'Get a page\'s, or a header\'s or footer\'s (partId), elements\' own styles, by node id. The site\'s classes, variables, breakpoints and properties are in website_get_site.',
     action: 'website.styles.read',
     readOnly: true,
-    input: z.strictObject({ pageId: Id }),
+    input: z.strictObject(TreeTarget),
     handler: async (ctx, input) => {
-      const page = await getPage(ctx, input.pageId)
+      const { target } = await readDraft(ctx, targetOf(input))
       const sheet = await getStyles(ctx)
-      return { pageId: page.id, ownStyles: sheet.local?.[page.id] ?? {} }
+      return { ...named(target), ownStyles: sheet.local?.[target.treeId] ?? {} }
     }
   }),
   defineMcpTool({
     name: 'website_set_element_style',
-    description: 'Set (or with null remove) one element\'s own styles on a page: { rules: [{ breakpoint?, media?, supports?, island?, state?, declarations: { <css property>: <typed value> } }] }, a breakpoint by its id; media is a visitor\'s setting ("forced-colors" or "reduced-motion") and supports a feature test ({ property, value, not? }: a property from website_get_site with a typed value it takes, never a variable or an image), and island a state of the client island around the element ({ state, is }: while the client island around the element has its text state with fixed options at that option); a rule has at most one of breakpoint, media, supports and island. The properties and the values each takes are in website_get_site. The element must be in the page\'s saved draft. Refused with the reason when a value or property isn\'t allowed. A change is a new draft version of the page (use the draftVersionId it gives back) and goes live when the page is published.',
+    description: 'Set (or with null remove) one element\'s own styles on a page, or a header or footer (partId): { rules: [{ breakpoint?, media?, supports?, island?, state?, declarations: { <css property>: <typed value> } }] }, a breakpoint by its id; media is a visitor\'s setting ("forced-colors" or "reduced-motion") and supports a feature test ({ property, value, not? }: a property from website_get_site with a typed value it takes, never a variable or an image), and island a state of the client island around the element ({ state, is }: while the client island around the element has its text state with fixed options at that option); a rule has at most one of breakpoint, media, supports and island. The properties and the values each takes are in website_get_site. The element must be in the page\'s saved draft. Refused with the reason when a value or property isn\'t allowed. A change is a new draft version of the page (use the draftVersionId it gives back) and goes live when the page is published.',
     action: 'website.styles.update',
     readOnly: false,
-    input: z.strictObject({ pageId: Id, nodeId: NodeId, style: z.record(z.string(), z.unknown()).nullable() }),
+    input: z.strictObject({ ...TreeTarget, nodeId: NodeId, style: z.record(z.string(), z.unknown()).nullable() }),
     handler: async (ctx, input) => {
-      if (input.style !== null) {
-        const { draft } = await getPage(ctx, input.pageId)
-        if (!draft || !findNode(draft.content, input.nodeId)) throw validation('Invalid input', [{ path: 'nodeId', message: `The page's draft has no node "${input.nodeId}": add it first, or call website_get_page for its nodes` }])
+      const { target, content } = await readDraft(ctx, targetOf(input))
+      if (input.style !== null && !findNode(content, input.nodeId)) {
+        throw validation('Invalid input', [{ path: 'nodeId', message: `The ${whatOf(target)}'s draft has no node "${input.nodeId}": add it first, or call ${readTool(target)} for its nodes` }])
       }
       const sheet = await getStyles(ctx)
-      const page = { ...sheet.local?.[input.pageId] }
-      if (input.style === null) delete page[input.nodeId]
-      else page[input.nodeId] = input.style as never
+      const own = { ...sheet.local?.[target.treeId] }
+      if (input.style === null) delete own[input.nodeId]
+      else own[input.nodeId] = input.style as never
       // The revision it read goes back, so a save by someone else meanwhile is a CONFLICT, which is the answer.
-      const saved = await withPaths(`local.${input.pageId}.`, '', () => saveStyles(ctx, { ...sheet, local: { ...sheet.local, [input.pageId]: page } }))
-      return { pageId: input.pageId, nodeId: input.nodeId, style: saved.local?.[input.pageId]?.[input.nodeId] ?? null, draftVersionId: await draftVersionOf(ctx, input.pageId) }
+      const saved = await withPaths(`local.${target.treeId}.`, '', () => saveStyles(ctx, { ...sheet, local: { ...sheet.local, [target.treeId]: own } }))
+      return { ...named(target), nodeId: input.nodeId, style: saved.local?.[target.treeId]?.[input.nodeId] ?? null, draftVersionId: await draftVersionOf(ctx, target) }
     }
   }),
   defineMcpTool({
     name: 'website_get_animations',
-    description: 'Get a page\'s animations (decision 0015). Each is { id, label?, trigger, targets: [node ids], animation, scope?, reducedMotion? }. trigger: { on: "load" } | { on: "action" } | { on: "hover", node } | { on: "click", node, toggle? } (buttons and links only) | { on: "inView", node, threshold: 0–1, once? } | { on: "scrollProgress", node?, start: 0–1, end: 0–1 } | { on: "pointer", node, leave?: "stay" | "rest" } (follows the mouse over the node for gradients whose centre is "pointer": no targets, animation or reducedMotion; one per page, not inside a list). animation: { kind: "keyframes", keyframes, timing } or { kind: "timeline", steps: [{ targets?, at?: <time>, keyframes, timing }] }. A keyframe is { offset?: 0–1, opacity?: <number>, translateX?: <length>, translateY?: <length>, translateZ?: <length, no %>, scale?: <number>, rotate?: <angle>, rotateX?: <angle>, rotateY?: <angle> (one of rotate, rotateX, rotateY per keyframe; X, Y and Z show depth under a parent with a perspective style; experimental), blur?: <length>, color?: <colour var>, backgroundColor?: <colour var> }, typed as styles are: { kind: "number", value }, { kind: "length", value, unit }, { kind: "angle", value, unit: "deg" }, { kind: "var", name }. timing: { duration: { kind: "time", value, unit: "ms" | "s" }, delay?: <time>, easing?, iterations?: 1–10 | "infinite", direction? }. Example: { id: "in", trigger: { on: "inView", node: "features", threshold: 0.2 }, targets: ["features"], animation: { kind: "keyframes", keyframes: [{ opacity: { kind: "number", value: 0 } }, { opacity: { kind: "number", value: 1 } }], timing: { duration: { kind: "time", value: 400, unit: "ms" } } } }.',
+    description: 'Get a page\'s, or a header\'s or footer\'s (partId), animations (decision 0015). Each is { id, label?, trigger, targets: [node ids], animation, scope?, reducedMotion? }. trigger: { on: "load" } | { on: "action" } | { on: "hover", node } | { on: "click", node, toggle? } (buttons and links only) | { on: "inView", node, threshold: 0–1, once? } | { on: "scrollProgress", node?, start: 0–1, end: 0–1 } | { on: "pointer", node, leave?: "stay" | "rest" } (follows the mouse over the node for gradients whose centre is "pointer": no targets, animation or reducedMotion; one per page, not inside a list). animation: { kind: "keyframes", keyframes, timing } or { kind: "timeline", steps: [{ targets?, at?: <time>, keyframes, timing }] }. A keyframe is { offset?: 0–1, opacity?: <number>, translateX?: <length>, translateY?: <length>, translateZ?: <length, no %>, scale?: <number>, rotate?: <angle>, rotateX?: <angle>, rotateY?: <angle> (one of rotate, rotateX, rotateY per keyframe; X, Y and Z show depth under a parent with a perspective style; experimental), blur?: <length>, color?: <colour var>, backgroundColor?: <colour var> }, typed as styles are: { kind: "number", value }, { kind: "length", value, unit }, { kind: "angle", value, unit: "deg" }, { kind: "var", name }. timing: { duration: { kind: "time", value, unit: "ms" | "s" }, delay?: <time>, easing?, iterations?: 1–10 | "infinite", direction? }. Example: { id: "in", trigger: { on: "inView", node: "features", threshold: 0.2 }, targets: ["features"], animation: { kind: "keyframes", keyframes: [{ opacity: { kind: "number", value: 0 } }, { opacity: { kind: "number", value: 1 } }], timing: { duration: { kind: "time", value: 400, unit: "ms" } } } }.',
     action: 'website.styles.read',
     readOnly: true,
-    input: z.strictObject({ pageId: Id }),
-    handler: async (ctx, input) => getTreeInteractions(ctx, input.pageId)
+    input: z.strictObject(TreeTarget),
+    handler: async (ctx, input) => {
+      const { target } = await readDraft(ctx, targetOf(input))
+      return getTreeInteractions(ctx, target.treeId)
+    }
   }),
   defineMcpTool({
     name: 'website_set_animations',
-    description: 'Replace a page\'s animations with `animations` (as website_get_animations gives them), checked against the page\'s saved draft and the site\'s styles: what starts by itself runs at most 5 seconds unless it repeats forever ("infinite": on hover, or on load, inView or action only when the page has a shade:pause-motion widget), nothing flashes more than 3 times a second, clicks only on buttons and links. Refused with the reasons. A change is a new draft version of the page (use the draftVersionId it gives back) and goes live when the page is published.',
+    description: 'Replace a page\'s, or a header\'s or footer\'s (partId), animations with `animations` (as website_get_animations gives them), checked against the page\'s saved draft and the site\'s styles: what starts by itself runs at most 5 seconds unless it repeats forever ("infinite": on hover, or on load, inView or action only when the page has a shade:pause-motion widget), nothing flashes more than 3 times a second, clicks only on buttons and links. Refused with the reasons. A change is a new draft version of the page (use the draftVersionId it gives back) and goes live when the page is published.',
     action: 'website.styles.update',
     readOnly: false,
-    input: z.strictObject({ pageId: Id, animations: z.array(z.unknown()).max(512) }),
+    input: z.strictObject({ ...TreeTarget, animations: z.array(z.unknown()).max(512) }),
     handler: async (ctx, input) => {
-      const animations = await withPaths(`trees.${input.pageId}.`, 'animations.', () => saveTreeInteractions(ctx, input.pageId, { interactions: input.animations }))
-      return { pageId: input.pageId, animations, draftVersionId: await draftVersionOf(ctx, input.pageId) }
+      const { target } = await readDraft(ctx, targetOf(input))
+      const animations = await withPaths(`trees.${target.treeId}.`, 'animations.', () => saveTreeInteractions(ctx, target.treeId, { interactions: input.animations }))
+      return { ...named(target), animations, draftVersionId: await draftVersionOf(ctx, target) }
     }
   }),
   defineMcpTool({
     name: 'website_translate_texts',
-    description: 'Translate texts of a page draft into another of the site\'s languages: each { nodeId, attribute?, text } gives a text node (no attribute) or a text attribute such as an image\'s alt its text in that language; other texts and languages keep theirs. Read the page with website_get_page and `locale` first.',
+    description: 'Translate texts of a page\'s, or a header\'s or footer\'s (partId), draft into another of the site\'s languages: each { nodeId, attribute?, text } gives a text node (no attribute) or a text attribute such as an image\'s alt its text in that language; other texts and languages keep theirs. Read it with website_get_page or website_get_part and `locale` first.',
     action: 'collections.website-pages.update',
     readOnly: false,
     input: z.strictObject({
-      pageId: Id,
+      ...TreeTarget,
       locale: z.string().max(10),
       texts: z.array(z.strictObject({ nodeId: NodeId, attribute: z.string().max(40).optional(), text: z.string().max(10_000) })).min(1).max(500),
       baseVersionId
     }),
     handler: async (ctx, input) => {
+      const target = targetOf(input)
       const texts = input.texts.map(({ nodeId, attribute, text }) => ({ nodeId, text, ...(attribute !== undefined ? { attribute } : {}) }))
-      const version = await translatePageTexts(ctx, input.pageId, { locale: input.locale, texts, note: `AI translated the page into ${input.locale}`, ...(input.baseVersionId ? { baseVersionId: input.baseVersionId } : {}) })
-      return { pageId: input.pageId, locale: input.locale, draftVersionId: version.id }
+      if (target.kind === 'page') {
+        const version = await translatePageTexts(ctx, target.id, { locale: input.locale, texts, note: `AI translated the page into ${input.locale}`, ...(input.baseVersionId ? { baseVersionId: input.baseVersionId } : {}) })
+        return { pageId: target.id, locale: input.locale, draftVersionId: version.id }
+      }
+      const { target: part, draftId, content } = await readDraft(ctx, target)
+      if (input.baseVersionId && input.baseVersionId.toLowerCase() !== draftId) throw conflict('The header or footer changed since you read it: call website_get_part again and redo the edit on the current draft')
+      const version = await savePartDraft(ctx, part.id, { content: await translatedTree(ctx, content, input.locale, texts), baseVersionId: draftId, note: `AI translated the header or footer into ${input.locale}` })
+      return { partId: part.id, locale: input.locale, draftVersionId: version.id }
     }
   }),
   defineMcpTool({

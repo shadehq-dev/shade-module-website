@@ -68,5 +68,11 @@
   "No meta description: search engines show the site's description, or words they pick from the page": "Geen metabeschrijving: zoekmachines tonen de beschrijving van de site, of woorden die ze van de pagina kiezen",
   "Hidden from search engines: once published, it stays out of search results. Turn it off unless that is meant": "Verborgen voor zoekmachines: na publiceren blijft de pagina uit de zoekresultaten. Zet het uit, tenzij dat de bedoeling is",
   "The page has an image of its own": "De pagina heeft een eigen afbeelding",
-  "The theme has no web font to draw the image in": "Het thema heeft geen webfont om de afbeelding in te tekenen"
+  "The theme has no web font to draw the image in": "Het thema heeft geen webfont om de afbeelding in te tekenen",
+  "Give a class to add or change, or the id of one with remove: true": "Geef een klasse om toe te voegen of te wijzigen, of de id van een klasse met remove: true",
+  "Give a variable to add or change, or the name of one with remove: true": "Geef een variabele om toe te voegen of te wijzigen, of de naam van een variabele met remove: true",
+  "Give one of pageId (a page) and partId (a header or footer)": "Geef een van pageId (een pagina) en partId (een koptekst of voettekst)",
+  "The header or footer changed since you read it: call website_get_part again and redo the edit on the current draft": "De koptekst of voettekst is gewijzigd sinds je die las: roep website_get_part opnieuw aan en doe de wijziging opnieuw op het huidige concept",
+  "The site's styles changed since you read them: call website_get_site again and redo the change": "De stijlen van de site zijn gewijzigd sinds je ze las: roep website_get_site opnieuw aan en doe de wijziging opnieuw",
+  "The theme's variables are changed with website_save_theme_draft": "De variabelen van het thema wijzig je met website_save_theme_draft"
 }

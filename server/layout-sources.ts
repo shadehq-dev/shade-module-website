@@ -139,7 +139,7 @@ export const socialSource: DataSource = {
 export const footerInfoSource: DataSource = {
   name: 'website.footer-info',
   label: 'Copyright',
-  description: 'The Footer screen\'s copyright, {year} replaced by this year (the site\'s build); and split around its first {year}, for a year the visitor\'s browser keeps current.',
+  description: 'The Footer screen\'s closing words, one item per paragraph (a blank line between them): {year} replaced by this year (the site\'s build), and split around its first {year}, for a year the visitor\'s browser keeps current.',
   parameters: [],
   item: [
     { kind: 'text', name: 'copyright', label: 'Copyright' },
@@ -151,13 +151,17 @@ export const footerInfoSource: DataSource = {
     const { content } = await layoutIn(ctx, 'footer', locale)
     if (!content.copyright) return []
     const year = String(new Date().getUTCFullYear())
-    const at = content.copyright.indexOf('{year}')
-    return [item('copyright', {
-      copyright: content.copyright.replaceAll('{year}', year),
-      hasYear: at >= 0,
-      before: at >= 0 ? content.copyright.slice(0, at) : content.copyright,
-      after: at >= 0 ? content.copyright.slice(at + '{year}'.length).replaceAll('{year}', year) : ''
-    })]
+    // One item per paragraph, so the footer's loop writes each as its own: the copyright, then the licence.
+    const paragraphs = content.copyright.split(/\n\s*\n/).map(paragraph => paragraph.trim()).filter(Boolean)
+    return paragraphs.map((paragraph, index) => {
+      const at = paragraph.indexOf('{year}')
+      return item(index === 0 ? 'copyright' : `copyright-${index + 1}`, {
+        copyright: paragraph.replaceAll('{year}', year),
+        hasYear: at >= 0,
+        before: at >= 0 ? paragraph.slice(0, at) : paragraph,
+        after: at >= 0 ? paragraph.slice(at + '{year}'.length).replaceAll('{year}', year) : ''
+      })
+    })
   }
 }
 

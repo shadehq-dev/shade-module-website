@@ -73,6 +73,20 @@ describe('headers and footers', () => {
     expect(JSON.stringify(home.footer!.tree)).toContain('shade:year')
   })
 
+  it('gives the footer\'s closing words as paragraphs, a blank line between them, up to 1,000 characters', async () => {
+    const licence = `The code is licensed under the Apache License 2.0. ${'Words about the name. '.repeat(30)}`.trim()
+    const words = `© {year} Voorbeeld\n\n${licence}`
+    expect(words.length).toBeGreaterThan(200)
+    const footer = await saveEntry(admin(), 'website-footer', '1', { data: { columns: [], social: [], copyright: words }, baseVersionId: null })
+    await publishEntry(admin(), 'website-footer', footer.id, {})
+    const items = (await resolveDataSource(site.token(), 'website.footer-info', {}, {})).map(item => item.data)
+    expect(items).toEqual([
+      { copyright: `© ${new Date().getUTCFullYear()} Voorbeeld`, hasYear: true, before: '© ', after: ' Voorbeeld' },
+      { copyright: licence, hasYear: false, before: licence, after: '' }
+    ])
+    await expect(saveEntry(admin(), 'website-footer', '1', { data: { copyright: 'x'.repeat(1001) }, baseVersionId: footer.meta.latestVersionId })).rejects.toMatchObject({ code: 'VALIDATION' })
+  })
+
   it('mark the page shown in the menu, in each language, its dropdown items too', async () => {
     const about = await createEntry(admin(), PAGES, { data: { title: 'Over ons', slug: 'over-ons', content: tree() } })
     await saveEntry(admin(), PAGES, about.id, { data: { title: 'About us', slug: 'about-us' }, baseVersionId: about.meta.latestVersionId, locale: 'en' })

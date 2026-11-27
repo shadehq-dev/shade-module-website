@@ -215,24 +215,33 @@ function withText(tree: NodeTree, target: TreeText, locale: string, text: string
  * a language the site doesn't have, or a node that isn't such a text; CONFLICT when the draft changed since
  * `baseVersionId`.
  */
+/**
+ * `tree` with each text given its words in `locale`, one of the site's other languages (VALIDATION for another, or for a
+ * node or text the tree lacks): a page's or a header's or footer's, as their translating saves it.
+ */
+export async function translatedTree(ctx: ServiceContext, tree: NodeTree, locale: string, texts: readonly (TreeText & { text: string })[]): Promise<NodeTree> {
+  const { languages } = await readSiteSettings(ctx.db)
+  if (locale === languages.default || !languages.others.some(other => other.code === locale)) {
+    throw validation('Invalid input', [{ path: 'locale', message: 'One of the site\'s other languages' }])
+  }
+  let next = tree
+  try {
+    for (const text of texts) next = withText(next, text, locale, text.text)
+  } catch (error) {
+    if (error instanceof TreeOperationError) throw validation('Invalid input', [{ path: 'texts', message: error.message }])
+    throw error
+  }
+  return next
+}
+
 export async function translatePageTexts(
   ctx: ServiceContext,
   id: string,
   input: { locale: string, texts: readonly (TreeText & { text: string })[], baseVersionId?: string | null, note?: string }
 ): Promise<PageDraft> {
   assertCan(ctx.actor, 'collections.website-pages.update')
-  const { languages } = await readSiteSettings(ctx.db)
-  if (input.locale === languages.default || !languages.others.some(other => other.code === input.locale)) {
-    throw validation('Invalid input', [{ path: 'locale', message: 'One of the site\'s other languages' }])
-  }
   const page = await getPage(ctx, id)
-  let tree = page.draft?.content ?? emptyTree()
-  try {
-    for (const text of input.texts) tree = withText(tree, text, input.locale, text.text)
-  } catch (error) {
-    if (error instanceof TreeOperationError) throw validation('Invalid input', [{ path: 'texts', message: error.message }])
-    throw error
-  }
+  const tree = await translatedTree(ctx, page.draft?.content ?? emptyTree(), input.locale, input.texts)
   return saveDraft(ctx, page.id, {
     content: tree,
     baseVersionId: input.baseVersionId === undefined ? page.draft?.id ?? null : input.baseVersionId,

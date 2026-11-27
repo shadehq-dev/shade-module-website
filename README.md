@@ -90,14 +90,19 @@ pages, headers, footers and components are trees of HTML elements and components
   `PublishedComponent`, and `PublishedTheme` for the theme's keys) are `@shadestack/render`'s, and a frontend reads them
   with `@shadestack/client/render`'s `createSiteClient` (`layout()`, `canvas(token)`, …).
 - **MCP tools** for AI clients (`website_list_components` lists SHADE's widgets after the library, with what each
-  renders and its parts, `WIDGET_ABOUT`): list and read pages and the layout, make draft pages, add, change, move and remove
-  nodes one at a time, read the component library, set an element's own styles and a page's animations, and
-  translate a page's texts by node. Never publishing. The tools: `website_list_pages`, `website_get_page`,
+  renders and its parts, `WIDGET_ABOUT`): list and read pages, headers and footers and the layout, make draft pages,
+  add, change, move and remove nodes one at a time in a page's or a header's or footer's draft (`pageId` or `partId`,
+  one of the two: `targetOf`, `readDraft`, `editDraft`), read the component library, set an element's own styles and
+  animations, translate texts by node, and add, change or remove the site's classes and variables against the
+  styles' revision (`website_set_class`, `website_set_variable`, `currentSheet`). Never publishing. The Navigation and
+  Footer entries take the AI's drafts through core's entry tools (their collections' `ai` option). The tools:
+  `website_list_pages`, `website_get_page`, `website_list_parts`, `website_get_part` (`server/parts.ts`'s
+  `listPartSummaries`, `getPartDraft`, `savePartDraft`),
   `website_get_layout`, `website_create_draft_page`, `website_add_node`, `website_update_node`, `website_move_node`,
   `website_remove_node_from_draft`, `website_replace_nodes` (a node, or the whole content, replaced by a subtree),
   `website_check_publish` (what publishing the saved draft would say: the accessibility check and `seoWarnings`),
   `website_set_seo`, `website_translate_texts`, `website_list_components`, `website_list_starters`, `website_get_site`,
-  `website_get_styles`, `website_set_element_style`, `website_get_animations`, `website_set_animations`,
+  `website_set_class`, `website_set_variable`, `website_get_styles`, `website_set_element_style`, `website_get_animations`, `website_set_animations`,
   `website_get_theme`, `website_save_theme_draft` and those named below (structured data, copying, making a component).
   A node edit given the `version` from `website_get_page` is refused when the draft changed since; `dryRun` runs a
   save's checks in a transaction rolled back after them.
@@ -334,8 +339,8 @@ manifest parts of SHADE it fills, its API and read models, and its tests. Paths 
 ### Header and footer
 
 The site's headers and footers are trees (decision website:0001's amendment), in the collection
-`website-parts` (`PARTS` in `shared/collections.ts`: title, kind, default, content; hidden from the content menu, not
-for the AI). A page's `layout` group picks one of each kind, or none (`noHeader`, `noFooter`). The old globals (the
+`website-parts` (`PARTS` in `shared/collections.ts`: title, kind, default, content; hidden from the content menu; not
+in core's entry tools, the AI drafts their trees with the website's node tools, its role reading and updating only). A page's `layout` group picks one of each kind, or none (`noHeader`, `noFooter`). The old globals (the
 `/globals` screens, `/api/globals/*`, the globals service and the `globals.*` actions) stay removed.
 
 - `server/parts.ts`: `partFor` (the part a page shows: none, its own published pick of the right kind, the published
@@ -585,7 +590,10 @@ Facts the guide used to give, kept here for developers.
   `/plugins/website/parts` (a part's editor `/plugins/website/parts/<id>/edit`); the Navigation and Footer screens are the collection routes
   `/collections/website-navigation` and `/collections/website-footer`; Site styles is `/plugins/website/styles`.
 - Header and footer on the site: rendered on the same renderer as the page, with their own styles; `<main>` holds the
-  page. AI clients read the published layout with the MCP tool `website_get_layout` (`content.read`).
+  page. AI clients read the published layout with the MCP tool `website_get_layout` (`content.read`), draft the
+  headers and footers with the node tools (`partId`), and the Navigation and Footer entries with core's entry tools.
+- The Footer's closing words (`copyright`, up to 1,000 characters, multi-line): `website.footer-info` gives one item
+  per paragraph (a blank line between them), each split around its first `{year}`.
 - Theme live preview: on opening, the Theme screen asks for a canvas link (`POST /api/plugins/website/theme/preview`)
   to the home page (else the most recently changed page) on the site's edit route `/preview/canvas` at the Preview
   address, default language (editor plan C9, decision website:0002); the iframe gets the page's draft tree, then, 150 ms after
