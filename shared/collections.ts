@@ -111,6 +111,7 @@ export const pages = defineCollection({
     { kind: 'slug', name: 'itemPath', label: 'Address of the items', help: 'Items live at /<address>/<slug>.' }
   ],
   admin: {
+    section: 'website',
     group: 'Website',
     icon: 'i-lucide-file-text',
     listColumns: ['title', 'slug', 'status', 'updatedAt'],
@@ -153,7 +154,7 @@ export const parts = defineCollection({
   // One default header and one default footer, held by the database (partSaveCheck says which one it is first).
   indexes: [{ fields: ['kind'], unique: true, where: { default: true } }],
   // Their own screen (Header and footer), not the generic collection list.
-  admin: { group: 'Website', icon: 'i-lucide-panels-top-left', hidden: true },
+  admin: { section: 'website', group: 'Website', icon: 'i-lucide-panels-top-left', hidden: true },
   ai: false,
   access: {
     editor: ['read', 'create', 'update', 'publish', 'delete'],
@@ -193,7 +194,7 @@ export const navigation = defineCollection({
       ]
     }
   ],
-  admin: { icon: 'i-lucide-menu', group: 'Website' },
+  admin: { icon: 'i-lucide-menu', section: 'website', group: 'Website' },
   publicApi: {},
   // The AI reads the layout for context (website_get_layout), never edits it.
   access: { editor: ['read', 'create', 'update', 'publish', 'delete'], ai: ['read'] }
@@ -243,7 +244,7 @@ export const footer = defineCollection({
     },
     { kind: 'text', name: 'copyright', label: 'Copyright', help: '{year} is replaced with the current year.', maxLength: 200 }
   ],
-  admin: { icon: 'i-lucide-panel-bottom', group: 'Website' },
+  admin: { icon: 'i-lucide-panel-bottom', section: 'website', group: 'Website' },
   publicApi: {},
   access: { editor: ['read', 'create', 'update', 'publish', 'delete'], ai: ['read'] }
 })
@@ -261,7 +262,7 @@ export const theme = defineCollection({
   fields: [
     { kind: 'json', name: 'tokens', label: 'Tokens', check: 'website:theme', valueType: jsonValueType<ThemeTokens>('ThemeTokens', '../shared/theme.ts') }
   ],
-  admin: { group: 'Website', icon: 'i-lucide-palette', hidden: true, editorRoute: '/plugins/website/theme' },
+  admin: { section: 'website', group: 'Website', icon: 'i-lucide-palette', hidden: true, editorRoute: '/plugins/website/theme' },
   // Public anyway through /theme.css: publishing it rebuilds the site, and previews and releases may hold it.
   publicApi: {},
   ai: false,
@@ -296,7 +297,7 @@ export const posts = defineCollection({
       ]
     }
   ],
-  admin: { group: 'Website', icon: 'i-lucide-newspaper', listColumns: ['title', 'date', 'status', 'updatedAt'], defaultSort: '-date' },
+  admin: { section: 'website', group: 'Website', icon: 'i-lucide-newspaper', listColumns: ['title', 'date', 'status', 'updatedAt'], defaultSort: '-date' },
   publicApi: {},
   itemPages: true,
   // AI clients may draft posts (MCP); a person publishes. `access.ai` grants the permissions the `ai` option needs.
