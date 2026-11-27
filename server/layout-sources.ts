@@ -138,11 +138,11 @@ export const socialSource: DataSource = {
 
 export const footerInfoSource: DataSource = {
   name: 'website.footer-info',
-  label: 'Copyright',
+  label: 'Closing words',
   description: 'The Footer screen\'s closing words, one item per paragraph (a blank line between them): {year} replaced by this year (the site\'s build), and split around its first {year}, for a year the visitor\'s browser keeps current.',
   parameters: [],
   item: [
-    { kind: 'text', name: 'copyright', label: 'Copyright' },
+    { kind: 'text', name: 'copyright', label: 'Closing words' },
     { kind: 'toggle', name: 'hasYear', label: 'Has the year' },
     { kind: 'text', name: 'before', label: 'Before the year' },
     { kind: 'text', name: 'after', label: 'After the year' }

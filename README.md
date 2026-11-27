@@ -102,8 +102,9 @@ pages, headers, footers and components are trees of HTML elements and components
   `website_remove_node_from_draft`, `website_replace_nodes` (a node, or the whole content, replaced by a subtree),
   `website_check_publish` (what publishing the saved draft would say: the accessibility check and `seoWarnings`),
   `website_set_seo`, `website_translate_texts`, `website_list_components`, `website_list_starters`, `website_get_site`,
-  `website_set_class`, `website_set_variable`, `website_get_styles`, `website_set_element_style`, `website_get_animations`, `website_set_animations`,
-  `website_get_theme`, `website_save_theme_draft` and those named below (structured data, copying, making a component).
+  `website_set_class`, `website_set_variable`, `website_get_styles`, `website_set_element_style`,
+  `website_get_animations`, `website_set_animations`, `website_get_theme`, `website_save_theme_draft` and those named
+  below (structured data, copying, making a component).
   A node edit given the `version` from `website_get_page` is refused when the draft changed since; `dryRun` runs a
   save's checks in a transaction rolled back after them.
 - **Settings** on the Plugins screen: the Preview address and the build hook.
@@ -340,7 +341,8 @@ manifest parts of SHADE it fills, its API and read models, and its tests. Paths 
 
 The site's headers and footers are trees (decision website:0001's amendment), in the collection
 `website-parts` (`PARTS` in `shared/collections.ts`: title, kind, default, content; hidden from the content menu; not
-in core's entry tools, the AI drafts their trees with the website's node tools, its role reading and updating only). A page's `layout` group picks one of each kind, or none (`noHeader`, `noFooter`). The old globals (the
+in core's entry tools, the AI drafts their trees with the website's node tools, its role reading and updating only). A
+page's `layout` group picks one of each kind, or none (`noHeader`, `noFooter`). The old globals (the
 `/globals` screens, `/api/globals/*`, the globals service and the `globals.*` actions) stay removed.
 
 - `server/parts.ts`: `partFor` (the part a page shows: none, its own published pick of the right kind, the published

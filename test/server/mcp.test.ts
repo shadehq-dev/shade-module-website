@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createEntry, indexSearch, publishEntry, tables } from '@shadestack/plugin-sdk/testing'
-import { getEntry, publishMany, saveEntry, type ServiceContext } from '@shadestack/plugin-sdk/server'
+import { deleteEntry, getEntry, publishMany, saveEntry, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import type { NodeTree } from '@shadestack/tree'
 import { findNode, type TreeNode } from '@shadestack/tree'
 import website from '../../plugin.ts'
@@ -62,6 +62,8 @@ describe('the website\'s MCP tools (static)', () => {
     for (const tool of websiteTools) {
       expect(tool.exposure).toBe('safe-for-ai')
       // The pages', navigation's and theme's collection actions, and since C8 the library's and the styles' (which hold the animations).
+      // A fixed action (core's rule for a tool safe for the AI); a header's or footer's read and save ask for the parts'
+      // actions in the entry service ("lists, reads and edits a header as a page…").
       expect(tool.spec.action).toMatch(/^(collections\.website-(pages|parts|navigation|theme)\.(read|create|update)|website\.components\.(read|manage)|website\.styles\.(read|update))$/)
       // Only reading tools are read-only.
       expect(tool.spec.readOnly).toBe(String(tool.spec.action).endsWith('.read'))
@@ -274,7 +276,7 @@ describe('the website\'s MCP tools', () => {
     expect((await getPage(admin(), page.id)).draft!.id).toBe(draft!.id)
   })
 
-  it('never publishes, and reaches neither the layout\'s writes nor another role\'s actions', async () => {
+  it('never publishes a page, and reaches no other role\'s actions', async () => {
     const page = await pageWithHeadings()
     // The ai role may read and draft pages; publishing stays a person's.
     await expect(publishEntry(mcp(), PAGES, page.id, {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
@@ -408,7 +410,7 @@ describe('the website\'s MCP tools', () => {
       expect(await call('website_set_animations', { partId: part.id, animations: [fade] })).toMatchObject({ partId: part.id, animations: [{ id: 'in' }] })
       expect(await call('website_get_animations', { partId: part.id })).toEqual([expect.objectContaining({ id: 'in' })])
       await call('website_translate_texts', { partId: part.id, locale: 'en', texts: [{ nodeId: 'two-text', text: 'Two' }] })
-      expect(await call('website_check_publish', { partId: part.id })).toMatchObject({ partId: part.id, errors: [] })
+      expect(await call('website_check_publish', { partId: part.id })).toMatchObject({ partId: part.id, accessibility: { status: 'done', errors: [] } })
       await call('website_remove_node_from_draft', { partId: part.id, nodeId: 'one' })
 
       // All of it a draft: the live header is as it was, and only a person publishes it.
@@ -416,12 +418,26 @@ describe('the website\'s MCP tools', () => {
       expect(draft.meta.hasUnpublishedChanges).toBe(true)
       expect((draft.data.content as NodeTree).nodes.map(node => node.id)).toEqual(['two'])
       await expect(publishEntry(mcp(), PARTS, part.id, {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
+      // Nor does it make or remove one: a person does.
+      await expect(createEntry(mcp(), PARTS, { data: { title: 'Other', kind: 'footer', content: { version: 2, nodes: [] } } })).rejects.toMatchObject({ code: 'FORBIDDEN' })
+      await expect(deleteEntry(mcp(), PARTS, part.id)).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    })
+
+    it('refuses an edit or a translation of a header whose draft changed since it was read', async () => {
+      const part = await header()
+      const { draftVersionId } = await call('website_get_part', { partId: part.id }) as { draftVersionId: string }
+      await call('website_add_node', { partId: part.id, node: heading('two', 'Twee'), position: { parentId: null, index: 1 } })
+      await expect(call('website_update_node', { partId: part.id, nodeId: 'two', changes: { tag: 'h3' }, baseVersionId: draftVersionId })).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('website_get_part') })
+      await expect(call('website_translate_texts', { partId: part.id, locale: 'en', texts: [{ nodeId: 'one-text', text: 'One' }], baseVersionId: draftVersionId })).rejects.toMatchObject({ code: 'CONFLICT' })
     })
 
     it('takes a page or a header, never both and never neither', async () => {
       const part = await header()
       const page = await pageWithHeadings()
-      await expect(call('website_add_node', { pageId: page.id, partId: part.id, node: heading('x', 'X'), position: { parentId: null, index: 0 } })).rejects.toMatchObject({ code: 'VALIDATION' })
+      const node = { node: heading('x', 'X'), position: { parentId: null, index: 0 } }
+      await expect(call('website_add_node', { pageId: page.id, partId: part.id, ...node })).rejects.toMatchObject({ code: 'VALIDATION' })
+      await expect(call('website_add_node', node)).rejects.toMatchObject({ code: 'VALIDATION' })
+      await expect(call('website_set_element_style', { pageId: page.id, partId: part.id, nodeId: 'one', style: null })).rejects.toMatchObject({ code: 'VALIDATION' })
       await expect(call('website_get_styles', {})).rejects.toMatchObject({ code: 'VALIDATION' })
     })
 
@@ -439,20 +455,31 @@ describe('the website\'s MCP tools', () => {
       const { revision } = await call('website_get_site', {}) as { revision: string | null }
       const note = { id: 'note', name: 'Note', rules: [{ declarations: { color: { kind: 'var', name: 'ink' } } }] }
       // A variable first, in a collection of its own (made with the modes the value gives).
-      await call('website_set_variable', { collection: 'brand', variable: { name: 'ink', type: 'color', values: { light: { kind: 'color', hex: '#111111' }, dark: { kind: 'color', hex: '#eeeeee' } } }, revision })
-      await call('website_set_class', { class: note })
+      // The revision is required: a change is always based on what was read.
+      const setClass = websiteTools.find(tool => tool.spec.name === 'website_set_class')!.spec
+      expect(() => setClass.input.parse({ class: note })).toThrow(/revision/)
+      let read = (await call('website_set_variable', { collection: 'brand', variable: { name: 'ink', type: 'color', label: 'Ink', values: { light: { kind: 'color', hex: '#111111' }, dark: { kind: 'color', hex: '#eeeeee' } } }, revision }) as { revision: string }).revision
+      read = (await call('website_set_class', { class: note, revision: read }) as { revision: string }).revision
       let site = await call('website_get_site', {}) as { classes: { id: string }[], variables: { name: string }[], revision: string }
       expect(site.classes.map(item => item.id)).toContain('note')
       expect(site.variables.map(item => item.name)).toContain('ink')
       // A change replaces the class's rules; a stale revision is a CONFLICT.
       await expect(call('website_set_class', { class: { ...note, rules: [] }, revision })).rejects.toMatchObject({ code: 'CONFLICT' })
-      await call('website_set_class', { class: { ...note, name: 'Small note' }, revision: site.revision })
+      read = (await call('website_set_class', { class: { ...note, name: 'Small note' }, revision: site.revision }) as { revision: string }).revision
       expect((await getStyles(admin())).classes.find(item => item.id === 'note')).toMatchObject({ name: 'Small note' })
-      // Refused as a save refuses: a variable a class uses can't go, a theme variable isn't the styles'.
-      await expect(call('website_set_variable', { collection: 'brand', name: 'ink', remove: true })).rejects.toMatchObject({ code: 'VALIDATION' })
-      await expect(call('website_set_variable', { collection: 'theme', variable: { name: 'x', type: 'color', values: { light: { kind: 'color', hex: '#000000' } } } })).rejects.toMatchObject({ code: 'VALIDATION' })
-      await call('website_set_class', { id: 'note', remove: true })
-      await call('website_set_variable', { collection: 'brand', name: 'ink', remove: true })
+      // A variable's label is kept: sent, and when a change leaves it out.
+      expect((await getStyles(admin())).variables.find(item => item.id === 'brand')!.variables[0]).toMatchObject({ name: 'ink', label: 'Ink' })
+      read = (await call('website_set_variable', { collection: 'brand', variable: { name: 'ink', type: 'color', values: { light: { kind: 'color', hex: '#222222' } } }, revision: read }) as { revision: string }).revision
+      expect((await getStyles(admin())).variables.find(item => item.id === 'brand')!.variables[0]).toMatchObject({ label: 'Ink', values: { light: { hex: '#222222' } } })
+      // Refused as a save refuses: a variable a class uses can't go, a theme variable isn't the styles', a name that
+      // isn't one, and a class whose id and the id given differ.
+      await expect(call('website_set_variable', { collection: 'brand', name: 'ink', remove: true, revision: read })).rejects.toMatchObject({ code: 'VALIDATION' })
+      await expect(call('website_set_variable', { collection: 'theme', variable: { name: 'x', type: 'color', values: { light: { kind: 'color', hex: '#000000' } } }, revision: read })).rejects.toMatchObject({ code: 'VALIDATION' })
+      await expect(call('website_set_variable', { collection: 'brand', variable: { name: 'Not A Name', type: 'color', values: { light: { kind: 'color', hex: '#000000' } } }, revision: read })).rejects.toMatchObject({ code: 'VALIDATION' })
+      await expect(call('website_set_class', { class: { id: 'not a class', name: 'X', rules: [] }, revision: read })).rejects.toMatchObject({ code: 'VALIDATION' })
+      await expect(call('website_set_class', { id: 'other', class: note, revision: read })).rejects.toMatchObject({ code: 'VALIDATION' })
+      read = (await call('website_set_class', { id: 'note', remove: true, revision: read }) as { revision: string }).revision
+      await call('website_set_variable', { collection: 'brand', name: 'ink', remove: true, revision: read })
       site = await call('website_get_site', {}) as typeof site
       expect(site.classes.map(item => item.id)).not.toContain('note')
       expect(site.variables.map(item => item.name)).not.toContain('ink')

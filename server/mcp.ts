@@ -58,7 +58,9 @@ const baseVersionId = Id.optional().describe('The draftVersionId from website_ge
 
 /**
  * What the tree tools change: a page, or a header or footer (website:0001's amendment of 27 November 2026), one of the
- * two. Their drafts are read and saved alike, through their collections' checks, and a person publishes either.
+ * two. Their drafts are read and saved alike, through their collections' checks, and a person publishes either. A tool
+ * declares the pages' action (core wants a fixed one for a tool safe for the AI); a header's or footer's read and save
+ * ask for the parts' (`collections.website-parts.read`, `.update`) in the entry service, as every read and save does.
  */
 const TreeTarget = {
   pageId: Id.optional().describe('The page, from website_list_pages'),
@@ -553,7 +555,7 @@ export const websiteTools: PluginMcpTool[] = [
       const { target, draftId, content } = await readDraft(ctx, targetOf(input))
       if (target.kind === 'part') {
         const accessibility = await checkDraftAccessibility(ctx, target.id, content, PARTS)
-        return { partId: target.id, draftVersionId: draftId, accessibility, errors: accessibility.errors }
+        return { partId: target.id, draftVersionId: draftId, accessibility }
       }
       const accessibility = await checkDraftAccessibility(ctx, target.id, content)
       const seo = (await seoWarnings(ctx, target.id)).map(({ rule, message }) => ({ rule, message }))
@@ -639,17 +641,20 @@ export const websiteTools: PluginMcpTool[] = [
   }),
   defineMcpTool({
     name: 'website_set_class',
-    description: `Add or change one of the site's classes, or remove it: { class: { id, name, rules: [...], container? } } replaces the class with that id (or adds it), its rules as an element's own styles take them (website_set_element_style); { id, remove: true } removes it. Every element and widget part with the class follows on every page, once a page is published (the styles go live with a publish). Checked as a save of the styles: refused with the reasons. Pass the revision from website_get_site to be refused when the styles changed since. ${VALUE_KINDS}`,
+    description: `Add or change one of the site's classes, or remove it: { class: { id, name, rules: [...], container? } } replaces the class with that id (or adds it), its rules as an element's own styles take them (website_set_element_style); { id, remove: true } removes it. A class's id is letters, digits, - and _. Every element and widget part with the class follows on every page, once a page is published (the styles go live with a publish). Checked as a save of the styles: refused with the reasons. Pass the revision from website_get_site to be refused when the styles changed since. ${VALUE_KINDS}`,
     action: 'website.styles.update',
     readOnly: false,
     input: z.strictObject({
       class: z.record(z.string(), z.unknown()).optional(),
       id: z.string().max(64).optional(),
       remove: z.literal(true).optional(),
-      revision: z.string().nullable().optional()
+      revision: z.string().nullable().describe('The revision from website_get_site (null while the styles were never saved)')
     }),
     handler: async (ctx, input) => {
       const sheet = await currentSheet(ctx, input.revision)
+      if (input.class !== undefined && input.id !== undefined && input.class.id !== input.id) {
+        throw validation('Invalid input', [{ path: 'id', message: 'The class\'s id and the id given differ: give one' }])
+      }
       const id = typeof input.class?.id === 'string' ? input.class.id : input.id
       if (!id || (input.remove === true) === (input.class !== undefined)) {
         throw validation('Invalid input', [{ path: 'class', message: 'Give a class to add or change, or the id of one with remove: true' }])
@@ -665,15 +670,15 @@ export const websiteTools: PluginMcpTool[] = [
   }),
   defineMcpTool({
     name: 'website_set_variable',
-    description: `Add or change one of the site's variables, or remove it: { collection, variable: { name, type, values: { light: <value>, dark?: <value> } } } replaces the variable with that name in that collection (or adds it; a collection that isn't there is made, with a dark mode when the value has one); { collection, name, remove: true } removes it, refused while a style uses it. Types: color, size, font, radius, shadow, number. The theme's variables are the theme's: website_save_theme_draft. Checked as a save of the styles. Pass the revision from website_get_site to be refused when the styles changed since. ${VALUE_KINDS}`,
+    description: `Add or change one of the site's variables, or remove it: { collection, variable: { name, type, label?, values: { light: <value>, dark?: <value> } } } replaces the variable (a label left out keeps the one it has) with that name in that collection (or adds it; a collection that isn't there is made, with a dark mode when the value has one); { collection, name, remove: true } removes it, refused while a style uses it. A name is lowercase letters, digits and dashes, starting with a letter (its custom property is --<name>). Types: color, size, font, radius, shadow, number. The theme's variables are the theme's: website_save_theme_draft. Checked as a save of the styles. Pass the revision from website_get_site to be refused when the styles changed since. ${VALUE_KINDS}`,
     action: 'website.styles.update',
     readOnly: false,
     input: z.strictObject({
       collection: z.string().max(32),
-      variable: z.strictObject({ name: z.string().max(64), type: z.string().max(16), values: z.record(z.string(), z.unknown()) }).optional(),
+      variable: z.strictObject({ name: z.string().max(64), type: z.string().max(16), label: z.string().max(120).optional(), values: z.record(z.string(), z.unknown()) }).optional(),
       name: z.string().max(64).optional(),
       remove: z.literal(true).optional(),
-      revision: z.string().nullable().optional()
+      revision: z.string().nullable().describe('The revision from website_get_site (null while the styles were never saved)')
     }),
     handler: async (ctx, input) => {
       if (input.collection === THEME_COLLECTION) throw validation('Invalid input', [{ path: 'collection', message: 'The theme\'s variables are changed with website_save_theme_draft' }])
@@ -687,9 +692,12 @@ export const websiteTools: PluginMcpTool[] = [
         throw validation('Invalid input', [{ path: 'name', message: `The collection "${input.collection}" has no variable "${name}"` }])
       }
       const collection = found ?? { id: input.collection, modes: Object.hasOwn(input.variable?.values ?? {}, 'dark') ? ['light', 'dark'] : ['light'], variables: [] }
+      // A change that leaves out the label keeps the one the variable has.
+      const before = collection.variables.find(variable => variable.name === name)
+      const given = input.variable && input.variable.label === undefined && before?.label !== undefined ? { ...input.variable, label: before.label } : input.variable
       const variables = input.remove
         ? collection.variables.filter(variable => variable.name !== name)
-        : [...collection.variables.filter(variable => variable.name !== name), input.variable as never]
+        : before ? collection.variables.map(variable => (variable.name === name ? given as never : variable)) : [...collection.variables, given as never]
       const next = { ...collection, variables }
       const saved = await saveStyles(ctx, { ...sheet, variables: found ? sheet.variables.map(item => (item.id === input.collection ? next as never : item)) : [...sheet.variables, next as never] })
       const kept = saved.variables.find(item => item.id === input.collection)?.variables.find(variable => variable.name === name) ?? null
