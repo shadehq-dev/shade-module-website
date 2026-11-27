@@ -48,8 +48,15 @@ pages, headers, footers and components are trees of HTML elements and components
   pages (the shop's products too). Its save checks keep the site's own paths free and one template per collection.
 - **Publishing a page** compiles the site's styles and runs the accessibility check on the server (in a worker thread,
   30 seconds at most): errors refuse the publish, warnings show in the *Accessibility* panel beside the page. The
-  compiled styles end with where a navigation folds at each breakpoint (`navigationFoldCss`, for its `foldAt`), as
-  the canvas's do (`admin/editor/useCanvas.ts`).
+  compiled styles end with the fold rules (`navigationFoldCss`) of the breakpoints the live navigations fold at (their
+  `foldAt`: published pages, headers and footers, the one being published and the components); the canvas's have
+  every breakpoint's (`admin/editor/useCanvas.ts`).
+- **Where navigations fold** (`server/navigation-folds.ts`): a navigation's `foldAt` is one of the styles'
+  breakpoints or `none`. A page, header or footer save (`navigationFoldSaveCheck`, the styles' row locked for share)
+  and a component save (`assertComponentFolds`) refuse another; a styles save refuses taking away a breakpoint one
+  folds at, in a draft or live (`assertFoldBreakpointsKept`, naming where); the editor offers the breakpoints, the
+  default and never (`admin/InstanceSettings.vue`, which also sets a component instance's classes). Tests:
+  `test/server/navigation-folds.test.ts`.
 - **Theme** (`/plugins/website/theme`): colours, fonts, sizes and web fonts from the media library, previewed on the
   home page in the canvas. It is the `website-theme` entry (a hidden singleton with drafts, its one json field
   `tokens` checked by `website:theme`), so a save keeps a draft and *Publish* puts it on the site, with the entry's

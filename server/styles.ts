@@ -27,6 +27,7 @@ import type { SavedStyleSheet } from '../shared/styles.ts'
 import { websitePages, websitePagesVersions, websiteParts, websitePartsVersions } from './collections.generated.sql.ts'
 import { readDraftTheme, readPublishedTheme } from './theme.ts'
 import { designIsCurrent, markDesign } from './design.ts'
+import { assertFoldBreakpointsKept, usedFolds, type Publishing } from './navigation-folds.ts'
 import {
   websiteComponentInteractions,
   websiteComponents,
@@ -152,6 +153,7 @@ export async function saveStyles(ctx: ServiceContext, input: unknown): Promise<S
     await assertConsentReadable(tx, styles)
     assertBaseKept(current, sheet, local)
     await assertAnimationStylesKept(tx, styles)
+    await assertFoldBreakpointsKept(tx, styles)
     await dropGoneNodes(tx, local, await knownTrees(tx, Object.keys(local)))
     if (!can(ctx.actor, 'website.pages.design')) await assertStyleLocksKept(tx, local)
     const changed = await changedOwnStyles(tx, local)
@@ -465,7 +467,7 @@ const compileStylesCheckOf = (side: StylesSide, design: (id: string) => { page: 
     await tx.delete(side.published).where(eq(side.publishedColumn, id))
     if (rows.length) await tx.insert(side.published).values(rows as (typeof side.published.$inferInsert)[])
   }
-  return compileInto(tx, ctx)
+  return compileInto(tx, ctx, { kind: 'page' in design(id) ? 'page' : 'part', id, tree: data.content })
 }
 
 export const compileStylesPublishCheck = compileStylesCheckOf(PAGE_STYLES, page => ({ page }), true)
@@ -474,7 +476,7 @@ export const compileStylesPublishCheck = compileStylesCheckOf(PAGE_STYLES, page 
 export const partCompileStylesPublishCheck = compileStylesCheckOf(PART_STYLES, part => ({ part }), false)
 
 /** Compiles the published sheet and keeps its CSS for the site; the issues when it doesn't compile. */
-async function compileInto(tx: DbOrTx, ctx: ServiceContext): Promise<{ path: string, message: string }[]> {
+async function compileInto(tx: DbOrTx, ctx: ServiceContext, publishing: Publishing): Promise<{ path: string, message: string }[]> {
   const sheet = await readStyleSheet(tx, true)
   const imageIds = new Set<string>()
   JSON.stringify(sheet, (key, value: unknown) => {
@@ -485,8 +487,9 @@ async function compileInto(tx: DbOrTx, ctx: ServiceContext): Promise<{ path: str
   // The theme's variables are left out: the site writes them once, from the published theme (`themeToCss`).
   const result = compileStyles(sheet, { resolveMedia: id => (media as Record<string, { url: string }>)[id]?.url ?? null, omitCollections: [THEME_COLLECTION] })
   if (!result.ok) return result.issues.slice(0, 20).map(issue => ({ path: `styles.${issue.path}`, message: `The site's styles don't compile: ${issue.message}` }))
-  // Then where a navigation folds at each breakpoint (`foldAt`), which render.css can't know.
-  const compiledCss = result.css + navigationFoldCss(sheet.breakpoints, sheet.base)
+  // Then where navigations fold (`foldAt`), which render.css can't know: only at the breakpoints they name.
+  const folds = await usedFolds(tx, { publishing })
+  const compiledCss = result.css + navigationFoldCss(sheet.breakpoints.filter(breakpoint => folds.has(breakpoint.id)), sheet.base)
   await tx.insert(websiteStyles).values({ id: ROW_ID, sheet: emptyStyleSheet(), compiledCss, compiledAt: new Date() })
     .onConflictDoUpdate({ target: websiteStyles.id, set: { compiledCss, compiledAt: new Date() } })
   return []

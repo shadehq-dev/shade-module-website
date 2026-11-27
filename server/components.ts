@@ -49,6 +49,7 @@ import { websitePages, websitePagesVersions, websiteParts, websitePartsVersions 
 import { websiteComponentInteractions, websiteComponents, websiteComponentStyles, type ComponentLabels } from './website.sql.ts'
 import { treeTypes } from './bindings.ts'
 import type { PublishedComponent } from '@shadestack/render/published'
+import { assertComponentFolds } from './navigation-folds.ts'
 
 /*
  * The component library (decision 0015: components are data; editor plan C5). A component is a node tree with typed
@@ -293,6 +294,7 @@ export async function checkedTree(db: DbOrTx, name: string, input: ComponentInpu
     })
   }
   if (!checked.ok || issues.length) throw validation('Invalid component', issues)
+  await assertComponentFolds(db, checked.tree)
   return checked.tree
 }
 

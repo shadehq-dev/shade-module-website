@@ -1346,7 +1346,17 @@
       "defaultVariant": "The default",
       "useDefault": "The default",
       "linkHelp": "An address on the site or https://…",
-      "richtextHelp": "{label} shows the component's default, or comes from data (Data tab)."
+      "richtextHelp": "{label} shows the component's default, or comes from data (Data tab).",
+      "classes": "Classes",
+      "classesHelp": "The site's style classes, on its outermost element.",
+      "noClasses": "No classes",
+      "fold": {
+        "default": "Below 48rem (768 px), the default",
+        "never": "Never: the menu always shows",
+        "below": "Below {name} ({width} px)",
+        "atAndBelow": "At and below {name} ({width} px)",
+        "missing": "{id}: not one of the site's breakpoints"
+      }
     },
     "embed": {
       "help": "HTML for what no element or component covers, such as a map or a booking widget. Scripts, event handlers and script links are refused when you save, and the rest is cleaned when the page is shown.",
@@ -1687,7 +1697,7 @@
         "props": {
           "label": "Name for screen readers",
           "toggleLabel": "Menu button text",
-          "foldAt": "Folds below the breakpoint (its id; empty for 48rem)"
+          "foldAt": "Where the menu folds"
         },
         "slots": {
           "items": "Items"

@@ -199,9 +199,8 @@ describe('the site\'s styles', () => {
     expect(css).toContain(`[data-s="${treeHook(page.id)}:a"]{color:#b91c1c}`)
     // Without the theme's variables: a frontend writes them from the current theme (HT1).
     expect(css).not.toContain('--color-primary:')
-    // After them, where a navigation folds at each of the sheet's breakpoints (its `foldAt`).
-    expect(css).toContain('@media (min-width:768px){.shade-navigation[data-shade-fold="tablet"]>.shade-navigation__nav')
-    expect(css).toContain('[data-shade-fold="desktop"]')
+    // No navigation folds at a breakpoint here, so no fold rules (test/server/navigation-folds.test.ts).
+    expect(css).not.toContain('data-shade-fold')
 
     // Styles stored past the gate (written to the table directly) that don't validate: the publish is refused, by the
     // accessibility check, which runs before the styles compile and can't check contrast without them; and the compile

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { NO_FOLD, type Breakpoint, type BreakpointBase } from '@shadestack/styles'
 import { isBinding, type ComponentNode, type Expression, type NodePatch, type SourceLiteral } from '@shadestack/tree'
 import type { LibraryEntry } from '../shared/components'
 import type { EditorData } from '../shared/data'
@@ -9,12 +10,14 @@ import SourceSettings from './SourceSettings.vue'
 /**
  * A component used on the page (editor plan C5): which variant it shows, and what it fills in for each of the
  * component's properties: a text in the language being edited, a number, on or off, a choice, an address, an image, a
- * style class, or which items of its data source it shows (C5b: the source's settings, such as how many).
+ * style class, or which items of its data source it shows (C5b: the source's settings, such as how many); and the style
+ * classes on its outermost element. A navigation's `foldAt` is a choice of the site's breakpoints, worded by where the
+ * styles start (below a mobile-first breakpoint, at and below a desktop-first one), the default (48rem) or never.
  * A property left empty shows the component's default; one that comes from data shows its formula, changed in the
  * Data tab (`bind`). The component's own elements are changed where it is made, on the Components screen. What the
  * editor's role may not change, or a lock keeps (`locked`: `variant`, `props.title`; C6), is read-only.
  */
-const props = defineProps<{ node: ComponentNode, component: LibraryEntry | undefined, sources: EditorData['sources'], classes: { label: string, value: string }[], locale: string, editable: boolean, locked?: (field: string) => boolean }>()
+const props = defineProps<{ node: ComponentNode, component: LibraryEntry | undefined, sources: EditorData['sources'], classes: { label: string, value: string }[], breakpoints: readonly Breakpoint[], base: BreakpointBase, locale: string, editable: boolean, locked?: (field: string) => boolean }>()
 const emit = defineEmits<{ change: [patch: NodePatch], bind: [name: string] }>()
 const { t } = useI18n()
 
@@ -63,6 +66,17 @@ const imageOf = (name: string) => {
 }
 /** A source property's value: the use's own, else the component's default (its source as it comes). */
 const sourceOf = (name: string) => (literalOf(name) ?? props.component?.defaults[name] ?? null) as SourceLiteral | null
+/** Where a navigation folds: never, each of the site's breakpoints, and one it names that the site doesn't have. */
+const foldItems = computed(() => {
+  const at = props.base === 'desktop-first' ? 'website.instance.fold.atAndBelow' : 'website.instance.fold.below'
+  const items = [
+    { label: t('website.instance.fold.never'), value: NO_FOLD },
+    ...props.breakpoints.map(breakpoint => ({ label: t(at, { name: breakpoint.label ?? breakpoint.id, width: breakpoint.width }), value: breakpoint.id }))
+  ]
+  const current = literalOf('foldAt')
+  if (typeof current === 'string' && current && !items.some(item => item.value === current)) items.push({ label: t('website.instance.fold.missing', { id: current }), value: current })
+  return withNone(t('website.instance.fold.default'), items)
+})
 const addressOf = (name: string) => {
   const value = literalOf(name) as { kind?: string, url?: string } | undefined
   return value?.kind === 'url' ? value.url ?? '' : ''
@@ -79,12 +93,28 @@ const addressOf = (name: string) => {
       <UFormField v-if="variantItems.length > 1" :label="t('website.instance.variant')">
         <USelect :model-value="toSelect(node.variant)" :items="variantItems" :disabled="off('variant')" class="w-full" @update:model-value="(variant: string) => emit('change', { variant: fromSelect(variant) || undefined } as NodePatch)" />
       </UFormField>
+      <UFormField :label="t('website.instance.classes')" :help="t('website.instance.classesHelp')">
+        <USelectMenu
+          :model-value="[...(node.classes ?? [])]"
+          :items="classes"
+          value-key="value"
+          multiple
+          :disabled="off('classes')"
+          :placeholder="t('website.instance.noClasses')"
+          class="w-full"
+          data-testid="website-instance-classes"
+          @update:model-value="(chosen: string[]) => emit('change', { classes: chosen } as NodePatch)"
+        />
+      </UFormField>
       <template v-for="(property, name) in component.props" :key="name">
         <UFormField v-if="formulaFor(String(name))" :label="property.label">
           <div class="flex items-center gap-2">
             <code class="min-w-0 flex-1 truncate rounded-sm bg-elevated px-2 py-1 text-xs">= {{ formulaFor(String(name)) }}</code>
             <UButton :label="t('website.data.change')" icon="i-lucide-variable" color="neutral" variant="outline" size="xs" @click="emit('bind', String(name))" />
           </div>
+        </UFormField>
+        <UFormField v-else-if="node.component === 'shade:navigation' && name === 'foldAt'" :label="property.label">
+          <USelect :model-value="toSelect(String(literalOf('foldAt') ?? ''))" :items="foldItems" :disabled="off('props.foldAt')" class="w-full" data-testid="website-instance-prop-foldAt" @update:model-value="(value: string) => setProp('foldAt', fromSelect(value) || undefined)" />
         </UFormField>
         <UFormField v-else-if="property.type === 'text' && property.translatable === false" :label="property.label" :required="property.required">
           <UInput :model-value="String(literalOf(String(name)) ?? '')" :disabled="off(`props.${name}`)" class="w-full" :data-testid="`website-instance-prop-${name}`" @change="(event: Event) => setProp(String(name), (event.target as HTMLInputElement).value.trim() || undefined)" />
