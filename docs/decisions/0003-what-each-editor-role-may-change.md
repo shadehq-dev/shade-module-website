@@ -25,7 +25,7 @@ follows the editors', so its MCP tools keep working.
    its headers and footers. Custom roles combine the actions; core's team roles don't change.
 2. **Admins, editors and the AI are designers** (Dimitri, 29 October 2026, for editors; the AI follows them): the
    website plugin grants editors and the `ai` role both actions, so nothing changes for an existing team or for the AI's
-   MCP tools, which add, move and remove elements in drafts, of pages and (since 27 November 2026) of headers and
+   MCP tools, which add, move and remove elements in drafts, of pages and (since 27 November 2026, Dimitri: "Let it create, full freedom on design.") of headers and
    footers, whose collection gives the `ai` role reading, making and updating, never publishing or deleting. Builders
    and content editors are custom roles, so a team can give client staff a role that changes only texts and media, or
    one that builds pages from the library, without them breaking the design. A data token that may write pages holds

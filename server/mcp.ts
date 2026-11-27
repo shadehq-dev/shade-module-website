@@ -13,7 +13,7 @@ import {
   type ServiceContext
 } from '@shadestack/plugin-sdk/server'
 import { PROPERTIES, type PropertySpec } from '@shadestack/styles'
-import { findNode, idsIn, insertNode, moveNode, removeNode, TreeOperationError, updateNode, walkNodes, WIDGETS, type NodePatch, type NodeTree, type Position, type TreeNode, type WidgetName } from '@shadestack/tree'
+import { findNode, idsIn, insertNode, moveNode, removeNode, TreeOperationError, updateNode, walkNodes, NodeTree as NodeTreeSchema, WIDGETS, type NodePatch, type NodeTree, type Position, type TreeNode, type WidgetName } from '@shadestack/tree'
 import * as z from 'zod'
 import { PARTS } from '../shared/collections.ts'
 import { ComponentKey } from '../shared/components.ts'
@@ -214,8 +214,11 @@ async function rehearse(ctx: ServiceContext, work: (ctx: ServiceContext) => Prom
  * from the library (an instance of a form component, whose tree is the component's own), so this names that way.
  */
 export function assertFormsCanSend(tree: NodeTree): void {
+  // A tree that isn't one is the save check's to refuse, with its issues: only a parsed tree is walked here.
+  const parsed = NodeTreeSchema.safeParse(tree)
+  if (!parsed.success) return
   const stray: string[] = []
-  walkNodes(tree, (node) => {
+  walkNodes(parsed.data, (node) => {
     if (node.type === 'island') return false
     if (node.type === 'element' && node.tag === 'form') stray.push(node.id)
   })
@@ -422,7 +425,7 @@ export const websiteTools: PluginMcpTool[] = [
   }),
   defineMcpTool({
     name: 'website_add_node',
-    description: `Add an element or a text, with what it holds, to a page's or a header's or footer's draft. ${TREE_FORMAT}`,
+    description: `Add an element or a text, with what it holds, to a page's or a header's or footer's draft. ${TREE_FORMAT} With partId, the parts\' read and update are checked (each tool declares the pages\' action, as core wants one fixed action).`,
     action: 'collections.website-pages.update',
     readOnly: false,
     input: z.strictObject({ ...TreeTarget, node: z.record(z.string(), z.unknown()), position, baseVersionId, dryRun }),
@@ -435,7 +438,7 @@ export const websiteTools: PluginMcpTool[] = [
   }),
   defineMcpTool({
     name: 'website_update_node',
-    description: 'Change one node of a page\'s or a header\'s or footer\'s draft: an element\'s tag, attributes or classes (each given replaces the old one), a text\'s value (the whole value, every language: { kind: "literal", value: { <language>: "text" } }), or a component instance\'s props, variant, classes or parts (a widget\'s inner elements: { <part>: [class ids] }, from website_list_components). What it holds stays.',
+    description: 'Change one node of a page\'s or a header\'s or footer\'s draft: an element\'s tag, attributes or classes (each given replaces the old one), a text\'s value (the whole value, every language: { kind: "literal", value: { <language>: "text" } }), or a component instance\'s props, variant, classes or parts (a widget\'s inner elements: { <part>: [class ids] }, from website_list_components). What it holds stays. With partId, the parts\' read and update are checked (each tool declares the pages\' action, as core wants one fixed action).',
     action: 'collections.website-pages.update',
     readOnly: false,
     input: z.strictObject({ ...TreeTarget, nodeId: NodeId, changes: NodeChanges, baseVersionId, dryRun }),
@@ -448,7 +451,7 @@ export const websiteTools: PluginMcpTool[] = [
   }),
   defineMcpTool({
     name: 'website_move_node',
-    description: 'Move a node (with what it holds) to another position in the same draft (a page\'s, or a header\'s or footer\'s).',
+    description: 'Move a node (with what it holds) to another position in the same draft (a page\'s, or a header\'s or footer\'s). With partId, the parts\' read and update are checked (each tool declares the pages\' action, as core wants one fixed action).',
     action: 'collections.website-pages.update',
     readOnly: false,
     input: z.strictObject({ ...TreeTarget, nodeId: NodeId, position, baseVersionId, dryRun }),
@@ -534,7 +537,7 @@ export const websiteTools: PluginMcpTool[] = [
   }),
   defineMcpTool({
     name: 'website_remove_node_from_draft',
-    description: 'Remove a node (and what it holds) from a page\'s or a header\'s or footer\'s draft. What is published is unaffected, and history keeps the old version.',
+    description: 'Remove a node (and what it holds) from a page\'s or a header\'s or footer\'s draft. What is published is unaffected, and history keeps the old version. With partId, the parts\' read and update are checked (each tool declares the pages\' action, as core wants one fixed action).',
     action: 'collections.website-pages.update',
     readOnly: false,
     destructive: true,
@@ -546,7 +549,7 @@ export const websiteTools: PluginMcpTool[] = [
   }),
   defineMcpTool({
     name: 'website_replace_nodes',
-    description: `Build or replace a whole part of a page's or a header's or footer's draft in one call: with nodeId, that node (and what it holds) is replaced by \`nodes\` in its place; without it, \`nodes\` become its whole content. Ids of what is replaced may be used again (an element keeping its id keeps its own styles and animations). Checked as one change: all of it is saved, or nothing. Use dryRun first to see what saving would say. ${TREE_FORMAT}`,
+    description: `Build or replace a whole part of a page's or a header's or footer's draft in one call: with nodeId, that node (and what it holds) is replaced by \`nodes\` in its place; without it, \`nodes\` become its whole content. Ids of what is replaced may be used again (an element keeping its id keeps its own styles and animations). Checked as one change: all of it is saved, or nothing. Use dryRun first to see what saving would say. ${TREE_FORMAT} With partId, the parts\' read and update are checked (each tool declares the pages\' action, as core wants one fixed action).`,
     action: 'collections.website-pages.update',
     readOnly: false,
     destructive: true,
@@ -560,7 +563,7 @@ export const websiteTools: PluginMcpTool[] = [
   }),
   defineMcpTool({
     name: 'website_check_publish',
-    description: 'What publishing a page\'s current draft would say, without publishing (only a person publishes): the accessibility check\'s errors (publishing is refused while there are any) and warnings, each with the node it is about when it has one, or the structure problems that keep the check from running; and for a page the search engine warnings (seo), which never refuse a publish: no meta description, a title another page has, noindex on, a canonical address other than its own. A header or footer (partId) is checked around an empty page. Saved changes only: save first.',
+    description: 'What publishing a page\'s current draft would say, without publishing (only a person publishes): the accessibility check\'s errors (publishing is refused while there are any) and warnings, each with the node it is about when it has one, or the structure problems that keep the check from running; and for a page the search engine warnings (seo), which never refuse a publish: no meta description, a title another page has, noindex on, a canonical address other than its own. A header or footer (partId) is checked around an empty page. Saved changes only: save first. With partId, the parts\' read and update are checked (each tool declares the pages\' action, as core wants one fixed action).',
     action: 'collections.website-pages.read',
     readOnly: true,
     input: z.strictObject(TreeTarget),
@@ -568,7 +571,8 @@ export const websiteTools: PluginMcpTool[] = [
       const { target, draftId, content } = await readDraft(ctx, targetOf(input))
       if (target.kind === 'part') {
         const accessibility = await checkDraftAccessibility(ctx, target.id, content, PARTS)
-        return { partId: target.id, draftVersionId: draftId, accessibility }
+        // A page's shape: a part has no search engine warnings of its own.
+        return { partId: target.id, draftVersionId: draftId, accessibility, seo: [] }
       }
       const accessibility = await checkDraftAccessibility(ctx, target.id, content)
       const seo = (await seoWarnings(ctx, target.id)).map(({ rule, message }) => ({ rule, message }))
@@ -644,7 +648,7 @@ export const websiteTools: PluginMcpTool[] = [
         languages: { default: languages.default, others: languages.others.map(other => other.code) },
         base: sheet.base,
         breakpoints: sheet.breakpoints,
-        // Pass this to website_set_class and website_set_variable: they refuse when the styles changed since.
+        // Pass this to website_set_class, website_set_variable and website_set_breakpoint: they refuse when the styles changed since.
         revision: sheet.revision,
         classes: sheet.classes.map(item => ({ id: item.id, name: item.name })),
         variables: sheet.variables.flatMap(collection => collection.variables.map(variable => ({ name: variable.name, type: variable.type }))),
@@ -695,6 +699,9 @@ export const websiteTools: PluginMcpTool[] = [
     }),
     handler: async (ctx, input) => {
       if (input.collection === THEME_COLLECTION) throw validation('Invalid input', [{ path: 'collection', message: 'The theme\'s variables are changed with website_save_theme_draft' }])
+      if (input.variable !== undefined && input.name !== undefined && input.variable.name !== input.name) {
+        throw validation('Invalid input', [{ path: 'name', message: 'The variable\'s name and the name given differ: give one' }])
+      }
       const name = input.variable?.name ?? input.name
       if (!name || (input.remove === true) === (input.variable !== undefined)) {
         throw validation('Invalid input', [{ path: 'variable', message: 'Give a variable to add or change, or the name of one with remove: true' }])
@@ -762,7 +769,7 @@ export const websiteTools: PluginMcpTool[] = [
   }),
   defineMcpTool({
     name: 'website_set_element_style',
-    description: 'Set (or with null remove) one element\'s own styles on a page, or a header or footer (partId): { rules: [{ breakpoint?, media?, supports?, island?, state?, declarations: { <css property>: <typed value> } }] }, a breakpoint by its id; media is a visitor\'s setting ("forced-colors" or "reduced-motion") and supports a feature test ({ property, value, not? }: a property from website_get_site with a typed value it takes, never a variable or an image), and island a state of the client island around the element ({ state, is }: while the client island around the element has its text state with fixed options at that option); a rule has at most one of breakpoint, media, supports and island. The properties and the values each takes are in website_get_site. The element must be in the page\'s saved draft. Refused with the reason when a value or property isn\'t allowed. A change is a new draft version of the page (use the draftVersionId it gives back) and goes live when the page is published.',
+    description: 'Set (or with null remove) one element\'s own styles on a page, or a header or footer (partId): { rules: [{ breakpoint?, media?, supports?, island?, state?, declarations: { <css property>: <typed value> } }] }, a breakpoint by its id; media is a visitor\'s setting ("forced-colors" or "reduced-motion") and supports a feature test ({ property, value, not? }: a property from website_get_site with a typed value it takes, never a variable or an image), and island a state of the client island around the element ({ state, is }: while the client island around the element has its text state with fixed options at that option); a rule has at most one of breakpoint, media, supports and island. The properties and the values each takes are in website_get_site. The element must be in the page\'s or part\'s saved draft. Refused with the reason when a value or property isn\'t allowed. A change is a new draft version of the page or part (use the draftVersionId it gives back) and goes live when it is published.',
     action: 'website.styles.update',
     readOnly: false,
     input: z.strictObject({ ...TreeTarget, nodeId: NodeId, style: z.record(z.string(), z.unknown()).nullable() }),
@@ -793,7 +800,7 @@ export const websiteTools: PluginMcpTool[] = [
   }),
   defineMcpTool({
     name: 'website_set_animations',
-    description: 'Replace a page\'s, or a header\'s or footer\'s (partId), animations with `animations` (as website_get_animations gives them), checked against the page\'s saved draft and the site\'s styles: what starts by itself runs at most 5 seconds unless it repeats forever ("infinite": on hover, or on load, inView or action only when the page has a shade:pause-motion widget), nothing flashes more than 3 times a second, clicks only on buttons and links. Refused with the reasons. A change is a new draft version of the page (use the draftVersionId it gives back) and goes live when the page is published.',
+    description: 'Replace a page\'s, or a header\'s or footer\'s (partId), animations with `animations` (as website_get_animations gives them), checked against the page\'s or part\'s saved draft and the site\'s styles: what starts by itself runs at most 5 seconds unless it repeats forever ("infinite": on hover, or on load, inView or action only when the page has a shade:pause-motion widget), nothing flashes more than 3 times a second, clicks only on buttons and links. Refused with the reasons. A change is a new draft version of the page or part (use the draftVersionId it gives back) and goes live when it is published.',
     action: 'website.styles.update',
     readOnly: false,
     input: z.strictObject({ ...TreeTarget, animations: z.array(z.unknown()).max(512) }),
@@ -805,7 +812,7 @@ export const websiteTools: PluginMcpTool[] = [
   }),
   defineMcpTool({
     name: 'website_translate_texts',
-    description: 'Translate texts of a page\'s, or a header\'s or footer\'s (partId), draft into another of the site\'s languages: each { nodeId, attribute?, text } gives a text node (no attribute) or a text attribute such as an image\'s alt its text in that language; other texts and languages keep theirs. Read it with website_get_page or website_get_part and `locale` first.',
+    description: 'Translate texts of a page\'s, or a header\'s or footer\'s (partId), draft into another of the site\'s languages: each { nodeId, attribute?, text } gives a text node (no attribute) or a text attribute such as an image\'s alt its text in that language; other texts and languages keep theirs. Read it with website_get_page or website_get_part and `locale` first. With partId, the parts\' read and update are checked (each tool declares the pages\' action, as core wants one fixed action).',
     action: 'collections.website-pages.update',
     readOnly: false,
     input: z.strictObject({

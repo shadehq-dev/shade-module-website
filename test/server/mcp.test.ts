@@ -434,6 +434,9 @@ describe('the website\'s MCP tools', () => {
       await expect(publishEntry(mcp(), PARTS, made.partId, {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
       // Its content is checked as any save's: a form that would send nothing is refused, and nothing is made.
       await expect(call('website_create_part', { title: 'Odd', kind: 'header', content: { version: 2, nodes: [{ id: 'f', type: 'element', tag: 'form' }] } })).rejects.toMatchObject({ code: 'VALIDATION' })
+      // Refused by the collection's own save check too: a tag the tree doesn't allow, or a tree that isn't one.
+      await expect(call('website_create_part', { title: 'Script', kind: 'header', content: { version: 2, nodes: [{ id: 's', type: 'element', tag: 'script', children: [] }] } })).rejects.toMatchObject({ code: 'VALIDATION', issues: [expect.objectContaining({ path: expect.stringContaining('node s') })] })
+      await expect(call('website_create_part', { title: 'Broken', kind: 'header', content: { version: 2, nodes: [{ id: 'x', type: 'nothing' }] } })).rejects.toMatchObject({ code: 'VALIDATION' })
       expect((await call('website_list_parts', {}) as { title: string }[]).map(part => part.title)).toEqual(['Slim'])
     })
 
@@ -465,7 +468,7 @@ describe('the website\'s MCP tools', () => {
       expect(await call('website_get_layout', {})).toMatchObject({ navigation: { items: [{ label: 'Docs' }] } })
     })
 
-    it('adds, changes and removes the site\'s classes and variables, against the revision it read', async () => {
+    it('adds, changes and removes the site\'s classes, variables and breakpoints, against the revision it read', async () => {
       const { revision } = await call('website_get_site', {}) as { revision: string | null }
       const note = { id: 'note', name: 'Note', rules: [{ declarations: { color: { kind: 'var', name: 'ink' } } }] }
       // A variable first, in a collection of its own (made with the modes the value gives).
@@ -492,6 +495,7 @@ describe('the website\'s MCP tools', () => {
       await expect(call('website_set_variable', { collection: 'brand', variable: { name: 'Not A Name', type: 'color', values: { light: { kind: 'color', hex: '#000000' } } }, revision: read })).rejects.toMatchObject({ code: 'VALIDATION' })
       await expect(call('website_set_class', { class: { id: 'not a class', name: 'X', rules: [] }, revision: read })).rejects.toMatchObject({ code: 'VALIDATION' })
       await expect(call('website_set_class', { id: 'other', class: note, revision: read })).rejects.toMatchObject({ code: 'VALIDATION' })
+      await expect(call('website_set_variable', { collection: 'brand', name: 'other', variable: { name: 'ink', type: 'color', values: { light: { kind: 'color', hex: '#000000' } } }, revision: read })).rejects.toMatchObject({ code: 'VALIDATION' })
       read = (await call('website_set_class', { id: 'note', remove: true, revision: read }) as { revision: string }).revision
       read = (await call('website_set_variable', { collection: 'brand', name: 'ink', remove: true, revision: read }) as { revision: string }).revision
 
@@ -506,6 +510,11 @@ describe('the website\'s MCP tools', () => {
       // One a style uses stays, as the screen refuses it.
       await expect(call('website_set_breakpoint', { id: 'wide', remove: true, revision: read })).rejects.toMatchObject({ code: 'VALIDATION' })
       read = (await call('website_set_class', { id: 'wide-only', remove: true, revision: read }) as { revision: string }).revision
+      // Nor one a navigation folds at, in a page's draft.
+      const nav = { id: 'menu', type: 'component', component: 'shade:navigation', props: { foldAt: { kind: 'literal', value: 'wide' } }, slots: { items: [] } }
+      const folding = await createPage(admin(), { title: 'Folds', slug: 'folds', content: { version: 2, nodes: [nav] } as never })
+      await expect(call('website_set_breakpoint', { id: 'wide', remove: true, revision: read })).rejects.toMatchObject({ code: 'VALIDATION', issues: [expect.objectContaining({ message: expect.stringContaining('where the navigation folds on Folds') })] })
+      await saveDraft(admin(), folding.id, { content: { version: 2, nodes: [] }, baseVersionId: folding.draft!.id })
       await call('website_set_breakpoint', { id: 'wide', remove: true, revision: read })
       expect((await getStyles(admin())).breakpoints.map(item => item.id)).not.toContain('wide')
       site = await call('website_get_site', {}) as typeof site

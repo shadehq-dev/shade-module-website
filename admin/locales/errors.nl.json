@@ -77,5 +77,6 @@
   "The theme's variables are changed with website_save_theme_draft": "De variabelen van het thema wijzig je met website_save_theme_draft",
   "The class's id and the id given differ: give one": "De id van de klasse en de gegeven id verschillen: geef er een",
   "Give a breakpoint to add or change, or the id of one with remove: true": "Geef een breekpunt om toe te voegen of te wijzigen, of de id van een breekpunt met remove: true",
-  "The breakpoint's id and the id given differ: give one": "De id van het breekpunt en de gegeven id verschillen: geef er een"
+  "The breakpoint's id and the id given differ: give one": "De id van het breekpunt en de gegeven id verschillen: geef er een",
+  "The variable's name and the name given differ: give one": "De naam van de variabele en de gegeven naam verschillen: geef er een"
 }
