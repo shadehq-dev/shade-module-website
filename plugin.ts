@@ -205,7 +205,7 @@ export default definePlugin({
       { path: '/plugins/website/components/:name/edit', name: 'website-component-editor', file: 'admin/EditorPage.vue', fullScreen: true },
       { path: '/plugins/website/parts/:id/edit', name: 'website-part-editor', file: 'admin/EditorPage.vue', fullScreen: true }
     ],
-    // Its collections (pages, navigation, footer, posts) are in the content navigation, in their group "Site".
+    // Its tools are in the sidebar's Website section, with its collections (pages, navigation, footer, posts…).
     sidebar: {
       group: { label: 'website.sidebar.group', icon: 'i-lucide-globe', section: 'website' },
       entries: [
