@@ -16,7 +16,7 @@ names, and let core keep node trees in fields a plugin checks ([0015](https://gi
 old 0047 found threaded through became a handful of named dependencies, and website editing moved into a plugin (old
 0059, built and accepted on 20 October 2026). Nothing was live: no instance stored pages, so the tables moved
 without a migration per instance. The block editor was then replaced by a visual editor over the real frontend (the
-website editor plan, track C): pages are trees of HTML elements and components, not lists of blocks. The editor's own
+website editor, built in autumn 2026): pages are trees of HTML elements and components, not lists of blocks. The editor's own
 decisions are [website:0002](./0002-editing-over-the-real-frontend.md) (the canvas) and [website:0003](./0003-what-each-editor-role-may-change.md) (roles and locks); components as
 data were recorded in the records they changed.
 
@@ -195,7 +195,7 @@ schedule; **team members** (except the `editor` role and the visual editor) and 
     theme entry's editor (the collection hidden from the sidebar's list): it saves a draft, publishes it, opens its
     history and holds the editorial plugin's slot for an entry's actions (schedule, release), and a save from a stale
     version is a CONFLICT with *Reload the theme*.
-13. **The visual editor** is the plugin's (editor plan, track C): the canvas over the real frontend
+13. **The visual editor** is the plugin's (built in autumn 2026): the canvas over the real frontend
     ([website:0002](./0002-editing-over-the-real-frontend.md)), structure, the style panel, data and logic, components as data, roles and locks enforced by
     the API ([website:0003](./0003-what-each-editor-role-may-change.md)), interactions, versions, reviews and publishing, and SHADE's site on the new
     renderer. The old block editor and its layout editor were dropped, not moved.
@@ -214,7 +214,7 @@ schedule; **team members** (except the `editor` role and the visual editor) and 
       searches the site's index and repeats over its results. The language switcher repeats over the page's languages,
       its own as text and the others as links named in their own language.
     - Form is the forms plugin's starter, not this plugin's (built 18 November 2026): built from a published form, chosen
-      when added with the starter's pick ([0012](https://github.com/shadehq-dev/shade/blob/main/docs/decisions/0012-the-plugin-sdk-and-how-plugins-connect.md) point 21), its fields as elements with their texts in the site's
+      when added with the starter's pick ([0012](https://github.com/shadehq-dev/shade/blob/main/docs/decisions/0012-the-plugin-sdk-and-how-plugins-connect.md) point 26), its fields as elements with their texts in the site's
       languages, sending to that form, added once per form. This plugin's own Form starter is gone.
     - **Starters from other plugins** ([0012](https://github.com/shadehq-dev/shade/blob/main/docs/decisions/0012-the-plugin-sdk-and-how-plugins-connect.md) point 21): the Components screen lists them beside its own with the
       plugin they come from, while both plugins are on. A given starter is a component as data, its name starting with
