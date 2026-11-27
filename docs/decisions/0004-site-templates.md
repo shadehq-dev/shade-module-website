@@ -27,7 +27,7 @@ means some of them take the design and never use it in SHADE.
    template** holds a theme and the rest of a design: the site's styles (variables, breakpoints, containers,
    classes), components with their styles, headers and footers, navigation and footer content, pages with their
    local styles and interactions, item templates, and media. A theme leaves the site's styles out because another
-   site's classes would clash with the ones a site already has. (The two names are an open question, point 18.)
+   site's classes would clash with the ones a site already has. (The names are point 18's.)
 3. **Checked as a save.** Installing runs every piece through the checks a save in the admin runs: the tree check,
    the style sheet's, the theme's contrast and WOFF2 checks, the accessibility check on publish, the roles of
    [website:0003](./0003-what-each-editor-role-may-change.md) for the installer. SVG files pass the allow-list
@@ -100,9 +100,9 @@ means some of them take the design and never use it in SHADE.
     admin. The instance never fetches from the gallery, so it contacts no one and works the same when the gallery is
     down (Dimitri, 27 November 2026).
 17. **The plugin ships at most one template.** Media makes a package heavy; the others come from the gallery.
-18. **Open question** (for Dimitri): the names. "Template" already means an item template, and "starter" a starter
-    component and a starter project. Proposed: **theme** for the look alone and **site template** for the rest, or
-    other words for both.
+18. **The names** (Dimitri, 27 November 2026): **theme** for the look alone and **site template** for the whole
+    design. "Template" alone keeps meaning an item template, and "starter" a starter component or a starter project;
+    the admin, the docs and the gallery never shorten "site template" to "template".
 19. **(to be built) Publishing the whole site at once**, the step point 14.3 needs: every draft of the pages,
     components, headers and footers, navigation, the site's styles and the theme published in one transaction and one
     build, or none of them. Until it is built, a site template installs only on a site with no content.
