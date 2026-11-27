@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createEntry, indexSearch, publishEntry, tables } from '@shadestack/plugin-sdk/testing'
-import { deleteEntry, getEntry, publishMany, saveEntry, trashedEntryIds, type ServiceContext } from '@shadestack/plugin-sdk/server'
+import { deleteEntry, getEntry, publishMany, saveEntry, SYSTEM_ACTOR_ID, trashedEntryIds, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import type { NodeTree } from '@shadestack/tree'
 import { findNode, type TreeNode } from '@shadestack/tree'
 import website from '../../plugin.ts'
@@ -105,7 +105,8 @@ describe('the website\'s MCP tools', () => {
   })
 
   const admin = () => site.ctx('admin')
-  const mcp = (): ServiceContext => site.ctx('ai', { via: 'mcp' })
+  /** As core's MCP server makes it: the AI member with its MCP token, `via: 'mcp'`. */
+  const mcp = (): ServiceContext => site.ctx('ai', { via: 'mcp', actor: { id: SYSTEM_ACTOR_ID, role: 'ai', name: 'ai', token: { kind: 'mcp', actions: [] } } })
   /** Calls a tool the way core's MCP server does: input parsed with the tool's schema first. */
   const call = (name: string, input: Record<string, unknown>, ctx = mcp()) => {
     const tool = websiteTools.find(candidate => candidate.spec.name === name)!.spec
@@ -560,6 +561,11 @@ describe('the website\'s MCP tools', () => {
     it('deletes through the AI\'s own tool, and still never publishes', async () => {
       const spare = await part('Spare', 'header')
       await expect(publishEntry(mcp(), PARTS, spare.id, {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
+      // Only over its MCP token, through this tool: an AI member's data token (the data API's delete) is refused, so the
+      // default and in-use checks can't be gone around (decision 0010 point 4).
+      const dataToken = site.ctx('ai', { via: 'api', actor: { id: SYSTEM_ACTOR_ID, role: 'ai', name: 'ai', token: { kind: 'data', actions: ['collections.website-parts.read', 'collections.website-parts.delete'] } } })
+      await expect(deleteEntry(dataToken, PARTS, spare.id)).rejects.toMatchObject({ code: 'FORBIDDEN' })
+      expect(await call('website_delete_part', { partId: spare.id })).toMatchObject({ trashed: true })
       // A page is still not the AI's to delete.
       const page = await pageWithHeadings()
       await expect(deleteEntry(mcp(), PAGES, page.id)).rejects.toMatchObject({ code: 'FORBIDDEN' })

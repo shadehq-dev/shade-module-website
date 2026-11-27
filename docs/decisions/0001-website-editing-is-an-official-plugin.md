@@ -65,7 +65,7 @@ schedule; **team members** (except the `editor` role and the visual editor) and 
      entry tools. It never publishes a header or footer; a person does. It may delete one nothing shows (Dimitri: "Let
      it delete", confirmed "Correct"): never the default of its kind, never one a page picks; it goes to the trash,
      where a person restores it or removes it for good. The collection opts in with `aiDeletes` (SHADE decision 0010
-     point 4).
+     point 4), which core lifts over the AI's MCP token only, so this tool is the one way to it.
 4. **Item templates and item pages.** A collection opts in to item pages, which needs a slug field and a public API;
    plugins do the same for theirs (commerce's products).
    - A page becomes a collection's template in its page settings, with an address for the items, translated like a
@@ -188,9 +188,9 @@ schedule; **team members** (except the `editor` role and the visual editor) and 
     in one change); place the library's components and SHADE's widgets (their properties, variants, slots and parts);
     translate texts by node; set a page's SEO fields; set an element's own styles and a page's, header's or footer's
     animations, which go live when a person publishes it (point 6); make a header or footer, unpublished and not the
-    default, and move one nothing shows to the trash (point 3); and add, change or remove the site's classes, variables and breakpoints, against the styles' revision,
-    checked as the Site styles screen's save, which go live with the next publish. The Navigation and Footer entries
-    take drafts through core's entry tools.
+    default, and move one nothing shows to the trash (point 3); and add, change or remove the site's classes, variables
+    and breakpoints, against the styles' revision, checked as the Site styles screen's save, which go live with the next
+    publish. The Navigation and Footer entries take drafts through core's entry tools.
     - A node edit given the page's version is refused when the draft changed since. A dry run runs every check a save
       runs, in a transaction rolled back after them, and saves nothing. The publish check says what publishing the
       saved draft would (the accessibility errors and warnings, and point 7's search engine warnings) and publishes
