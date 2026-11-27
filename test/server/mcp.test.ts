@@ -280,13 +280,29 @@ describe('the website\'s MCP tools', () => {
   it('builds with the component library: lists it, adds an instance, fills its slot and sets its properties (C8)', async () => {
     const card = { version: 2, nodes: [{ id: 'root', type: 'element', tag: 'article', children: [{ id: 'body', type: 'slot', name: 'body' }] }] }
     await createComponent(admin(), 'card', { label: 'Card', props: { title: { type: 'text', label: 'Title' } }, slots: { body: { label: 'Body' } }, variants: { dark: { label: 'Dark' } }, tree: card })
-    expect(await call('website_list_components', {})).toEqual([{ name: 'card', label: 'Card', props: { title: { type: 'text', label: 'Title' } }, slots: ['body'], variants: ['dark'] }])
+    const listed = await call('website_list_components', {}) as { name: string }[]
+    // The library first, then SHADE's widgets (decision 0016), which the AI builds with in the same way.
+    expect(listed[0]).toEqual({ name: 'card', label: 'Card', props: { title: { type: 'text', label: 'Title' } }, slots: ['body'], variants: ['dark'] })
+    expect(listed.find(item => item.name === 'shade:tabs')).toEqual({
+      name: 'shade:tabs',
+      widget: true,
+      about: expect.stringContaining('tablist'),
+      props: { label: { type: 'text' } },
+      slots: ['tabs'],
+      parts: ['list', 'tab', 'panel']
+    })
+    expect(listed.filter(item => item.name.startsWith('shade:')).map(item => item.name)).toEqual(expect.arrayContaining(['shade:navigation', 'shade:menu', 'shade:menu-item', 'shade:tab', 'shade:mode-switch', 'shade:icon']))
     const page = await pageWithHeadings()
     await call('website_add_node', { pageId: page.id, node: { id: 'c1', type: 'component', component: 'card', props: { title: { kind: 'literal', value: { nl: 'Kaart' } } } }, position: { parentId: null, index: 2 } })
     await call('website_add_node', { pageId: page.id, node: heading('inside', 'Binnen'), position: { parentId: 'c1', list: 'slot:body', index: 0 } })
     await call('website_update_node', { pageId: page.id, nodeId: 'c1', changes: { variant: 'dark' } })
     const instance = findNode((await getPage(admin(), page.id)).draft!.content, 'c1')!.node as TreeNode & { variant?: string, slots?: Record<string, TreeNode[]> }
     expect(instance.variant).toBe('dark')
+    // A widget's parts take the site's classes, as its instance's classes do.
+    await call('website_add_node', { pageId: page.id, node: { id: 'tabs', type: 'component', component: 'shade:tabs', slots: { tabs: [] } }, position: { parentId: null, index: 0 } })
+    await call('website_update_node', { pageId: page.id, nodeId: 'tabs', changes: { parts: { tab: ['note'] } } })
+    expect(findNode((await getPage(admin(), page.id)).draft!.content, 'tabs')!.node).toMatchObject({ parts: { tab: ['note'] } })
+    await expect(call('website_update_node', { pageId: page.id, nodeId: 'tabs', changes: { parts: { knob: ['note'] } } })).rejects.toMatchObject({ code: 'VALIDATION' })
     expect(instance.slots?.body?.map(node => node.id)).toEqual(['inside'])
   })
 

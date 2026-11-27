@@ -13,7 +13,7 @@ import {
   type ServiceContext
 } from '@shadestack/plugin-sdk/server'
 import { PROPERTIES, type PropertySpec } from '@shadestack/styles'
-import { findNode, idsIn, insertNode, moveNode, removeNode, TreeOperationError, updateNode, walkNodes, type NodePatch, type NodeTree, type Position, type TreeNode } from '@shadestack/tree'
+import { findNode, idsIn, insertNode, moveNode, removeNode, TreeOperationError, updateNode, walkNodes, WIDGETS, type NodePatch, type NodeTree, type Position, type TreeNode, type WidgetName } from '@shadestack/tree'
 import * as z from 'zod'
 import { ComponentKey } from '../shared/components.ts'
 import { componentSelection, withNewIds } from '../shared/copying.ts'
@@ -64,10 +64,33 @@ const NodeChanges = z.strictObject({
   tag: z.string().max(20).optional(),
   attributes: z.record(z.string(), z.unknown()).optional(),
   classes: z.array(z.string()).max(64).optional(),
+  parts: z.record(z.string(), z.array(z.string()).max(64)).optional(),
   value: z.unknown().optional(),
   props: z.record(z.string(), z.unknown()).optional(),
   variant: z.string().max(64).nullable().optional()
 })
+
+/**
+ * What each of SHADE's widgets renders (decision 0016), for `website_list_components`: the AI builds with them as with
+ * the library, and never writes their ARIA itself.
+ */
+const WIDGET_ABOUT: Readonly<Record<WidgetName, string>> = {
+  'shade:disclosure': 'A details and summary that opens and closes, with the keyboard and without script. Slot content.',
+  'shade:accordion': 'Disclosures in its items slot; exclusive: true keeps one open at a time.',
+  'shade:dialog': 'A button (label) that opens a modal dialog with a title and a close button; focus stays inside and goes back to the button.',
+  'shade:tabs': 'ARIA tabs: a tablist of tab buttons, each controlling its tabpanel (aria-selected, aria-controls, roving tabindex, arrow keys, Home, End); every panel shows without script. Its tabs slot takes shade:tab instances.',
+  'shade:tab': 'One tab of shade:tabs: its label, and its panel in the content slot.',
+  'shade:menu': 'A menu button (label, and icon: a Lucide name before it, such as globe) opening a menu of links (arrow keys, Escape); without script a plain list. Its items slot takes shade:menu-item instances, or an Each over a list of them (a language menu: an Each over page.languages, label language.name, link language.url).',
+  'shade:menu-item': 'A link (label, link) in shade:menu.',
+  'shade:skip-link': 'A link to the main content, shown when it has focus; first in the header.',
+  'shade:icon': 'A Lucide icon by name; label names it for screen readers, else it is hidden from them.',
+  'shade:navigation': 'The site\'s menu: a labelled nav (items slot), folded behind a Menu button below 48rem or below foldAt (a breakpoint id, or none).',
+  'shade:year': 'This year, kept current by the visitor\'s browser: for a copyright.',
+  'shade:mode-switch': 'A button switching the page between light and dark, showing the mode it is in.',
+  'shade:pause-motion': 'A button pausing the page\'s animations, remembered; needed when an animation repeats forever.',
+  'shade:code': 'A code sample (code, language), highlighted, scrolling sideways.',
+  'shade:embed': 'An outside player or map (category, url, title, ratio) behind the visitor\'s consent.'
+}
 
 /** What `edit` makes of a tree, a tree operation's refusal given as VALIDATION. */
 function withTreeErrors(edit: () => NodeTree): NodeTree {
@@ -218,7 +241,7 @@ export function takes(spec: PropertySpec): string {
 
 const VALUE_KINDS = 'Values are typed, never CSS text: { kind: "keyword", value }, { kind: "length", value, unit }, { kind: "number", value }, { kind: "color", hex: "#rrggbb" }, { kind: "var", name }, { kind: "fluid", min: <length>, max: <length> }, { kind: "calc", left: <length>, operator: "+" | "-", right: <length> }, { kind: "angle", value, unit: "deg" }, { kind: "time", value, unit: "ms" | "s" }, { kind: "font", families: [names] }, { kind: "tracks", repeat?: <count> | "auto-fill" | "auto-fit", tracks: [<length> | { kind: "minmax", min, max }] }, { kind: "placement", start?, end?, span? }, { kind: "ratio", width, height }, { kind: "gradient", angle, stops: [{ color, at? }] }, { kind: "radial-gradient", shape?, size?, position?: { x, y } (percent) | "pointer", rest?: { x, y }, stops } (a "pointer" centre follows the mouse over the node an animation { on: "pointer" } names, or inside it, and stays at rest, default the middle, on touch and under reduced motion), { kind: "state-number", state, min, max, rest, unit? } (inside a client island, follows its number state with a range, kept between min and max, rest before the island runs; no unit for a number such as opacity, a length unit or "deg"), { kind: "list", items: [values] }. Only longhands: row-gap and column-gap, not gap; margin-top, not margin.'
 
-const TREE_FORMAT = 'Content is a node tree { version: 2, nodes }. An element is { id, type: "element", tag, attributes?: { <name>: { kind: "literal", value } }, classes?: [class ids], children?: [nodes] }; a text is { id, type: "text", value: { kind: "literal", value: { <language>: "text" } } }, always with the site\'s default language (website_get_site names the languages). Ids are letters, digits, dashes and underscores, starting with a letter, unique in the page. Tags and attributes are HTML\'s, from an allow-list (no script, style, iframe or on* attributes); a link\'s href is a path on the site or an http(s), mailto or tel address. A component instance is { id, type: "component", component: <name from website_list_components>, props?: { <property>: { kind: "literal", value } }, variant?: <variant>, classes?: [class ids], slots?: { <slot>: [nodes] } }; text properties take { <language>: "text" } as their value. An instance\'s classes go on its component\'s top elements, or on a SHADE widget\'s (shade:…) outermost element. shade:navigation\'s foldAt is the id of a breakpoint from website_get_site, below which it folds behind its Menu button (at and below it on a desktop-first site), or "none" to never fold; without it, it folds below 48rem.'
+const TREE_FORMAT = 'Content is a node tree { version: 2, nodes }. An element is { id, type: "element", tag, attributes?: { <name>: { kind: "literal", value } }, classes?: [class ids], children?: [nodes] }; a text is { id, type: "text", value: { kind: "literal", value: { <language>: "text" } } }, always with the site\'s default language (website_get_site names the languages). Ids are letters, digits, dashes and underscores, starting with a letter, unique in the page. Tags and attributes are HTML\'s, from an allow-list (no script, style, iframe or on* attributes); a link\'s href is a path on the site or an http(s), mailto or tel address. A component instance is { id, type: "component", component: <name from website_list_components>, props?: { <property>: { kind: "literal", value } }, variant?: <variant>, classes?: [class ids], parts?: { <part>: [class ids] }, slots?: { <slot>: [nodes] } }; text properties take { <language>: "text" } as their value. An instance\'s classes go on its component\'s top elements, or on a SHADE widget\'s (shade:…) outermost element. shade:navigation\'s foldAt is the id of a breakpoint from website_get_site, below which it folds behind its Menu button (at and below it on a desktop-first site), or "none" to never fold; without it, it folds below 48rem.'
 
 export const websiteTools: PluginMcpTool[] = [
   defineMcpTool({
@@ -309,7 +332,7 @@ export const websiteTools: PluginMcpTool[] = [
   }),
   defineMcpTool({
     name: 'website_update_node',
-    description: 'Change one node of a page draft: an element\'s tag, attributes or classes (each given replaces the old one), a text\'s value (the whole value, every language: { kind: "literal", value: { <language>: "text" } }), or a component instance\'s props, variant or classes. What it holds stays.',
+    description: 'Change one node of a page draft: an element\'s tag, attributes or classes (each given replaces the old one), a text\'s value (the whole value, every language: { kind: "literal", value: { <language>: "text" } }), or a component instance\'s props, variant, classes or parts (a widget\'s inner elements: { <part>: [class ids] }, from website_list_components). What it holds stays.',
     action: 'collections.website-pages.update',
     readOnly: false,
     input: z.strictObject({ pageId: Id, nodeId: NodeId, changes: NodeChanges, baseVersionId, dryRun }),
@@ -456,17 +479,31 @@ export const websiteTools: PluginMcpTool[] = [
   }),
   defineMcpTool({
     name: 'website_list_components',
-    description: 'List the site\'s component library: each component\'s name (what an instance\'s `component` names), label, properties (type, required, choices), slots and variants. Add an instance with website_add_node; fill its slots with a position whose list is slot:<name>.',
+    description: 'List the site\'s component library: each component\'s name (what an instance\'s `component` names), label, properties (type, required, choices), slots and variants; then SHADE\'s widgets (widget: true): what each renders (about), its properties, slots and parts, the inner elements an instance\'s parts give classes ({ parts: { tab: [class ids] } }). Use a widget for what it renders (tabs, a menu, a dialog) rather than building it from elements. Add an instance with website_add_node; fill its slots with a position whose list is slot:<name>.',
     action: 'website.components.read',
     readOnly: true,
     input: z.strictObject({}),
-    handler: async (ctx) => (await listComponents(ctx)).map(component => ({
-      name: component.name,
-      label: component.label,
-      props: Object.fromEntries(Object.entries(component.props).map(([name, property]) => [name, { type: property.type, label: property.label, ...(property.required ? { required: true } : {}), ...(property.choices ? { choices: property.choices } : {}) }])),
-      slots: Object.keys(component.slots),
-      variants: Object.keys(component.variants)
-    }))
+    handler: async (ctx) => {
+      const library = (await listComponents(ctx)).map(component => ({
+        name: component.name,
+        label: component.label,
+        props: Object.fromEntries(Object.entries(component.props).map(([name, property]) => [name, { type: property.type, label: property.label, ...(property.required ? { required: true } : {}), ...(property.choices ? { choices: property.choices } : {}) }])),
+        slots: Object.keys(component.slots),
+        variants: Object.keys(component.variants)
+      }))
+      const widgets = (Object.keys(WIDGETS) as WidgetName[]).map((name) => {
+        const widget = WIDGETS[name]
+        return {
+          name,
+          widget: true,
+          about: WIDGET_ABOUT[name],
+          props: Object.fromEntries(Object.entries(widget.props).map(([prop, property]) => [prop, { type: property.type, ...(property.required ? { required: true } : {}), ...(property.choices ? { choices: [...property.choices] } : {}) }])),
+          slots: Object.keys(widget.slots),
+          ...(widget.parts?.length ? { parts: [...widget.parts] } : {})
+        }
+      })
+      return [...library, ...widgets]
+    }
   }),
   defineMcpTool({
     name: 'website_list_starters',
