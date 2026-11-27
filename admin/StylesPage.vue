@@ -204,10 +204,7 @@ const valueOf = (variable: Variable, mode: Mode): StyleValue => variable.values[
 <template>
   <UDashboardPanel id="website-styles" :ui="{ body: 'p-0 sm:p-0' }">
     <template #header>
-      <UDashboardNavbar :title="t('website.siteStyles.title')">
-        <template #leading>
-          <UDashboardSidebarCollapse />
-        </template>
+      <AdminTopBar :title="t('website.siteStyles.title')">
         <template #right>
           <UButton
             v-if="changeable"
@@ -218,7 +215,7 @@ const valueOf = (variable: Variable, mode: Mode): StyleValue => variable.values[
             @click="save"
           />
         </template>
-      </UDashboardNavbar>
+      </AdminTopBar>
     </template>
 
     <template #body>

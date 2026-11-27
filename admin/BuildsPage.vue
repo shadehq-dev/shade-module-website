@@ -63,10 +63,7 @@ const columns = computed(() => [
 <template>
   <UDashboardPanel id="website-builds">
     <template #header>
-      <UDashboardNavbar :title="t('website.builds.title')">
-        <template #leading>
-          <UDashboardSidebarCollapse />
-        </template>
+      <AdminTopBar :title="t('website.builds.title')">
         <template #right>
           <UButton
             v-if="can('rebuild.trigger')"
@@ -85,7 +82,7 @@ const columns = computed(() => [
             @click="rebuildNow"
           />
         </template>
-      </UDashboardNavbar>
+      </AdminTopBar>
     </template>
 
     <template #body>
