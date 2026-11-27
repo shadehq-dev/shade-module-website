@@ -22,6 +22,7 @@ import { designCheck } from './server/design.ts'
 import { compileStylesPublishCheck, localStylesSaveCheck, partCompileStylesPublishCheck, partLocalStylesSaveCheck } from './server/styles.ts'
 import { themeCheck, themeMediaUses, themePublishCheck, themeSaveCheck } from './server/theme.ts'
 import { treeCheck, treeComponentsSaveCheck } from './server/trees.ts'
+import { navigationFoldSaveCheck } from './server/navigation-folds.ts'
 import { websiteTables } from './server/website.sql.ts'
 
 export * from './shared/actions.ts'
@@ -107,8 +108,8 @@ export default definePlugin({
     await createStartingParts(ctx)
   },
   saveChecks: {
-    [PAGES]: allSaveChecks(pageSaveCheck, pageLayoutSaveCheck, localStylesSaveCheck, interactionsSaveCheck, treeComponentsSaveCheck(PAGES)),
-    [PARTS]: allSaveChecks(partSaveCheck, partLocalStylesSaveCheck, partInteractionsSaveCheck, treeComponentsSaveCheck(PARTS)),
+    [PAGES]: allSaveChecks(pageSaveCheck, pageLayoutSaveCheck, localStylesSaveCheck, interactionsSaveCheck, treeComponentsSaveCheck(PAGES), navigationFoldSaveCheck),
+    [PARTS]: allSaveChecks(partSaveCheck, partLocalStylesSaveCheck, partInteractionsSaveCheck, treeComponentsSaveCheck(PARTS), navigationFoldSaveCheck),
     // The theme's web fonts are WOFF2 files, and the consent banner stays readable against the site's styles.
     [THEME]: themeSaveCheck
   },

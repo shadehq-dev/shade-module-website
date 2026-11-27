@@ -1,4 +1,5 @@
 {
+  "A navigation folds at a breakpoint the site doesn't have": "Een navigatie klapt in bij een breekpunt dat de site niet heeft",
   "A path cannot redirect to itself": "Een adres kan niet naar zichzelf doorverwijzen",
   "A published page lives at this path: change or unpublish the page first": "Op dit pad staat een gepubliceerde pagina: wijzig of depubliceer die pagina eerst",
   "Add the site's build hook in the plugin's settings first": "Voeg eerst de build-hook van de site toe in de instellingen van de plugin",

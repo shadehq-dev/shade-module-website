@@ -17,6 +17,9 @@ import { websitePages, websiteParts } from './collections.generated.sql.ts'
  * `validateStyles` gave them back, without the local styles (`website_local_styles`). `compiled_css`: what the last
  * publish compiled (`compileStyles`), the trees' local styles included.
  */
+/** The id of the styles' one row. */
+export const STYLES_ROW_ID = 1
+
 export const websiteStyles = pgTable('website_styles', {
   id: integer('id').primaryKey().default(1),
   sheet: jsonb('sheet').$type<Omit<StyleSheet, 'local'>>().notNull(),

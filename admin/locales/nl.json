@@ -1346,7 +1346,17 @@
       "defaultVariant": "De standaard",
       "useDefault": "De standaard",
       "linkHelp": "Een adres op de site of https://…",
-      "richtextHelp": "{label} toont de standaard van het component, of komt uit gegevens (tabblad Gegevens)."
+      "richtextHelp": "{label} toont de standaard van het component, of komt uit gegevens (tabblad Gegevens).",
+      "classes": "Klassen",
+      "classesHelp": "De stijlklassen van de site, op het buitenste element.",
+      "noClasses": "Geen klassen",
+      "fold": {
+        "default": "Onder 48rem (768 px), de standaard",
+        "never": "Nooit: het menu staat er altijd",
+        "below": "Onder {name} ({width} px)",
+        "atAndBelow": "Op en onder {name} ({width} px)",
+        "missing": "{id}: geen breekpunt van de site"
+      }
     },
     "embed": {
       "help": "HTML voor wat geen element of component dekt, zoals een kaart of een boekingswidget. Scripts, event handlers en scriptlinks worden geweigerd bij het opslaan, en de rest wordt opgeschoond als de pagina wordt getoond.",
@@ -1686,7 +1696,8 @@
         "label": "Navigatie",
         "props": {
           "label": "Naam voor schermlezers",
-          "toggleLabel": "Tekst van de menuknop"
+          "toggleLabel": "Tekst van de menuknop",
+          "foldAt": "Waar het menu inklapt"
         },
         "slots": {
           "items": "Onderdelen"

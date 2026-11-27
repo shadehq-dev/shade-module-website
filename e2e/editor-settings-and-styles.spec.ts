@@ -553,3 +553,41 @@ test('follows the pointer over an element in the Motion tab: nothing to play, wh
     server.close()
   }
 })
+
+test('sets where a navigation folds, from the site\'s breakpoints or never, and its classes', async ({ page }) => {
+  const { site, server } = await standIn()
+  const stamp = Date.now()
+  const styles = await (await page.request.get('/api/plugins/website/styles')).json() as { revision: string | null, base: string, breakpoints: { id: string, label?: string, width: number }[], classes: { id: string, name: string, rules: unknown[] }[] }
+  const menuClass = `menu${stamp}`
+  expect((await page.request.put('/api/plugins/website/styles', { data: { ...styles, classes: [...styles.classes, { id: menuClass, name: `Menu ${stamp}`, rules: [] }] } })).ok()).toBe(true)
+  try {
+    const content = { version: 2, nodes: [{ id: 'menu', type: 'component', component: 'shade:navigation', props: {}, slots: { items: [] } }] }
+    const { id, row } = await openEditor(page, site, `Folds ${stamp}`, content)
+    await row('menu').click()
+    await page.getByRole('tab', { name: 'Settings' }).click()
+    const panel = page.getByTestId('website-instance-settings')
+
+    // The choice names each breakpoint as the styles read it, beside the default and never.
+    await panel.getByTestId('website-instance-prop-foldAt').click()
+    const first = styles.breakpoints[0]!
+    const at = styles.base === 'desktop-first' ? 'At and below' : 'Below'
+    await expect(page.getByRole('option', { name: `${at} ${first.label ?? first.id} (${first.width} px)` })).toBeVisible()
+    await expect(page.getByRole('option', { name: 'Below 48rem (768 px), the default' })).toBeVisible()
+    await page.getByRole('option', { name: 'Never: the menu always shows' }).click()
+
+    await panel.getByTestId('website-instance-classes').click()
+    await page.getByRole('option', { name: `Menu ${stamp}` }).click()
+    await page.keyboard.press('Escape')
+    await expectAccessible(page)
+
+    await page.getByTestId('website-editor-save').click()
+    await expect(page.getByText('Page saved as a new draft').first()).toBeVisible()
+    const stored = await (await page.request.get(`/api/collections/website-pages/${id}`)).json() as { data: { content: { nodes: { props?: Record<string, unknown>, classes?: string[] }[] } } }
+    expect(stored.data.content.nodes[0]).toMatchObject({ props: { foldAt: { kind: 'literal', value: 'none' } }, classes: [menuClass] })
+  } finally {
+    const now = await (await page.request.get('/api/plugins/website/styles')).json() as typeof styles
+    await page.request.put('/api/plugins/website/styles', { data: { ...now, classes: now.classes.filter(item => item.id !== menuClass) } })
+    await settings(page.request, { previewUrl: 'http://localhost:4321' })
+    server.close()
+  }
+})
