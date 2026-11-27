@@ -9,7 +9,8 @@ and the website editor's packages (`@shadestack/tree`, `styles`, `expressions`, 
 core doesn't depend on), and works with SHADE `^0.1.0`. A new instance has none; install it for a business with a site.
 
 Its package, `@shadestack/plugin-website`, has a version line of its own (`versioning: 'own'`, `CHANGELOG.md`; SHADE
-decisions 0012 point 7 and website:0001 point 20) and gives other plugins the website editor's SDK:
+decisions 0012 point 7 and website:0001 point 20). Besides the plugin itself (its entry, `./collections` and `./tables`), it
+gives other plugins the website editor's SDK:
 - `@shadestack/plugin-website/sdk` (`sdk/index.ts`): the tree and style builders (`el`, `words`, `show`, `when`,
   `each`, `slot`, `use`, `on`, formulas; `v`, `rem`, `style`, `sides`, `radius`…), the starter helpers (`routeCall`,
   `stateIs`, `outcomes`, `labelledField`, `introHead`, `themeBorder`, `themeButton`, `themeControl`, `themeHeading`,
@@ -20,7 +21,11 @@ decisions 0012 point 7 and website:0001 point 20) and gives other plugins the we
 - `@shadestack/plugin-website/sdk/testing` (`sdk/testing.ts`): `checkComponent(starter, { uses })`, a starter checked
   as the editor checks it when an admin adds it (the loaded plugins' data sources and visitor routes, the default
   theme's variables), with `ComponentInCode` and `CheckComponentOptions`. For tests only.
-A plugin that gives starters (`contributes: { website: { starters } }`: appointments, commerce) takes this package as
+- (to be built) `@shadestack/plugin-website/server`: a server entry with `addRedirect`, through which SHADE's WordPress
+  importer makes a 301 redirect for each old permalink that changes, without touching the plugin's table.
+
+The SDK entry builds on `@shadestack/tree/build` and `@shadestack/styles/build`. A plugin that gives starters
+(`contributes: { website: { starters } }`: appointments, commerce) takes this package as
 an optional peer and a dev dependency, bundles the builders it uses, and works without this plugin installed (its
 components are then not registered). A starter's tree carries the tree format's schema version (`tree(…)` writes
 `{ version, nodes }` with the `@shadestack/tree` the giving plugin was built with); adding it checks the version with
@@ -30,7 +35,9 @@ The two entries moved here from SHADE's plugin SDK on 7 November 2026 (step 7 of
 editor's code out of core). Tests: `test/sdk/index.test.ts`, `test/sdk/testing.test.ts`.
 
 Until October 2026 this was part of SHADE's core (`shade/features/pages`, `layout`, `redirects`, the theme in
-`settings`, the deploys in `content-delivery`); decision website:0001 made it a plugin. Earlier history is in SHADE's repository.
+`settings`, the deploys in `content-delivery`); decision website:0001 made it a plugin. Core's migration `0008_site_tables_to_a_plugin` dropped the pages, navigation,
+footer and posts tables, redirects, theme and deploys, and this plugin's `0000_website` created its own (no instance
+stored them). Earlier history is in SHADE's repository.
 The old visual editor was not moved; the new visual editor (SHADE's website editor plan, track C) is built here:
 pages, headers, footers and components are trees of HTML elements and components, edited over the real site.
 
@@ -66,10 +73,21 @@ pages, headers, footers and components are trees of HTML elements and components
 - **The read API**, under the plugin's prefix `/api/v1/content/website`: `/pages`, `/pages/by-slug`, `/preview`,
   `/canvas`, `/layout`, `/redirects` (at most 10,000; more is refused with CONFLICT), `/theme.css`, `/styles.css` (`/api/v1/content/website/pages` …; no aliases at
   the old unprefixed addresses, as nothing was released), and the site data's `theme`, `fontFaces`, `navigation`,
-  `footer` and `links`, as SHADE's site and the framework packages read them.
+  `footer` and `links`, as SHADE's site and the framework packages read them. A published page gives `PublishedPage.tree`,
+  `.entry`, `.components`, `.header` and `.footer`; the shapes (`PublishedPage`, `PublishedPart`, `PublishedLayout`,
+  `PublishedComponent`, and `PublishedTheme` for the theme's keys) are `@shadestack/render`'s, and a frontend reads them
+  with `@shadestack/client/render`'s `createSiteClient` (`layout()`, `canvas(token)`, …).
 - **MCP tools** for AI clients: list and read pages and the layout, make draft pages, add, change, move and remove
   nodes one at a time, read the component library, set an element's own styles and a page's animations, and
-  translate a page's texts by node. Never publishing.
+  translate a page's texts by node. Never publishing. The tools: `website_list_pages`, `website_get_page`,
+  `website_get_layout`, `website_create_draft_page`, `website_add_node`, `website_update_node`, `website_move_node`,
+  `website_remove_node_from_draft`, `website_replace_nodes` (a node, or the whole content, replaced by a subtree),
+  `website_check_publish` (what publishing the saved draft would say: the accessibility check and `seoWarnings`),
+  `website_set_seo`, `website_translate_texts`, `website_list_components`, `website_list_starters`, `website_get_site`,
+  `website_get_styles`, `website_set_element_style`, `website_get_animations`, `website_set_animations`,
+  `website_get_theme`, `website_save_theme_draft` and those named below (structured data, copying, making a component).
+  A node edit given the `version` from `website_get_page` is refused when the draft changed since; `dryRun` runs a
+  save's checks in a transaction rolled back after them.
 - **Settings** on the Plugins screen: the Preview address and the build hook.
 
 ## Working on it
@@ -91,7 +109,7 @@ pnpm test:site    # SHADE's built site on its content (e2e/site-seed.ts)
 ```
 
 The browser tests need SHADE built first (`pnpm --dir ../../shade build`), Postgres and Redis (SHADE's test Redis, which starts on its own while Docker runs; or `E2E_REDIS_URL`). SHADE's site and the other
-plugins' site tests install this plugin first (`siteE2eConfig(…, { plugins })`), so its `e2e/site-seed.ts` is the
+plugins' site tests install this plugin first (`siteE2eConfig(…, { plugins })`, `pluginSiteE2eConfig(…, { plugins })`), so its `e2e/site-seed.ts` is the
 content every site test builds on.
 
 ## Code and tests
@@ -109,7 +127,12 @@ manifest parts of SHADE it fills, its API and read models, and its tests. Paths 
   pages, `threadTasks` (`accessibility`: that run, in its thread), `paths`, `read`, `rebuild`, `links` (its theme for SHADE's own page of a signed link), `mediaUsers`, `adminFrames`, `on` (`paths.addresses.moved`, `plugins.plugin.switched`, with the `subscribe` capability), the `cache` capability (the site data's navigation, footer and links), `mcp`,
   `server.routes`, `admin` (pages, the visual editor's page, its sidebar group, two dashboard widgets, the editor's and
   the accessibility panel) and its
-  `permissions` (`WEBSITE_ACTIONS`, editors' grants).
+  `permissions` (`WEBSITE_ACTIONS` in `shared/actions.ts`: `website.pages.design`, `website.pages.build`,
+  `website.styles.read`, `website.styles.update`, `website.components.read`, `website.components.manage`,
+  `website.embeds.manage`, `website.redirects.read`, `website.redirects.manage`, `website.builds.read` and
+  `website.builds.trigger`; the collections keep their own, `collections.website-pages.read`, `.publish`, …; the
+  `editor` and `ai` roles' grants, decision website:0001 point 2). The Theme screen is the theme entry's editor
+  (`admin.editorRoute`).
 - `shared/collections.ts`: `website-pages` (its `content` a json field checked by `website:tree`, editor plan C3; `linkable`, `templates`,
   `ai: false` with `access.ai` for its page tools), `website-navigation` and `website-footer` (singletons, read by the ai role), `website-theme` (a hidden singleton,
   `tokens` checked by `website:theme`, `ai: false` with `access.ai` read and update, the Theme page its editor), `website-posts` (item
@@ -190,8 +213,8 @@ manifest parts of SHADE it fills, its API and read models, and its tests. Paths 
   `test/admin/motion.test.ts`, the editor's "animates an element in the Motion tab" and the site's "plays a page's
   animations" and "plays the animation the editor previews".
   Roles and locks (C6, decision website:0003): `website.pages.design` and `website.pages.build` (both granted to editors
-  and the AI); the content check (`server/trees.ts`) holds builders and content editors to `editProblems` when a page,
-  header or footer is saved; `server/styles.ts`'s `assertStyleLocksKept` refuses a change to the own styles of
+  and the AI); the content check (`server/trees.ts`) holds builders and content editors to `editProblems` (against `stored()`,
+  after `readTree`) when a page, header or footer is saved; `server/styles.ts`'s `assertStyleLocksKept` refuses a change to the own styles of
   a node with a `styles` lock for whoever isn't a designer. Tests: `test/server/roles.test.ts`, `test/server/trees.test.ts`; the browser test "locks parts
   of a page as a designer, and holds a content editor to texts and to the locks (C6)" in `e2e/editor-settings-and-styles.spec.ts`.
 - `server/starters/` (editor plan C5b; `library.ts`, `account.ts`, `helpers.ts`): the starter components as data (`STARTERS`, built per site by
@@ -199,7 +222,9 @@ manifest parts of SHADE it fills, its API and read models, and its tests. Paths 
   by `sourceShape` from their data source, C5c; the account
   starters `sign-in`, `sign-up`, `reset-password` and `my-account` with `ACCOUNT_WORDS` and `ACCOUNT_PAGES`, their link
   properties to each other's pages, layout plan step 2),
-  `starterList`, `starterKey` (`list-<source>`); `shared/starters.ts` (`StarterInfo`, `AddStarterInput` with `source`
+  `starterList`, `starterKey` (`list-<source>`, so `list-website-posts`); the plugin's own: Section, Spacer, Columns, Grid,
+  Text, Hero, Call to action, Features with Feature, FAQ with Question, Download, List, Cards, Account, Search and the
+  language switcher, and the account starters linking to `/account`, `/sign-up` and `/reset-password` by default; `shared/starters.ts` (`StarterInfo`, `AddStarterInput` with `source`
   and `item`). `server/starters/service.ts`'s `listStarters` and `addStarter` (with the components their slots take,
   their own styles and their variants' classes, checked by `validateStyles` as a whole, in one transaction), at
   `GET /components/starters` and `POST /components/starters/:name`. `editorData` gives `page` (`PAGE_TYPE`, the site's
@@ -216,14 +241,18 @@ manifest parts of SHADE it fills, its API and read models, and its tests. Paths 
   0012 point 26): an item of one of its giver's data sources (`pick.source`), which `listStarterPicks` lists by title
   (`GET /components/starters/:name/pick`, with whether the library has it already) and `addStarter` takes as `item`:
   the item becomes the default of its source property `pick.prop` (`{ source, parameters: { [pick.parameter]: id } }`)
-  and the starter is added once per item, named by `pickedName` (`forms-form-contact`). The forms plugin's Form starter
+  and the starter is added once per item, named by `pickedName` (`forms-form-contact`; this plugin's own Form starter
+  and `form: true` are gone). A given starter's name starts with its plugin's (`appointments-booking`); its plugin
+  checks it in tests with `checkComponent`. The forms plugin's Form starter
   is its first user; `editorData`'s `routes` carry each route's `answer`,
   and the editor types answer states with it (`statesOf`, `islandScope` and `scopeAt` take the routes).
   `IslandState.vue` edits a route's answer state (its route) and **Keep in the browser**; `ActionsEditor.vue` a route
   call's address values, its answer state and its status.
 - `server/pages.ts`: typed views over the collection service (`listPages`, `getPage`, `createPage`, `saveDraft`,
-  `untranslatedTexts`, `translatePageTexts`), the save check (`RESERVED_SLUGS`, item paths that contain one another, one template per
-  collection) and the template publish check.
+  `untranslatedTexts`, `translatePageTexts`), the save check (`RESERVED_SLUGS`: `preview`, `pagefind`, `_astro` and `_server-islands`; item paths that
+  contain one another, one template per collection) and the template publish check. A page's template settings are
+  `templateFor` and `itemPath`; a collection opts in to item pages with `itemPages: true`, which needs a slug field and
+  `publicApi`.
 - `server/paths.ts`: the address sources `website.pages` and `website.items` and the item paths. Items are read with
   core's `listPublishedSummaries` (slug, title, `seo.noindex` and dates, one query per collection and language), and
   linked items' paths (`itemLinkPaths`, also used by the read models' links) with one read per collection, not one per
@@ -236,9 +265,12 @@ manifest parts of SHADE it fills, its API and read models, and its tests. Paths 
   `server/layout.ts` (the published navigation and footer, read by their published version only), `server/theme.ts` (the
   published and draft theme, its field, save and publish checks, its changes for the history, its media use), `server/styles.ts` (`saveStyles`,
   `localStylesSaveCheck`, `compileStylesPublishCheck`; a node's local styles stay while its working copy, its
-  published version or a version waiting to be published has it, `versionsAwaitingPublish`), `server/accessibility.ts`
-  (`accessibilityPrecheck`, `accessibilityPublishCheck`, `accessibilityTask` (the thread task),
-  `accessibilityBudget`; the check's input, which the publish compares with what the precheck checked, holds only the
+  published version or a version waiting to be published has it, `versionsAwaitingPublish`, each read again `FOR SHARE`
+  against a save's `FOR UPDATE`), `server/seo.ts` (`seoWarnings`, the search engine lint; a missing h1 is the
+  accessibility check's `heading-missing`), `server/accessibility.ts`
+  (`accessibilityPrecheck`, `accessibilityPublishCheck`, `accessibilityTask` (the thread task: `validateTree`, then
+  `@shadestack/a11y`'s `checkAccessibility`; a run that stops with `internal` publishes nothing), core calls each as the
+  plugin's code (`forPlugin`), `accessibilityBudget`; the check's input, which the publish compares with what the precheck checked, holds only the
   styles the page reads: the sheet's global parts and the local styles of its own tree and its components'), `server/redirects.ts` (`followMoves`, `followPluginSwitch`), `server/builds.ts`
   (`siteRebuild`; `callBuildHook`, the webhook POSTed with `pluginFetch` and `allowInternal: 'rebuild'`; `reportBuild`, `rebuildNow`), `server/preview.ts` (preview links, the canvas link `createCanvasLink`, `previewOrigins`),
   `server/mcp.ts` (its MCP tools: pages node by node, `website_add_node`, `website_update_node`, `website_move_node`,
@@ -290,7 +322,8 @@ manifest parts of SHADE it fills, its API and read models, and its tests. Paths 
 
 The site's headers and footers are trees (decision website:0001's amendment), in the collection
 `website-parts` (`PARTS` in `shared/collections.ts`: title, kind, default, content; hidden from the content menu, not
-for the AI). A page's `layout` group picks one of each kind, or none.
+for the AI). A page's `layout` group picks one of each kind, or none (`noHeader`, `noFooter`). The old globals (the
+`/globals` screens, `/api/globals/*`, the globals service and the `globals.*` actions) stay removed.
 
 - `server/parts.ts`: `partFor` (the part a page shows: none, its own published pick of the right kind, the published
   default, or none) gives `PublishedPart`; `shownPartTree` reads the same tree through a transaction, for the
@@ -357,7 +390,7 @@ Each through `@shadestack/plugin-sdk` ([Writing a plugin](https://docs.shadehq.d
 Session routes under `/api/plugins/website`: `POST /theme/preview`, `POST /theme/google-fonts`,
 `GET`/`PUT /styles`, `POST /pages/:id/preview`, `POST /pages/:id/canvas` (a link to the page on
 the site's edit route, `/preview/canvas`), `GET /pages/overview`,
-`GET /pages/:id/accessibility`, `POST /pages/:id/accessibility/check`, `POST /parts/:id/accessibility/check`, `POST /parts/:id/canvas`, `POST /parts/:id/default`, `POST /parts/start`, `GET`/`POST /redirects`, `DELETE /redirects/:id`, `GET`/`POST /builds`; with the site's
+`GET /pages/:id/accessibility`, `POST /pages/:id/accessibility/check`, `POST /parts/:id/accessibility/check`, `POST /parts/:id/canvas`, `POST /components/:name/canvas`, `POST /parts/:id/default`, `POST /parts/start`, `GET`/`POST /redirects`, `DELETE /redirects/:id`, `GET`/`POST /builds`; with the site's
 build token, `POST /builds/report`. Public, under `/api/v1/account/website`: `GET
 /social-image/:locale/:page/:key` and `GET /social-image/:locale/:page/:item/:key` (a page's generated social image,
 PNG). Its pages, navigation, footer, posts and theme use the collection routes
@@ -534,8 +567,9 @@ Facts the guide used to give, kept here for developers.
   (also among the live pages) is refused with CONFLICT naming the page that already is the template; a save whose base
   version is no longer the latest (someone else saved in between) is refused with CONFLICT and the editor offers to
   reload.
-- Admin routes: the Header and footer screen is `/plugins/website/parts` (a part's editor
-  `/plugins/website/parts/<id>/edit`); the Navigation and Footer screens are the collection routes
+- Admin routes: the visual editor is `/plugins/website/pages/<id>/edit` for a page and
+  `/plugins/website/components/<name>/edit` for a component (decision website:0002); the Header and footer screen is
+  `/plugins/website/parts` (a part's editor `/plugins/website/parts/<id>/edit`); the Navigation and Footer screens are the collection routes
   `/collections/website-navigation` and `/collections/website-footer`; Site styles is `/plugins/website/styles`.
 - Header and footer on the site: rendered on the same renderer as the page, with their own styles; `<main>` holds the
   page. AI clients read the published layout with the MCP tool `website_get_layout` (`content.read`).
