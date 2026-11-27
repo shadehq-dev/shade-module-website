@@ -5,7 +5,6 @@
   "Canonical URL": "Canonieke URL",
   "Columns": "Kolommen",
   "Content": "Inhoud",
-  "Copyright": "Copyright",
   "Date": "Datum",
   "Default": "Standaard",
   "Dropdown items": "Items in het uitklapmenu",
@@ -58,7 +57,6 @@
   "Website": "Website",
   "X": "X",
   "YouTube": "YouTube",
-  "{year} is replaced with the current year.": "{year} wordt vervangen door het huidige jaar.",
   "Own styles and animations": "Eigen stijlen en animaties",
   "Changes when its own styles or animations change, so they go live with it.": "Verandert als de eigen stijlen of animaties veranderen, zodat ze ermee live gaan.",
   "Structured data": "Gestructureerde gegevens",
@@ -89,5 +87,7 @@
   "Currency": "Valuta",
   "Euro": "Euro",
   "Pound sterling": "Pond sterling",
-  "US dollar": "Amerikaanse dollar"
+  "US dollar": "Amerikaanse dollar",
+  "Closing words": "Slotwoorden",
+  "The copyright and anything after it, such as the licence. {year} is replaced with the current year; a blank line starts a new paragraph.": "Het copyright en wat erna komt, zoals de licentie. {year} wordt het huidige jaar; een lege regel begint een nieuwe alinea."
 }

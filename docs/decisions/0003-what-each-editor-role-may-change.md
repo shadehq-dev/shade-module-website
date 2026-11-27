@@ -24,12 +24,13 @@ follows the editors', so its MCP tools keep working.
    builder; whoever may save the entry without either is a content editor. The website plugin's cover its pages and
    its headers and footers. Custom roles combine the actions; core's team roles don't change.
 2. **Admins, editors and the AI are designers** (Dimitri, 29 October 2026, for editors; the AI follows them): the
-   website plugin grants editors and the `ai` role both actions, so nothing changes for an existing team or for the
-   AI's MCP tools, which add, move and remove elements in drafts, and (Dimitri, 27 November 2026: "Let it delete")
-   delete a header or footer nothing shows. Builders and content editors are custom roles, so a
-   team can give client staff a role that changes only texts and media, or one that builds pages from the library,
-   without them breaking the design. A data token that may write pages holds neither action (a token's grants are
-   collection actions only), so it is a content editor.
+   website plugin grants editors and the `ai` role both actions, so nothing changes for an existing team or for the AI's
+   MCP tools, which add, move and remove elements in drafts, of pages and (since 27 November 2026) of headers and
+   footers (Dimitri: "Let it create, full freedom on design."), whose collection gives the `ai` role reading, making,
+   updating and (Dimitri: "Let it delete") moving one nothing shows to the trash, never publishing. Builders and
+   content editors are custom roles, so a team can give client staff a role that changes only texts and media, or one
+   that builds pages from the library, without them breaking the design. A data token that may write pages holds
+   neither action (a token's grants are collection actions only), so it is a content editor.
 3. **What each may change**:
    - a **designer**: anything, locks included. A designer sets and lifts locks, so locks never stop one;
    - a **content editor**: the literal values of a text, an element's attributes, an instance's properties and an

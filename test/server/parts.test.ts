@@ -13,6 +13,7 @@ import { emptyStyleSheet } from '@shadestack/styles'
 import { createPartCanvasLink } from '../../server/preview.ts'
 import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
 import type { PublishedPage } from '@shadestack/render/published'
+import { resolvePage, toHtml } from '@shadestack/render'
 
 /*
  * The site's headers and footers as trees (Dimitri, 30 October 2026): one default of each kind, others a page picks,
@@ -71,6 +72,35 @@ describe('headers and footers', () => {
     expect(await items('website.social')).toEqual([{ platform: 'github', label: 'GitHub', url: 'https://github.com/shadehq-dev', icon: 'github' }])
     expect(await items('website.footer-info')).toEqual([{ copyright: `© ${new Date().getUTCFullYear()} Voorbeeld`, hasYear: true, before: '© ', after: ' Voorbeeld' }])
     expect(JSON.stringify(home.footer!.tree)).toContain('shade:year')
+  })
+
+  it('gives the footer\'s closing words as paragraphs, a blank line between them, up to 1,000 characters', async () => {
+    const licence = `The code is licensed under the Apache License 2.0. ${'Words about the name. '.repeat(30)}`.trim()
+    const words = `© {year} Voorbeeld\n\n${licence}`
+    expect(words.length).toBeGreaterThan(200)
+    const footer = await saveEntry(admin(), 'website-footer', '1', { data: { columns: [], social: [], copyright: words }, baseVersionId: null })
+    await publishEntry(admin(), 'website-footer', footer.id, {})
+    const items = (await resolveDataSource(site.token(), 'website.footer-info', {}, {})).map(item => item.data)
+    expect(items).toEqual([
+      { copyright: `© ${new Date().getUTCFullYear()} Voorbeeld`, hasYear: true, before: '© ', after: ' Voorbeeld' },
+      { copyright: licence, hasYear: false, before: licence, after: '' }
+    ])
+    await expect(saveEntry(admin(), 'website-footer', '1', { data: { copyright: 'x'.repeat(1001) }, baseVersionId: footer.meta.latestVersionId })).rejects.toMatchObject({ code: 'VALIDATION' })
+  })
+
+  it('writes the closing words as text on the footer, never as HTML', async () => {
+    await createStartingParts(admin())
+    const footer = await saveEntry(admin(), 'website-footer', '1', { data: { columns: [], social: [], copyright: '<script>alert(1)</script> {year} <b>Bold</b>\n\n<img src=x onerror=alert(1)>' }, baseVersionId: null })
+    await publishEntry(admin(), 'website-footer', footer.id, {})
+    const home = await createEntry(admin(), PAGES, { data: { title: 'Home', slug: '', content: tree() } })
+    await publishEntry(admin(), PAGES, home.id, {})
+    const part = (await site.read<PublishedPage>('/pages/by-slug', { slug: '' })).footer!
+    const items = (await resolveDataSource(site.token(), 'website.footer-info', {}, {})).map(item => item.data)
+    const written = toHtml(resolvePage({ tree: part.tree, locale: 'nl', sources: source => (source.source === 'website.footer-info' ? items as never : []) }).nodes)
+    expect(written).toContain('&lt;script&gt;alert(1)&lt;/script&gt;')
+    expect(written).toContain('&lt;b&gt;Bold&lt;/b&gt;')
+    expect(written).toContain('&lt;img src=x onerror=alert(1)&gt;')
+    expect(written).not.toMatch(/<script|<b>|<img/)
   })
 
   it('mark the page shown in the menu, in each language, its dropdown items too', async () => {

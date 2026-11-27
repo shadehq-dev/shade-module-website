@@ -155,14 +155,16 @@ export const parts = defineCollection({
   indexes: [{ fields: ['kind'], unique: true, where: { default: true } }],
   // Their own screen (Header and footer), not the generic collection list.
   admin: { section: 'website', group: 'Website', icon: 'i-lucide-panels-top-left', hidden: true },
+  // Not core's entry tools: the AI makes and changes a header's or footer's tree with the website's tools (partId), as a
+  // page's (website:0001's amendment of 27 November 2026). It drafts and makes one; a person publishes it.
   ai: false,
-  // The AI removes a header or footer it no longer needs (Dimitri, 27 November 2026: "Let it delete"), through
-  // website_delete_part, which refuses one in use; core's ceiling lets it for this collection only (decision 0010
-  // point 4). Publishing stays a person's.
+  // The AI moves a header or footer it no longer needs to the trash (Dimitri, 27 November 2026: "Let it delete"),
+  // through website_delete_part, which refuses one in use; core's ceiling lets it for this collection only (decision
+  // 0010 point 4). Restoring, removing for good and publishing stay a person's.
   aiDeletes: true,
   access: {
     editor: ['read', 'create', 'update', 'publish', 'delete'],
-    ai: ['read', 'delete']
+    ai: ['read', 'create', 'update', 'delete']
   }
 })
 
@@ -200,8 +202,9 @@ export const navigation = defineCollection({
   ],
   admin: { icon: 'i-lucide-menu', section: 'website', group: 'Website' },
   publicApi: {},
-  // The AI reads the layout for context (website_get_layout), never edits it.
-  access: { editor: ['read', 'create', 'update', 'publish', 'delete'], ai: ['read'] }
+  // The AI drafts the menu with core's entry tools (website:0001's amendment of 27 November 2026); a person publishes.
+  ai: { read: true, write: true },
+  access: { editor: ['read', 'create', 'update', 'publish', 'delete'], ai: ['read', 'create', 'update'] }
 })
 
 /** The footer. Its published version is the read API's `footer` (`FooterContent`). */
@@ -246,11 +249,13 @@ export const footer = defineCollection({
         { kind: 'url', name: 'url', label: 'URL', required: true }
       ]
     },
-    { kind: 'text', name: 'copyright', label: 'Copyright', help: '{year} is replaced with the current year.', maxLength: 200 }
+    { kind: 'textarea', name: 'copyright', label: 'Closing words', help: 'The copyright and anything after it, such as the licence. {year} is replaced with the current year; a blank line starts a new paragraph.', maxLength: 1000 }
   ],
   admin: { icon: 'i-lucide-panel-bottom', section: 'website', group: 'Website' },
   publicApi: {},
-  access: { editor: ['read', 'create', 'update', 'publish', 'delete'], ai: ['read'] }
+  // The AI drafts the footer's columns and closing words with core's entry tools, as the menu; a person publishes.
+  ai: { read: true, write: true },
+  access: { editor: ['read', 'create', 'update', 'publish', 'delete'], ai: ['read', 'create', 'update'] }
 })
 
 /**

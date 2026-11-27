@@ -59,10 +59,13 @@ schedule; **team members** (except the `editor` role and the visual editor) and 
    - Switching the plugin on makes the starting header and footer, published as the defaults; the screen makes them on
      a site that has none.
    - What old 0008 removed stays removed: the globals screens, routes, service and actions. Layout changes are saved
-     and published on their own, never together with a page. The AI can read the layout but never draft or publish it.
-     It may delete a header or footer nothing shows (Dimitri, 27 November 2026: "Let it delete", confirmed
-     "Correct"): never the default of its kind, never one a page picks; it goes to the trash, where a person restores
-     it or removes it for good. The collection opts in with `aiDeletes` (SHADE decision 0010 point 4).
+     and published on their own, never together with a page. The AI drafts the layout as it drafts pages (27 November
+     2026, so a site can be built over MCP; Dimitri: "Let it create, full freedom on design."): it makes headers and
+     footers and changes their trees with the node tools (point 11), and the Navigation and Footer entries with core's
+     entry tools. It never publishes a header or footer; a person does. It may delete one nothing shows (Dimitri: "Let
+     it delete", confirmed "Correct"): never the default of its kind, never one a page picks; it goes to the trash,
+     where a person restores it or removes it for good. The collection opts in with `aiDeletes` (SHADE decision 0010
+     point 4).
 4. **Item templates and item pages.** A collection opts in to item pages, which needs a slug field and a public API;
    plugins do the same for theirs (commerce's products).
    - A page becomes a collection's template in its page settings, with an address for the items, translated like a
@@ -179,11 +182,15 @@ schedule; **team members** (except the `editor` role and the visual editor) and 
       its address ending in a hash of what it shows, so it changes with them. It is laid out as an SVG with its text as
       outlines and drawn as a PNG by the SDK ([0012](https://github.com/shadehq-dev/shade/blob/main/docs/decisions/0012-the-plugin-sdk-and-how-plugins-connect.md) point 19), on the server only, kept in the process's memory, never
       stored; a theme without a web font gets none, since no font of the server is used. Previews get none.
-11. **Its MCP tools**, safe for the AI, drafting only. They list and read pages, the layout, the site, the components
-    and the starters; make a draft page; change pages node by node or a whole part at once (a node, or the whole
-    content, replaced by a subtree in one change); place the library's components (their properties, variants and
-    slots); translate texts by node; set a page's SEO fields; and set an element's own styles and a page's animations,
-    which go live when a person publishes that page (point 6).
+11. **Its MCP tools**, safe for the AI, drafting only. They list and read pages, the headers and footers, the layout,
+    the site, the components (SHADE's widgets with them) and the starters; make a draft page; change a page's or a
+    header's or footer's tree node by node or a whole part at once (a node, or the whole content, replaced by a subtree
+    in one change); place the library's components and SHADE's widgets (their properties, variants, slots and parts);
+    translate texts by node; set a page's SEO fields; set an element's own styles and a page's, header's or footer's
+    animations, which go live when a person publishes it (point 6); make a header or footer, unpublished and not the
+    default, and move one nothing shows to the trash (point 3); and add, change or remove the site's classes, variables and breakpoints, against the styles' revision,
+    checked as the Site styles screen's save, which go live with the next publish. The Navigation and Footer entries
+    take drafts through core's entry tools.
     - A node edit given the page's version is refused when the draft changed since. A dry run runs every check a save
       runs, in a transaction rolled back after them, and saves nothing. The publish check says what publishing the
       saved draft would (the accessibility errors and warnings, and point 7's search engine warnings) and publishes
@@ -323,7 +330,7 @@ Core's tests are cited by their path in the `shade` repository, the website plug
 | A save check's write surviving a refused save | Save checks run in the save's transaction | `shade/test/features/entries/server/save-checks.test.ts`: "undoes what a check wrote when the save is refused" |
 | A page hiding the preview, search or the islands' path | Slugs and item addresses may not start with the site's own segments (`RESERVED_SLUGS`) | `plugins/website/test/server/read.test.ts`: "keeps page and item addresses apart from the languages, the site and each other"; `plugins/website/e2e/website.spec.ts`: "edits pages as entries of its collection, with the site's own paths kept free" |
 | The admin framing another origin | `frame-src` holds only http(s) origins the plugins that are on name, asked as each plugin | `shade/test/features/plugin-manager/server/admin-parts.test.ts`: "takes the origins that the plugins that are on name, asked as each plugin, and only http(s) origins" |
-| The AI publishing or deleting through a plugin's tools, or editing the layout | MCP never reaches a collection's publish or delete, a plugin's included; the page tools draft only; the layout is read only | `shade/test/features/ai/server/mcp/tools.test.ts`: "never lets MCP publish or delete entries of any collection, a plugin's too"; `plugins/website/test/server/mcp.test.ts`: "creates an unpublished page, from elements and text only", "never publishes, and reaches neither the layout's writes nor another role's actions" |
+| The AI publishing or removing what it drafts, or drafting past its role | MCP never reaches a collection's publish, nor its delete but for a collection that says `aiDeletes` (to the trash only). The AI drafts pages, headers and footers (it makes them too, unpublished and not the default; their trees, own styles and animations), the Navigation and Footer entries, and the site's classes, variables and breakpoints; a person publishes. The `ai` role reads, makes and updates headers and footers, and moves one nothing shows to the trash with `website_delete_part` (never the default, never one a page picks); restoring, removing for good and publishing stay a person's. A class, variable or breakpoint change is checked as a save of the styles, against the revision read | `shade/test/features/ai/server/mcp/tools.test.ts`: "never lets MCP publish or delete entries of any collection, a plugin's too"; `plugins/website/test/server/mcp.test.ts`: "creates an unpublished page, from elements and text only", "never publishes a page, and reaches no other role's actions", "lists, reads and edits a header as a page: nodes, own styles, animations, the publish check and translation, as drafts", "makes a header or footer, unpublished and not the default, which a person publishes", "lets the AI draft the navigation and the footer, which a person publishes", "adds, changes and removes the site's classes, variables and breakpoints, against the revision it read", "moves one nothing uses to the trash, where a person can restore it", "refuses the default one, and one a page picks, saying why"; `shade/test/features/entries/server/trash.test.ts`: "lets the AI move an entry of a collection that says aiDeletes to the trash, never restore or purge it (decision 0010 point 4)" |
 | A data token reaching pages | Data tokens refuse collections whose entries have an address (`linkable`) | `apps/api/test/routes/data.test.ts`: "needs collections for a data token, and only for a data token" |
 | Redirect chains and loops | Every redirect points at a final target; a loop is refused | `plugins/website/test/server/redirects.test.ts`: "never makes chains or loops" |
 | Core growing a website part again, or naming the plugin | The architecture test and the plugin names rule | `test/scripts/architecture/architecture.test.ts`: "has none of the website’s parts and imports none"; `test/scripts/plugin-names.test.ts` |
