@@ -219,7 +219,7 @@ const valueOf = (variable: Variable, mode: Mode): StyleValue => variable.values[
     </template>
 
     <template #body>
-      <div class="mx-auto flex w-full max-w-4xl flex-col gap-6 p-4 sm:p-6" data-testid="website-site-styles">
+      <div class="flex w-full flex-col gap-6 p-4 sm:p-6" data-testid="website-site-styles">
         <UAlert v-if="error" color="error" variant="subtle" icon="i-lucide-triangle-alert" :title="t('website.siteStyles.unavailable')" :description="apiErrorMessage(error)" />
         <UAlert
           v-if="conflict"
@@ -251,289 +251,292 @@ const valueOf = (variable: Variable, mode: Mode): StyleValue => variable.values[
           </template>
         </UAlert>
 
-        <UPageCard :title="t('website.siteStyles.base.title')" :description="t('website.siteStyles.base.description')" variant="subtle">
-          <div class="flex max-w-sm items-center gap-2">
-            <SegmentedButtons
-              :model-value="sheet.base"
-              :items="baseItems"
-              :label="t('website.siteStyles.base.title')"
-              :disabled="!changeable || baseLocked"
-              @update:model-value="(base: string) => change((current: StyleSheet) => withBase(current, base as StyleSheet['base']))"
-            />
-            <UIcon v-if="baseLocked" name="i-lucide-lock" class="size-4 shrink-0 text-muted" :aria-label="t('website.siteStyles.base.lockedShort')" />
-          </div>
-          <p v-if="baseLocked" class="text-sm text-muted" data-testid="website-styles-base-locked">
-            {{ t('website.siteStyles.base.locked') }}
-          </p>
-        </UPageCard>
-
-        <UPageCard :title="t('website.siteStyles.breakpoints.title')" :description="t(`website.siteStyles.breakpoints.description.${sheet.base}`)" variant="subtle">
-          <ul class="flex flex-col gap-2" data-testid="website-styles-breakpoints">
-            <li v-for="point in sheet.breakpoints" :key="point.id" class="flex flex-wrap items-center gap-2" :data-testid="`website-breakpoint-${point.id}`">
-              <UInput
-                :model-value="point.label ?? point.id"
-                size="sm"
-                class="max-w-64 min-w-40 flex-1"
-                :aria-label="t('website.siteStyles.breakpoints.name')"
-                :disabled="!changeable"
-                @change="(event: Event) => change((current: StyleSheet) => withBreakpoint(current, point.id, { label: (event.target as HTMLInputElement).value.trim() || point.id }))"
+        <AdminFormGrid>
+          <UPageCard :title="t('website.siteStyles.base.title')" :description="t('website.siteStyles.base.description')" variant="subtle">
+            <div class="flex max-w-sm items-center gap-2">
+              <SegmentedButtons
+                :model-value="sheet.base"
+                :items="baseItems"
+                :label="t('website.siteStyles.base.title')"
+                :disabled="!changeable || baseLocked"
+                @update:model-value="(base: string) => change((current: StyleSheet) => withBase(current, base as StyleSheet['base']))"
               />
-              <div class="w-32">
+              <UIcon v-if="baseLocked" name="i-lucide-lock" class="size-4 shrink-0 text-muted" :aria-label="t('website.siteStyles.base.lockedShort')" />
+            </div>
+            <p v-if="baseLocked" class="text-sm text-muted" data-testid="website-styles-base-locked">
+              {{ t('website.siteStyles.base.locked') }}
+            </p>
+          </UPageCard>
+
+          <UPageCard :title="t('website.siteStyles.breakpoints.title')" :description="t(`website.siteStyles.breakpoints.description.${sheet.base}`)" variant="subtle">
+            <ul class="flex flex-col gap-2" data-testid="website-styles-breakpoints">
+              <li v-for="point in sheet.breakpoints" :key="point.id" class="flex flex-wrap items-center gap-2" :data-testid="`website-breakpoint-${point.id}`">
+                <UInput
+                  :model-value="point.label ?? point.id"
+                  size="sm"
+                  class="max-w-64 min-w-40 flex-1"
+                  :aria-label="t('website.siteStyles.breakpoints.name')"
+                  :disabled="!changeable"
+                  @change="(event: Event) => change((current: StyleSheet) => withBreakpoint(current, point.id, { label: (event.target as HTMLInputElement).value.trim() || point.id }))"
+                />
+                <div class="w-32">
+                  <StyleNumber
+                    :model-value="point.width"
+                    integer
+                    :min="1"
+                    :max="10000"
+                    suffix="px"
+                    :label="t('website.siteStyles.breakpoints.width')"
+                    :disabled="!changeable"
+                    @update:model-value="(width: number | null) => width !== null && change((current: StyleSheet) => withBreakpoint(current, point.id, { width }))"
+                  />
+                </div>
+                <UButton
+                  v-if="changeable"
+                  icon="i-lucide-trash-2"
+                  color="neutral"
+                  variant="ghost"
+                  size="sm"
+                  :aria-label="t('website.siteStyles.remove', { name: point.label ?? point.id })"
+                  :title="t('website.siteStyles.remove', { name: point.label ?? point.id })"
+                  @click="removeOrShow(point.label ?? point.id, breakpointUses(sheet, point.id), (current: StyleSheet) => withoutBreakpoint(current, point.id))"
+                />
+              </li>
+            </ul>
+            <form v-if="changeable" class="flex flex-wrap items-end gap-2" @submit.prevent="addBreakpoint">
+              <UFormField :label="t('website.siteStyles.breakpoints.name')" class="max-w-64 min-w-40 flex-1">
+                <UInput v-model="newBreakpoint.label" size="sm" class="w-full" data-testid="website-breakpoint-new-name" />
+              </UFormField>
+              <UFormField :label="t('website.siteStyles.breakpoints.width')" class="w-32">
                 <StyleNumber
-                  :model-value="point.width"
+                  :model-value="newBreakpoint.width"
+                  optional
                   integer
                   :min="1"
                   :max="10000"
                   suffix="px"
                   :label="t('website.siteStyles.breakpoints.width')"
-                  :disabled="!changeable"
-                  @update:model-value="(width: number | null) => width !== null && change((current: StyleSheet) => withBreakpoint(current, point.id, { width }))"
+                  data-testid="website-breakpoint-new-width"
+                  @update:model-value="(width: number | null) => newBreakpoint.width = width"
                 />
-              </div>
-              <UButton
-                v-if="changeable"
-                icon="i-lucide-trash-2"
-                color="neutral"
-                variant="ghost"
-                size="sm"
-                :aria-label="t('website.siteStyles.remove', { name: point.label ?? point.id })"
-                :title="t('website.siteStyles.remove', { name: point.label ?? point.id })"
-                @click="removeOrShow(point.label ?? point.id, breakpointUses(sheet, point.id), (current: StyleSheet) => withoutBreakpoint(current, point.id))"
-              />
-            </li>
-          </ul>
-          <form v-if="changeable" class="flex flex-wrap items-end gap-2" @submit.prevent="addBreakpoint">
-            <UFormField :label="t('website.siteStyles.breakpoints.name')" class="max-w-64 min-w-40 flex-1">
-              <UInput v-model="newBreakpoint.label" size="sm" class="w-full" data-testid="website-breakpoint-new-name" />
-            </UFormField>
-            <UFormField :label="t('website.siteStyles.breakpoints.width')" class="w-32">
-              <StyleNumber
-                :model-value="newBreakpoint.width"
-                optional
-                integer
-                :min="1"
-                :max="10000"
-                suffix="px"
-                :label="t('website.siteStyles.breakpoints.width')"
-                data-testid="website-breakpoint-new-width"
-                @update:model-value="(width: number | null) => newBreakpoint.width = width"
-              />
-            </UFormField>
-            <UButton type="submit" icon="i-lucide-plus" :label="t('website.siteStyles.breakpoints.add')" size="sm" :disabled="!newBreakpoint.label.trim()" />
-          </form>
-        </UPageCard>
+              </UFormField>
+              <UButton type="submit" icon="i-lucide-plus" :label="t('website.siteStyles.breakpoints.add')" size="sm" :disabled="!newBreakpoint.label.trim()" />
+            </form>
+          </UPageCard>
 
-        <UPageCard :title="t('website.siteStyles.containers.title')" :description="t('website.siteStyles.containers.description')" variant="subtle">
-          <ul v-if="sheet.containers?.length" class="flex flex-col gap-2">
-            <li v-for="query in sheet.containers" :key="query.id" class="flex flex-wrap items-center gap-2">
-              <UInput
-                :model-value="query.label ?? query.id"
-                size="sm"
-                class="min-w-40 flex-1"
-                :aria-label="t('website.siteStyles.containers.name')"
-                :disabled="!changeable"
-                @change="(event: Event) => change((current: StyleSheet) => withContainerQuery(current, query.id, { label: (event.target as HTMLInputElement).value.trim() || query.id }))"
-              />
-              <USelect
-                :model-value="query.container"
-                :items="containerClasses"
-                size="sm"
-                class="w-40"
-                :aria-label="t('website.siteStyles.containers.class')"
-                :disabled="!changeable"
-                @update:model-value="(container: string) => change((current: StyleSheet) => withContainerQuery(current, query.id, { container }))"
-              />
-              <div v-for="end in (['minWidth', 'maxWidth'] as const)" :key="end" class="w-28">
+          <UPageCard :title="t('website.siteStyles.containers.title')" :description="t('website.siteStyles.containers.description')" variant="subtle">
+            <ul v-if="sheet.containers?.length" class="flex flex-col gap-2">
+              <li v-for="query in sheet.containers" :key="query.id" class="flex flex-wrap items-center gap-2">
+                <UInput
+                  :model-value="query.label ?? query.id"
+                  size="sm"
+                  class="min-w-40 flex-1"
+                  :aria-label="t('website.siteStyles.containers.name')"
+                  :disabled="!changeable"
+                  @change="(event: Event) => change((current: StyleSheet) => withContainerQuery(current, query.id, { label: (event.target as HTMLInputElement).value.trim() || query.id }))"
+                />
+                <USelect
+                  :model-value="query.container"
+                  :items="containerClasses"
+                  size="sm"
+                  class="w-40"
+                  :aria-label="t('website.siteStyles.containers.class')"
+                  :disabled="!changeable"
+                  @update:model-value="(container: string) => change((current: StyleSheet) => withContainerQuery(current, query.id, { container }))"
+                />
+                <div v-for="end in (['minWidth', 'maxWidth'] as const)" :key="end" class="w-28">
+                  <StyleNumber
+                    :model-value="query[end]"
+                    optional
+                    integer
+                    :min="0"
+                    :max="10000"
+                    suffix="px"
+                    :label="t(`website.siteStyles.containers.${end}`)"
+                    :disabled="!changeable"
+                    @update:model-value="(width: number | null) => change((current: StyleSheet) => withContainerQuery(current, query.id, { [end]: width }))"
+                  />
+                </div>
+                <UButton
+                  v-if="changeable"
+                  icon="i-lucide-trash-2"
+                  color="neutral"
+                  variant="ghost"
+                  size="sm"
+                  :aria-label="t('website.siteStyles.remove', { name: query.label ?? query.id })"
+                  :title="t('website.siteStyles.remove', { name: query.label ?? query.id })"
+                  @click="removeOrShow(query.label ?? query.id, containerUses(sheet, query.id), (current: StyleSheet) => withoutContainer(current, query.id))"
+                />
+              </li>
+            </ul>
+            <div v-if="!containerClasses.length" class="flex flex-col items-start gap-2">
+              <p class="text-sm text-muted">
+                {{ t('website.siteStyles.containers.none') }}
+              </p>
+              <UButton to="/collections/website-pages" icon="i-lucide-pen-tool" :label="t('website.siteStyles.containers.openEditor')" color="neutral" variant="outline" size="sm" />
+            </div>
+            <form v-else-if="changeable" class="flex flex-wrap items-end gap-2" @submit.prevent="addContainer">
+              <UFormField :label="t('website.siteStyles.containers.name')" class="min-w-40 flex-1">
+                <UInput v-model="newContainer.label" size="sm" class="w-full" />
+              </UFormField>
+              <UFormField :label="t('website.siteStyles.containers.class')" class="w-40">
+                <USelect v-model="newContainer.container" :items="containerClasses" size="sm" class="w-full" />
+              </UFormField>
+              <UFormField v-for="end in (['minWidth', 'maxWidth'] as const)" :key="end" :label="t(`website.siteStyles.containers.${end}`)" class="w-28">
                 <StyleNumber
-                  :model-value="query[end]"
+                  :model-value="newContainer[end]"
                   optional
                   integer
                   :min="0"
                   :max="10000"
                   suffix="px"
                   :label="t(`website.siteStyles.containers.${end}`)"
+                  @update:model-value="(width: number | null) => newContainer[end] = width"
+                />
+              </UFormField>
+              <UButton type="submit" icon="i-lucide-plus" :label="t('website.siteStyles.containers.add')" size="sm" :disabled="!newContainer.label.trim() || !newContainer.container" />
+            </form>
+          </UPageCard>
+
+          <UPageCard
+            v-for="collection in collections"
+            :key="collection.id"
+            class="form-grid-wide"
+            :title="collection.id === THEME_COLLECTION ? t('website.siteStyles.theme.title') : (collection.label ?? collection.id)"
+            :description="collection.id === THEME_COLLECTION ? t('website.siteStyles.theme.description') : t('website.siteStyles.variables.description')"
+            variant="subtle"
+            :data-testid="`website-collection-${collection.id}`"
+          >
+            <template v-if="collection.id === THEME_COLLECTION">
+              <UButton to="/plugins/website/theme" icon="i-lucide-palette" :label="t('website.siteStyles.theme.open')" color="neutral" variant="outline" size="sm" class="self-start" />
+              <dl class="grid grid-cols-1 gap-x-4 gap-y-1 text-sm sm:grid-cols-2">
+                <div v-for="variable in collection.variables" :key="variable.name" class="flex min-w-0 justify-between gap-2">
+                  <dt class="truncate font-mono text-xs">
+                    --{{ variable.name }}
+                  </dt>
+                  <dd class="truncate text-muted">
+                    {{ describeValue(variable.values.light!) }}
+                  </dd>
+                </div>
+              </dl>
+            </template>
+            <template v-else>
+              <div class="flex flex-wrap items-center gap-3">
+                <UInput
+                  :model-value="collection.label ?? collection.id"
+                  size="sm"
+                  class="min-w-40 flex-1"
+                  :aria-label="t('website.siteStyles.variables.collectionName')"
                   :disabled="!changeable"
-                  @update:model-value="(width: number | null) => change((current: StyleSheet) => withContainerQuery(current, query.id, { [end]: width }))"
+                  @change="(event: Event) => change((current: StyleSheet) => withCollectionLabel(current, collection.id, (event.target as HTMLInputElement).value))"
+                />
+                <USwitch
+                  :model-value="collection.modes.includes('dark')"
+                  :label="t('website.siteStyles.variables.dark')"
+                  :disabled="!changeable"
+                  @update:model-value="(dark: boolean) => change((current: StyleSheet) => withDarkMode(current, collection.id, dark))"
+                />
+                <UButton
+                  v-if="changeable"
+                  icon="i-lucide-trash-2"
+                  color="neutral"
+                  variant="ghost"
+                  size="sm"
+                  :aria-label="t('website.siteStyles.remove', { name: collection.label ?? collection.id })"
+                  :title="t('website.siteStyles.remove', { name: collection.label ?? collection.id })"
+                  @click="removeOrShow(collection.label ?? collection.id, collectionUses(collection), (current: StyleSheet) => withoutCollection(current, collection.id))"
                 />
               </div>
-              <UButton
-                v-if="changeable"
-                icon="i-lucide-trash-2"
-                color="neutral"
-                variant="ghost"
-                size="sm"
-                :aria-label="t('website.siteStyles.remove', { name: query.label ?? query.id })"
-                :title="t('website.siteStyles.remove', { name: query.label ?? query.id })"
-                @click="removeOrShow(query.label ?? query.id, containerUses(sheet, query.id), (current: StyleSheet) => withoutContainer(current, query.id))"
-              />
-            </li>
-          </ul>
-          <div v-if="!containerClasses.length" class="flex flex-col items-start gap-2">
-            <p class="text-sm text-muted">
-              {{ t('website.siteStyles.containers.none') }}
-            </p>
-            <UButton to="/collections/website-pages" icon="i-lucide-pen-tool" :label="t('website.siteStyles.containers.openEditor')" color="neutral" variant="outline" size="sm" />
-          </div>
-          <form v-else-if="changeable" class="flex flex-wrap items-end gap-2" @submit.prevent="addContainer">
-            <UFormField :label="t('website.siteStyles.containers.name')" class="min-w-40 flex-1">
-              <UInput v-model="newContainer.label" size="sm" class="w-full" />
-            </UFormField>
-            <UFormField :label="t('website.siteStyles.containers.class')" class="w-40">
-              <USelect v-model="newContainer.container" :items="containerClasses" size="sm" class="w-full" />
-            </UFormField>
-            <UFormField v-for="end in (['minWidth', 'maxWidth'] as const)" :key="end" :label="t(`website.siteStyles.containers.${end}`)" class="w-28">
-              <StyleNumber
-                :model-value="newContainer[end]"
-                optional
-                integer
-                :min="0"
-                :max="10000"
-                suffix="px"
-                :label="t(`website.siteStyles.containers.${end}`)"
-                @update:model-value="(width: number | null) => newContainer[end] = width"
-              />
-            </UFormField>
-            <UButton type="submit" icon="i-lucide-plus" :label="t('website.siteStyles.containers.add')" size="sm" :disabled="!newContainer.label.trim() || !newContainer.container" />
-          </form>
-        </UPageCard>
+              <!-- One row per variable: its kind, its name and its name in CSS, then its value in each mode side by side. -->
+              <div v-if="collection.variables.length" class="overflow-x-auto">
+                <div
+                  class="grid min-w-160 items-center gap-x-2 gap-y-1"
+                  :style="{ gridTemplateColumns: `1.25rem minmax(8rem, 1fr) 11rem repeat(${collection.modes.length}, minmax(10rem, 1.2fr)) 2rem` }"
+                  role="table"
+                  :aria-label="collection.label ?? collection.id"
+                >
+                  <div class="contents text-xs font-medium text-muted" role="row">
+                    <span role="columnheader" />
+                    <span role="columnheader">{{ t('website.siteStyles.variables.label') }}</span>
+                    <span role="columnheader">{{ t('website.siteStyles.variables.name') }}</span>
+                    <span v-for="mode in collection.modes" :key="mode" role="columnheader">{{ modeLabel(mode) }}</span>
+                    <span role="columnheader" />
+                  </div>
+                  <div v-for="variable in collection.variables" :key="variable.name" class="contents" role="row" :data-testid="`website-variable-${variable.name}`">
+                    <UIcon :name="TYPE_ICONS[variable.type]" class="size-4 text-muted" role="cell" :aria-label="t(`website.siteStyles.types.${variable.type}`)" :title="t(`website.siteStyles.types.${variable.type}`)" />
+                    <div role="cell">
+                      <UInput
+                        :model-value="variable.label ?? variable.name"
+                        size="sm"
+                        class="w-full"
+                        :aria-label="t('website.siteStyles.variables.label')"
+                        :disabled="!changeable"
+                        @change="(event: Event) => change((current: StyleSheet) => withVariableLabel(current, variable.name, (event.target as HTMLInputElement).value))"
+                      />
+                    </div>
+                    <div role="cell">
+                      <UInput
+                        v-model="namesTyped[variable.name]"
+                        size="sm"
+                        variant="ghost"
+                        class="w-full font-mono text-xs"
+                        :aria-label="t('website.siteStyles.variables.name')"
+                        :disabled="!changeable"
+                        @change="rename(variable.name)"
+                        @keydown.enter="rename(variable.name)"
+                      >
+                        <template #leading>
+                          <span class="font-mono text-xs text-muted">--</span>
+                        </template>
+                      </UInput>
+                    </div>
+                    <div v-for="mode in collection.modes" :key="mode" role="cell">
+                      <StyleValueInput
+                        :model-value="valueOf(variable, mode)"
+                        :spec="VARIABLE_SPECS[variable.type]"
+                        :variables="choicesFor(variable.name)"
+                        :label="`--${variable.name}: ${modeLabel(mode)}`"
+                        :disabled="!changeable"
+                        @update:model-value="(value: StyleValue) => change((current: StyleSheet) => withVariableValue(current, variable.name, mode, value))"
+                      />
+                    </div>
+                    <div role="cell">
+                      <UButton
+                        v-if="changeable"
+                        icon="i-lucide-trash-2"
+                        color="neutral"
+                        variant="ghost"
+                        size="sm"
+                        :aria-label="t('website.siteStyles.remove', { name: `--${variable.name}` })"
+                        :title="t('website.siteStyles.remove', { name: `--${variable.name}` })"
+                        @click="removeOrShow(`--${variable.name}`, variableUses(sheet, variable.name), (current: StyleSheet) => withoutVariable(current, variable.name))"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <form v-if="changeable" class="flex flex-wrap items-end gap-2" @submit.prevent="addVariable(collection.id)">
+                <UFormField :label="t('website.siteStyles.variables.label')" class="min-w-40 flex-1">
+                  <UInput v-model="newVariable(collection.id).label" size="sm" class="w-full" :data-testid="`website-variable-new-${collection.id}`" />
+                </UFormField>
+                <UFormField :label="t('website.siteStyles.variables.type')" class="w-40">
+                  <USelect v-model="newVariable(collection.id).type" :items="typeItems" size="sm" class="w-full" />
+                </UFormField>
+                <UButton type="submit" icon="i-lucide-plus" :label="t('website.siteStyles.variables.add')" size="sm" :disabled="!newVariable(collection.id).label.trim()" />
+              </form>
+            </template>
+          </UPageCard>
 
-        <UPageCard
-          v-for="collection in collections"
-          :key="collection.id"
-          :title="collection.id === THEME_COLLECTION ? t('website.siteStyles.theme.title') : (collection.label ?? collection.id)"
-          :description="collection.id === THEME_COLLECTION ? t('website.siteStyles.theme.description') : t('website.siteStyles.variables.description')"
-          variant="subtle"
-          :data-testid="`website-collection-${collection.id}`"
-        >
-          <template v-if="collection.id === THEME_COLLECTION">
-            <UButton to="/plugins/website/theme" icon="i-lucide-palette" :label="t('website.siteStyles.theme.open')" color="neutral" variant="outline" size="sm" class="self-start" />
-            <dl class="grid grid-cols-1 gap-x-4 gap-y-1 text-sm sm:grid-cols-2">
-              <div v-for="variable in collection.variables" :key="variable.name" class="flex min-w-0 justify-between gap-2">
-                <dt class="truncate font-mono text-xs">
-                  --{{ variable.name }}
-                </dt>
-                <dd class="truncate text-muted">
-                  {{ describeValue(variable.values.light!) }}
-                </dd>
-              </div>
-            </dl>
-          </template>
-          <template v-else>
-            <div class="flex flex-wrap items-center gap-3">
-              <UInput
-                :model-value="collection.label ?? collection.id"
-                size="sm"
-                class="min-w-40 flex-1"
-                :aria-label="t('website.siteStyles.variables.collectionName')"
-                :disabled="!changeable"
-                @change="(event: Event) => change((current: StyleSheet) => withCollectionLabel(current, collection.id, (event.target as HTMLInputElement).value))"
-              />
-              <USwitch
-                :model-value="collection.modes.includes('dark')"
-                :label="t('website.siteStyles.variables.dark')"
-                :disabled="!changeable"
-                @update:model-value="(dark: boolean) => change((current: StyleSheet) => withDarkMode(current, collection.id, dark))"
-              />
-              <UButton
-                v-if="changeable"
-                icon="i-lucide-trash-2"
-                color="neutral"
-                variant="ghost"
-                size="sm"
-                :aria-label="t('website.siteStyles.remove', { name: collection.label ?? collection.id })"
-                :title="t('website.siteStyles.remove', { name: collection.label ?? collection.id })"
-                @click="removeOrShow(collection.label ?? collection.id, collectionUses(collection), (current: StyleSheet) => withoutCollection(current, collection.id))"
-              />
-            </div>
-            <!-- One row per variable: its kind, its name and its name in CSS, then its value in each mode side by side. -->
-            <div v-if="collection.variables.length" class="overflow-x-auto">
-              <div
-                class="grid min-w-160 items-center gap-x-2 gap-y-1"
-                :style="{ gridTemplateColumns: `1.25rem minmax(8rem, 1fr) 11rem repeat(${collection.modes.length}, minmax(10rem, 1.2fr)) 2rem` }"
-                role="table"
-                :aria-label="collection.label ?? collection.id"
-              >
-                <div class="contents text-xs font-medium text-muted" role="row">
-                  <span role="columnheader" />
-                  <span role="columnheader">{{ t('website.siteStyles.variables.label') }}</span>
-                  <span role="columnheader">{{ t('website.siteStyles.variables.name') }}</span>
-                  <span v-for="mode in collection.modes" :key="mode" role="columnheader">{{ modeLabel(mode) }}</span>
-                  <span role="columnheader" />
-                </div>
-                <div v-for="variable in collection.variables" :key="variable.name" class="contents" role="row" :data-testid="`website-variable-${variable.name}`">
-                  <UIcon :name="TYPE_ICONS[variable.type]" class="size-4 text-muted" role="cell" :aria-label="t(`website.siteStyles.types.${variable.type}`)" :title="t(`website.siteStyles.types.${variable.type}`)" />
-                  <div role="cell">
-                    <UInput
-                      :model-value="variable.label ?? variable.name"
-                      size="sm"
-                      class="w-full"
-                      :aria-label="t('website.siteStyles.variables.label')"
-                      :disabled="!changeable"
-                      @change="(event: Event) => change((current: StyleSheet) => withVariableLabel(current, variable.name, (event.target as HTMLInputElement).value))"
-                    />
-                  </div>
-                  <div role="cell">
-                    <UInput
-                      v-model="namesTyped[variable.name]"
-                      size="sm"
-                      variant="ghost"
-                      class="w-full font-mono text-xs"
-                      :aria-label="t('website.siteStyles.variables.name')"
-                      :disabled="!changeable"
-                      @change="rename(variable.name)"
-                      @keydown.enter="rename(variable.name)"
-                    >
-                      <template #leading>
-                        <span class="font-mono text-xs text-muted">--</span>
-                      </template>
-                    </UInput>
-                  </div>
-                  <div v-for="mode in collection.modes" :key="mode" role="cell">
-                    <StyleValueInput
-                      :model-value="valueOf(variable, mode)"
-                      :spec="VARIABLE_SPECS[variable.type]"
-                      :variables="choicesFor(variable.name)"
-                      :label="`--${variable.name}: ${modeLabel(mode)}`"
-                      :disabled="!changeable"
-                      @update:model-value="(value: StyleValue) => change((current: StyleSheet) => withVariableValue(current, variable.name, mode, value))"
-                    />
-                  </div>
-                  <div role="cell">
-                    <UButton
-                      v-if="changeable"
-                      icon="i-lucide-trash-2"
-                      color="neutral"
-                      variant="ghost"
-                      size="sm"
-                      :aria-label="t('website.siteStyles.remove', { name: `--${variable.name}` })"
-                      :title="t('website.siteStyles.remove', { name: `--${variable.name}` })"
-                      @click="removeOrShow(`--${variable.name}`, variableUses(sheet, variable.name), (current: StyleSheet) => withoutVariable(current, variable.name))"
-                    />
-                  </div>
-                </div>
-              </div>
-            </div>
-            <form v-if="changeable" class="flex flex-wrap items-end gap-2" @submit.prevent="addVariable(collection.id)">
-              <UFormField :label="t('website.siteStyles.variables.label')" class="min-w-40 flex-1">
-                <UInput v-model="newVariable(collection.id).label" size="sm" class="w-full" :data-testid="`website-variable-new-${collection.id}`" />
+          <UPageCard v-if="changeable" :title="t('website.siteStyles.collections.title')" :description="t('website.siteStyles.collections.description')" variant="subtle">
+            <form class="flex flex-wrap items-end gap-3" @submit.prevent="addCollection">
+              <UFormField :label="t('website.siteStyles.variables.collectionName')" class="min-w-40 flex-1">
+                <UInput v-model="newCollection.label" size="sm" class="w-full" data-testid="website-collection-new-name" />
               </UFormField>
-              <UFormField :label="t('website.siteStyles.variables.type')" class="w-40">
-                <USelect v-model="newVariable(collection.id).type" :items="typeItems" size="sm" class="w-full" />
-              </UFormField>
-              <UButton type="submit" icon="i-lucide-plus" :label="t('website.siteStyles.variables.add')" size="sm" :disabled="!newVariable(collection.id).label.trim()" />
+              <USwitch v-model="newCollection.dark" :label="t('website.siteStyles.variables.dark')" class="pb-1.5" />
+              <UButton type="submit" icon="i-lucide-plus" :label="t('website.siteStyles.collections.add')" size="sm" :disabled="!newCollection.label.trim()" />
             </form>
-          </template>
-        </UPageCard>
-
-        <UPageCard v-if="changeable" :title="t('website.siteStyles.collections.title')" :description="t('website.siteStyles.collections.description')" variant="subtle">
-          <form class="flex flex-wrap items-end gap-3" @submit.prevent="addCollection">
-            <UFormField :label="t('website.siteStyles.variables.collectionName')" class="min-w-40 flex-1">
-              <UInput v-model="newCollection.label" size="sm" class="w-full" data-testid="website-collection-new-name" />
-            </UFormField>
-            <USwitch v-model="newCollection.dark" :label="t('website.siteStyles.variables.dark')" class="pb-1.5" />
-            <UButton type="submit" icon="i-lucide-plus" :label="t('website.siteStyles.collections.add')" size="sm" :disabled="!newCollection.label.trim()" />
-          </form>
-        </UPageCard>
+          </UPageCard>
+        </AdminFormGrid>
       </div>
     </template>
   </UDashboardPanel>
