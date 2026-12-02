@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createEntry, createTestDatabase, followPublicPaths, publishEntry, resolveDataSource } from '@shadestack/plugin-sdk/testing'
-import { deleteEntry, getEntry, languagesOf, readSiteSettings, saveEntry, type PublishedPageSummary, type ShadeError } from '@shadestack/plugin-sdk/server'
+import { createEntry, createTestDatabase, followPublicPaths, publishEntry, resolveDataSource, runQueuedJobs } from '@shadestack/plugin-sdk/testing'
+import { deleteEntry, getEntry, languagesOf, readSiteSettings, saveEntry, unpublishEntry, type PublishedPageSummary, type ShadeError } from '@shadestack/plugin-sdk/server'
 import { pathIndex } from '../../server/paths.ts'
 import { linksIn } from '../../server/read.ts'
 import { PAGES, POSTS } from '../../shared/collections.ts'
@@ -60,6 +60,34 @@ describe('item templates', () => {
       'nl /nieuws/nieuw-fietsenrek Nieuw fietsenrek',
       'nl /nieuws/open-dag Open dag'
     ])
+  })
+
+  /** The worker's deliveries of what a change set off (the address follows among them), round after round. */
+  const deliver = async () => {
+    for (let round = 0; round < 5 && (await runQueuedJobs(admin())).length; round++);
+  }
+  const listed = async () => (await site.read<PublishedPageSummary[]>('/pages')).map(page => `${page.locale} ${page.path}`)
+
+  it('unpublishing a template takes its items off the list', async () => {
+    const page = await template('nieuws')
+    await post('Open dag', 'open-dag')
+    await deliver()
+    expect(await listed()).toEqual(['en /en/nieuws/open-dag', 'nl /nieuws/open-dag'])
+
+    await unpublishEntry(admin(), PAGES, page.id)
+    await deliver()
+    expect(await listed()).toEqual([])
+  })
+
+  it('takes the items off the list when a publish makes their template a plain page', async () => {
+    const page = await template('nieuws')
+    await post('Open dag', 'open-dag')
+    await deliver()
+    const current = await getEntry(admin(), PAGES, page.id)
+    await saveEntry(admin(), PAGES, page.id, { data: { ...current.data, templateFor: null, itemPath: null }, baseVersionId: current.meta.latestVersionId })
+    await publishEntry(admin(), PAGES, page.id, {})
+    await deliver()
+    expect(await listed()).toEqual(['en /en/sjabloon-bericht', 'nl /sjabloon-bericht'])
   })
 
   it('leaves a link to an item that is not public as plain text, and throws when the database fails (mess review 4d)', async () => {

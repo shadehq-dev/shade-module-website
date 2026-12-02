@@ -215,14 +215,22 @@ export const itemAddresses: AddressSource = {
     return out
   },
   paths: async (ctx, languages, entries, locale) => itemLinkPaths(ctx, await itemTemplates(ctx.db, languages), languages, entries, locale),
-  // An item's publish moves only its own addresses (read and publish speed RP3); a live template's publish may move
-  // every item of its collection (its item path), so that one reads them all; any other page's publish moves no item.
+  // An item's publish moves only its own addresses; a live template's publish may move every item of its collection (its
+  // item path), so that one reads them all, and so does a page that was ever a template: its unpublish, or a publish
+  // that made it a plain page, takes its items off the list. Any other page's publish moves no item.
   moved: async (ctx, languages, entry) => {
     const templates = await itemTemplates(ctx.db, languages)
-    if (entry.collection === PAGES) return [...templates.values()].some(template => template.pageId === entry.id) ? null : []
+    if (entry.collection === PAGES) return [...templates.values()].some(template => template.pageId === entry.id) || await wasTemplate(ctx.db, entry.id) ? null : []
     const template = templates.get(entry.collection)
     return template ? templateAddresses(ctx, languages, template, [entry.id]) : []
   }
+}
+
+/** Whether a version of the page `id` was a template once (a page stops being one by a publish or an unpublish). */
+async function wasTemplate(db: DbOrTx, id: string): Promise<boolean> {
+  const [row] = await db.select({ id: websitePagesVersions.id }).from(websitePagesVersions)
+    .where(and(eq(websitePagesVersions.parentId, id), isNotNull(websitePagesVersions.templateFor))).limit(1)
+  return !!row
 }
 
 /** The path of a collection's items in a language, for data sources (`DataItem.path`): null without a published template. */
