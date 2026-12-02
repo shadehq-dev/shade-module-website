@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { createEntry, getPublicSite, listPublicEntries, publishEntry, readPluginModel, tables, updateSettings } from '@shadestack/plugin-sdk/testing'
+import { createEntry, followPublicPaths, getPublicSite, listPublicEntries, publishEntry, readPluginModel, tables, updateSettings } from '@shadestack/plugin-sdk/testing'
 import { actAsPlugin, deleteEntry, getEntry, saveEntry, type PreviewLink, type PublishedPageSummary, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import website from '../../plugin.ts'
 import { FOOTER, NAVIGATION, PAGES, POSTS } from '../../shared/collections.ts'
@@ -75,6 +75,8 @@ describe('the website\'s read models', () => {
     const about = await publishedPage('Over ons', 'over-ons', [], { title: 'About us', slug: 'about-us' })
     const home = await publishedPage('Welkom', '')
     await createEntry(admin(), PAGES, { data: { title: 'Concept', slug: 'concept', content: { version: 2, nodes: [] } } })
+    // `/pages` reads core's address index, which the worker's follow keeps after each publish.
+    await followPublicPaths(admin())
 
     const pages = await site.read<PublishedPageSummary[]>('/pages')
     expect(pages.map(page => `${page.locale} ${page.path} ${page.title}`)).toEqual([
