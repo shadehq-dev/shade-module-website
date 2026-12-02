@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createEntry, createTestDatabase, publishEntry, resolveDataSource } from '@shadestack/plugin-sdk/testing'
+import { createEntry, createTestDatabase, followPublicPaths, publishEntry, resolveDataSource } from '@shadestack/plugin-sdk/testing'
 import { deleteEntry, getEntry, languagesOf, readSiteSettings, saveEntry, type PublishedPageSummary, type ShadeError } from '@shadestack/plugin-sdk/server'
 import { pathIndex } from '../../server/paths.ts'
 import { linksIn } from '../../server/read.ts'
@@ -50,6 +50,8 @@ describe('item templates', () => {
     await post('Nieuw fietsenrek', 'nieuw-fietsenrek', { title: 'New bike rack', slug: 'new-bike-rack' })
     await post('Open dag', 'open-dag')
     await createEntry(admin(), POSTS, { data: { title: 'Concept', slug: 'concept' } })
+    // `/pages` reads core's address index, which the worker's follow keeps after each publish.
+    await followPublicPaths(admin())
 
     const paths = (await site.read<PublishedPageSummary[]>('/pages')).map(page => `${page.locale} ${page.path} ${page.title}`)
     expect(paths).toEqual([

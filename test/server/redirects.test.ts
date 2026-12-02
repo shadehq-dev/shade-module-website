@@ -1,14 +1,14 @@
 import { sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createEntry, publishEntry as publishNow, runQueuedJobs, tables } from '@shadestack/plugin-sdk/testing'
-import { actAsPlugin, deleteEntry as deleteNow, getEntry, isSitePath, saveEntry, unpublishEntry, type ServiceContext } from '@shadestack/plugin-sdk/server'
+import { actAsPlugin, deleteEntry as deleteNow, getEntry, isSitePath, saveEntry, unpublishEntry as unpublishNow, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import { PAGES, POSTS } from '../../shared/collections.ts'
 import { createRedirect, deleteRedirect, followMoves, followPluginSwitch, listPublicRedirects, listRedirects } from '../../server/redirects.ts'
 import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
 import { holdLock, outcomeOf, untilWaiting } from '@shadestack/plugin-sdk/testing'
 import { websiteRedirects } from '../../server/website.sql.ts'
 
-// SHADE follows moved addresses as a durable subscriber of the publish and delete events, and the plugin hears the
+// SHADE follows moved addresses as a durable subscriber of the publish, unpublish and delete events, and the plugin hears the
 // moves the same way (decision 0014): on the worker, after the change. These run the deliveries as the worker would,
 // round after round while one writes more, so the redirects follow at once.
 const deliver = async (ctx: ServiceContext) => {
@@ -18,6 +18,11 @@ const publishEntry: typeof publishNow = async (...args) => {
   const published = await publishNow(...args)
   await deliver(args[0])
   return published
+}
+const unpublishEntry: typeof unpublishNow = async (...args) => {
+  const unpublished = await unpublishNow(...args)
+  await deliver(args[0])
+  return unpublished
 }
 const deleteEntry: typeof deleteNow = async (...args) => {
   await deleteNow(...args)
