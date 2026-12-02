@@ -85,11 +85,15 @@ describe('the content check', () => {
   it('refuses scripts, components the library doesn\'t have, and bindings to what isn\'t there', async () => {
     const script = tree({ id: 's', type: 'element', tag: 'script', children: [] })
     const binding = tree({ id: 'b', type: 'text', value: { kind: 'binding', expression: { type: 'path', root: 'entry', keys: ['price'] } } })
-    for (const content of [script, tree(instance('hero')), binding]) expect((await refused(page(admin(), content))).length).toBeGreaterThan(0)
+    for (const [content, expected] of [
+      [script, [{ path: 'data.content.nodes.0', message: '<script> is not an allowed tag' }]],
+      [tree(instance('hero')), [{ path: 'data.content.nodes.0', message: 'There is no component "card"' }]],
+      [binding, [{ path: 'data.content.nodes.0.value.expression', message: 'entry has no field price' }]]
+    ] as const) expect(await refused(page(admin(), content))).toEqual(expected)
   })
 
   it('takes component instances from the library, checked against it', async () => {
-    expect((await refused(page(admin(), tree(instance('one'))))).length).toBeGreaterThan(0)
+    expect(await refused(page(admin(), tree(instance('one'))))).toEqual([{ path: 'data.content.nodes.0', message: 'There is no component "card"' }])
     await createComponent(admin(), 'card', card)
     expect((await page(admin(), tree(instance('one')))).data.content).toEqual(tree(instance('one')))
     // A property the component doesn't have, a required one missing.
@@ -155,10 +159,13 @@ describe('the content check', () => {
     // Settings the source refuses (`eachSourceIssues`), and a source that doesn't exist (its items can't be read).
     expect(await refused(page(admin(), tree({ id: 'list', type: 'element', tag: 'div', children: [each('collection:website-posts', { limit: 500 })] }))))
       .toEqual([{ path: 'data.content.nodes.0.children.0.source.value.parameters.limit', message: expect.stringMatching(/^Posts: /) }])
-    expect((await refused(page(admin(), tree({ id: 'list', type: 'element', tag: 'div', children: [each('collection:nope')] })))).length).toBeGreaterThan(0)
+    expect(await refused(page(admin(), tree({ id: 'list', type: 'element', tag: 'div', children: [each('collection:nope')] })))).toEqual([
+      { path: 'data.content.nodes.0.children.0.key', message: "The data source collection:nope is not known, so post can't be read" },
+      { path: 'data.content.nodes.0.children.0.children.0.value.expression', message: "The data source collection:nope is not known, so post can't be read" }
+    ])
     // A posts' template binds to the post it shows (its excerpt), which a normal page doesn't have.
     const excerpt = tree({ id: 'x', type: 'element', tag: 'p', children: [{ id: 'x-text', type: 'text', value: { kind: 'binding', expression: { type: 'path', root: 'entry', keys: ['excerpt'] } } }] })
-    expect((await refused(page(admin(), excerpt))).length).toBeGreaterThan(0)
+    expect(await refused(page(admin(), excerpt))).toEqual([{ path: 'data.content.nodes.0.children.0.value.expression', message: 'entry has no field excerpt' }])
     await expect(createEntry(admin(), PAGES, { data: { title: 'Bericht', slug: 'bericht', templateFor: 'website-posts', itemPath: 'nieuws', content: excerpt } })).resolves.toBeTruthy()
   })
 

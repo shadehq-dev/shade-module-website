@@ -43,7 +43,7 @@ describe('the accessibility check on publish', () => {
     expect(await published(created.id)).toBe('published')
     // The heading 4 after the heading 1 skips levels: a warning, kept.
     const { warnings, checkedAt } = await accessibilityWarnings(site.test.db, created.id)
-    expect(warnings.length).toBeGreaterThan(0)
+    expect(warnings.map(issue => (issue as { rule: string }).rule)).toContain('heading-order')
     expect(checkedAt).not.toBeNull()
   })
 
