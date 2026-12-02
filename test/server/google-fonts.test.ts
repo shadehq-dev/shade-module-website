@@ -73,6 +73,17 @@ describe('the Google Fonts CSS', () => {
     await expect(findGoogleFontFiles('Nope', false, google({}))).rejects.toMatchObject({ code: 'VALIDATION', message: 'Google Fonts has no font by that name' })
   })
 
+  it('asks as a current browser, so Google answers with WOFF2', async () => {
+    const headers: Record<string, string>[] = []
+    const css = face('latin', 'normal', '400 700', 'upright')
+    await findGoogleFontFiles('Lora', false, async (_url, init) => {
+      headers.push(init.headers as Record<string, string>)
+      return new Response(css)
+    })
+    expect(headers[0]?.['user-agent']).toMatch(/^Mozilla\/5\.0 .*Chrome/)
+    expect(headers[0]).not.toHaveProperty('account-agent')
+  })
+
   it('names the media library\'s files by family, weight and style', () => {
     const file = { family: 'Lora', url: '', weight: 'bold', style: 'italic' } as const
     expect(googleFontFilename(file)).toBe('Lora Bold Italic (Google Fonts).woff2')
