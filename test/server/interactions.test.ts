@@ -98,7 +98,7 @@ describe('the site\'s interactions', () => {
     const treeId = `part-${part.id}`
     await saveTreeInteractions(admin(), treeId, { interactions: [fade('a'), fade('b', 'b')] })
     const published = await publishEntry(admin(), PARTS, part.id, {})
-    expect(await publishedPartInteractions(site.test.db, part.id)).toMatchObject({ interactions: [{ tree: treeId, id: 'a' }, { tree: treeId, id: 'b' }] })
+    expect(await publishedPartInteractions(site.ctx().db, part.id)).toMatchObject({ interactions: [{ tree: treeId, id: 'a' }, { tree: treeId, id: 'b' }] })
 
     // A draft without b keeps b's animation while the live header shows b.
     const entry = await getEntry(admin(), PARTS, part.id)
@@ -108,7 +108,7 @@ describe('the site\'s interactions', () => {
     await publishEntry(admin(), PARTS, part.id, {})
     await saveEntry(admin(), PARTS, part.id, { data: { ...draft.data, title: 'Hoofd' }, baseVersionId: draft.meta.latestVersionId })
     expect((await getTreeInteractions(admin(), treeId)).map(item => item.id)).toEqual(['a'])
-    expect(await publishedPartInteractions(site.test.db, part.id)).toMatchObject({ interactions: [{ id: 'a' }] })
+    expect(await publishedPartInteractions(site.ctx().db, part.id)).toMatchObject({ interactions: [{ id: 'a' }] })
   })
 
   it('are played by the page\'s islands only once saved, and only those an action plays', async () => {
@@ -172,11 +172,11 @@ describe('the site\'s interactions', () => {
     expect(await getTreeInteractions(admin(), 'component-card')).toHaveLength(2)
 
     // An animation saved while the component drops a node: the change waits for it, and tidies only what names that node.
-    const release = await holdLock(site.test.db, sql`lock table audit_log in exclusive mode`)
+    const release = await holdLock(site.test.owner, sql`lock table audit_log in exclusive mode`)
     const saving = saveTreeInteractions(admin(), 'component-card', { interactions: [fade('pop', 'root'), fade('more', 'extra'), fade('new', 'root')], revision: changed.updatedAt })
-    await untilWaiting(site.test.db, 1, saving)
+    await untilWaiting(site.test.owner, 1, saving)
     const dropping = updateComponent(admin(), 'card', { label: 'Kaart', props: {}, slots: {}, variants: {}, tree: tree(heading('root')), revision: changed.updatedAt })
-    await untilWaiting(site.test.db, 2, dropping)
+    await untilWaiting(site.test.owner, 2, dropping)
     await release()
     expect(await Promise.all([outcomeOf(saving), outcomeOf(dropping)])).toEqual(['ok', 'ok'])
     expect((await getTreeInteractions(admin(), 'component-card')).map(item => item.id)).toEqual(['pop', 'new'])
@@ -187,11 +187,11 @@ describe('the site\'s interactions', () => {
     const page = await createEntry(admin(), PAGES, { data: { title: 'Welkom', slug: '', content: tree(heading()) } })
     const read = (await getEntry(admin(), PAGES, page.id)).meta.latestVersionId
     // A save of the page has written and stops before it commits (at its audit entry) while its animations are saved.
-    const release = await holdLock(site.test.db, sql`lock table audit_log in exclusive mode`)
+    const release = await holdLock(site.test.owner, sql`lock table audit_log in exclusive mode`)
     const saving = saveEntry(admin(), PAGES, page.id, { data: { title: 'Welkom', slug: '', content: tree(heading(), heading('h2')) }, baseVersionId: read })
-    await untilWaiting(site.test.db, 1, saving)
+    await untilWaiting(site.test.owner, 1, saving)
     const animating = saveTreeInteractions(admin(), page.id, { interactions: [fade('in')], baseVersionId: read })
-    await untilWaiting(site.test.db, 2, animating)
+    await untilWaiting(site.test.owner, 2, animating)
     await release()
     expect(await Promise.all([outcomeOf(saving), outcomeOf(animating)])).toEqual(['ok', 'CONFLICT'])
     expect(await getTreeInteractions(admin(), page.id)).toEqual([])
@@ -202,11 +202,11 @@ describe('the site\'s interactions', () => {
     await saveTreeInteractions(admin(), page.id, { interactions: [fade('old', 'gone')] })
     const read = (await getEntry(admin(), PAGES, page.id)).meta.latestVersionId
     // The animations are saved first and stop before they commit; the page's save, dropping a node, runs meanwhile.
-    const release = await holdLock(site.test.db, sql`lock table audit_log in exclusive mode`)
+    const release = await holdLock(site.test.owner, sql`lock table audit_log in exclusive mode`)
     const animating = saveTreeInteractions(admin(), page.id, { interactions: [fade('old', 'gone'), fade('in')], baseVersionId: read })
-    await untilWaiting(site.test.db, 1, animating)
+    await untilWaiting(site.test.owner, 1, animating)
     const saving = saveEntry(admin(), PAGES, page.id, { data: { title: 'Welkom', slug: '', content: tree(heading()) }, baseVersionId: read })
-    await untilWaiting(site.test.db, 2, saving)
+    await untilWaiting(site.test.owner, 2, saving)
     await release()
     // The changed animations are a new version of the page (WS-AI U1): the save from the version read before is a CONFLICT.
     expect(await Promise.all([outcomeOf(animating), outcomeOf(saving)])).toEqual(['ok', 'CONFLICT'])

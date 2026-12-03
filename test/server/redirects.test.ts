@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createEntry, publishEntry as publishNow, runQueuedJobs, tables } from '@shadestack/plugin-sdk/testing'
-import { actAsPlugin, deleteEntry as deleteNow, getEntry, isSitePath, saveEntry, unpublishEntry as unpublishNow, type ServiceContext } from '@shadestack/plugin-sdk/server'
+import { actAsPlugin, SYSTEM_ACTOR_ID, deleteEntry as deleteNow, getEntry, isSitePath, saveEntry, unpublishEntry as unpublishNow, type ServiceContext } from '@shadestack/plugin-sdk/server'
 import { PAGES, POSTS } from '../../shared/collections.ts'
 import { createRedirect, deleteRedirect, followMoves, followPluginSwitch, listPublicRedirects, listRedirects } from '../../server/redirects.ts'
 import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
@@ -44,7 +44,9 @@ describe('redirects', () => {
   })
 
   const context = (role: 'admin' | 'editor' | 'ai' = 'admin'): ServiceContext => site.ctx(role)
-  const paths = async () => (await listPublicRedirects(site.token())).map(redirect => `${redirect.from} → ${redirect.to}`)
+  /** The build's read token, as the plugin: its list of redirects is the plugin's own code. */
+  const reader = (): ServiceContext => site.ctx('admin', { via: 'api', actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Site build', token: { kind: 'read', actions: [] } } })
+  const paths = async () => (await listPublicRedirects(reader())).map(redirect => `${redirect.from} → ${redirect.to}`)
   const sorted = async () => (await paths()).sort()
   const latest = async (collection: string, id: string) => (await getEntry(context(), collection, id)).meta.latestVersionId
 
@@ -77,8 +79,8 @@ describe('redirects', () => {
     await deleteRedirect(context(), created.id)
     expect(await paths()).toEqual(['/actie → https://example.org/actie', '/café → /x'])
     // Bounded (mess review 4e): past its limit the build's list refuses rather than leave redirects out.
-    expect(await listPublicRedirects(site.token(), 2)).toHaveLength(2)
-    await expect(listPublicRedirects(site.token(), 1)).rejects.toMatchObject({ code: 'CONFLICT' })
+    expect(await listPublicRedirects(reader(), 2)).toHaveLength(2)
+    await expect(listPublicRedirects(reader(), 1)).rejects.toMatchObject({ code: 'CONFLICT' })
   })
 
   it('never makes chains or loops', async () => {
@@ -126,7 +128,7 @@ describe('redirects', () => {
 
     await republish({ title: 'Open dag', slug: 'open-dag-2026' })
     expect(await sorted()).toEqual(['/en/nieuws/open-dag → /en/nieuws/open-dag-2026', '/nieuws/open-dag → /nieuws/open-dag-2026'])
-    expect((await site.test.db.select().from(websiteRedirects)).map(row => row.source)).toEqual(['item', 'item'])
+    expect((await site.test.owner.select().from(websiteRedirects)).map(row => row.source)).toEqual(['item', 'item'])
 
     // The template's address changes: every post follows, earlier redirects point at the new address.
     await rename(template.id, { itemPath: 'blog' })
@@ -162,11 +164,11 @@ describe('redirects', () => {
   })
 
   it('knows the site\'s addresses, and forgets where a deleted page was public', async () => {
-    expect(await isSitePath(site.test.db, '/made-up')).toBe(true)
+    expect(await isSitePath(site.ctx().db, '/made-up')).toBe(true)
     const gone = await page('Weg', 'weg')
-    expect(await isSitePath(site.test.db, '/weg')).toBe(true)
-    expect(await isSitePath(site.test.db, '/made-up')).toBe(false)
-    const keys = async () => (await site.test.db.select().from(tables.publicPaths)).map(row => row.key)
+    expect(await isSitePath(site.ctx().db, '/weg')).toBe(true)
+    expect(await isSitePath(site.ctx().db, '/made-up')).toBe(false)
+    const keys = async () => (await site.test.owner.select().from(tables.publicPaths)).map(row => row.key)
     expect(await keys()).toContain(`${gone.id}:nl`)
     await unpublishEntry(context(), PAGES, gone.id)
     await deleteEntry(context(), PAGES, gone.id)
@@ -178,7 +180,7 @@ describe('redirects', () => {
     await createRedirect(context(), { from: '/oude-mok', to: '/winkel/mok' })
     await followPluginSwitch(context(), { plugin: 'shop', enabled: false, redirectItemsTo: '/winkel', itemPaths: ['/winkel/mok', '/en/shop/mug', '/winkel'] })
     expect(await sorted()).toEqual(['/en/shop/mug → /winkel', '/oude-mok → /winkel', '/winkel/mok → /winkel'])
-    expect((await site.test.db.select().from(websiteRedirects)).filter(row => row.source === 'plugin')).toHaveLength(2)
+    expect((await site.test.owner.select().from(websiteRedirects)).filter(row => row.source === 'plugin')).toHaveLength(2)
 
     // Switched on: its redirects go, and the earlier one points at the item page again.
     await followPluginSwitch(context(), { plugin: 'shop', enabled: true, redirectItemsTo: null, itemPaths: [] })
@@ -216,11 +218,11 @@ describe('redirects', () => {
 
   it('never makes a loop from two redirects added at once (W6)', async () => {
     // The first has written and stops before it commits (at its audit entry) while the second is added.
-    const release = await holdLock(site.test.db, sql`lock table audit_log in exclusive mode`)
+    const release = await holdLock(site.test.owner, sql`lock table audit_log in exclusive mode`)
     const first = createRedirect(context(), { from: '/a', to: '/b' })
-    await untilWaiting(site.test.db, 1, first)
+    await untilWaiting(site.test.owner, 1, first)
     const second = createRedirect(context(), { from: '/b', to: '/a' })
-    await untilWaiting(site.test.db, 2, second)
+    await untilWaiting(site.test.owner, 2, second)
     await release()
     expect(await Promise.all([outcomeOf(first), outcomeOf(second)])).toEqual(['ok', 'CONFLICT'])
     expect(await paths()).toEqual(['/a → /b'])

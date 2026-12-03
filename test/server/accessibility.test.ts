@@ -33,7 +33,7 @@ describe('the accessibility check on publish', () => {
   const content = (nodes: unknown[] = [spacer]) => ({ version: 2, nodes: [{ id: 'title', type: 'element', tag: 'h1', children: [text('title-text', 'Welkom')] }, ...nodes, { id: 'deep', type: 'element', tag: 'h4', children: [text('deep-text', 'Meer')] }] })
   const page = async () => createEntry(admin(), PAGES, { data: { title: 'Welkom', slug: 'welkom', content: content() } })
   const published = async (id: string) => (await getEntry(admin(), PAGES, id)).meta.status
-  const errorLog = async () => (await site.test.db.select().from(tables.errorLog)).map(row => [row.source, row.scope, row.count])
+  const errorLog = async () => (await site.test.owner.select().from(tables.errorLog)).map(row => [row.source, row.scope, row.count])
 
   const imageWithoutAlt = { id: 'pic', type: 'element', tag: 'img', attributes: { src: { kind: 'literal', value: '/media/a.jpg' } } }
 
@@ -42,7 +42,7 @@ describe('the accessibility check on publish', () => {
     await publishEntry(admin(), PAGES, created.id, {})
     expect(await published(created.id)).toBe('published')
     // The heading 4 after the heading 1 skips levels: a warning, kept.
-    const { warnings, checkedAt } = await accessibilityWarnings(site.test.db, created.id)
+    const { warnings, checkedAt } = await accessibilityWarnings(site.ctx().db, created.id)
     expect(warnings.map(issue => (issue as { rule: string }).rule)).toContain('heading-order')
     expect(checkedAt).not.toBeNull()
   })
@@ -53,7 +53,7 @@ describe('the accessibility check on publish', () => {
     expect(check.status).toBe('done')
     expect(check.errors).toEqual([expect.objectContaining({ nodeId: 'pic' })])
     expect(check.warnings).toEqual(expect.arrayContaining([expect.objectContaining({ nodeId: 'deep' })]))
-    expect(await site.test.db.$count(websiteAccessibility)).toBe(0)
+    expect(await site.test.owner.$count(websiteAccessibility)).toBe(0)
     // A draft that isn't a page's tree says what is wrong with it.
     expect(await checkDraftAccessibility(admin(), created.id, { version: 2, nodes: [{ id: 's', type: 'element', tag: 'script' }] })).toMatchObject({ status: 'invalid', errors: [expect.objectContaining({ message: expect.any(String) })] })
     await expect(checkDraftAccessibility(admin(), '00000000-0000-4000-8000-000000000000', content())).rejects.toMatchObject({ code: 'NOT_FOUND' })
@@ -67,7 +67,7 @@ describe('the accessibility check on publish', () => {
       issues: [expect.objectContaining({ path: 'data.content', message: expect.stringContaining('Accessibility:') })]
     })
     expect(await published(created.id)).toBe('draft')
-    expect(await site.test.db.$count(websiteAccessibility)).toBe(0)
+    expect(await site.test.owner.$count(websiteAccessibility)).toBe(0)
   })
 
   it('refuses a run past its budget, or one that failed, and writes it to the error log', async () => {
@@ -169,7 +169,7 @@ describe('the accessibility check on publish', () => {
     const entry = { id: created.id, data: created.data }
     const done = { status: 'done' as const, report: { errors: [], warnings: [] } }
     // A result for another input (other styles, another library).
-    await expect(accessibilityPublishCheck(site.test.db, { ...entry, prechecked: { input: '{}', result: done } }, admin())).rejects.toMatchObject({ code: 'CONFLICT' })
+    await expect(accessibilityPublishCheck(site.ctx().db, { ...entry, prechecked: { input: '{}', result: done } }, admin())).rejects.toMatchObject({ code: 'CONFLICT' })
     // The precheck's own result for this page, as it is: no second run. Each run is the plugin's thread task
     // `accessibility`, with the 30-second budget (SHADE decision 0013 point 21).
     const ran: unknown[] = []
@@ -179,17 +179,17 @@ describe('the accessibility check on publish', () => {
     } }
     const prechecked = await accessibilityPrecheck({ ...entry, versionId: created.meta.latestVersionId! }, admin({ threadTasks: counting }))
     expect(ran).toEqual([expect.objectContaining({ plugin: 'website', task: 'accessibility', timeoutMs: 30_000, memoryMb: 256 })])
-    expect(await accessibilityPublishCheck(site.test.db, { ...entry, prechecked }, admin({ threadTasks: counting }))).toEqual([])
+    expect(await accessibilityPublishCheck(site.ctx().db, { ...entry, prechecked }, admin({ threadTasks: counting }))).toEqual([])
     expect(ran).toHaveLength(1)
     // Called on its own, it runs the check itself.
-    expect(await accessibilityPublishCheck(site.test.db, entry, admin({ threadTasks: counting }))).toEqual([])
+    expect(await accessibilityPublishCheck(site.ctx().db, entry, admin({ threadTasks: counting }))).toEqual([])
     expect(ran).toHaveLength(2)
   })
 
   it('leaves a version that no longer fits to the content\'s own check at publish, which refuses it before any accessibility run', async () => {
     const created = await page()
     // The stored version holds what its content's check refuses (as a component changed since it was saved would).
-    await site.test.db.update(websitePagesVersions).set({ content: { version: 2, nodes: [{ id: 's', type: 'element', tag: 'script' }] } as never })
+    await site.test.owner.update(websitePagesVersions).set({ content: { version: 2, nodes: [{ id: 's', type: 'element', tag: 'script' }] } as never })
       .where(eq(websitePagesVersions.id, created.meta.latestVersionId!))
     const ran: unknown[] = []
     const counting = { run: async (run: unknown) => {
@@ -210,11 +210,11 @@ describe('the accessibility check on publish', () => {
     await saveLatestStyles(admin(), { ...emptyStyleSheet(), local: { [other.id]: { x: red, n: red }, [created.id]: { gap: red } } } as never)
     const entry = { id: created.id, data: created.data }
     const prechecked = await accessibilityPrecheck({ ...entry, versionId: created.meta.latestVersionId! }, admin())
-    await site.test.db.delete(websiteLocalStyles).where(and(eq(websiteLocalStyles.treeId, other.id), eq(websiteLocalStyles.nodeId, 'n')))
-    expect(await accessibilityPublishCheck(site.test.db, { ...entry, prechecked }, admin())).toEqual([])
+    await site.test.owner.delete(websiteLocalStyles).where(and(eq(websiteLocalStyles.treeId, other.id), eq(websiteLocalStyles.nodeId, 'n')))
+    expect(await accessibilityPublishCheck(site.ctx().db, { ...entry, prechecked }, admin())).toEqual([])
     // The page's own local styles changed: what was checked is no longer what is published.
-    await site.test.db.delete(websiteLocalStyles).where(eq(websiteLocalStyles.treeId, created.id))
-    await expect(accessibilityPublishCheck(site.test.db, { ...entry, prechecked }, admin())).rejects.toMatchObject({ code: 'CONFLICT' })
+    await site.test.owner.delete(websiteLocalStyles).where(eq(websiteLocalStyles.treeId, created.id))
+    await expect(accessibilityPublishCheck(site.ctx().db, { ...entry, prechecked }, admin())).rejects.toMatchObject({ code: 'CONFLICT' })
   })
 
   it('publishes two pages together when the first one dropped a styled node (publishMany, as a release does)', async () => {
@@ -230,7 +230,7 @@ describe('the accessibility check on publish', () => {
     const second = await createEntry(admin(), PAGES, { data: { title: 'Tweede', slug: 'tweede', content: content() } })
     await publishMany(admin(), [first, second].map(entry => ({ key: entry.id, collection: PAGES, id: entry.id, action: 'publish' as const })))
     expect([await published(first.id), await published(second.id)]).toEqual(['published', 'published'])
-    const kept = await site.test.db.select({ nodeId: websiteLocalStyles.nodeId }).from(websiteLocalStyles).where(eq(websiteLocalStyles.treeId, first.id))
+    const kept = await site.test.owner.select({ nodeId: websiteLocalStyles.nodeId }).from(websiteLocalStyles).where(eq(websiteLocalStyles.treeId, first.id))
     expect(kept.map(row => row.nodeId)).toEqual(['x'])
   })
 

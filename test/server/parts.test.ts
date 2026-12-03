@@ -189,7 +189,7 @@ describe('headers and footers', () => {
     const top = await part('Top', 'header', 'Bovenkant', { default: true })
     const red = { rules: [{ declarations: { color: { kind: 'color', hex: '#b91c1c' } } }] }
     const treeId = `part-${top.id}`
-    const stored = async () => (await site.test.db.select().from(websitePartStyles).where(eq(websitePartStyles.part, top.id))).map(row => row.nodeId).sort()
+    const stored = async () => (await site.test.owner.select().from(websitePartStyles).where(eq(websitePartStyles.part, top.id))).map(row => row.nodeId).sort()
     await saveLatestStyles(admin(), { ...emptyStyleSheet(), local: { [treeId]: { 'header-root': red, 'header-text': red } } })
     expect(await stored()).toEqual(['header-root', 'header-text'])
     // Saved without the text: it is still in the published version, so its styles stay until that is published without it.
@@ -262,14 +262,14 @@ describe('headers and footers', () => {
     const old = await part('Old', 'header', 'Oud', { default: true })
     const next = await part('Next', 'header', 'Nieuw')
     // The new default's draft is refused (its content is no tree), after the old default was cleared.
-    await site.test.db.update(websiteParts).set({ content: { version: 2, nodes: [{ id: 'x', type: 'bogus' }] } as never }).where(eq(websiteParts.id, next.id))
+    await site.test.owner.update(websiteParts).set({ content: { version: 2, nodes: [{ id: 'x', type: 'bogus' }] } as never }).where(eq(websiteParts.id, next.id))
     await expect(makeDefaultPart(admin(), next.id)).rejects.toMatchObject({ code: 'VALIDATION' })
-    const [row] = await site.test.db.select({ default: websiteParts.default }).from(websiteParts).where(eq(websiteParts.id, old.id))
+    const [row] = await site.test.owner.select({ default: websiteParts.default }).from(websiteParts).where(eq(websiteParts.id, old.id))
     expect(row?.default).toBe(true)
   })
 
   it('starts with both or none: a failure on the footer leaves nothing that blocks a retry', async () => {
-    const db = site.test.db
+    const db = site.test.owner
     await db.execute(sql`create function website_test_no_footer() returns trigger language plpgsql as $$ begin raise exception 'no footer'; end $$`)
     await db.execute(sql`create trigger website_test_no_footer before insert on website_parts for each row when (new.kind = 'footer') execute function website_test_no_footer()`)
     await expect(createStartingParts(admin())).rejects.toThrow()

@@ -115,7 +115,7 @@ describe('importing a Google font', () => {
 
     const { fonts } = await importGoogleFont(site.ctx('admin'), { family: 'Lora', italic: true })
     expect(fonts).toMatchObject([{ family: 'Lora', weight: 'variable', style: 'normal' }, { family: 'Lora', weight: 'variable', style: 'italic' }])
-    const media = await site.test.db.select().from(tables.media)
+    const media = await site.test.owner.select().from(tables.media)
     expect(media.map(item => [item.filename, item.mime]).sort()).toEqual([['Lora (Google Fonts).woff2', 'font/woff2'], ['Lora Italic (Google Fonts).woff2', 'font/woff2']])
     expect((await listAudit(site.ctx('admin'), { search: 'Google Fonts' })).items.filter(entry => entry.action === 'media.upload')).toHaveLength(2)
     // The theme takes them as they are.
@@ -125,6 +125,6 @@ describe('importing a Google font', () => {
     calls.length = 0
     expect((await importGoogleFont(site.ctx('admin'), { family: 'Lora', italic: true })).fonts).toEqual(fonts)
     expect(calls).toEqual([CSS])
-    expect(await site.test.db.$count(tables.media)).toBe(2)
+    expect(await site.test.owner.$count(tables.media)).toBe(2)
   })
 })

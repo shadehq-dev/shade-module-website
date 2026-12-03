@@ -98,7 +98,7 @@ describe('the component library', () => {
   it('refuses a change that removes what pages use, naming them; and its removal while it is used', async () => {
     await createComponent(admin(), 'card', card())
     const page = await pageWith([instance({ title: literal('Touw') }, { slots: { body: [text('rope', literal('Sterk'))] }, variant: 'raised' })])
-    expect(await componentUses(site.test.db, 'card')).toEqual([{ kind: 'page', id: page.id, label: 'Kaarten', props: ['title'], slots: ['body'], variants: ['raised'] }])
+    expect(await componentUses(site.ctx().db, 'card')).toEqual([{ kind: 'page', id: page.id, label: 'Kaarten', props: ['title'], slots: ['body'], variants: ['raised'] }])
 
     const refused = async (input: ComponentInput) => {
       const error = await updateLatestComponent(admin(), 'card', input).then(() => null, (caught: unknown) => caught) as { code?: string, message?: string } | null
@@ -166,11 +166,11 @@ describe('the component library', () => {
     await createComponent(admin(), 'card', card())
     const header = await createEntry(admin(), PARTS, { data: { title: 'Kop', kind: 'header', content: { version: 2, nodes: [instance()] } } })
     const published = await publishEntry(admin(), PARTS, header.id, {})
-    expect(await componentUses(site.test.db, 'card')).toEqual([expect.objectContaining({ kind: 'part', id: header.id, label: 'Kop', props: ['title'] })])
+    expect(await componentUses(site.ctx().db, 'card')).toEqual([expect.objectContaining({ kind: 'part', id: header.id, label: 'Kop', props: ['title'] })])
     await expect(deleteComponent(admin(), 'card')).rejects.toMatchObject({ code: 'CONFLICT' })
     // Only the live version has it once the draft drops it: still used.
     await saveEntry(admin(), PARTS, header.id, { data: { ...header.data, content: { version: 2, nodes: [] } }, baseVersionId: published.meta.latestVersionId })
-    expect(await componentUses(site.test.db, 'card')).toEqual([expect.objectContaining({ kind: 'part', id: header.id })])
+    expect(await componentUses(site.ctx().db, 'card')).toEqual([expect.objectContaining({ kind: 'part', id: header.id })])
     await expect(deleteComponent(admin(), 'card')).rejects.toMatchObject({ code: 'CONFLICT' })
   })
 
@@ -190,12 +190,12 @@ describe('the component library', () => {
     const page = await createEntry(admin(), PAGES, { data: { title: 'Kaarten', slug: 'kaarten', content: { version: 2, nodes: [] } } })
     /** Saves the page placing the card, while `change` has written and stops before it commits (at its audit entry). */
     const placeWhile = async (change: () => Promise<unknown>, props: Record<string, unknown>) => {
-      const release = await holdLock(site.test.db, sql`lock table audit_log in exclusive mode`)
+      const release = await holdLock(site.test.owner, sql`lock table audit_log in exclusive mode`)
       const changing = change()
-      await untilWaiting(site.test.db, 1, changing)
+      await untilWaiting(site.test.owner, 1, changing)
       const latest = (await getEntry(admin(), PAGES, page.id)).meta.latestVersionId
       const saving = saveEntry(admin(), PAGES, page.id, { data: { title: 'Kaarten', slug: 'kaarten', content: { version: 2, nodes: [instance(props)] } }, baseVersionId: latest })
-      await untilWaiting(site.test.db, 2, saving)
+      await untilWaiting(site.test.owner, 2, saving)
       await release()
       return Promise.all([outcomeOf(changing), outcomeOf(saving)])
     }
