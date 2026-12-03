@@ -94,7 +94,7 @@ describe('item templates', () => {
     await template()
     const live = await post('Open dag', 'open-dag')
     const draft = await createEntry(admin(), POSTS, { data: { title: 'Concept', slug: 'concept' } })
-    const index = await pathIndex(site.test.db, languagesOf(await readSiteSettings(site.test.db)))
+    const index = await pathIndex(site.ctx().db, languagesOf(await readSiteSettings(site.ctx().db)))
     const links = [{ kind: 'entry', collection: POSTS, id: live.id }, { kind: 'entry', collection: POSTS, id: draft.id }]
     expect(await linksIn(admin(), index, [links], 'nl')).toEqual({ [live.id]: '/nieuws/open-dag' })
 
@@ -189,11 +189,11 @@ describe('item templates', () => {
 
   /** Creates `first`, which writes and stops before it commits (at its audit entry), and `second` meanwhile. */
   async function createAtOnce(first: Record<string, unknown>, second: Record<string, unknown>) {
-    const release = await holdLock(site.test.db, sql`lock table audit_log in exclusive mode`)
+    const release = await holdLock(site.test.owner, sql`lock table audit_log in exclusive mode`)
     const one = createEntry(admin(), PAGES, { data: { content: { version: 2, nodes: [] }, ...first } })
-    await untilWaiting(site.test.db, 1, one)
+    await untilWaiting(site.test.owner, 1, one)
     const two = createEntry(admin(), PAGES, { data: { content: { version: 2, nodes: [] }, ...second } })
-    await untilWaiting(site.test.db, 2, two)
+    await untilWaiting(site.test.owner, 2, two)
     await release()
     return Promise.all([outcomeOf(one), outcomeOf(two)])
   }
@@ -213,11 +213,11 @@ describe('item templates', () => {
     await saveEntry(admin(), PAGES, a.id, { data: { ...a.data, templateFor: null, itemPath: null }, baseVersionId: old })
     const b = await createEntry(admin(), PAGES, { data: { title: 'Nieuw', slug: 'nieuw', templateFor: POSTS, itemPath: 'berichten', content: { version: 2, nodes: [] } } })
     // A's publish has written and stops before it commits (at its audit entry) while B is published.
-    const release = await holdLock(site.test.db, sql`lock table audit_log in exclusive mode`)
+    const release = await holdLock(site.test.owner, sql`lock table audit_log in exclusive mode`)
     const first = publishEntry(admin(), PAGES, a.id, { versionId: old })
-    await untilWaiting(site.test.db, 1, first)
+    await untilWaiting(site.test.owner, 1, first)
     const second = publishEntry(admin(), PAGES, b.id, {})
-    await untilWaiting(site.test.db, 2, second)
+    await untilWaiting(site.test.owner, 2, second)
     await release()
     expect(await Promise.all([outcomeOf(first), outcomeOf(second)])).toEqual(['ok', 'VALIDATION'])
   })

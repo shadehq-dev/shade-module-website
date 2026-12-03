@@ -25,9 +25,9 @@ describe('the website\'s read models', () => {
 
   beforeEach(async () => {
     site = await websiteTest()
-    const [image] = await site.test.db.insert(tables.media).values({ filename: 'voorbeeld.jpg', storageKey: 'voorbeeld.jpg', mime: 'image/jpeg', size: 1, width: 10, height: 10, alt: 'De voorbeeld' }).returning()
+    const [image] = await site.test.owner.insert(tables.media).values({ filename: 'voorbeeld.jpg', storageKey: 'voorbeeld.jpg', mime: 'image/jpeg', size: 1, width: 10, height: 10, alt: 'De voorbeeld' }).returning()
     imageId = image!.id
-    await site.test.db.insert(tables.mediaLocales).values({ parentId: imageId, locale: 'en', alt: 'The sky' })
+    await site.test.owner.insert(tables.mediaLocales).values({ parentId: imageId, locale: 'en', alt: 'The sky' })
   })
   afterEach(async () => {
     await site.drop()
@@ -154,8 +154,8 @@ describe('the website\'s read models', () => {
 
   it('serves the theme\'s web fonts with the address of their files', async () => {
     expect((await publicSite(site.token())).fontFaces).toEqual([])
-    const [font] = await site.test.db.insert(tables.media).values({ filename: 'Inter.woff2', storageKey: 'media/inter.woff2', mime: 'font/woff2', size: 64, width: 0, height: 0 }).returning()
-    const fonts = { ...await readPublishedTheme(site.test.db), webFonts: [{ family: 'Inter', mediaId: font!.id, weight: 'variable' as const, style: 'italic' as const }] }
+    const [font] = await site.test.owner.insert(tables.media).values({ filename: 'Inter.woff2', storageKey: 'media/inter.woff2', mime: 'font/woff2', size: 64, width: 0, height: 0 }).returning()
+    const fonts = { ...await readPublishedTheme(site.ctx().db), webFonts: [{ family: 'Inter', mediaId: font!.id, weight: 'variable' as const, style: 'italic' as const }] }
     // A draft's web font isn't the site's until the theme is published.
     await saveThemeDraft(admin(), fonts)
     expect((await publicSite(site.token())).fontFaces).toEqual([])
@@ -202,8 +202,8 @@ describe('the website\'s read models', () => {
     it('has no image when the default image of the site is gone', async () => {
       await updateSettings(admin(), { defaultSeo: { titleTemplate: '%s · Voorbeeld', description: 'Het voorbeeld', image: { mediaId: imageId } } })
       // Settings keep the media's id without a reference, so it can be removed behind them.
-      await site.test.db.delete(tables.mediaLocales).where(eq(tables.mediaLocales.parentId, imageId))
-      await site.test.db.delete(tables.media).where(eq(tables.media.id, imageId))
+      await site.test.owner.delete(tables.mediaLocales).where(eq(tables.mediaLocales.parentId, imageId))
+      await site.test.owner.delete(tables.media).where(eq(tables.media.id, imageId))
       const gone = await imagePage('beeld-weg', {})
       expect(gone.seo.image).toBeNull()
       expect(articleImage(gone)).toBeUndefined()
@@ -232,8 +232,8 @@ describe('the website\'s read models', () => {
       }
 
       beforeEach(async () => {
-        const [font] = await site.test.db.insert(tables.media).values({ filename: 'Geist-Variable.woff2', storageKey: 'geist.woff2', mime: 'font/woff2', size: geist.byteLength, width: 0, height: 0, alt: '' }).returning()
-        const theme = await readPublishedTheme(site.test.db)
+        const [font] = await site.test.owner.insert(tables.media).values({ filename: 'Geist-Variable.woff2', storageKey: 'geist.woff2', mime: 'font/woff2', size: geist.byteLength, width: 0, height: 0, alt: '' }).returning()
+        const theme = await readPublishedTheme(site.ctx().db)
         await publishTheme(admin(), { ...theme, fonts: { ...theme.fonts, heading: '"Geist", sans-serif' }, webFonts: [{ family: 'Geist', mediaId: font!.id, weight: 'variable', style: 'normal' }] })
       })
 
@@ -275,7 +275,7 @@ describe('the website\'s read models', () => {
         const renamed = partsOf((await published('contact')).seo.image!.url)
         expect(renamed.key).not.toBe(retitled.key)
         // A draft of the theme leaves it as it is; its publish changes it.
-        const theme = await readPublishedTheme(site.test.db)
+        const theme = await readPublishedTheme(site.ctx().db)
         await saveThemeDraft(admin(), { ...theme, colors: { ...theme.colors, background: '#000000' } })
         expect(partsOf((await published('contact')).seo.image!.url).key).toBe(renamed.key)
         await publishTheme(admin(), { ...theme, colors: { ...theme.colors, background: '#000000' } })
@@ -357,7 +357,7 @@ describe('the website\'s read models', () => {
   })
 
   it('has no preview without a Preview address', async () => {
-    await site.test.db.update(tables.plugins).set({ settings: {} })
+    await site.test.owner.update(tables.plugins).set({ settings: {} })
     const page = await createEntry(admin(), PAGES, { data: { title: 'Concept', slug: 'concept', content: { version: 2, nodes: [] } } })
     await expect(createPreviewLink(admin(), page.id, undefined)).rejects.toMatchObject({ code: 'CONFLICT' })
   })
@@ -425,7 +425,8 @@ describe('the site data\'s reads', () => {
   async function statements(work: () => Promise<unknown>): Promise<string[]> {
     const client = site.test.db.$client as unknown as { options: { debug?: (connection: number, query: string) => void } }
     const seen: string[] = []
-    client.options.debug = (_connection, query) => void seen.push(query)
+    // The statements that scope each step to its owner (row-level security) are not reads: left out of the count.
+    client.options.debug = (_connection, query) => void (query.startsWith('select set_config(') || seen.push(query))
     try {
       await work()
     } finally {
@@ -462,8 +463,8 @@ describe('the site data\'s reads', () => {
       baseVersionId: null
     })
     await publishEntry(admin(), FOOTER, '1', {})
-    const [font] = await site.test.db.insert(tables.media).values({ filename: 'Inter.woff2', storageKey: 'media/inter.woff2', mime: 'font/woff2', size: 64, width: 0, height: 0 }).returning()
-    await publishTheme(admin(), { ...await readPublishedTheme(site.test.db), webFonts: [{ family: 'Inter', mediaId: font!.id, weight: 'variable', style: 'normal' }] })
+    const [font] = await site.test.owner.insert(tables.media).values({ filename: 'Inter.woff2', storageKey: 'media/inter.woff2', mime: 'font/woff2', size: 64, width: 0, height: 0 }).returning()
+    await publishTheme(admin(), { ...await readPublishedTheme(site.ctx().db), webFonts: [{ family: 'Inter', mediaId: font!.id, weight: 'variable', style: 'normal' }] })
   })
   afterAll(async () => {
     await site.drop()

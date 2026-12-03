@@ -42,12 +42,12 @@ describe('the site\'s builds', () => {
 
   /** The website plugin's builds: its rows of core's build-hook log. */
   const websiteBuilds = tables.buildHookDeliveries
-  const builds = () => site.test.db.select().from(websiteBuilds).where(eq(websiteBuilds.plugin, 'website'))
+  const builds = () => site.test.owner.select().from(websiteBuilds).where(eq(websiteBuilds.plugin, 'website'))
 
   /** The site's build hook, as an admin sets it on the Plugins screen (encrypted). */
   const webhook = async (url: string | null) => {
     const sealed = url ? site.ctx().vault!.seal(url) : null
-    await site.test.db.update(tables.plugins).set({ secrets: sealed ? { buildHookUrl: sealed } : {} } as never)
+    await site.test.owner.update(tables.plugins).set({ secrets: sealed ? { buildHookUrl: sealed } : {} } as never)
   }
 
   it('calls the site\'s webhook once per rebuild, logged, and does nothing without one', async () => {
@@ -136,7 +136,7 @@ describe('the site\'s builds', () => {
       via: 'api'
     })
     const at = (minutes: number) => new Date(Date.UTC(2026, 9, 11, 10, minutes))
-    await site.test.db.insert(websiteBuilds).values([
+    await site.test.owner.insert(websiteBuilds).values([
       { plugin: 'website', status: 'sent', reasons: ['early'], createdAt: at(0) },
       { plugin: 'website', status: 'failed', reasons: ['webhook down'], createdAt: at(1) },
       { plugin: 'website', status: 'sent', reasons: ['during the build'], createdAt: at(5) }
@@ -165,9 +165,9 @@ describe('the site\'s builds', () => {
 
   it('purges the caches in front of the site after a build that succeeded, never after one that failed (decision 0016 point 11.2)', async () => {
     const builder = site.ctx('editor', { actor: { id: SYSTEM_ACTOR_ID, role: 'editor', name: 'Site build', token: { kind: 'build' as const, actions: [] } }, via: 'api' })
-    const [target] = await site.test.db.insert(tables.purgeTargets).values({ name: 'Site CDN', fronts: 'site', driver: 'cloudflare', cdnId: '0123456789abcdef0123456789abcdef', tokenSealed: site.ctx().vault!.seal('cf-token-only-cache-purge-0123456789') }).returning()
-    const waiting = async () => (await site.test.db.select().from(tables.purgeTargets).where(eq(tables.purgeTargets.id, target!.id)))[0]!.pending
-    const jobs = async () => (await site.test.db.select().from(tables.queueOutbox).where(eq(tables.queueOutbox.queue, 'content-delivery.purge'))).length
+    const [target] = await site.test.owner.insert(tables.purgeTargets).values({ name: 'Site CDN', fronts: 'site', driver: 'cloudflare', cdnId: '0123456789abcdef0123456789abcdef', tokenSealed: site.ctx().vault!.seal('cf-token-only-cache-purge-0123456789') }).returning()
+    const waiting = async () => (await site.test.owner.select().from(tables.purgeTargets).where(eq(tables.purgeTargets.id, target!.id)))[0]!.pending
+    const jobs = async () => (await site.test.owner.select().from(tables.queueOutbox).where(eq(tables.queueOutbox.queue, 'content-delivery.purge'))).length
 
     await reportBuild(builder, { ok: false, error: 'astro build exited with 1', startedAt: new Date().toISOString() })
     await runQueuedJobs(site.ctx())
@@ -198,8 +198,8 @@ describe('the site\'s builds', () => {
   })
 
   it('keeps only its own builds: a frontend’s calls of its build hook are not the site’s', async () => {
-    const [frontend] = await site.test.db.insert(tables.frontends).values({ name: 'App', origin: 'https://app.example.org' }).returning()
-    await site.test.db.insert(websiteBuilds).values([
+    const [frontend] = await site.test.owner.insert(tables.frontends).values({ name: 'App', origin: 'https://app.example.org' }).returning()
+    await site.test.owner.insert(websiteBuilds).values([
       { plugin: 'website', status: 'sent', reasons: ['the site'] },
       { frontendId: frontend!.id, status: 'sent', reasons: ['the app'] }
     ])

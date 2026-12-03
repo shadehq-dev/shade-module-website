@@ -156,7 +156,7 @@ describe('the website\'s MCP tools', () => {
     // The live page is untouched.
     expect(draft.status).toBe('published')
     expect(draft.hasUnpublishedChanges).toBe(true)
-    const audit = await site.test.db.select().from(tables.auditLog).where(eq(tables.auditLog.via, 'mcp'))
+    const audit = await site.test.owner.select().from(tables.auditLog).where(eq(tables.auditLog.via, 'mcp'))
     expect(audit).toHaveLength(5)
   })
 
@@ -236,7 +236,7 @@ describe('the website\'s MCP tools', () => {
     const after = await getPage(admin(), page.id)
     expect(after.draft!.id).toBe(page.draft!.id)
     expect(after.draft!.content.nodes.map(node => node.id)).toEqual(['one', 'two'])
-    expect(await site.test.db.select().from(tables.auditLog).where(eq(tables.auditLog.via, 'mcp'))).toHaveLength(0)
+    expect(await site.test.owner.select().from(tables.auditLog).where(eq(tables.auditLog.via, 'mcp'))).toHaveLength(0)
   })
 
   it('says what publishing the draft would say, publishing nothing', async () => {
@@ -540,10 +540,10 @@ describe('the website\'s MCP tools', () => {
     it('moves one nothing uses to the trash, where a person can restore it', async () => {
       const spare = await part('Spare', 'footer')
       expect(await call('website_delete_part', { partId: spare.id })).toEqual({ partId: spare.id, title: 'Spare', trashed: true })
-      expect(await trashedEntryIds(site.test.db, PARTS, [spare.id])).toEqual(new Set([spare.id]))
+      expect(await trashedEntryIds(site.ctx().db, PARTS, [spare.id])).toEqual(new Set([spare.id]))
       // Audited as the AI member's, over MCP.
       // (The test's AI member has no team row, so its name stands for it.)
-      const audited = await site.test.db.select({ action: tables.auditLog.action, actorName: tables.auditLog.actorName, via: tables.auditLog.via }).from(tables.auditLog).where(eq(tables.auditLog.targetId, spare.id))
+      const audited = await site.test.owner.select({ action: tables.auditLog.action, actorName: tables.auditLog.actorName, via: tables.auditLog.via }).from(tables.auditLog).where(eq(tables.auditLog.targetId, spare.id))
       expect(audited).toContainEqual({ action: 'collections.website-parts.trash', actorName: mcp().actor!.name, via: 'mcp' })
     })
 
@@ -643,14 +643,14 @@ describe('the website\'s MCP tools', () => {
       const ai = mcp()
       await expect(publishEntry(ai, THEME, '1', {})).rejects.toMatchObject({ code: 'FORBIDDEN' })
       await expect(publishMany(ai, [{ key: 'theme', collection: THEME, id: '1', action: 'publish' }])).rejects.toMatchObject({ code: 'VALIDATION', key: 'entries.errors.nothingPublished' })
-      expect(await readPublishedTheme(site.test.db)).toEqual(DEFAULT_THEME)
+      expect(await readPublishedTheme(site.ctx().db)).toEqual(DEFAULT_THEME)
 
       // A person's publish, from the AI's draft: both ways.
       await publishMany(admin(), [{ key: 'theme', collection: THEME, id: '1', action: 'publish' }])
-      expect((await readPublishedTheme(site.test.db)).radius).toBe(12)
+      expect((await readPublishedTheme(site.ctx().db)).radius).toBe(12)
       await call('website_save_theme_draft', { changes: { radius: 20 } })
       await publishEntry(admin(), THEME, '1', {})
-      expect((await readPublishedTheme(site.test.db)).radius).toBe(20)
+      expect((await readPublishedTheme(site.ctx().db)).radius).toBe(20)
     })
   })
 })

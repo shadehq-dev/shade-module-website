@@ -132,7 +132,7 @@ describe('structured data in the website\'s read models', () => {
   })
 
   it('refuses a software application without its category when it is saved', async () => {
-    const issues = await site.test.db.transaction(tx => pageSaveCheck(tx, { id: null, data: { slug: 'app', structuredData: { application: true, applicationCategory: null } } } as never, admin()))
+    const issues = await site.ctx().db.transaction(tx => pageSaveCheck(tx, { id: null, data: { slug: 'app', structuredData: { application: true, applicationCategory: null } } } as never, admin()))
     expect(issues).toEqual([{ path: 'structuredData.applicationCategory', message: 'A software application needs its category' }])
   })
 })

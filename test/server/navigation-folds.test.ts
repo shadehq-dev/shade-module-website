@@ -96,18 +96,18 @@ describe('where navigations fold', () => {
     await withWide()
     const menu = (foldAt: string) => ({ label: 'Menu', tree: content(foldAt), props: {}, slots: {}, variants: {} })
     // Both stop at their insert, each having read the breakpoints; then both write the fold rules.
-    const release = await holdLock(site.test.db, sql`lock table website_components in exclusive mode`)
+    const release = await holdLock(site.test.owner, sql`lock table website_components in exclusive mode`)
     const first = createComponent(admin(), 'menu-a', menu('tablet'))
-    await untilWaiting(site.test.db, 1, first)
+    await untilWaiting(site.test.owner, 1, first)
     const second = createComponent(admin(), 'menu-b', menu('desktop'))
-    await untilWaiting(site.test.db, 2, second)
+    await untilWaiting(site.test.owner, 2, second)
     await release()
     expect(await Promise.all([outcomeOf(first), outcomeOf(second)])).toEqual(['ok', 'ok'])
   })
 
   it('keeps a breakpoint a version waiting to be published folds at (a review, a release, a schedule), until nothing holds it', async () => {
     const held = new Set<string>()
-    const holder = definePlugin({ name: 'holder', version: '0.1.0', shade: '^0.1.0', description: 'Holds versions for the test.', keptVersions: () => sql`select unnest(string_to_array(${[...held].join(',')}, ',')) as v` })
+    const holder = definePlugin({ name: 'holder', version: '0.1.0', shade: '^0.1.0', description: 'Holds versions for the test.', keptVersions: { tables: [], versions: () => sql`select unnest(string_to_array(${[...held].join(',')}, ',')) as v` } })
     await site.drop()
     site = await websiteTest({ plugins: [holder] })
     await withWide()

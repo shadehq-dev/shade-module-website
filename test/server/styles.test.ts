@@ -40,7 +40,7 @@ describe('the site\'s styles', () => {
     } as unknown as StyleSheet
   }
 
-  const localNodes = async (pageId?: string) => (await site.test.db.select().from(websiteLocalStyles).where(pageId ? eq(websiteLocalStyles.treeId, pageId) : undefined)).map(row => row.nodeId).sort()
+  const localNodes = async (pageId?: string) => (await site.test.owner.select().from(websiteLocalStyles).where(pageId ? eq(websiteLocalStyles.treeId, pageId) : undefined)).map(row => row.nodeId).sort()
 
   it('stores what validation gives back, with the theme\'s variables first, and refuses invalid styles', async () => {
     const page = await createEntry(admin(), PAGES, { data: { title: 'Welkom', slug: '', content: { version: 2, nodes: [spacer('a')] } } })
@@ -128,7 +128,7 @@ describe('the site\'s styles', () => {
       version: '0.1.0',
       shade: '^0.1.0',
       description: 'Holds versions for the test.',
-      keptVersions: () => sql`select unnest(string_to_array(${[...held].join(',')}, ',')) as v`
+      keptVersions: { tables: [], versions: () => sql`select unnest(string_to_array(${[...held].join(',')}, ',')) as v` }
     })
     await site.drop()
     site = await websiteTest({ plugins: [holder] })
@@ -171,11 +171,11 @@ describe('the site\'s styles', () => {
   })
 
   it('resolves background images as the plugin, whatever the publisher may read of the media library', async () => {
-    const [image] = await site.test.db.insert(tables.media).values({ filename: 'voorbeeld.jpg', storageKey: 'voorbeeld.jpg', mime: 'image/jpeg', size: 1, width: 10, height: 10 }).returning()
+    const [image] = await site.test.owner.insert(tables.media).values({ filename: 'voorbeeld.jpg', storageKey: 'voorbeeld.jpg', mime: 'image/jpeg', size: 1, width: 10, height: 10 }).returning()
     await saveLatestStyles(admin(), { ...emptyStyleSheet(), classes: [{ id: 'hero', name: 'Hero', rules: [{ declarations: { 'background-image': { kind: 'image', mediaId: image!.id } } }] }] } as unknown as StyleSheet)
     // A publisher whose custom role may publish pages but not read the media library.
     const publisher = site.ctx('editor', { actor: { id: SYSTEM_ACTOR_ID, role: 'editor', name: 'Publisher', customRole: 'pages-only' } })
-    expect(await compileStylesPublishCheck(site.test.db, { id: '00000000-0000-4000-8000-000000000000', data: {} }, publisher)).toEqual([])
+    expect(await compileStylesPublishCheck(site.ctx().db, { id: '00000000-0000-4000-8000-000000000000', data: {} }, publisher)).toEqual([])
     expect(await (await site.read<Response>('/styles.css')).text()).toContain('background-image:url("https://admin.example.org/uploads/voorbeeld.jpg")')
   })
 
@@ -185,7 +185,7 @@ describe('the site\'s styles', () => {
     // In the trash it can be restored as it was (decision 0008 point 14); deleted forever, its row goes, and they with it.
     await deleteEntry(admin(), PAGES, page.id)
     expect(await localNodes()).toHaveLength(1)
-    await site.test.db.delete(websitePages).where(eq(websitePages.id, page.id))
+    await site.test.owner.delete(websitePages).where(eq(websitePages.id, page.id))
     expect(await localNodes()).toEqual([])
   })
 
@@ -205,9 +205,9 @@ describe('the site\'s styles', () => {
     // Styles stored past the gate (written to the table directly) that don't validate: the publish is refused, by the
     // accessibility check, which runs before the styles compile and can't check contrast without them; and the compile
     // refuses them on its own.
-    await site.test.db.update(websiteStyles).set({ sheet: { ...emptyStyleSheet(), classes: [{ id: 'x', name: 'X', rules: [{ declarations: { behavior: 'url(evil)' } }] }] } as never })
+    await site.test.owner.update(websiteStyles).set({ sheet: { ...emptyStyleSheet(), classes: [{ id: 'x', name: 'X', rules: [{ declarations: { behavior: 'url(evil)' } }] }] } as never })
     await expect(publishEntry(admin(), PAGES, page.id, {})).rejects.toMatchObject({ code: 'VALIDATION', issues: [expect.objectContaining({ message: expect.stringContaining('The site\'s styles don\'t validate') })] })
-    expect(await compileStylesPublishCheck(site.test.db, { id: page.id, data: page.data }, admin())).toEqual([expect.objectContaining({ message: expect.stringContaining('The site\'s styles don\'t compile') })])
+    expect(await compileStylesPublishCheck(site.ctx().db, { id: page.id, data: page.data }, admin())).toEqual([expect.objectContaining({ message: expect.stringContaining('The site\'s styles don\'t compile') })])
     expect(await (await site.read<Response>('/styles.css')).text()).toBe(css)
   })
 
@@ -283,7 +283,7 @@ describe('the site\'s styles', () => {
     const stylist = site.ctx('editor', { actor: { id: SYSTEM_ACTOR_ID, role: 'editor', name: 'Stylist', customRole: 'stylist' } })
     await expect(saveLatestStyles(stylist, local('locked'))).rejects.toMatchObject({ code: 'VALIDATION', issues: [{ path: `local.${treeId}.locked` }] })
     await saveLatestStyles(stylist, local('free'))
-    expect(await site.test.db.select().from(websitePartStyles).where(eq(websitePartStyles.part, top.id))).toEqual([expect.objectContaining({ nodeId: 'free' })])
+    expect(await site.test.owner.select().from(websitePartStyles).where(eq(websitePartStyles.part, top.id))).toEqual([expect.objectContaining({ nodeId: 'free' })])
     // The designer may.
     await saveLatestStyles(admin(), local('locked'))
   })
@@ -292,11 +292,11 @@ describe('the site\'s styles', () => {
     const page = await createEntry(admin(), PAGES, { data: { title: 'Welkom', slug: '', content: { version: 2, nodes: [spacer('a')] } } })
     await saveLatestStyles(admin(), emptyStyleSheet())
     // A save of the styles has written its sheet and stops before it commits (at its audit entry) while the page is published.
-    const release = await holdLock(site.test.db, sql`lock table audit_log in exclusive mode`)
+    const release = await holdLock(site.test.owner, sql`lock table audit_log in exclusive mode`)
     const saving = saveLatestStyles(admin(), sheet(page.id, []))
-    await untilWaiting(site.test.db, 1, saving)
+    await untilWaiting(site.test.owner, 1, saving)
     const publishing = publishEntry(admin(), PAGES, page.id, {})
-    await untilWaiting(site.test.db, 2, publishing)
+    await untilWaiting(site.test.owner, 2, publishing)
     await release()
     expect(await Promise.all([outcomeOf(saving), outcomeOf(publishing)])).toEqual(['ok', 'ok'])
     // The live CSS is the saved sheet's, with the class the save added.

@@ -170,7 +170,7 @@ describe('the content check', () => {
   })
 
   it('takes media of the type each place takes, and refuses an image that isn\'t in the media library', async () => {
-    const [pdf, photo, video, captions] = await site.test.db.insert(tables.media).values([
+    const [pdf, photo, video, captions] = await site.test.owner.insert(tables.media).values([
       { filename: 'menu.pdf', storageKey: 'menu.pdf', mime: 'application/pdf', size: 1, width: 0, height: 0 },
       { filename: 'team.jpg', storageKey: 'team.jpg', mime: 'image/jpeg', size: 1, width: 10, height: 10, alt: 'Team' },
       { filename: 'intro.mp4', storageKey: 'intro.mp4', mime: 'video/mp4', size: 1, width: 0, height: 0 },
