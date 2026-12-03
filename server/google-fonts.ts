@@ -20,7 +20,7 @@ type WebFont = ThemeTokens['webFonts'][number]
  * The site serves the files itself: visitors never contact Google. Google Fonts are under the OFL or Apache licence.
  */
 
-/** A `fetch` as `pluginFetch` gives it: the tests pass their own. */
+/** A request as `pluginFetch` makes it: the tests pass their own. Never named `fetch`: a package the release job signs may not call the global one. */
 export type FontFetch = (url: string, init: RequestInit) => Promise<Response>
 
 /** Google answers WOFF2 only to browsers that read it: a current browser's User-Agent. */
@@ -77,9 +77,9 @@ export function parseGoogleFontsCss(css: string): GoogleFontFile[] {
 }
 
 /** The family's files: from the first CSS address that answers with some. */
-export async function findGoogleFontFiles(family: string, italic: boolean, fetch: FontFetch): Promise<GoogleFontFile[]> {
+export async function findGoogleFontFiles(family: string, italic: boolean, send: FontFetch): Promise<GoogleFontFile[]> {
   for (const url of googleFontsCssUrls(family, italic)) {
-    const answer = await fetch(url, { headers: { 'user-agent': USER_AGENT, accept: 'text/css' } })
+    const answer = await send(url, { headers: { 'user-agent': USER_AGENT, accept: 'text/css' } })
     if (!answer.ok) continue
     const files = parseGoogleFontsCss(await answer.text())
     if (files.length) return files
@@ -88,8 +88,8 @@ export async function findGoogleFontFiles(family: string, italic: boolean, fetch
 }
 
 /** One file's bytes. */
-async function downloadFile(file: GoogleFontFile, fetch: FontFetch): Promise<Uint8Array> {
-  const answer = await fetch(file.url, { headers: { 'user-agent': USER_AGENT } })
+async function downloadFile(file: GoogleFontFile, send: FontFetch): Promise<Uint8Array> {
+  const answer = await send(file.url, { headers: { 'user-agent': USER_AGENT } })
   if (!answer.ok) throw validation('Google Fonts did not send the font\'s files: try again later')
   return new Uint8Array(await answer.arrayBuffer())
 }
@@ -108,14 +108,14 @@ export function googleFontFilename(file: GoogleFontFile): string {
  * - A file imported before (the same name, a WOFF2 file) is used again, not downloaded twice.
  * - The files are checked as WOFF2 by the media library; nothing is stored when Google has no such family.
  */
-export async function importGoogleFont(ctx: ServiceContext, input: unknown, fetch: FontFetch = (url, init) => pluginFetch(ctx, url, init)): Promise<{ fonts: WebFont[] }> {
+export async function importGoogleFont(ctx: ServiceContext, input: unknown, send: FontFetch = (url, init) => pluginFetch(ctx, url, init)): Promise<{ fonts: WebFont[] }> {
   assertCan(ctx.actor, `collections.${THEME}.update`)
   const { family, italic } = parseInput(GoogleFontInput, input)
   const fonts: WebFont[] = []
-  for (const file of await findGoogleFontFiles(family, italic, fetch)) {
+  for (const file of await findGoogleFontFiles(family, italic, send)) {
     const filename = googleFontFilename(file)
     const earlier = await listMedia(ctx, { search: filename, mime: 'font/woff2', perPage: 10 })
-    const media = earlier.items.find(item => item.filename === filename) ?? await uploadMedia(ctx, { filename, data: await downloadFile(file, fetch) })
+    const media = earlier.items.find(item => item.filename === filename) ?? await uploadMedia(ctx, { filename, data: await downloadFile(file, send) })
     fonts.push({ family: file.family, mediaId: media.id, weight: file.weight, style: file.style })
   }
   return { fonts }
