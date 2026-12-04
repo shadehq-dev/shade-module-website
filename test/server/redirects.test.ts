@@ -180,7 +180,7 @@ describe('redirects', () => {
     await createRedirect(context(), { from: '/oude-mok', to: '/winkel/mok' })
     await followModuleSwitch(context(), { plugin: 'shop', enabled: false, redirectItemsTo: '/winkel', itemPaths: ['/winkel/mok', '/en/shop/mug', '/winkel'] })
     expect(await sorted()).toEqual(['/en/shop/mug → /winkel', '/oude-mok → /winkel', '/winkel/mok → /winkel'])
-    expect((await site.test.owner.select().from(websiteRedirects)).filter(row => row.source === 'plugin')).toHaveLength(2)
+    expect((await site.test.owner.select().from(websiteRedirects)).filter(row => row.source === 'package')).toHaveLength(2)
 
     // Switched on: its redirects go, and the earlier one points at the item page again.
     await followModuleSwitch(context(), { plugin: 'shop', enabled: true, redirectItemsTo: null, itemPaths: [] })

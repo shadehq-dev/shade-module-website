@@ -109,12 +109,12 @@ export async function putRedirect(
   const to = onward ? onward.toPath : input.to
   const [row] = await tx.insert(websiteRedirects)
     .values({ fromPath: input.from, toPath: to, status: input.status, source: input.source, note: input.note ?? null, createdBy: teamMemberIdOf(ctx) })
-    .onConflictDoUpdate({ target: websiteRedirects.fromPath, set: { toPath: to, status: input.status, source: input.source, note: input.note ?? null, createdBy: teamMemberIdOf(ctx), createdAt: new Date(), ...(input.source === 'plugin' ? {} : { repointedFrom: null }) } })
+    .onConflictDoUpdate({ target: websiteRedirects.fromPath, set: { toPath: to, status: input.status, source: input.source, note: input.note ?? null, createdBy: teamMemberIdOf(ctx), createdAt: new Date(), ...(input.source === 'package' ? {} : { repointedFrom: null }) } })
     .returning()
   // No chains: what pointed at `from` now points where `from` goes. For a module being switched off, the old target
   // (its item page) is remembered, so switching it on again can put it back.
   await tx.update(websiteRedirects)
-    .set({ toPath: to, ...(input.source === 'plugin' ? { repointedFrom: sql`coalesce(${websiteRedirects.repointedFrom}, ${input.from})` } : {}) })
+    .set({ toPath: to, ...(input.source === 'package' ? { repointedFrom: sql`coalesce(${websiteRedirects.repointedFrom}, ${input.from})` } : {}) })
     .where(and(eq(websiteRedirects.toPath, input.from), ne(websiteRedirects.id, row!.id)))
   return row!
 }
@@ -213,7 +213,7 @@ export async function followModuleSwitch(ctx: ServiceContext, event: { plugin: s
           skipped.push(path)
           continue
         }
-        redirectIds.push((await putRedirect(tx, ctx, { from: path, to: to!, status: 302, source: 'plugin', note: moduleRedirectNote(plugin) })).id)
+        redirectIds.push((await putRedirect(tx, ctx, { from: path, to: to!, status: 302, source: 'package', note: moduleRedirectNote(plugin) })).id)
       }
       await recordAudit(tx, ctx, { action: 'website.redirects.manage', targetType: 'redirect', summary: `Redirected ${redirectIds.length} item page(s) of the ${plugin} plugin to ${to}`, meta: { plugin, redirectIds, ...(skipped.length ? { skipped } : {}) } })
     })
@@ -224,7 +224,7 @@ export async function followModuleSwitch(ctx: ServiceContext, event: { plugin: s
     await lockRedirects(tx, ctx)
     // Its item pages are back: the redirects made when it was switched off go (decision 0011).
     const removed = await tx.delete(websiteRedirects)
-      .where(and(eq(websiteRedirects.source, 'plugin'), eq(websiteRedirects.note, moduleRedirectNote(plugin))))
+      .where(and(eq(websiteRedirects.source, 'package'), eq(websiteRedirects.note, moduleRedirectNote(plugin))))
       .returning({ id: websiteRedirects.id, fromPath: websiteRedirects.fromPath })
     if (!removed.length) return false
     // Redirects that pointed at those item pages before (re-pointed to keep the set chain-free) point there again.

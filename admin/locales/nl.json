@@ -236,7 +236,7 @@
         "manual": "Een redacteur",
         "page": "Hernoemde pagina",
         "item": "Verplaatste itempagina",
-        "plugin": "Module uitgezet"
+        "package": "Module uitgezet"
       },
       "fromPlaceholder": "/oude-pagina",
       "toPlaceholder": "/nieuwe-pagina",
