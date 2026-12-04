@@ -126,7 +126,7 @@ describe('the site\'s styles', () => {
     const holder = defineModule({
       name: 'holder',
       version: '0.1.0',
-      shade: '^0.1.0',
+      shade: '^0.1.0-next.0',
       description: 'Holds versions for the test.',
       keptVersions: { tables: [], versions: () => sql`select unnest(string_to_array(${[...held].join(',')}, ',')) as v` }
     })

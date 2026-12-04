@@ -128,7 +128,7 @@ pnpm test:site    # SHADE's built site on its content (e2e/site-seed.ts)
 ```
 
 The browser tests need SHADE built first (`pnpm --dir ../../shade build`), Postgres and Redis (SHADE's test Redis, which starts on its own while Docker runs; or `E2E_REDIS_URL`). SHADE's site and the other
-modules' site tests install this module first (`siteE2eConfig(…, { plugins })`, `moduleSiteE2eConfig(…, { plugins })`), so its `e2e/site-seed.ts` is the
+modules' site tests install this module first (`siteE2eConfig(…, { modules })`, `moduleSiteE2eConfig(…, { modules })`), so its `e2e/site-seed.ts` is the
 content every site test builds on.
 
 ## Code and tests
@@ -387,7 +387,7 @@ globals (the `/globals` screens, `/api/globals/*`, the globals service and the `
 
 ### What SHADE gives it
 
-Each through `@shadestack/module-sdk` ([Writing a module](https://docs.shadehq.dev/developers/plugins)):
+Each through `@shadestack/module-sdk` ([Writing a module](https://docs.shadehq.dev/developers/modules)):
 
 | Manifest part or service | In SHADE | Used for |
 | --- | --- | --- |

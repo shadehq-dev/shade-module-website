@@ -42,12 +42,12 @@ describe('the site\'s builds', () => {
 
   /** The website module's builds: its rows of core's build-hook log. */
   const websiteBuilds = tables.buildHookDeliveries
-  const builds = () => site.test.owner.select().from(websiteBuilds).where(eq(websiteBuilds.plugin, 'website'))
+  const builds = () => site.test.owner.select().from(websiteBuilds).where(eq(websiteBuilds.module, 'website'))
 
   /** The site's build hook, as an admin sets it on the Modules screen (encrypted). */
   const webhook = async (url: string | null) => {
     const sealed = url ? site.ctx().vault!.seal(url) : null
-    await site.test.owner.update(tables.plugins).set({ secrets: sealed ? { buildHookUrl: sealed } : {} } as never)
+    await site.test.owner.update(tables.modules).set({ secrets: sealed ? { buildHookUrl: sealed } : {} } as never)
   }
 
   it('calls the site\'s webhook once per rebuild, logged, and does nothing without one', async () => {
@@ -137,9 +137,9 @@ describe('the site\'s builds', () => {
     })
     const at = (minutes: number) => new Date(Date.UTC(2026, 9, 11, 10, minutes))
     await site.test.owner.insert(websiteBuilds).values([
-      { plugin: 'website', status: 'sent', reasons: ['early'], createdAt: at(0) },
-      { plugin: 'website', status: 'failed', reasons: ['webhook down'], createdAt: at(1) },
-      { plugin: 'website', status: 'sent', reasons: ['during the build'], createdAt: at(5) }
+      { module: 'website', status: 'sent', reasons: ['early'], createdAt: at(0) },
+      { module: 'website', status: 'failed', reasons: ['webhook down'], createdAt: at(1) },
+      { module: 'website', status: 'sent', reasons: ['during the build'], createdAt: at(5) }
     ])
     await expect(reportBuild(ctx('ai'), { ok: true, startedAt: at(2).toISOString() })).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await expect(reportBuild(ctx(null), { ok: true, startedAt: at(2).toISOString() })).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
@@ -200,7 +200,7 @@ describe('the site\'s builds', () => {
   it('keeps only its own builds: a frontend’s calls of its build hook are not the site’s', async () => {
     const [frontend] = await site.test.owner.insert(tables.frontends).values({ name: 'App', origin: 'https://app.example.org' }).returning()
     await site.test.owner.insert(websiteBuilds).values([
-      { plugin: 'website', status: 'sent', reasons: ['the site'] },
+      { module: 'website', status: 'sent', reasons: ['the site'] },
       { frontendId: frontend!.id, status: 'sent', reasons: ['the app'] }
     ])
     expect((await listBuilds(site.ctx('editor'), {})).items.map(build => build.reasons[0])).toEqual(['the site'])
