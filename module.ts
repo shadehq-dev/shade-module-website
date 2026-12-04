@@ -184,7 +184,7 @@ export default defineModule({
     'paths.addresses.moved': async (ctx, event) => {
       await followMoves(ctx, event.data.moves, event.data.live)
     },
-    'plugins.plugin.switched': (ctx, event) => followModuleSwitch(ctx, event.data)
+    'packages.module.switched': (ctx, event) => followModuleSwitch(ctx, event.data)
   },
 
   mcp: { tools: websiteTools },

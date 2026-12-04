@@ -32,7 +32,7 @@ import { websiteRedirects } from './website.sql.ts'
  * Redirects (decision website:0001). Paths are normalised (no trailing slash). There are no chains: whenever a path gets
  * a redirect, redirects pointing at it are pointed further, and a path that is an address again loses its redirect.
  * They follow core's moves (`paths.addresses.moved`: a page or item page that moved redirects from its old path) and the
- * module switch (`plugins.plugin.switched`: a switched-off module's item pages, for as long as it is off). Every transaction
+ * module switch (`packages.module.switched`: a switched-off module's item pages, for as long as it is off). Every transaction
  * that writes them takes the module's lock `redirects` first (`lockRedirects`, W6): "no chains, no loops" spans rows,
  * so two writes at once would each miss the other's.
  */
@@ -160,7 +160,7 @@ export async function deleteRedirect(ctx: ServiceContext, id: string): Promise<v
  * Moved addresses (decision website:0001; core's `paths.addresses.moved`, after a publish): a page or item page that moved gets a
  * redirect from its old path (301), unless something else is public there now; a path that is an address again keeps
  * no redirect. Covers translated slugs, renamed items and a template whose item address changed alike. Runs as the
- * module itself (`actAsModule`, its manifest's `uses`, audited as `plugin:website`): the redirects follow the site,
+ * module itself (`actAsModule`, its manifest's `uses`, audited as `package:website`): the redirects follow the site,
  * whoever published.
  */
 export async function followMoves(ctx: ServiceContext, moves: readonly AddressMove[], live: readonly string[]): Promise<number> {
@@ -188,7 +188,7 @@ export async function followMoves(ctx: ServiceContext, moves: readonly AddressMo
 export const moduleRedirectNote = (name: string) => `Module ${name} is off`
 
 /**
- * Another module was switched (decision 0011; core's `plugins.plugin.switched`, after the switch):
+ * Another module was switched (decision 0011; core's `packages.module.switched`, after the switch):
  * - off with `redirectItemsTo`: every public item page of its collections redirects there (302) while it is off; a path
  *   that redirects to itself is left alone;
  * - on: the redirects its switch-off made go, and those that pointed at its item pages before point there again.
