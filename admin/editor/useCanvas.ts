@@ -1,4 +1,4 @@
-import type { PreviewLink } from '@shadestack/plugin-sdk/shared'
+import type { PreviewLink } from '@shadestack/module-sdk/shared'
 import { CANVAS_PROTOCOL_VERSION, CanvasToEditorMessage, type BridgePayload, type CanvasOperation, type EditorToCanvasMessage } from '@shadestack/tree/canvas'
 import { navigationFoldCss } from '@shadestack/render/navigation-fold'
 import { compileStyles, fontFacesCss, type MediaCondition, type StyleSheet } from '@shadestack/styles'

@@ -3,7 +3,7 @@
  * Beside a page's form: open the page in the website editor's canvas (editor plan C1, decision website:0002), where the page
  * shows as the site renders it, at each breakpoint and in each colour mode.
  */
-// What an entry panel gets (the SDK's PluginPanelProps), spelled out: the SFC compiler reads props from this file.
+// What an entry panel gets (the SDK's ModulePanelProps), spelled out: the SFC compiler reads props from this file.
 const props = defineProps<{ collection: string, entry: { readonly id: string, readonly data: Readonly<Record<string, unknown>>, readonly meta: object } }>()
 const { t } = useI18n()
 </script>

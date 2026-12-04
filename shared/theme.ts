@@ -4,8 +4,8 @@ import * as z from 'zod'
 import shadeTheme from './shade-theme.website.json' with { type: 'json' }
 
 /*
- * The theme (decisions website:0001, 0015): the site's design tokens, kept by this plugin alone. Core keeps no theme: a
- * frontend without the website plugin styles itself. The tokens are the default variables of the editor's styles
+ * The theme (decisions website:0001, 0015): the site's design tokens, kept by this module alone. Core keeps no theme: a
+ * frontend without the website module styles itself. The tokens are the default variables of the editor's styles
  * (`@shadestack/styles`' `themeVariables`), and `themeToCss` and `fontFacesCss` (`@shadestack/styles`, given again by
  * `@shadestack/render`) write them as CSS for the site. The schema is what keeps that CSS injection-safe: the hex and
  * font patterns below are never to be relaxed.
@@ -80,7 +80,7 @@ export type ThemeTokens = z.infer<typeof ThemeTokens>
 
 /**
  * The theme a new site starts with: SHADE's own colours, fonts, spacing and radius (`shade-theme.website.json`), with
- * no dark colours yet; the type scale and the content width are the website plugin's own. Blue on white with system
+ * no dark colours yet; the type scale and the content width are the website module's own. Blue on white with system
  * fonts until 17 November 2026.
  */
 export const DEFAULT_THEME: ThemeTokens = ThemeTokens.parse({

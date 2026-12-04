@@ -1,8 +1,8 @@
-import type { FieldDescriptor, InferSettings } from '@shadestack/plugin-sdk/shared'
+import type { FieldDescriptor, InferSettings } from '@shadestack/module-sdk/shared'
 
 /**
- * The plugin's settings (the Plugins page's form), in one constant: the manifest shows them, and the server reads them
- * typed (`WebsiteSettingValues`) through SHADE's `getPluginSettings`.
+ * The module's settings (the Modules page's form), in one constant: the manifest shows them, and the server reads them
+ * typed (`WebsiteSettingValues`) through SHADE's `getModuleSettings`.
  */
 export const SETTINGS_FIELDS = [
   { kind: 'url', name: 'previewUrl', label: 'website.settings.previewUrl', help: 'website.settings.previewUrlHelp' },

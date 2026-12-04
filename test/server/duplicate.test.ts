@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createEntry, publishEntry } from '@shadestack/plugin-sdk/testing'
-import { getEntry, saveEntry, type ServiceContext } from '@shadestack/plugin-sdk/server'
+import { createEntry, publishEntry } from '@shadestack/module-sdk/testing'
+import { getEntry, saveEntry, type ServiceContext } from '@shadestack/module-sdk/server'
 import { findNode, type NodeTree, type TreeNode } from '@shadestack/tree'
 import { PAGES } from '../../shared/collections.ts'
 import { getComponent, makeComponent } from '../../server/components.ts'

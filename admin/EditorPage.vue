@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { slugify } from '@shadestack/plugin-sdk/shared'
+import { slugify } from '@shadestack/module-sdk/shared'
 import { childrenIn, createNodeId, findNode, idsIn, insertNode, isWidgetName, mayChangeField, removeNode, updateNode, walkNodes, WIDGETS, type ComponentInterface, type EditorRole, type ListName, type NodePatch, type NodeTree, type TreeNode, type TreeRules, type WidgetName } from '@shadestack/tree'
 import { followsPointer, validateTreeInteractions, type AnimatedInteraction, type Interaction } from '@shadestack/interactions'
 import { emptyStyleSheet, type MediaCondition, type StyleSheet } from '@shadestack/styles'
@@ -67,7 +67,7 @@ import { islandStyleStates, LINK_CLASS, viewportsOf, withLinkClass } from './sty
  * one the same save adds.
  *
  * A page, header or footer is published from here too (editor plan C8): Publish saves first and publishes the draft;
- * what other plugins add beside it (Submit for review, Schedule: the editorial plugin) is SHADE's entry-action slot. A refused publish opens Accessibility with
+ * what other modules add beside it (Submit for review, Schedule: the editorial module) is SHADE's entry-action slot. A refused publish opens Accessibility with
  * what it said; there the check runs on the draft (a header or footer alone, as its publish checks it) and an issue
  * selects its element. History lists the page's versions with what
  * changed since each, outlines it on the canvas, shows a version there instead of the draft (read-only meanwhile)
@@ -856,9 +856,9 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
         <UDropdownMenu v-if="!isComponent && !isPart" :items="[[{ label: t('website.editor.openForm'), icon: 'i-lucide-file-pen', to: `/collections/${PAGES}/${id}` }, ...(canDuplicate ? [{ label: t('website.editor.duplicatePage'), icon: 'i-lucide-copy-plus', onSelect: openDuplicate }] : [])]]" :content="{ align: 'end' }">
           <UButton icon="i-lucide-ellipsis-vertical" color="neutral" variant="ghost" size="sm" :aria-label="t('website.editor.menu.more')" :title="t('website.editor.menu.more')" data-testid="website-editor-more" />
         </UDropdownMenu>
-        <!-- What other plugins add next to Publish (SHADE's entry actions, decision 0012 point 27): Submit for review and
+        <!-- What other modules add next to Publish (SHADE's entry actions, decision 0012 point 27): Submit for review and
              Schedule come from the editorial plugin. -->
-        <PluginEntrySlots
+        <ModuleEntrySlots
           v-if="!isComponent && entry && !showing"
           kind="entry-action"
           :collection="collection"

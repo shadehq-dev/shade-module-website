@@ -1,4 +1,4 @@
-import { actAsPlugin, languagesOf, readSiteSettings, type DataItem, type DataSource, type ServiceContext } from '@shadestack/plugin-sdk/server'
+import { actAsModule, languagesOf, readSiteSettings, type DataItem, type DataSource, type ServiceContext } from '@shadestack/module-sdk/server'
 import { getPublishedLayout } from './layout.ts'
 import { pathIndex } from './paths.ts'
 import { linksIn } from './read.ts'
@@ -37,8 +37,8 @@ export const PLATFORMS: Readonly<Record<string, { label: string, icon: string }>
 
 /** The published navigation or footer in `locale`, with a resolver for its links. */
 async function layoutIn<K extends 'navigation' | 'footer'>(caller: ServiceContext, part: K, locale: string | undefined) {
-  // Public content: read as the plugin itself, with the grants it declares (decision 0011), whoever renders the site.
-  const ctx = actAsPlugin(caller)
+  // Public content: read as the module itself, with the grants it declares (decision 0011), whoever renders the site.
+  const ctx = actAsModule(caller)
   const languages = languagesOf(await readSiteSettings(ctx.db))
   const code = locale && locale !== languages.default ? locale : languages.default
   const content = await getPublishedLayout(ctx, part, code === languages.default ? undefined : code)

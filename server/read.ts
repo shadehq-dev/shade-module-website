@@ -12,7 +12,7 @@ import {
   listPublicEntries,
   notFound,
   pathOf,
-  pluginCache,
+  moduleCache,
   publicAddresses,
   readPreviewToken,
   readSiteSettings,
@@ -22,10 +22,10 @@ import {
   type PublishedEntry,
   type PublishedLanguages,
   type PublishedPageSummary,
-  type PluginCache,
+  type ModuleCache,
   type ServiceContext,
   type SiteSettings
-} from '@shadestack/plugin-sdk/server'
+} from '@shadestack/module-sdk/server'
 import { createHash } from 'node:crypto'
 import { asNodeTree, emptyTree, type NodeTree } from '@shadestack/tree'
 import { eq } from 'drizzle-orm'
@@ -47,12 +47,12 @@ import { sourceItemValue, type PublishedPage } from '@shadestack/render/publishe
 import { fontFacesCss, themeToCss } from '@shadestack/styles'
 
 /*
- * The website's read models (decision website:0001), the plugin's part of the read API (the manifest's `read`): its pages, the
+ * The website's read models (decision website:0001), the module's part of the read API (the manifest's `read`): its pages, the
  * layout and theme in the site data, redirects, the theme's and the styles' CSS, and drafts for /preview. Served
- * under the plugin's prefix, where SHADE's site and the framework packages read them (`/api/v1/content/website/pages`
+ * under the module's prefix, where SHADE's site and the framework packages read them (`/api/v1/content/website/pages`
  * …), in `@shadestack/render`'s shapes (`PublishedPage`, `PublishedLayout`, `PublishedTheme` for its keys of core's
- * `PublishedSiteData`). They run as the plugin's reader, behind a read or build token: they read what the
- * manifest's `uses` lists, and never serve drafts except through a preview token this plugin signed.
+ * `PublishedSiteData`). They run as the module's reader, behind a read or build token: they read what the
+ * manifest's `uses` lists, and never serve drafts except through a preview token this module signed.
  *
  * Languages (decision 0008): the default language lives at `/<slug>`, every visible other language at `/<code>/<slug>`.
  * Hidden languages ("being prepared") are not public; preview links can show them.
@@ -95,16 +95,16 @@ export async function linksIn(ctx: ServiceContext, index: PathIndex, values: unk
  * navigation and footer, the paths of the pages they link to, and the client's CSS. The theme's web fonts: the address
  * of each file (the build copies them into the site), WOFF2 files only.
  *
- * The site build and every server island read it, so the navigation and footer and their links are kept in the plugin's
+ * The site build and every server island read it, so the navigation and footer and their links are kept in the module's
  * cache (decision 0007 point 3), each tagged with every collection it was read from: a save, publish, unpublish or
  * delete there, or a change of the site settings (`site`), clears them in every container. The links' key names the
- * entries linked and which of their collections are on, so it never outlives a change of the layout or a plugin switch.
+ * entries linked and which of their collections are on, so it never outlives a change of the layout or a module switch.
  * The theme (one row) and its font files are read every time.
  */
 export async function siteParts(ctx: ServiceContext, locale: string): Promise<Record<string, unknown>> {
   const languages = languagesOf(await readSiteSettings(ctx.db))
   const other = locale === languages.default ? undefined : locale
-  const cache = pluginCache(ctx)
+  const cache = moduleCache(ctx)
   const [{ theme, fontFaces }, layout] = await Promise.all([
     themeWithFonts(ctx),
     cache.wrap(`site-layout:${locale}`, async () => {
@@ -142,7 +142,7 @@ const MAX_LINKED_COLLECTIONS = 18
  * The public paths of the entries the layout links to (`linksIn`), cached by the entries linked, tagged with the pages
  * (their paths and the item templates), each linked collection and the site settings (the languages).
  */
-async function layoutLinks(ctx: ServiceContext, cache: PluginCache, languages: PublishedLanguages, values: unknown[], locale: string): Promise<Record<string, string>> {
+async function layoutLinks(ctx: ServiceContext, cache: ModuleCache, languages: PublishedLanguages, values: unknown[], locale: string): Promise<Record<string, string>> {
   const links = values.flatMap(value => findEntryLinks(value))
   const collections = [...new Set(links.map(link => link.collection))].sort()
   const others = collections.filter(collection => collection !== PAGES)
@@ -187,7 +187,7 @@ export async function stylesCss(ctx: ServiceContext): Promise<Response> {
 
 /**
  * Every public address in every public language (core's paths registry: the website's pages and item pages, and any
- * other plugin's), for the site's paths and the sitemap. Permission `content.read`.
+ * other module's), for the site's paths and the sitemap. Permission `content.read`.
  */
 export async function listPublicPages(ctx: ServiceContext): Promise<PublishedPageSummary[]> {
   assertCan(ctx.actor, 'content.read')
@@ -417,7 +417,7 @@ export interface SocialImageSource { page: string, item?: string }
 
 /**
  * A published page's social image when it has neither its own nor the site's default: its title (its SEO title, else
- * its title) drawn on the theme (server/social-image.ts), at the plugin's public route
+ * its title) drawn on the theme (server/social-image.ts), at the module's public route
  * (`/api/v1/account/website/social-image/<locale>/<page>[/<item>]/<key>`), whose last part is the image's key, so the
  * address changes with what it shows. Null when the theme has no web font to draw it in, or SHADE's own address is
  * not set (`SHADE_API_URL`).
@@ -470,8 +470,8 @@ export async function getSocialImage(ctx: ServiceContext, locale: string, source
 
 /**
  * A draft for the site's /preview route.
- * - `readPreviewToken(ctx, token)`: a token this plugin signed, not expired; `null` → UNAUTHORIZED "Preview link
- *   expired" (another plugin's token included).
+ * - `readPreviewToken(ctx, token)`: a token this module signed, not expired; `null` → UNAUTHORIZED "Preview link
+ *   expired" (another module's token included).
  * - The page version named in the token (NOT_FOUND when the page or version is gone), resolved like `getPublicPage`
  *   in the token's language (hidden languages too), with `seo.noindex` forced on.
  */

@@ -11,12 +11,12 @@ import {
   versionsAwaitingPublish,
   type DbOrTx,
   type FieldCheck,
-  type PluginMediaUse,
+  type ModuleMediaUse,
   type PublishCheck,
   type SaveCheck,
   type ValueChange,
   type ValueChanges
-} from '@shadestack/plugin-sdk/server'
+} from '@shadestack/module-sdk/server'
 import { consentContrastIssues, themeVariables } from '@shadestack/styles'
 import { THEME } from '../shared/collections.ts'
 import { DEFAULT_THEME, ThemeColors, ThemeTokens } from '../shared/theme.ts'
@@ -25,7 +25,7 @@ import { readStyleSheet, THEME_COLLECTION } from './styles.ts'
 import { websiteStyles } from './website.sql.ts'
 
 /*
- * The theme (decisions website:0001, 0015): the site's design tokens, the single entry of the plugin's collection
+ * The theme (decisions website:0001, 0015): the site's design tokens, the single entry of the module's collection
  * `website-theme` (shared/collections.ts), saved as a draft and published like any entry. Its one json field `tokens`
  * is checked here (`website:theme`); its published version is what the site shows (the site data, `/theme.css`,
  * SHADE's link page, the generated social image, the styles the publish compiles), its latest draft what the editors
@@ -70,7 +70,7 @@ function readTokens(stored: unknown): ThemeTokens {
 }
 
 /**
- * The published theme, without a permission check, for the plugin's read models and services: the site data and
+ * The published theme, without a permission check, for the module's read models and services: the site data and
  * `/theme.css`, SHADE's link page, the social image and the styles a publish compiles. `DEFAULT_THEME` while it was
  * never published.
  */
@@ -293,7 +293,7 @@ export const themePublishCheck: PublishCheck = async (tx, entry) => {
  * draft, its published version, or a version waiting to be published (a schedule's, a release's), so a font one of
  * them needs is kept.
  */
-export async function themeMediaUses(db: DbOrTx, mediaId: string): Promise<PluginMediaUse[]> {
+export async function themeMediaUses(db: DbOrTx, mediaId: string): Promise<ModuleMediaUse[]> {
   const [row] = await db.select({ tokens: websiteTheme.tokens, publishedVersionId: websiteTheme.publishedVersionId }).from(websiteTheme).where(eq(websiteTheme.id, ROW_ID))
   if (!row) return []
   const versionIds = [...new Set([row.publishedVersionId, ...await versionsAwaitingPublish(db, THEME, String(ROW_ID))].filter((id): id is string => !!id))]

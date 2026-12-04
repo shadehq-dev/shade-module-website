@@ -1,11 +1,11 @@
-import { messages, type ServiceContext } from '@shadestack/plugin-sdk/server'
+import { messages, type ServiceContext } from '@shadestack/module-sdk/server'
 import { type StarterWords, t, bound, columns, el, kw, num, radius, show, sides, style, themeBorder, v, when, words } from '../../sdk/index.ts'
 import type { Interaction } from '@shadestack/interactions'
 import type { Declarations, LocalStyle, StyleClass, StyleRule, StyleSheet } from '@shadestack/styles'
 import type { JsonValue, Translated, TreeNode } from '@shadestack/tree'
 import type { ComponentInput } from '../../shared/components.ts'
 
-/** A starter's text: a key in the locale files of the plugin that gives the starter (`t('starters.hero.headline')`). */
+/** A starter's text: a key in the locale files of the module that gives the starter (`t('starters.hero.headline')`). */
 export type Words = StarterWords
 
 /** What a starter's build says its words with: one text per site language, and a label in the admin's language. */
@@ -15,7 +15,7 @@ export interface WordsResolver {
 }
 
 /**
- * Resolves starter words with the catalogue of `plugin` (the website for its own starters, the giving plugin for a
+ * Resolves starter words with the catalogue of `plugin` (the website for its own starters, the giving module for a
  * given one): `say` in each of `languages`, `label` in the admin's `locale`. The catalogue falls back as `messages` does
  * (the language, its primary code, the site's default, English), so a language with no file needs no code.
  */

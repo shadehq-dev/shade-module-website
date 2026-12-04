@@ -1,5 +1,5 @@
 {
-  "name": "@shadestack/plugin-website",
+  "name": "@shadestack/module-website",
   "version": "0.1.0",
   "versioning": "own",
   "private": true,
@@ -18,14 +18,14 @@
   },
   "description": "Website: a SHADE plugin (pages, navigation, footer, posts, theme, redirects, previews and the site's builds), with the SDK for plugins that give it starter components (`./sdk`, `./sdk/testing`).",
   "exports": {
-    ".": "./plugin.ts",
+    ".": "./module.ts",
     "./collections": "./shared/collections.ts",
     "./tables": "./server/website.sql.ts",
     "./sdk": "./sdk/index.ts",
     "./sdk/testing": "./sdk/testing.ts"
   },
   "files": [
-    "plugin.ts",
+    "module.ts",
     "admin/",
     "server/",
     "shared/",
@@ -43,8 +43,8 @@
     "typecheck": "tsc --noEmit",
     "test:e2e": "node node_modules/@shadestack/e2e/run.ts test --config e2e/playwright.config.ts",
     "test:site": "node node_modules/@shadestack/e2e/run.ts test --config e2e/site.config.ts",
-    "collections": "shade-plugin collections",
-    "package": "shade-plugin build --out dist",
+    "collections": "shade-module collections",
+    "package": "shade-module build --out dist",
     "db:generate": "drizzle-kit generate",
     "release": "node scripts/release.ts"
   },
@@ -61,12 +61,12 @@
     "zod": "^4.6.7"
   },
   "peerDependencies": {
-    "@shadestack/plugin-sdk": "^0.1.0"
+    "@shadestack/module-sdk": "^0.1.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.0",
     "@shadestack/e2e": "workspace:*",
-    "@shadestack/plugin-sdk": "workspace:*",
+    "@shadestack/module-sdk": "workspace:*",
     "@types/node": "^26.6.6",
     "drizzle-kit": "^0.31.11",
     "typescript": "^7.0.2",

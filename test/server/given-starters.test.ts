@@ -3,26 +3,26 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import * as z from 'zod'
-import { definePlugin, type ServiceContext } from '@shadestack/plugin-sdk/server'
-import { setPluginLocales, setPluginSwitch } from '@shadestack/plugin-sdk/testing'
+import { defineModule, type ServiceContext } from '@shadestack/module-sdk/server'
+import { setModuleLocales, setInstalledModuleSwitch } from '@shadestack/module-sdk/testing'
 import { getComponent } from '../../server/components.ts'
 import { addStarter, listStarterPicks, listStarters } from '../../server/starters/index.ts'
 import { getStyles } from '../../server/styles.ts'
 import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
 
 /*
- * Starters other plugins give the editor (SHADE decision 0012): listed beside the website's own with the plugin's name,
+ * Starters other modules give the editor (SHADE decision 0012): listed beside the website's own with the module's name,
  * added like them, their texts fitted to the site's languages, checked as any component; never raw HTML.
  */
 
-/** A text of the fake plugin: its key in the locale files the tests write for it. */
+/** A text of the fake module: its key in the locale files the tests write for it. */
 const words = (key: string) => ({ $t: key })
-/** The fake plugin's texts, which a real plugin keeps in `locales/en.json` and `locales/nl.json`. */
+/** The fake module's texts, which a real module keeps in `locales/en.json` and `locales/nl.json`. */
 const REVIEW_TEXTS = {
   en: { starters: { latest: { label: 'Latest reviews', description: 'Shows the latest reviews.', load: 'Show reviews', heading: 'Heading', quiet: 'Quiet', reviews: 'Reviews' }, raw: { label: 'Raw', description: 'Holds raw HTML.' }, hero: { label: 'Hero', description: 'x' }, place: { label: 'Place', description: 'Shows one place.', pick: 'Which place?', prop: 'Place' } } },
   nl: { starters: { latest: { label: 'Nieuwste beoordelingen', description: 'Toont de nieuwste beoordelingen.', load: 'Toon beoordelingen', heading: 'Kop', quiet: 'Rustig', reviews: 'Beoordelingen' }, raw: { label: 'Ruw', description: 'Bevat ruwe HTML.' }, hero: { label: 'Opening', description: 'x' }, place: { label: 'Plek', description: 'Toont één plek.', pick: 'Welke plek?', prop: 'Plek' } } }
 }
-/** Writes the fake plugin's locale files into a new folder, `extra` being more languages by name. */
+/** Writes the fake module's locale files into a new folder, `extra` being more languages by name. */
 export function writeReviewLocales(extra: Record<string, unknown> = {}): string {
   const dir = mkdtempSync(join(tmpdir(), 'reviews-locales-'))
   for (const [language, texts] of Object.entries({ ...REVIEW_TEXTS, ...extra })) writeFileSync(join(dir, `${language}.json`), `${JSON.stringify(texts, null, 2)}
@@ -31,11 +31,11 @@ export function writeReviewLocales(extra: Record<string, unknown> = {}): string 
 }
 const call = { action: 'callRoute', plugin: 'reviews', route: '/latest', method: 'GET', result: 'latest', status: 'how' }
 
-/** The places the fake plugin's data source gives: a pick chooses one of them (SHADE decision 0012 point 26). */
+/** The places the fake module's data source gives: a pick chooses one of them (SHADE decision 0012 point 26). */
 const PLACES = [{ id: 'p-zuid', title: 'Zuid & Co' }, { id: 'p-noord', title: 'Noord' }]
 
-/** A small plugin with a route that says what it answers, a data source, and starters for the editor. */
-const reviews = definePlugin({
+/** A small module with a route that says what it answers, a data source, and starters for the editor. */
+const reviews = defineModule({
   name: 'reviews',
   version: '1.0.0',
   description: 'Reviews',
@@ -120,7 +120,7 @@ const reviews = definePlugin({
             props: { place: { type: 'source', source: 'reviews.places', label: words('starters.place.prop') } }
           }
         },
-        // Not named after the plugin: left out, so plugins never take each other's names.
+        // Not named after the module: left out, so modules never take each other's names.
         { name: 'hero-two', label: words('starters.hero.label'), description: words('starters.hero.description'), component: { tree: { version: 2, nodes: [] } } }
       ]
     }
@@ -132,7 +132,7 @@ describe('starters other plugins give (decision 0012)', () => {
 
   beforeEach(async () => {
     site = await websiteTest({ plugins: [reviews] })
-    setPluginLocales('reviews', writeReviewLocales())
+    setModuleLocales('reviews', writeReviewLocales())
   })
   afterEach(async () => {
     await site.drop()
@@ -144,8 +144,8 @@ describe('starters other plugins give (decision 0012)', () => {
     const listed = await listStarters(site.ctx('editor'), 'nl')
     expect(listed.find(starter => starter.name === 'reviews-latest')).toEqual({ name: 'reviews-latest', label: 'Nieuwste beoordelingen', description: 'Toont de nieuwste beoordelingen.', plugin: 'reviews', added: false })
     expect(listed.map(starter => starter.name)).not.toContain('hero-two')
-    // A plugin that is off gives nothing.
-    setPluginSwitch(['website', 'reviews'], ['website'])
+    // A module that is off gives nothing.
+    setInstalledModuleSwitch(['website', 'reviews'], ['website'])
     expect((await listStarters(site.ctx('editor'), 'nl')).map(starter => starter.name)).not.toContain('reviews-latest')
   })
 
@@ -163,7 +163,7 @@ describe('starters other plugins give (decision 0012)', () => {
   })
 
   it('read the giving plugin’s own catalogue, so a third language is one more file', async () => {
-    setPluginLocales('reviews', writeReviewLocales({ de: { starters: { latest: { label: 'Neueste Bewertungen', reviews: 'Bewertungen' } } } }))
+    setModuleLocales('reviews', writeReviewLocales({ de: { starters: { latest: { label: 'Neueste Bewertungen', reviews: 'Bewertungen' } } } }))
     expect((await listStarters(admin(), 'de')).find(starter => starter.name === 'reviews-latest')).toMatchObject({ label: 'Neueste Bewertungen', description: 'Toont de nieuwste beoordelingen.' })
     const added = await addStarter(admin(), 'reviews-latest', { locale: 'de' })
     expect(added.label).toBe('Neueste Bewertungen')
@@ -192,7 +192,7 @@ describe('starters other plugins give (decision 0012)', () => {
   })
 
   it('can\'t be added while the route they call is gone', async () => {
-    setPluginSwitch(['website', 'reviews'], ['website'])
+    setInstalledModuleSwitch(['website', 'reviews'], ['website'])
     await expect(addStarter(admin(), 'reviews-latest', { locale: 'en' })).rejects.toMatchObject({ code: 'NOT_FOUND' })
   })
 })

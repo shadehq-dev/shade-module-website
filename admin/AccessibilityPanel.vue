@@ -4,7 +4,7 @@
  * never get this far: they stop the publish, and the refusal lists them. Read again when the entry changes (a publish).
  * A request that fails says so, with a retry: not read is not "not checked".
  */
-// What an entry panel gets (the SDK's PluginPanelProps), spelled out: the SFC compiler reads props from this file.
+// What an entry panel gets (the SDK's ModulePanelProps), spelled out: the SFC compiler reads props from this file.
 const props = defineProps<{ collection: string, entry: { readonly id: string, readonly data: Readonly<Record<string, unknown>>, readonly meta: object } }>()
 const { t } = useI18n()
 

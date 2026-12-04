@@ -1,6 +1,6 @@
 import { and, eq, ne, sql } from 'drizzle-orm'
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
-import { validation, versionsAwaitingPublish, type DbOrTx, type SaveCheck } from '@shadestack/plugin-sdk/server'
+import { validation, versionsAwaitingPublish, type DbOrTx, type SaveCheck } from '@shadestack/module-sdk/server'
 import { emptyStyleSheet, NO_FOLD, type StyleSheet } from '@shadestack/styles'
 import { asNodeTree, walkNodes } from '@shadestack/tree'
 import { websitePages, websitePagesVersions, websiteParts, websitePartsVersions } from './collections.generated.sql.ts'

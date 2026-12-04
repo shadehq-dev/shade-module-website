@@ -1,15 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { listAudit, runQueuedJobs, stubPluginNetwork, tables } from '@shadestack/plugin-sdk/testing'
-import { SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/plugin-sdk/server'
+import { listAudit, runQueuedJobs, stubModuleNetwork, tables } from '@shadestack/module-sdk/testing'
+import { SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/module-sdk/server'
 import { eq } from 'drizzle-orm'
 import { listBuilds, reportBuild, rebuildNow, siteRebuild } from '../../server/builds.ts'
 import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
 
 /*
- * The site's builds (decision website:0001): the plugin's part of every rebuild calls the site's build hook (a secret
- * setting) on core's one build-hook path (`callBuildHook`, through `pluginFetch`), kept in core's log of build hooks;
+ * The site's builds (decision website:0001): the module's part of every rebuild calls the site's build hook (a secret
+ * setting) on core's one build-hook path (`callBuildHook`, through `moduleFetch`), kept in core's log of build hooks;
  * the builder reports back. The sweep and the retention of that log are core's (its build-hooks.test.ts). The network
- * is a stand-in (`stubPluginNetwork`): nothing leaves the machine.
+ * is a stand-in (`stubModuleNetwork`): nothing leaves the machine.
  */
 describe('the site\'s builds', () => {
   let site: WebsiteTest
@@ -27,7 +27,7 @@ describe('the site\'s builds', () => {
     answer = 200
     location = null
     addresses = ['8.8.8.8']
-    restore = stubPluginNetwork({
+    restore = stubModuleNetwork({
       resolve: async () => addresses,
       send: async (url) => {
         calls.push(url.href)
@@ -40,11 +40,11 @@ describe('the site\'s builds', () => {
     await site.drop()
   })
 
-  /** The website plugin's builds: its rows of core's build-hook log. */
+  /** The website module's builds: its rows of core's build-hook log. */
   const websiteBuilds = tables.buildHookDeliveries
   const builds = () => site.test.owner.select().from(websiteBuilds).where(eq(websiteBuilds.plugin, 'website'))
 
-  /** The site's build hook, as an admin sets it on the Plugins screen (encrypted). */
+  /** The site's build hook, as an admin sets it on the Modules screen (encrypted). */
   const webhook = async (url: string | null) => {
     const sealed = url ? site.ctx().vault!.seal(url) : null
     await site.test.owner.update(tables.plugins).set({ secrets: sealed ? { buildHookUrl: sealed } : {} } as never)
@@ -185,7 +185,7 @@ describe('the site\'s builds', () => {
     await webhook('https://deploy.example/hook')
     restore()
     // A fast builder: it reports while the hook call is still unanswered.
-    restore = stubPluginNetwork({
+    restore = stubModuleNetwork({
       resolve: async () => addresses,
       send: async () => {
         expect(await reportBuild(builder, { ok: true, startedAt: new Date(Date.now() + 1000).toISOString() })).toEqual({ builds: 1 })

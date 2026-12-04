@@ -9,7 +9,7 @@ import {
   type FieldCheck,
   type FieldCheckResult,
   type SaveCheck
-} from '@shadestack/plugin-sdk/server'
+} from '@shadestack/module-sdk/server'
 import { asc, inArray } from 'drizzle-orm'
 import { asNodeTree, attributeSpec, createExpressionChecker, editProblems, emptyTree, instancesIn, readTree, walkNodes, type EditorRole, type NodeTree, type ValidateTreeOptions } from '@shadestack/tree'
 import { PARTS, pages, parts } from '../shared/collections.ts'
@@ -26,7 +26,7 @@ import { websiteComponents } from './website.sql.ts'
  * is stored. What it may hold:
  * - elements and text in the site's languages, bindings to what `treeTypes` gives (the page's fields, or in an item
  *   template the item of the collection it is the template for; the site, the sources' items, the visitor in a server
- *   island), a client island's route calls to plugins' visitor routes that are on, the component library's components,
+ *   island), a client island's route calls to modules' visitor routes that are on, the component library's components,
  *   the entry's own interactions, and the data sources its Each nodes and component instances name, with the
  *   parameters those take;
  * - raw HTML embeds only from whoever may manage them (`website.embeds.manage`, editor plan rule 1): anyone else keeps

@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { PREVIEW_FILE } from '@shadestack/e2e/site-paths'
-import { createEntry, getEntry, listMedia, publishEntry, readSiteSettings, saveEntry, uploadMedia, type ServiceContext } from '@shadestack/plugin-sdk/server'
-import { pluginContext, setPluginSettings } from '@shadestack/plugin-sdk/testing'
+import { createEntry, getEntry, listMedia, publishEntry, readSiteSettings, saveEntry, uploadMedia, type ServiceContext } from '@shadestack/module-sdk/server'
+import { moduleContext, setModuleSettings } from '@shadestack/module-sdk/testing'
 import { FOOTER, NAVIGATION, PAGES, PARTS, POSTS, THEME } from '../shared/collections.ts'
 import type { LibraryEntry } from '../shared/components.ts'
 import { createComponent, getComponent } from '../server/components.ts'
@@ -16,7 +16,7 @@ import { DEFAULT_DARK_COLORS, DEFAULT_THEME } from '../shared/theme.ts'
 
 /*
  * The site tests' content (SHADE's site-server.ts runs it once the API has loaded this package, so its tables exist;
- * the plugin is on), moved here with website editing (decision website:0001): pages built from elements (editor plan C3), a
+ * the module is on), moved here with website editing (decision website:0001): pages built from elements (editor plan C3), a
  * home page with an image, a section, a link, a class and a node's own styles, an about page with a library component
  * (a feature: its title a property, its text a slot, a raised variant; editor plan C5), the Call to action starter as a
  * banner and a raw HTML embed (C5b), the language switcher (C5c),
@@ -45,7 +45,7 @@ const element = (id: string, tag: string, children: unknown[] = [], attributes: 
 const tree = (...nodes: unknown[]) => ({ version: 2, nodes })
 /** A component's defaults as the literal props of its place on a page. */
 const literalProps = (defaults: Record<string, unknown>) => Object.fromEntries(Object.entries(defaults).map(([name, value]) => [name, { kind: 'literal', value }]))
-/** The starters other plugins give for the account page: a visitor's own appointments and orders. */
+/** The starters other modules give for the account page: a visitor's own appointments and orders. */
 const ACCOUNT_STARTERS = ['appointments-my-appointments', 'commerce-my-orders']
 /** A text that shows what `root.key` holds (editor plan C4). */
 const bound = (id: string, root: string, key: string) => ({ id, type: 'text', value: { kind: 'binding', expression: { type: 'path', root, keys: [key] } } })
@@ -57,10 +57,10 @@ async function mediaNamed(ctx: ServiceContext, filename: string): Promise<string
 }
 
 export async function seedSite(seed: ServiceContext): Promise<void> {
-  // The plugin's own services, as its routes run them: a context made for it.
-  const ctx = pluginContext(seed, 'website')
+  // The module's own services, as its routes run them: a context made for it.
+  const ctx = moduleContext(seed, 'website')
   const { siteUrl } = await readSiteSettings(ctx.db)
-  await setPluginSettings(ctx.db, 'website', { previewUrl: siteUrl })
+  await setModuleSettings(ctx.db, 'website', { previewUrl: siteUrl })
 
   const picture = { mediaId: await mediaNamed(ctx, 'sky.png') }
   // A self-hosted web font (a stand-in file with the WOFF2 signature): the build copies it into the site.
@@ -80,7 +80,7 @@ export async function seedSite(seed: ServiceContext): Promise<void> {
   })
   await publishEntry(ctx, THEME, '1', {})
 
-  // The header and footer SHADE starts a site with, as switching the plugin on makes them (this install skipped that).
+  // The header and footer SHADE starts a site with, as switching the module on makes them (this install skipped that).
   await createStartingParts(ctx)
 
   // A component of the library: a title from its property, its text from the page (a slot), a raised variant.
@@ -194,7 +194,7 @@ export async function seedSite(seed: ServiceContext): Promise<void> {
   // whoever is signed in; creating an account, where the confirmation email links back; a new password, where the
   // reset email does. Their starters link to each other at /account, /sign-up and /reset-password.
   for (const name of ['sign-in', 'sign-up', 'reset-password', 'my-account']) await addStarter(ctx, name, { locale: 'nl' })
-  // The account page also shows a visitor's own appointments and orders, from the starters those plugins give for it,
+  // The account page also shows a visitor's own appointments and orders, from the starters those modules give for it,
   // when they are installed and on (their site tests), with their defaults.
   const forAccount: { name: string, props: Record<string, unknown> }[] = []
   for (const given of (await listStarters(ctx, 'nl')).filter(starter => starter.plugin && ACCOUNT_STARTERS.includes(starter.name))) {
@@ -318,7 +318,7 @@ export async function seedSite(seed: ServiceContext): Promise<void> {
   const footer = await saveEntry(ctx, FOOTER, '1', { data: { copyright: '© {year} Voorbeeld', columns: [], social: [{ platform: 'github', url: 'https://github.com/shadehq-dev' }] }, baseVersionId: null })
   await publishEntry(ctx, FOOTER, '1', { versionId: footer.meta.latestVersionId! } as never)
 
-  // The starters other plugins give the editor (SHADE decision 0012), each added and on a page of its own at /<name>
+  // The starters other modules give the editor (SHADE decision 0012), each added and on a page of its own at /<name>
   // (`/appointments-booking`) with its defaults, published (so it passes the accessibility check), for their site tests.
   // One with a pick waits for `seedSiteLast`, once its giver's seed published its items.
   for (const given of (await listStarters(ctx, 'nl')).filter(starter => starter.plugin && !starter.pick)) {
@@ -337,7 +337,7 @@ async function givenPage(ctx: ServiceContext, component: LibraryEntry): Promise<
 }
 
 /**
- * Once every plugin's seed ran (SHADE's e2e/plugins.ts): the starters with a pick (SHADE decision 0012 point 26), once
+ * Once every module's seed ran (SHADE's e2e/modules.ts): the starters with a pick (SHADE decision 0012 point 26), once
  * per item their giver's seed published, each on a page at /<its component's name> (`/forms-form-contact`). One at a
  * time: the seed's pool may hold one connection.
  */

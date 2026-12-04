@@ -1,4 +1,4 @@
-import { slugify } from '@shadestack/plugin-sdk/shared'
+import { slugify } from '@shadestack/module-sdk/shared'
 import {
   ABSOLUTE_UNITS,
   AREA_NAME,

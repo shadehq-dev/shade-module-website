@@ -1,10 +1,10 @@
-import { Id, ListQuery, RedirectPath, RedirectTarget, Timestamp } from '@shadestack/plugin-sdk/shared'
+import { Id, ListQuery, RedirectPath, RedirectTarget, Timestamp } from '@shadestack/module-sdk/shared'
 import * as z from 'zod'
 
 /*
  * Redirects (decision website:0001): old paths of the site that send visitors elsewhere, so moved pages and removed item
  * pages keep working links. The site build turns them into redirect pages. The paths' shapes are core's
- * (`RedirectPath`, `RedirectTarget`: turning a plugin off takes them too).
+ * (`RedirectPath`, `RedirectTarget`: turning a module off takes them too).
  */
 
 export { RedirectPath, RedirectTarget }
@@ -19,7 +19,7 @@ export const Redirect = z.object({
   to: z.string(),
   /** 301: moved for good (search engines update); 302: for now. */
   status: RedirectStatus,
-  /** Who made it: an editor, a moved page or item, or a plugin that was switched off. */
+  /** Who made it: an editor, a moved page or item, or a module that was switched off. */
   source: RedirectSource,
   note: z.string().nullable(),
   /**

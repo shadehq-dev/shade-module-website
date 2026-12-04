@@ -1,4 +1,4 @@
-// Publishes this plugin's package, `@shadestack/plugin-website`, to npm, public, under @shadestack (SHADE decision 0005):
+// Publishes this module's package, `@shadestack/module-website`, to npm, public, under @shadestack (SHADE decision 0005):
 //
 //   pnpm release [--dry-run]  → stages the package, packs it and checks it; publishes nothing
 //   pnpm release --publish    → the same, then publishes it, with npm provenance (the release workflow only)
@@ -6,15 +6,15 @@
 // The package has a version line of its own (decisions 0012 point 7 and website:0001 point 20), so it is released alone, with
 // the rules SHADE's `pnpm release:packages` holds a framework adapter to (shade: scripts/release-packages.mjs):
 // - its version is a version, with a `## <version>` section in CHANGELOG.md;
-// - it takes SHADE's plugin SDK as a peer, never a dependency, with one caret range that holds the SDK version in the
+// - it takes SHADE's module SDK as a peer, never a dependency, with one caret range that holds the SDK version in the
 //   workspace (the one its tests ran against), the same range as the manifest's `shade`;
 // - `publishConfig.access` is public, `license` Apache-2.0, and the tarball carries LICENSE (the Apache License) and
 //   NOTICE (SHADE's);
 // - `workspace:` ranges become the linked package's version, as pnpm publishes them, and none is left in the tarball;
-// - the tarball holds the plugin (its `files`), every export target, nothing of test/, e2e/ or the repository's
+// - the tarball holds the module (its `files`), every export target, nothing of test/, e2e/ or the repository's
 //   configuration, every relative import inside the package and every other import a dependency, a peer or Node's own.
 // Publishing also refuses a version npm has already, an `@shadestack` dependency npm doesn't have yet (frontends and
-// plugins install it from npm), a git tree with changes, and a release tag (`v<version>`) other than the version.
+// modules install it from npm), a git tree with changes, and a release tag (`v<version>`) other than the version.
 //
 // The package stays `private` in the workspace, so a stray `pnpm publish` refuses it; only this script publishes, from
 // a staged copy without `private`. The token comes from the npm configuration of the runner (the release workflow's
@@ -28,12 +28,12 @@ import { fileURLToPath } from 'node:url'
 
 export const NPM_REGISTRY = 'https://registry.npmjs.org/'
 export const LICENCE = 'Apache-2.0'
-const SDK = '@shadestack/plugin-sdk'
+const SDK = '@shadestack/module-sdk'
 const VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/
 const CARET = /^\^(\d+)\.(\d+)\.(\d+)$/
 
 /** What the tarball must hold besides the export targets. */
-export const REQUIRED = ['package.json', 'plugin.ts', 'README.md', 'LICENSE', 'NOTICE', 'CHANGELOG.md', 'migrations/meta/_journal.json']
+export const REQUIRED = ['package.json', 'module.ts', 'README.md', 'LICENSE', 'NOTICE', 'CHANGELOG.md', 'migrations/meta/_journal.json']
 /** What it must never hold: tests, browser tests, the repository's own configuration and secrets. */
 export const FORBIDDEN = /^(test|e2e|scripts|node_modules|dist|\.github)\/|\.test\.ts$|(^|\/)\.env|\.pem$|^(tsconfig\.json|vitest\.config\.ts|drizzle\.config\.ts|AGENTS\.md|CLAUDE\.md|CONTRIBUTING\.md|SECURITY\.md|engineering-principles\.md)$/
 
@@ -172,7 +172,7 @@ export function release({ publish = false, repo = fileURLToPath(new URL('..', im
   const manifest = JSON.parse(readFileSync(join(repo, 'package.json'), 'utf8')) as Manifest
   const linked = (dep: string) => (JSON.parse(readFileSync(join(repo, 'node_modules', dep, 'package.json'), 'utf8')) as Manifest).version
   const changelog = existsSync(join(repo, 'CHANGELOG.md')) ? readFileSync(join(repo, 'CHANGELOG.md'), 'utf8') : null
-  const shadeRange = /^\s*shade:\s*'([^']+)'/m.exec(readFileSync(join(repo, 'plugin.ts'), 'utf8'))?.[1] ?? null
+  const shadeRange = /^\s*shade:\s*'([^']+)'/m.exec(readFileSync(join(repo, 'module.ts'), 'utf8'))?.[1] ?? null
   const problems = manifestProblems(manifest, linked(SDK), shadeRange, changelog)
 
   const work = mkdtempSync(join(tmpdir(), 'plugin-website-release-'))

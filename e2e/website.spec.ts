@@ -6,14 +6,14 @@ import { expectAccessible } from '@shadestack/e2e/a11y'
 import { createTeamMember, signIn } from '@shadestack/e2e/helpers'
 
 /*
- * The website plugin in the admin (decision website:0001), against SHADE's test instance with the plugin installed as a
+ * The website module in the admin (decision website:0001), against SHADE's test instance with the module installed as a
  * package: switched on, its pages edited as entries, its theme and web fonts, redirects, builds and the Preview
  * address, each on its own screen under /plugins/website.
  */
 
 const api = '/api/plugins/website'
 
-/** The plugin's settings, as the Plugins screen saves them. */
+/** The module's settings, as the Modules screen saves them. */
 const settings = (request: APIRequestContext, values: Record<string, unknown>) => request.put('/api/plugins/catalog/website/settings', { data: { values } })
 
 test.beforeAll(async ({ request }) => {
@@ -158,7 +158,7 @@ test('lets an AI client draft the theme over MCP, never publish it, and a person
 
   // The AI cannot publish it, and what it saved is a draft until a person does.
   const refused = await page.request.post(`${themeApi}/1/publish`, { headers: { authorization: `Bearer ${raw}` }, data: {} })
-  // (An MCP token isn't taken on the REST routes at all; the AI role's publish is refused in the plugin's own tests.)
+  // (An MCP token isn't taken on the REST routes at all; the AI role's publish is refused in the module's own tests.)
   expect([401, 403]).toContain(refused.status())
   expect((await readTheme(page.request)).meta).toMatchObject({ hasUnpublishedChanges: true })
 
@@ -194,7 +194,7 @@ test('adds a self-hosted web font to the theme, which the library then keeps', a
   expect(webFonts).toEqual([expect.objectContaining({ family: 'Voorbeeld Sans', weight: 'variable', style: 'normal' })])
   const mediaId = webFonts[0]!.mediaId
 
-  // In use by the theme's draft (the plugin tells the library, decision website:0001): it will not delete it. Removed, it can go.
+  // In use by the theme's draft (the module tells the library, decision website:0001): it will not delete it. Removed, it can go.
   expect((await page.request.delete(`/api/media/${mediaId}`)).status()).toBe(409)
   await fonts.getByRole('button', { name: 'Remove Voorbeeld Sans' }).click()
   await page.getByRole('button', { name: 'Reset to defaults' }).click()

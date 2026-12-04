@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { getEntry, publishEntry, saveEntry } from '@shadestack/plugin-sdk/server'
-import { holdLock, outcomeOf, tables, untilWaiting } from '@shadestack/plugin-sdk/testing'
+import { getEntry, publishEntry, saveEntry } from '@shadestack/module-sdk/server'
+import { holdLock, outcomeOf, tables, untilWaiting } from '@shadestack/module-sdk/testing'
 import { emptyStyleSheet } from '@shadestack/styles'
 import { eq, sql } from 'drizzle-orm'
 import { saveLatestStyles } from '../testing/styles.ts'
@@ -12,7 +12,7 @@ import { THEME } from '../../shared/collections.ts'
 import { DEFAULT_THEME, type ThemeTokens } from '../../shared/theme.ts'
 
 /*
- * The theme (decisions website:0001, 0015): the single entry of the plugin's collection `website-theme`, saved as a draft and
+ * The theme (decisions website:0001, 0015): the single entry of the module's collection `website-theme`, saved as a draft and
  * published like any entry. The site shows its published version, the editors its latest draft.
  */
 describe('the theme', () => {

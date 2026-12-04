@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createEntry, followPublicPaths, publishEntry } from '@shadestack/plugin-sdk/testing'
-import { getEntry, saveEntry } from '@shadestack/plugin-sdk/server'
+import { createEntry, followPublicPaths, publishEntry } from '@shadestack/module-sdk/testing'
+import { getEntry, saveEntry } from '@shadestack/module-sdk/server'
 import { itemAddresses } from '../../server/paths.ts'
 import { PAGES, POSTS } from '../../shared/collections.ts'
 import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'

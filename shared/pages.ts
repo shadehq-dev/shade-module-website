@@ -1,10 +1,10 @@
 import type { NodeTree } from '@shadestack/tree'
-import { Id, ImageValue, Slug, Timestamp } from '@shadestack/plugin-sdk/shared'
+import { Id, ImageValue, Slug, Timestamp } from '@shadestack/module-sdk/shared'
 import * as z from 'zod'
 import { PageStructuredData } from './structured-data.ts'
 
 /*
- * The shapes of a page as the plugin's own tools see it (its MCP tools, decision website:0001). Pages are entries of the
+ * The shapes of a page as the module's own tools see it (its MCP tools, decision website:0001). Pages are entries of the
  * `website-pages` collection; these are typed views of them.
  */
 

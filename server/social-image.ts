@@ -1,6 +1,6 @@
 /// <reference path="./wawoff2.d.ts" />
 import { createHash } from 'node:crypto'
-import { getMedia, svgToPng, type ServiceContext } from '@shadestack/plugin-sdk/server'
+import { getMedia, svgToPng, type ServiceContext } from '@shadestack/module-sdk/server'
 import type { ThemeTokens } from '../shared/theme.ts'
 
 /*

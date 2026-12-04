@@ -1,4 +1,4 @@
-import { assertCan, getEntry, Id, ListQuery, parseInput, type PluginRoute } from '@shadestack/plugin-sdk/server'
+import { assertCan, getEntry, Id, ListQuery, parseInput, type ModuleRoute } from '@shadestack/module-sdk/server'
 import * as z from 'zod'
 import { PAGES, PARTS } from '../shared/collections.ts'
 import { ReportBuildInput } from '../shared/builds.ts'
@@ -41,7 +41,7 @@ const SampleQuery = z.object({
  * its build token. The public routes (the generated social image) at /api/v1/account/website/*. The site's read
  * models are the read API's (`read` in the manifest, server/read.ts).
  */
-export const routes: PluginRoute[] = [
+export const routes: ModuleRoute[] = [
   // ─── the theme (decision 0015; read, saved and published as the `website-theme` entry) and the site's styles ───
   // `{ token, url, expiresAt }`: the home page on the site's /preview, for the theme screen's live preview.
   { method: 'POST', path: '/theme/preview', handler: ctx => createThemePreviewLink(ctx) },
@@ -147,7 +147,7 @@ export const routes: PluginRoute[] = [
   // ─── the generated social image of a page without one (server/read.ts, `getSocialImage`) ───
   // Public: social platforms fetch it from the page's `og:image`, other sites may show it. Its last part is the image's
   // key, so a changed image has a new address and the old one may be kept a day.
-  ...(['/social-image/:locale/:page/:key', '/social-image/:locale/:page/:item/:key'].map((path): PluginRoute => ({
+  ...(['/social-image/:locale/:page/:key', '/social-image/:locale/:page/:item/:key'].map((path): ModuleRoute => ({
     method: 'GET',
     path,
     auth: 'public',

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createEntry } from '@shadestack/plugin-sdk/testing'
-import { saveEntry, SYSTEM_ACTOR_ID, type ServiceContext, type ShadeError } from '@shadestack/plugin-sdk/server'
-import website from '../../plugin.ts'
+import { createEntry } from '@shadestack/module-sdk/testing'
+import { saveEntry, SYSTEM_ACTOR_ID, type ServiceContext, type ShadeError } from '@shadestack/module-sdk/server'
+import website from '../../module.ts'
 import { PAGES, PARTS } from '../../shared/collections.ts'
 import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
 

@@ -15,20 +15,20 @@ export interface StarterInfo {
   /** Whether it loops over a data source, chosen when it is added; then it can be added once per source. */
   source?: boolean
   /**
-   * What an admin picks when adding it (SHADE decision 0012 point 26), for a starter another plugin gives: an item of
-   * that plugin's data source, in the admin's language; then it can be added once per item.
+   * What an admin picks when adding it (SHADE decision 0012 point 26), for a starter another module gives: an item of
+   * that module's data source, in the admin's language; then it can be added once per item.
    */
   pick?: { source: string, label: string }
   /** Whether the library has it already (never for one with a source: it is added once per source). */
   added?: boolean
-  /** The plugin that gives it, when another plugin does (SHADE decision 0012), and what it is for, in the admin's language. */
+  /** The module that gives it, when another module does (SHADE decision 0012), and what it is for, in the admin's language. */
   plugin?: string
   description?: string
 }
 
 /**
  * Adding a starter: the admin's language for its labels, for List and Cards the data source they show, for a starter
- * with a pick the item picked (its id in the giving plugin's data source).
+ * with a pick the item picked (its id in the giving module's data source).
  */
 export const AddStarterInput = z.strictObject({
   locale: z.string().trim().min(2).max(35).regex(/^[a-zA-Z]{2,3}([-_][a-zA-Z0-9]{2,8})*$/, 'A language tag such as en or nl-BE').default('en'),
@@ -36,16 +36,16 @@ export const AddStarterInput = z.strictObject({
   item: z.string().trim().min(1).max(100).optional()
 })
 
-/** A text: its key in the giving plugin's locale files (`locales/<language>.json`), written `{ $t: 'starters.cart.title' }`. */
+/** A text: its key in the giving module's locale files (`locales/<language>.json`), written `{ $t: 'starters.cart.title' }`. */
 const Words = z.strictObject({ $t: z.string().min(1).max(200).regex(/^[A-Za-z0-9._-]+$/, 'A text key such as starters.cart.title') })
 
 /**
- * A starter another plugin gives the editor (`contributes: { website: { starters: [...] } }`, SHADE decision 0012): a
+ * A starter another module gives the editor (`contributes: { website: { starters: [...] } }`, SHADE decision 0012): a
  * component as data, added to the library when an admin chooses, like the website's own starters. Its `name` starts
- * with the giving plugin's (`appointments-booking`), so plugins never take each other's names. Its texts, in the tree,
+ * with the giving module's (`appointments-booking`), so modules never take each other's names. Its texts, in the tree,
  * its properties' defaults and its labels, are keys in its own locale files (`{ $t: 'starters.cart.title' }`): when it is added, each of
  * the site's languages takes its own text, or the English. Its tree, styles and classes are checked when it is added, as any
- * component's, so a plugin can't give what an admin couldn't build.
+ * component's, so a module can't give what an admin couldn't build.
  */
 export const ContributedStarter = z.strictObject({
   name: z.string().min(1).max(54).regex(/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/, 'A name such as appointments-booking'),
@@ -54,8 +54,8 @@ export const ContributedStarter = z.strictObject({
   /** Its contributed starters it holds in its slots, added with it when the library lacks them. */
   requires: z.array(z.string().max(54)).max(8).optional(),
   /**
-   * One item an admin picks when adding it (SHADE decision 0012 point 26): an item of one of the giving plugin's data
-   * sources (`source`, named `<plugin>.<name>`), chosen from that source's items by title. The chosen item becomes the
+   * One item an admin picks when adding it (SHADE decision 0012 point 26): an item of one of the giving module's data
+   * sources (`source`, named `<module>.<name>`), chosen from that source's items by title. The chosen item becomes the
    * source property `prop`'s default (`{ source, parameters: { [parameter]: <its id> } }`), so the component shows that
    * item in any page; the starter is added once per item, named `<name>-<the item's title as a slug>`.
    */
@@ -80,5 +80,5 @@ export const ContributedStarter = z.strictObject({
 })
 export type ContributedStarter = z.infer<typeof ContributedStarter>
 
-/** What the website plugin accepts under `starters`: a plugin's starters. */
+/** What the website module accepts under `starters`: a module's starters. */
 export const ContributedStarters = z.array(ContributedStarter).max(20)

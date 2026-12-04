@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { eq } from 'drizzle-orm'
-import { getEntry, saveEntry, type DbOrTx, type FieldCheck, type ServiceContext } from '@shadestack/plugin-sdk/server'
+import { getEntry, saveEntry, type DbOrTx, type FieldCheck, type ServiceContext } from '@shadestack/module-sdk/server'
 import { PAGES, PARTS } from '../shared/collections.ts'
 import { websitePages, websiteParts } from './collections.generated.sql.ts'
 import { websiteLocalStyles, websitePageInteractions, websitePartInteractions, websitePartStyles } from './website.sql.ts'

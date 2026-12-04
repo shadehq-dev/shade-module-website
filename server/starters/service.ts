@@ -1,4 +1,4 @@
-import { assertCan, conflict, listDataSources, notFound, parseInput, readSiteSettings, recordAudit, resolveDataSource, teamMemberIdOf, validation, type DbOrTx, type ServiceContext } from '@shadestack/plugin-sdk/server'
+import { assertCan, conflict, listDataSources, notFound, parseInput, readSiteSettings, recordAudit, resolveDataSource, teamMemberIdOf, validation, type DbOrTx, type ServiceContext } from '@shadestack/module-sdk/server'
 import { eq } from 'drizzle-orm'
 import { validateTreeInteractions } from '@shadestack/interactions'
 import { emptyStyleSheet, validateStyles, type StyleSheet } from '@shadestack/styles'
@@ -14,7 +14,7 @@ import { buildGivenStarter, givenStarterInfo, givenStarters, pickedName, type Gi
 import { buildStarter, sourceShape, starterList, starterNamed } from './library.ts'
 
 /**
- * The starter components (editor plan C5b), the website's own and those other plugins that are on give it (SHADE
+ * The starter components (editor plan C5b), the website's own and those other modules that are on give it (SHADE
  * decision 0012), in `locale`, and which the library has. Permission `website.components.read`.
  */
 export async function listStarters(ctx: ServiceContext, locale: string): Promise<StarterInfo[]> {
@@ -46,8 +46,8 @@ async function pickItems(ctx: ServiceContext, source: string): Promise<{ id: str
 }
 
 /**
- * Adds a starter another plugin gives (SHADE decision 0012), with the ones it holds that the library lacks: its
- * component checked as any component (a plugin can't give what an admin couldn't build), its styles as any styles.
+ * Adds a starter another module gives (SHADE decision 0012), with the ones it holds that the library lacks: its
+ * component checked as any component (a module can't give what an admin couldn't build), its styles as any styles.
  * One with a pick (SHADE decision 0012 point 26) needs `item`, one of its source's items: its source property shows that
  * item, and it is added once per item.
  */
@@ -83,7 +83,7 @@ async function addGivenStarter(ctx: ServiceContext, given: GivenStarter, locale:
     for (const component of added) {
       const parsed = ComponentInput.safeParse(component.input)
       if (!parsed.success) throw validation('The starter can\'t be added', parsed.error.issues.map(issue => ({ path: issue.path.join('.'), message: issue.message })))
-      // Never raw HTML from another plugin: an embed is the admin's own, behind its own permission.
+      // Never raw HTML from another module: an embed is the admin's own, behind its own permission.
       const tree = await checkedTree(tx, component.name, parsed.data, new Map())
       trees.set(component.name, tree)
       ;[row] = await tx.insert(websiteComponents).values({ name: component.name, ...columnsOf(parsed.data, tree), updatedBy: teamMemberIdOf(ctx) }).returning()
@@ -155,7 +155,7 @@ export async function addStarter(ctx: ServiceContext, name: string, raw: unknown
 
 /**
  * The starters' own styles and their variants' classes, added to the site's styles, checked as a whole. The website's
- * own are written here, so one that doesn't pass is a bug; another plugin's (`given`) are refused as invalid.
+ * own are written here, so one that doesn't pass is a bug; another module's (`given`) are refused as invalid.
  */
 async function addStarterStyles(tx: DbOrTx, sheet: StyleSheet, added: readonly BuiltStarter[], given = false): Promise<StyleSheet> {
   const known = new Set(sheet.classes.map(item => item.id))
@@ -180,7 +180,7 @@ async function addStarterStyles(tx: DbOrTx, sheet: StyleSheet, added: readonly B
 /**
  * The starters' animations, checked as the editor checks them when they are saved (`validateTreeInteractions`, against
  * the component's checked tree and the styles with the starters' own), so a starter never holds one the editor would
- * refuse. As with the styles, one of the website's own that doesn't pass is a bug; another plugin's is refused.
+ * refuse. As with the styles, one of the website's own that doesn't pass is a bug; another module's is refused.
  */
 async function addStarterInteractions(tx: DbOrTx, ctx: ServiceContext, styles: StyleSheet, added: readonly BuiltStarter[], trees: ReadonlyMap<string, NodeTree>, given = false): Promise<void> {
   for (const component of added) {

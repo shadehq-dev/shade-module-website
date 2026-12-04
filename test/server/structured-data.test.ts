@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createEntry, publishEntry } from '@shadestack/plugin-sdk/testing'
-import type { ServiceContext } from '@shadestack/plugin-sdk/server'
+import { createEntry, publishEntry } from '@shadestack/module-sdk/testing'
+import type { ServiceContext } from '@shadestack/module-sdk/server'
 import type { PublishedPage } from '@shadestack/render/published'
 import { PAGES } from '../../shared/collections.ts'
 import { groupOf } from '../../shared/structured-data.ts'

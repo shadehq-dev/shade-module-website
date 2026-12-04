@@ -15,7 +15,7 @@ import {
   type PublishedLanguages,
   type PublishedSummary,
   type ServiceContext
-} from '@shadestack/plugin-sdk/server'
+} from '@shadestack/module-sdk/server'
 import { PAGES } from '../shared/collections.ts'
 import { websitePages, websitePagesVersions, websitePagesVersionsLocales } from './collections.generated.sql.ts'
 
@@ -51,7 +51,7 @@ export async function itemTemplates(db: DbOrTx, languages: PublishedLanguages): 
     : []
   const templates = new Map<string, ItemTemplate>()
   for (const row of rows) {
-    // A switched-off plugin's collection has no item pages (decision 0011).
+    // A switched-off module's collection has no item pages (decision 0011).
     if (!row.collection || !row.base || !isAvailable(row.collection) || templates.has(row.collection)) continue
     const bases: Record<string, string> = { [languages.default]: row.base }
     for (const code of languages.visible) bases[code] = translated.find(entry => entry.parentId === row.versionId && entry.locale === code)?.base || row.base

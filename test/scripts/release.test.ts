@@ -2,19 +2,19 @@ import { describe, expect, it } from 'vitest'
 import { changelogHas, importsOf, inCaret, manifestProblems, packedProblems, publishedRange, releaseOptions, stagedManifest, type Manifest } from '../../scripts/release.ts'
 
 const manifest: Manifest = {
-  name: '@shadestack/plugin-website',
+  name: '@shadestack/module-website',
   version: '0.2.0',
   versioning: 'own',
   license: 'Apache-2.0',
   private: true,
   publishConfig: { access: 'public' },
-  exports: { '.': './plugin.ts', './sdk': './sdk/index.ts' },
+  exports: { '.': './module.ts', './sdk': './sdk/index.ts' },
   scripts: { test: 'vitest run' },
   dependencies: { '@shadestack/tree': 'workspace:^', 'zod': '^4.0.0' },
-  peerDependencies: { '@shadestack/plugin-sdk': '^0.1.0' },
+  peerDependencies: { '@shadestack/module-sdk': '^0.1.0' },
   devDependencies: { vitest: '^5.0.0' }
 }
-const CHANGELOG = '# @shadestack/plugin-website\n\n## 0.2.0\n\n- Something.\n\n## 0.1.0\n'
+const CHANGELOG = '# @shadestack/module-website\n\n## 0.2.0\n\n- Something.\n\n## 0.1.0\n'
 const LICENSE = '                                 Apache License\n                           Version 2.0, January 2004\n'
 
 describe('release', () => {
@@ -67,9 +67,9 @@ describe('release', () => {
     expect(manifestProblems(manifest, '0.2.0', '^0.1.0', CHANGELOG)).toEqual([expect.stringContaining('leaves out the workspace\'s SDK 0.2.0')])
     expect(manifestProblems(manifest, '0.1.0', '^0.2.0', CHANGELOG)).toEqual([expect.stringContaining('shade range "^0.2.0" differs')])
     expect(manifestProblems({ ...manifest, license: 'MIT', publishConfig: { access: 'restricted' } }, '0.1.0', '^0.1.0', CHANGELOG)).toHaveLength(2)
-    expect(manifestProblems({ ...manifest, dependencies: { '@shadestack/plugin-sdk': '^0.1.0' }, peerDependencies: {} }, '0.1.0', '^0.1.0', CHANGELOG)).toEqual([
+    expect(manifestProblems({ ...manifest, dependencies: { '@shadestack/module-sdk': '^0.1.0' }, peerDependencies: {} }, '0.1.0', '^0.1.0', CHANGELOG)).toEqual([
       expect.stringContaining('takes the SDK as a peer'),
-      expect.stringContaining('no peer on @shadestack/plugin-sdk')
+      expect.stringContaining('no peer on @shadestack/module-sdk')
     ])
   })
 
@@ -92,7 +92,7 @@ describe('release', () => {
     const staged = stagedManifest(manifest, () => '0.1.0')
     const good = new Map([
       ['package.json', JSON.stringify(staged)],
-      ['plugin.ts', 'import * as z from \'zod\'\nimport { s } from \'./server/s\'\nimport { t } from \'@shadestack/tree\'\nimport { readFileSync } from \'node:fs\'\n'],
+      ['module.ts', 'import * as z from \'zod\'\nimport { s } from \'./server/s\'\nimport { t } from \'@shadestack/tree\'\nimport { readFileSync } from \'node:fs\'\n'],
       ['server/s.ts', 'export const s = 1\n'],
       ['sdk/index.ts', 'export * from \'../server/s.js\'\n'],
       ['migrations/meta/_journal.json', '{}'],
@@ -104,7 +104,7 @@ describe('release', () => {
     expect(packedProblems(staged, good)).toEqual([])
     const bad = new Map([...good,
       ['package.json', JSON.stringify(manifest)],
-      ['test/plugin.test.ts', ''],
+      ['test/module.test.ts', ''],
       ['server/s.test.ts', ''],
       ['.env', 'SECRET=1'],
       ['server/x.ts', 'import { e } from \'../e2e/seed\'\nimport { u } from \'vitest\'\n'],
@@ -124,7 +124,7 @@ describe('release', () => {
       'the tarball has no NOTICE',
       'the tarball holds .env',
       'the tarball holds server/s.test.ts',
-      'the tarball holds test/plugin.test.ts'
+      'the tarball holds test/module.test.ts'
     ]) expect(found.some(problem => problem.includes(text)), text).toBe(true)
   })
 })

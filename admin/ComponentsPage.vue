@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Its actions, for `useCan` (the ActionRegistry augmentation).
 import '../shared/actions'
-import { slugify } from '@shadestack/plugin-sdk/shared'
+import { slugify } from '@shadestack/module-sdk/shared'
 import { ComponentKey, type ComponentUse, type LibraryEntry } from '../shared/components'
 import type { EditorData } from '../shared/data'
 import type { StarterInfo } from '../shared/starters'
@@ -91,7 +91,7 @@ const source = ref<string | undefined>(undefined)
 const sources = ref<{ label: string, value: string }[]>([])
 
 /**
- * Adds a starter (List and Cards first ask for their data, C5c; a starter another plugin gives with a pick for its
+ * Adds a starter (List and Cards first ask for their data, C5c; a starter another module gives with a pick for its
  * item, SHADE decision 0012 point 26: the items it isn't added for yet), then opens it.
  */
 async function addStarter(starter: StarterInfo, chosen?: string) {
@@ -206,7 +206,7 @@ async function addStarter(starter: StarterInfo, chosen?: string) {
             <h3 class="font-medium">
               {{ starter.label }}
             </h3>
-            <UBadge v-if="starter.plugin" :label="t('website.starters.fromPlugin', { plugin: starter.plugin })" color="neutral" variant="subtle" size="sm" class="self-start" />
+            <UBadge v-if="starter.plugin" :label="t('website.starters.fromModule', { plugin: starter.plugin })" color="neutral" variant="subtle" size="sm" class="self-start" />
             <p class="text-xs text-muted">
               {{ starter.description ?? t(`website.starters.help.${starter.name}`) }}
             </p>

@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createEntry, holdLock, outcomeOf, publishEntry, untilWaiting } from '@shadestack/plugin-sdk/testing'
-import { definePlugin, saveEntry } from '@shadestack/plugin-sdk/server'
+import { createEntry, holdLock, outcomeOf, publishEntry, untilWaiting } from '@shadestack/module-sdk/testing'
+import { defineModule, saveEntry } from '@shadestack/module-sdk/server'
 import { emptyStyleSheet } from '@shadestack/styles'
 import { PAGES, PARTS } from '../../shared/collections.ts'
 import { createComponent, updateComponent } from '../../server/components.ts'
@@ -107,7 +107,7 @@ describe('where navigations fold', () => {
 
   it('keeps a breakpoint a version waiting to be published folds at (a review, a release, a schedule), until nothing holds it', async () => {
     const held = new Set<string>()
-    const holder = definePlugin({ name: 'holder', version: '0.1.0', shade: '^0.1.0', description: 'Holds versions for the test.', keptVersions: { tables: [], versions: () => sql`select unnest(string_to_array(${[...held].join(',')}, ',')) as v` } })
+    const holder = defineModule({ name: 'holder', version: '0.1.0', shade: '^0.1.0', description: 'Holds versions for the test.', keptVersions: { tables: [], versions: () => sql`select unnest(string_to_array(${[...held].join(',')}, ',')) as v` } })
     await site.drop()
     site = await websiteTest({ plugins: [holder] })
     await withWide()

@@ -19,7 +19,7 @@ test('keeps the site\'s headers and footers on their own screen: SHADE\'s to sta
     await openEditor(page, site, `Parts ${stamp}`, { version: 2, nodes: [{ id: 'sec', type: 'element', tag: 'section', children: [] }] })
     await page.goto('/plugins/website/parts')
     await expect(page.getByRole('heading', { name: 'Header and footer' }).first()).toBeVisible()
-    // Switching the plugin on made SHADE's own; a site without any starts from them here.
+    // Switching the module on made SHADE's own; a site without any starts from them here.
     if (await page.getByTestId('website-parts-empty').isVisible()) await page.getByRole('button', { name: 'Start from SHADE\'s header and footer' }).click()
     const headers = page.getByTestId('website-parts-header')
     await expect(headers.getByText('Default', { exact: true })).toHaveCount(1)

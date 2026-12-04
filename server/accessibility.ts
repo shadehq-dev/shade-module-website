@@ -9,7 +9,7 @@ import {
   type ServiceContext,
   type PublishCheck,
   type PublishPrecheck
-} from '@shadestack/plugin-sdk/server'
+} from '@shadestack/module-sdk/server'
 import { checkAccessibility, type AccessibilityReport, type CheckInput } from '@shadestack/a11y'
 import { asNodeTree, createExpressionChecker, emptyTree, validateTree, type NodeTree } from '@shadestack/tree'
 import type { StyleSheet } from '@shadestack/styles'
@@ -27,7 +27,7 @@ import { websiteAccessibility } from './website.sql.ts'
  * own check (`website:tree`, trees.ts) runs first, again at publish, against the library as it is now: a component
  * that changed since the page was saved (a property gone, now interactive inside a link) refuses the publish there, so
  * a page checked here fits its components.
- * `checkAccessibility` runs on the server as the plugin's thread task `accessibility` (SHADE decision 0013 point 21), in
+ * `checkAccessibility` runs on the server as the module's thread task `accessibility` (SHADE decision 0013 point 21), in
  * a worker thread with a 30-second budget, with the page, the component library (library components by their trees),
  * the styles it reads (`stylesFor`) and the site's languages. Errors refuse the publish with their issues; warnings are
  * kept with the page (`website_accessibility`) and shown beside it. A run past the budget, or one that stopped
@@ -54,7 +54,7 @@ export type ServerAccessibilityResult
     | { status: 'failed', error: string }
 
 /**
- * Runs the check as the plugin's thread task, with its budget. Never throws for the check: a run past the budget is
+ * Runs the check as the module's thread task, with its budget. Never throws for the check: a run past the budget is
  * `timeout`, one that failed or gave something other than a report `failed`; the caller doesn't publish either.
  */
 async function checkOnServer(ctx: ServiceContext, input: CheckInput): Promise<ServerAccessibilityResult> {

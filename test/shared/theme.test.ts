@@ -3,7 +3,7 @@ import { themeWarnings } from '@shadestack/styles'
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_DARK_COLORS, DEFAULT_THEME, ThemeTokens } from '../../shared/theme.ts'
 
-/** shade-brand's generated theme variables, as this plugin keeps its copy of them. */
+/** shade-brand's generated theme variables, as this module keeps its copy of them. */
 const generated = JSON.parse(readFileSync(new URL('../../shared/shade-theme.website.json', import.meta.url), 'utf8')) as Record<string, unknown>
 
 describe('the theme schema', () => {

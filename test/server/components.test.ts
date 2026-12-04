@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createEntry, publishEntry } from '@shadestack/plugin-sdk/testing'
-import { deleteEntry, getEntry, saveEntry, type ServiceContext } from '@shadestack/plugin-sdk/server'
+import { createEntry, publishEntry } from '@shadestack/module-sdk/testing'
+import { deleteEntry, getEntry, saveEntry, type ServiceContext } from '@shadestack/module-sdk/server'
 import { PAGES, PARTS } from '../../shared/collections.ts'
 import type { ComponentInput } from '../../shared/components.ts'
 import { componentUses, createComponent, deleteComponent, getComponent, listComponents, updateComponent } from '../../server/components.ts'
@@ -9,7 +9,7 @@ import { createComponentCanvasLink } from '../../server/preview.ts'
 import { getStyles, saveStyles } from '../../server/styles.ts'
 import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
 import { updateLatestComponent } from '../testing/components.ts'
-import { holdLock, outcomeOf, untilWaiting } from '@shadestack/plugin-sdk/testing'
+import { holdLock, outcomeOf, untilWaiting } from '@shadestack/module-sdk/testing'
 import type { PublishedPage } from '@shadestack/render/published'
 
 /*

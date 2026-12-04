@@ -4,7 +4,7 @@ import {
   type DbOrTx,
   type FieldCheckResult,
   type FieldDescriptor
-} from '@shadestack/plugin-sdk/server'
+} from '@shadestack/module-sdk/server'
 import { fieldsExpressionType, SITE_EXPRESSION_TYPE, sourceItemType, VISITOR_EXPRESSION_TYPE } from '../shared/bindings.ts'
 import { PAGE_TYPE, SourceLiteral, walkNodes, type NodeTree, type TypeEnvironment } from '@shadestack/tree'
 

@@ -12,22 +12,22 @@ import {
   type Paginated,
   type RebuildTarget,
   type ServiceContext
-} from '@shadestack/plugin-sdk/server'
+} from '@shadestack/module-sdk/server'
 import type * as z from 'zod'
 import type { Build, ReportBuildInput } from '../shared/builds.ts'
 import { siteAddresses } from './settings.ts'
 
 /*
  * The site's builds (decision website:0001). Core's rebuild trigger gathers every request for a rebuild into one burst;
- * this plugin's part of each burst (the manifest's `rebuild`) calls the site's build hook, a secret setting of the
- * plugin, on core's one build-hook path (`callBuildHook`): each call is kept in core's delivery log of build hooks,
+ * this module's part of each burst (the manifest's `rebuild`) calls the site's build hook, a secret setting of the
+ * module, on core's one build-hook path (`callBuildHook`): each call is kept in core's delivery log of build hooks,
  * beside the frontends' calls, swept and purged there. The site's builder reports back how the build went
  * (`reportBuild`).
  */
 
 /**
- * The plugin's part of a rebuild (the manifest's `rebuild`): without the site's webhook there is nothing of the site to
- * rebuild (no call). Otherwise the build hook is called through `pluginFetch` (`callBuildHook`: https to the setting's
+ * The module's part of a rebuild (the manifest's `rebuild`): without the site's webhook there is nothing of the site to
+ * rebuild (no call). Otherwise the build hook is called through `moduleFetch` (`callBuildHook`: https to the setting's
  * own host, or the site runner's internal `/rebuild`; a redirect is never followed and says where it points), kept as
  * one of the site's builds with the burst's reasons. Throws after a failure, so core reports it.
  */
@@ -40,7 +40,7 @@ export function siteRebuild(): RebuildTarget {
   }
 }
 
-/** The site's builds, newest first: the plugin's calls of its build hook. Permission: `website.builds.read`. */
+/** The site's builds, newest first: the module's calls of its build hook. Permission: `website.builds.read`. */
 export async function listBuilds(ctx: ServiceContext, query: z.input<typeof ListQuery>): Promise<Paginated<Build>> {
   assertCan(ctx.actor, 'website.builds.read')
   return listBuildHooks(ctx, query)

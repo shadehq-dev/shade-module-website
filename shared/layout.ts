@@ -1,9 +1,9 @@
 import * as z from 'zod'
-import { LinkValue } from '@shadestack/plugin-sdk/shared'
+import { LinkValue } from '@shadestack/module-sdk/shared'
 
 /**
  * The site layout around every page as the site data gives it (`read.site`: `navigation`, `footer`): header
- * navigation and footer, which this plugin stores and serves, and checks its collections still produce. In core until
+ * navigation and footer, which this module stores and serves, and checks its collections still produce. In core until
  * 7 November 2026 (step 7 of moving the editor's engine out of core: core keeps no site structure, SHADE decision website:0001).
  */
 const NavLink = z.object({
@@ -37,7 +37,7 @@ export const FooterContent = z.object({
 })
 export type FooterContent = z.infer<typeof FooterContent>
 
-/** This plugin's layout keys of the site data (`read.site`): the navigation, the footer, and the paths of the pages they link to by id. */
+/** This module's layout keys of the site data (`read.site`): the navigation, the footer, and the paths of the pages they link to by id. */
 export interface SiteLayoutData {
   navigation: NavigationContent
   footer: FooterContent
