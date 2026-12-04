@@ -46,7 +46,7 @@ const editable = computed(() => can('website.styles.update'))
 
 useSeoMeta({ title: () => t('website.siteStyles.title') })
 
-const { data, error } = await useFetch<SavedStyleSheet>('/api/plugins/website/styles', { default: () => ({ ...emptyStyleSheet(), revision: null }) })
+const { data, error } = await useFetch<SavedStyleSheet>('/api/packages/website/styles', { default: () => ({ ...emptyStyleSheet(), revision: null }) })
 const first = splitRevision(data.value)
 /** The styles as last saved (or read), and the screen's changes to them. */
 const saved = shallowRef<StyleSheet>(first.sheet)
@@ -173,7 +173,7 @@ async function save() {
   saving.value = true
   try {
     const sent = sheet.value
-    const stored = splitRevision(await $fetch<SavedStyleSheet>('/api/plugins/website/styles', { method: 'PUT', body: { ...sent, revision: revision.value } }))
+    const stored = splitRevision(await $fetch<SavedStyleSheet>('/api/packages/website/styles', { method: 'PUT', body: { ...sent, revision: revision.value } }))
     saved.value = stored.sheet
     revision.value = stored.revision
     if (sheet.value === sent) sheet.value = stored.sheet
@@ -189,7 +189,7 @@ async function save() {
 /** Reads the styles again after someone else saved them: the changes made here go. */
 async function reload() {
   try {
-    const read = splitRevision(await $fetch<SavedStyleSheet>('/api/plugins/website/styles'))
+    const read = splitRevision(await $fetch<SavedStyleSheet>('/api/packages/website/styles'))
     saved.value = sheet.value = read.sheet
     revision.value = read.revision
     conflict.value = false

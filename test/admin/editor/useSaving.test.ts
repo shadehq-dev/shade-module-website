@@ -93,8 +93,8 @@ describe('saving in the website editor', () => {
   const conflictError = () => Object.assign(new Error('changed'), { code: 'CONFLICT' })
   /** Answers each address as the test says; a request nobody answers fails. */
   const answers = (by: Record<string, unknown>) => vi.fn((url: string) => (url in by ? Promise.resolve(by[url]) : Promise.reject(new Error(`no answer for ${url}`))))
-  const STYLES = '/api/plugins/website/styles'
-  const INTERACTIONS = '/api/plugins/website/interactions/page:home'
+  const STYLES = '/api/packages/website/styles'
+  const INTERACTIONS = '/api/packages/website/interactions/page:home'
 
   it('reads the styles and the interactions again on reload and restore, saved and draft alike, and leaves conflict', async () => {
     const { saving, sheet, savedSheet, interactions, savedInteractions, styleRevision } = editor(treeOf('Hi'))

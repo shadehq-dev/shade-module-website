@@ -122,7 +122,7 @@ export function useSaving(options: SavingOptions) {
         const sent = interactions.value
         // A component's name the revision it was read at (W2): someone else's change of it since is a CONFLICT.
         const base = !isComponent.value && entry.value ? { baseVersionId: entry.value.meta.latestVersionId } : isComponent.value && component.value ? { revision: component.value.updatedAt } : {}
-        const stored = await $fetch<Interaction[]>(`/api/plugins/website/interactions/${treeId.value}`, { method: 'PUT', body: { interactions: sent, tree: draft.value, ...base } })
+        const stored = await $fetch<Interaction[]>(`/api/packages/website/interactions/${treeId.value}`, { method: 'PUT', body: { interactions: sent, tree: draft.value, ...base } })
         savedInteractions.value = stored
         if (interactions.value === sent) interactions.value = stored
         // A page's or part's changed animations are a new version of it (they go live only with it): the tree's save
@@ -136,7 +136,7 @@ export function useSaving(options: SavingOptions) {
         const slots = Object.fromEntries(placedSlots.value.map(slot => [slot, { label: slotLabels[slot] ?? slot }]))
         const sent = draft.value
         // Replaced whole, so the save names the revision it was read at: someone else's change since is a CONFLICT (W2).
-        const result = await $fetch<LibraryEntry>(`/api/plugins/website/components/${componentName.value}`, { method: 'PUT', body: { ...settings, slots, tree: sent, revision: component.value?.updatedAt } })
+        const result = await $fetch<LibraryEntry>(`/api/packages/website/components/${componentName.value}`, { method: 'PUT', body: { ...settings, slots, tree: sent, revision: component.value?.updatedAt } })
         component.value = result
         savedMeta.value = meta.value = metaOf(result)
         storedTree(sent, result.tree)
@@ -155,7 +155,7 @@ export function useSaving(options: SavingOptions) {
       if (stylesDirty.value) {
         const sent = sheet.value
         // The styles are replaced whole, so the save names the revision they were read at: someone else's save since is a CONFLICT.
-        const { sheet: stored, revision } = splitRevision(await $fetch<SavedStyleSheet>('/api/plugins/website/styles', { method: 'PUT', body: { ...sent, revision: styleRevision.value } }))
+        const { sheet: stored, revision } = splitRevision(await $fetch<SavedStyleSheet>('/api/packages/website/styles', { method: 'PUT', body: { ...sent, revision: styleRevision.value } }))
         // What the server stored is the saved styles; changes made while saving stay unsaved.
         savedSheet.value = stored
         styleRevision.value = revision
@@ -234,7 +234,7 @@ export function useSaving(options: SavingOptions) {
    */
   async function listWarnings() {
     try {
-      const found = await $fetch<AccessibilityCheck>(`/api/plugins/website/${isPart.value ? 'parts' : 'pages'}/${id.value}/accessibility/check`, { method: 'POST', body: { tree: saved.value } })
+      const found = await $fetch<AccessibilityCheck>(`/api/packages/website/${isPart.value ? 'parts' : 'pages'}/${id.value}/accessibility/check`, { method: 'POST', body: { tree: saved.value } })
       if (!found.warnings.length) return
       published.value = found
       sheetOpen.value = 'a11y'
@@ -259,8 +259,8 @@ export function useSaving(options: SavingOptions) {
    */
   async function readStyling() {
     const [styles, stored] = await Promise.all([
-      $fetch<SavedStyleSheet>('/api/plugins/website/styles').catch(() => null),
-      $fetch<Interaction[]>(`/api/plugins/website/interactions/${treeId.value}`).catch(() => null)
+      $fetch<SavedStyleSheet>('/api/packages/website/styles').catch(() => null),
+      $fetch<Interaction[]>(`/api/packages/website/interactions/${treeId.value}`).catch(() => null)
     ])
     if (styles) {
       const read = splitRevision(styles)
@@ -287,7 +287,7 @@ export function useSaving(options: SavingOptions) {
     if (dirty.value && !await confirm({ title: t('website.editor.reload.title'), description: t('website.editor.reload.description'), confirmLabel: t('website.editor.reload.confirm'), danger: true })) return
     if (isComponent.value) {
       // A component has no entry: its tree and settings are read again, with its revision.
-      const result = await $fetch<LibraryEntry>(`/api/plugins/website/components/${componentName.value}`)
+      const result = await $fetch<LibraryEntry>(`/api/packages/website/components/${componentName.value}`)
       component.value = result
       savedMeta.value = meta.value = metaOf(result)
       await readStyling()

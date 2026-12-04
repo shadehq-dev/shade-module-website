@@ -7,7 +7,7 @@ import { settings, openEditor, standIn } from './editor-helpers.ts'
  */
 
 test.beforeAll(async ({ request }) => {
-  expect((await request.put('/api/plugins/catalog/website/enabled', { data: { enabled: true } })).ok()).toBe(true)
+  expect((await request.put('/api/packages/catalog/website/enabled', { data: { enabled: true } })).ok()).toBe(true)
 })
 
 test('keeps the site\'s headers and footers on their own screen: SHADE\'s to start from, a new one built in the editor, the default switched', async ({ page }) => {
@@ -49,7 +49,7 @@ test('keeps the site\'s headers and footers on their own screen: SHADE\'s to sta
     await page.getByRole('button', { name: 'Publish' }).click()
     await expect(page.getByText('Published', { exact: true }).first()).toBeVisible()
     const partId = /parts\/([0-9a-f-]{36})\/edit/.exec(page.url())![1]
-    expect(JSON.stringify(await (await page.request.get(`/api/plugins/website/interactions/part-${partId}`)).json())).toContain('header-root')
+    expect(JSON.stringify(await (await page.request.get(`/api/packages/website/interactions/part-${partId}`)).json())).toContain('header-root')
 
     // Back on the screen, it becomes the default header in place of the other.
     await page.getByTestId('website-editor-back').click()

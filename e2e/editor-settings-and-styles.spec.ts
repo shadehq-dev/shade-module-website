@@ -10,7 +10,7 @@ import { createTeamMember, signIn } from '@shadestack/e2e/helpers'
  */
 
 test.beforeAll(async ({ request }) => {
-  expect((await request.put('/api/plugins/catalog/website/enabled', { data: { enabled: true } })).ok()).toBe(true)
+  expect((await request.put('/api/packages/catalog/website/enabled', { data: { enabled: true } })).ok()).toBe(true)
 })
 
 test('changes the selected element\'s settings: its tag, a link\'s address or page, a text in each language', async ({ page }) => {
@@ -97,7 +97,7 @@ test('styles the selected element: its own styles and a class, at a breakpoint, 
   test.setTimeout(60_000)
   const { site, server } = await standIn()
   // The site's styles are shared by every page: put back as they were.
-  const before = await (await page.request.get('/api/plugins/website/styles')).json() as Record<string, unknown>
+  const before = await (await page.request.get('/api/packages/website/styles')).json() as Record<string, unknown>
   try {
     const content = { version: 2, nodes: [
       { id: 'sec', type: 'element', tag: 'section', children: [
@@ -174,13 +174,13 @@ test('styles the selected element: its own styles and a class, at a breakpoint, 
 
     await page.getByTestId('website-editor-save').click()
     await expect(page.getByText('Page saved as a new draft').first()).toBeVisible()
-    const stored = await (await page.request.get('/api/plugins/website/styles')).json() as { classes: { id: string, rules: unknown[] }[], local?: Record<string, Record<string, unknown>> }
+    const stored = await (await page.request.get('/api/packages/website/styles')).json() as { classes: { id: string, rules: unknown[] }[], local?: Record<string, Record<string, unknown>> }
     expect(stored.classes.find(item => item.id === 'big-title')?.rules).toEqual([{ declarations: { 'font-size': { kind: 'length', value: 40, unit: 'px' } } }])
     expect(stored.local?.[id]?.title).toEqual({ rules: [{ declarations: { 'color': { kind: 'color', hex: '#ff0000' }, 'text-stroke-width': { kind: 'length', value: 2, unit: 'px' }, 'rotate': { kind: 'list', items: [{ kind: 'keyword', value: 'y' }, { kind: 'angle', value: 0, unit: 'deg' }] } } }] })
 
     await expectAccessible(page)
   } finally {
-    await page.request.put('/api/plugins/website/styles', { data: { ...before, revision: ((await (await page.request.get('/api/plugins/website/styles')).json()) as { revision: string | null }).revision } })
+    await page.request.put('/api/packages/website/styles', { data: { ...before, revision: ((await (await page.request.get('/api/packages/website/styles')).json()) as { revision: string | null }).revision } })
     await settings(page.request, { previewUrl: 'http://localhost:4321' })
     server.close()
   }
@@ -188,7 +188,7 @@ test('styles the selected element: its own styles and a class, at a breakpoint, 
 
 test('styles a checked state with a radial gradient and a width that subtracts a size (roadmap item 9)', async ({ page }) => {
   const { site, server } = await standIn()
-  const before = await (await page.request.get('/api/plugins/website/styles')).json() as Record<string, unknown>
+  const before = await (await page.request.get('/api/packages/website/styles')).json() as Record<string, unknown>
   try {
     const content = { version: 2, nodes: [{ id: 'sec', type: 'element', tag: 'section', children: [] }] }
     const { id, row, sent } = await openEditor(page, site, `Checked ${Date.now()}`, content)
@@ -270,7 +270,7 @@ test('styles a checked state with a radial gradient and a width that subtracts a
     await expect.poll(css).not.toContain('-webkit-mask')
     await expectAccessible(page)
   } finally {
-    await page.request.put('/api/plugins/website/styles', { data: { ...before, revision: ((await (await page.request.get('/api/plugins/website/styles')).json()) as { revision: string | null }).revision } })
+    await page.request.put('/api/packages/website/styles', { data: { ...before, revision: ((await (await page.request.get('/api/packages/website/styles')).json()) as { revision: string | null }).revision } })
     await settings(page.request, { previewUrl: 'http://localhost:4321' })
     server.close()
   }
@@ -278,7 +278,7 @@ test('styles a checked state with a radial gradient and a width that subtracts a
 
 test('styles for a visitor\'s setting and a feature test, the canvas showing the setting as if it held', async ({ page }) => {
   const { site, server } = await standIn()
-  const before = await (await page.request.get('/api/plugins/website/styles')).json() as Record<string, unknown>
+  const before = await (await page.request.get('/api/packages/website/styles')).json() as Record<string, unknown>
   try {
     const content = { version: 2, nodes: [{ id: 'sec', type: 'element', tag: 'section', children: [] }] }
     const { id, row, sent } = await openEditor(page, site, `Conditions ${Date.now()}`, content)
@@ -327,7 +327,7 @@ test('styles for a visitor\'s setting and a feature test, the canvas showing the
     await expect.poll(css).toContain(`@supports not (display:grid){${node}{opacity:.25}}`)
     await expectAccessible(page)
   } finally {
-    await page.request.put('/api/plugins/website/styles', { data: { ...before, revision: ((await (await page.request.get('/api/plugins/website/styles')).json()) as { revision: string | null }).revision } })
+    await page.request.put('/api/packages/website/styles', { data: { ...before, revision: ((await (await page.request.get('/api/packages/website/styles')).json()) as { revision: string | null }).revision } })
     await settings(page.request, { previewUrl: 'http://localhost:4321' })
     server.close()
   }
@@ -335,7 +335,7 @@ test('styles for a visitor\'s setting and a feature test, the canvas showing the
 
 test('styles an element for its island\'s state and lets a width follow the island\'s number', async ({ page }) => {
   const { site, server } = await standIn()
-  const before = await (await page.request.get('/api/plugins/website/styles')).json() as Record<string, unknown>
+  const before = await (await page.request.get('/api/packages/website/styles')).json() as Record<string, unknown>
   try {
     const content = { version: 2, nodes: [{
       id: 'chips',
@@ -380,7 +380,7 @@ test('styles an element for its island\'s state and lets a width follow the isla
     await expect.poll(css).toContain(`${node}{width:clamp(0px,var(--shade-value-level,0)*1px,10px)}`)
     await expectAccessible(page)
   } finally {
-    await page.request.put('/api/plugins/website/styles', { data: { ...before, revision: ((await (await page.request.get('/api/plugins/website/styles')).json()) as { revision: string | null }).revision } })
+    await page.request.put('/api/packages/website/styles', { data: { ...before, revision: ((await (await page.request.get('/api/packages/website/styles')).json()) as { revision: string | null }).revision } })
     await settings(page.request, { previewUrl: 'http://localhost:4321' })
     server.close()
   }
@@ -507,7 +507,7 @@ test('animates an element in the Motion tab: a preset, its timing and targets, p
 
     await page.getByTestId('website-editor-save').click()
     await expect(page.getByText('Page saved as a new draft').first()).toBeVisible()
-    const stored = await (await page.request.get(`/api/plugins/website/interactions/${id}`)).json() as { id: string, trigger: unknown, targets: string[], animation: { keyframes: unknown[], timing: unknown } }[]
+    const stored = await (await page.request.get(`/api/packages/website/interactions/${id}`)).json() as { id: string, trigger: unknown, targets: string[], animation: { keyframes: unknown[], timing: unknown } }[]
     expect(stored).toEqual([expect.objectContaining({
       id: 'slideUp',
       trigger: { on: 'inView', node: 'title', threshold: 0.25, once: true },
@@ -545,7 +545,7 @@ test('follows the pointer over an element in the Motion tab: nothing to play, wh
 
     await page.getByTestId('website-editor-save').click()
     await expect(page.getByText('Page saved as a new draft').first()).toBeVisible()
-    const stored = await (await page.request.get(`/api/plugins/website/interactions/${id}`)).json() as unknown[]
+    const stored = await (await page.request.get(`/api/packages/website/interactions/${id}`)).json() as unknown[]
     expect(stored).toEqual([{ id: 'fadeIn', label: 'Fade in', trigger: { on: 'pointer', node: 'hero', leave: 'rest' } }])
     await expectAccessible(page)
   } finally {
@@ -558,9 +558,9 @@ test('sets where a navigation folds, from the site\'s breakpoints or never, its 
   test.setTimeout(60_000)
   const { site, server } = await standIn()
   const stamp = Date.now()
-  const styles = await (await page.request.get('/api/plugins/website/styles')).json() as { revision: string | null, base: string, breakpoints: { id: string, label?: string, width: number }[], classes: { id: string, name: string, rules: unknown[] }[] }
+  const styles = await (await page.request.get('/api/packages/website/styles')).json() as { revision: string | null, base: string, breakpoints: { id: string, label?: string, width: number }[], classes: { id: string, name: string, rules: unknown[] }[] }
   const menuClass = `menu${stamp}`
-  expect((await page.request.put('/api/plugins/website/styles', { data: { ...styles, classes: [...styles.classes, { id: menuClass, name: `Menu ${stamp}`, rules: [] }] } })).ok()).toBe(true)
+  expect((await page.request.put('/api/packages/website/styles', { data: { ...styles, classes: [...styles.classes, { id: menuClass, name: `Menu ${stamp}`, rules: [] }] } })).ok()).toBe(true)
   try {
     const content = { version: 2, nodes: [{ id: 'menu', type: 'component', component: 'shade:navigation', props: {}, slots: { items: [] } }] }
     const { id, row } = await openEditor(page, site, `Folds ${stamp}`, content)
@@ -591,8 +591,8 @@ test('sets where a navigation folds, from the site\'s breakpoints or never, its 
     const stored = await (await page.request.get(`/api/collections/website-pages/${id}`)).json() as { data: { content: { nodes: { props?: Record<string, unknown>, classes?: string[] }[] } } }
     expect(stored.data.content.nodes[0]).toMatchObject({ props: { foldAt: { kind: 'literal', value: 'none' } }, classes: [menuClass], parts: { toggle: [menuClass] } })
   } finally {
-    const now = await (await page.request.get('/api/plugins/website/styles')).json() as typeof styles
-    await page.request.put('/api/plugins/website/styles', { data: { ...now, classes: now.classes.filter(item => item.id !== menuClass) } })
+    const now = await (await page.request.get('/api/packages/website/styles')).json() as typeof styles
+    await page.request.put('/api/packages/website/styles', { data: { ...now, classes: now.classes.filter(item => item.id !== menuClass) } })
     await settings(page.request, { previewUrl: 'http://localhost:4321' })
     server.close()
   }

@@ -43,7 +43,7 @@ export function useCanvas(options: CanvasOptions) {
   async function fetchLink(): Promise<PreviewLink | null> {
     try {
       linkError.value = null
-      const path = isComponent.value ? `/api/plugins/website/components/${componentName.value}/canvas` : isPart.value ? `/api/plugins/website/parts/${id.value}/canvas` : `/api/plugins/website/pages/${id.value}/canvas`
+      const path = isComponent.value ? `/api/packages/website/components/${componentName.value}/canvas` : isPart.value ? `/api/packages/website/parts/${id.value}/canvas` : `/api/packages/website/pages/${id.value}/canvas`
       return await $fetch<PreviewLink>(path, { method: 'POST' })
     } catch (error) {
       linkError.value = errorMessage(error)

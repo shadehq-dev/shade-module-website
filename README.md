@@ -81,7 +81,7 @@ pages, headers, footers and components are trees of HTML elements and components
   components a page or part places by its save (`treeComponentsSaveCheck`, `for key share`, W4). Not locked: a
   non-designer's styles save reads the pages' style locks unlocked (W9; locking them would deadlock with W8's publish).
 - **Builds** (`/plugins/website/builds`): every rebuild calls the site's build hook (a secret setting) and is
-  logged; the site's builder reports back with its build token (`POST /api/plugins/website/builds/report`). A build that `succeeded` purges the caches in front of the site (`purgeSiteCaches`, SHADE decision 0016 point 11.2); a failed one purges nothing. The Builds screen has **Clear cache now** beside **Rebuild now** (`rebuild.trigger`). Each call is kept in SHADE's one delivery log of build hooks, beside the other frontends' calls (`callBuildHook`, `listBuildHooks`, `reportBuildHooks`; SHADE decision 0016): SHADE settles a build still pending a minute later (SHADE stopped during the call) as failed, and deletes builds older than its retention kind `build-hook-deliveries` (90 days by default, at least 7), the newest always kept. Tests: `test/server/builds.test.ts`.
+  logged; the site's builder reports back with its build token (`POST /api/packages/website/builds/report`). A build that `succeeded` purges the caches in front of the site (`purgeSiteCaches`, SHADE decision 0016 point 11.2); a failed one purges nothing. The Builds screen has **Clear cache now** beside **Rebuild now** (`rebuild.trigger`). Each call is kept in SHADE's one delivery log of build hooks, beside the other frontends' calls (`callBuildHook`, `listBuildHooks`, `reportBuildHooks`; SHADE decision 0016): SHADE settles a build still pending a minute later (SHADE stopped during the call) as failed, and deletes builds older than its retention kind `build-hook-deliveries` (90 days by default, at least 7), the newest always kept. Tests: `test/server/builds.test.ts`.
 - **The read API**, under the module's prefix `/api/v1/content/website`: `/pages`, `/pages/by-slug`, `/preview`,
   `/canvas`, `/layout`, `/redirects` (at most 10,000; more is refused with CONFLICT), `/theme.css`, `/styles.css` (`/api/v1/content/website/pages` …; no aliases at
   the old unprefixed addresses, as nothing was released), and the site data's `theme`, `fontFaces`, `navigation`,
@@ -113,7 +113,7 @@ pages, headers, footers and components are trees of HTML elements and components
 In the SHADE workspace (`shade-workspace`, with this repository at `plugins/website`), SHADE's `.env` lists it:
 
 ```
-SHADE_DEV_PLUGINS=../plugins/website
+SHADE_DEV_MODULES=../plugins/website
 ```
 
 `pnpm dev` in the workspace then loads it as if it were installed. Switch it on under *Modules* in the admin.
@@ -202,7 +202,7 @@ manifest parts of SHADE it fills, its API and read models, and its tests. Paths 
   only from whoever holds it (`embedRule`); the publish's accessibility check takes the embeds a version was saved with.
   Versions and publishing (C8): `HistoryPanel.vue` (a page's versions, `summarizeChanges` from each to the saved draft,
   the canvas's `marks` outlining them, a version shown on the canvas read-only, restore), `DraftAccessibility.vue` (the
-  check on the draft, `POST /api/plugins/website/pages/:id/accessibility/check`, `checkDraftAccessibility` in
+  check on the draft, `POST /api/packages/website/pages/:id/accessibility/check`, `checkDraftAccessibility` in
   `server/accessibility.ts`: the publish's check, nothing stored, issues with their node on the page) and Publish or
   Submit for review in `EditorPage.vue` (`editor/useSaving.ts`: a publish with warnings, which never stop it, opens
   `DraftAccessibility.vue` with them, `published`, checked on the saved tree; decision 0015). Tests: the Playwright
@@ -222,7 +222,7 @@ manifest parts of SHADE it fills, its API and read models, and its tests. Paths 
   copies; previews and the canvas mark the working ones. Tests: `test/server/design.test.ts`.
   Interactions (C7, decision 0015): `server/interactions.ts` keeps each tree's (`website_page_interactions`,
   `website_component_interactions`) checked with `validateTreeInteractions` against the tree (the editor's draft when
-  it sends one) and the styles (`saveTreeInteractions`, `GET`/`PUT /api/plugins/website/interactions/:tree`;
+  it sends one) and the styles (`saveTreeInteractions`, `GET`/`PUT /api/packages/website/interactions/:tree`;
   `website.styles.update` and the page's `website.pages.design` or the component's `website.components.manage`);
   `interactionsSaveCheck` drops a page's that name nodes no version it shows has, `components.ts` a component's that
   its new tree lost; `interactionsPublishCheck` keeps what `pageInteractions` makes of a published page's and its
@@ -296,7 +296,7 @@ manifest parts of SHADE it fills, its API and read models, and its tests. Paths 
   `website_remove_node_from_draft`, `website_translate_texts`, `website_set_structured_data`, `website_duplicate_node`, `website_duplicate_page`), `server/data.ts` (the editor's data, editor plan
   C4a: `editorData`, the types bindings are checked with (the visitor's too), the data sources, the site's values and
   the routes client islands may call (C4b); `sampleItems`, a
-  source's first items as live values; `GET /api/plugins/website/data` and `/data/items`; `shared/data.ts`),
+  source's first items as live values; `GET /api/packages/website/data` and `/data/items`; `shared/data.ts`),
   `server/routes.ts`. A page's read model gives its own field values (`PublishedPage.entry`; an item page its item's,
   `@shadestack/render`'s `sourceItemValue`), and the publish check checks its bindings with `treeTypes` (a template's against its item).
 - `admin/`: `ThemePage.vue`, `RedirectsPage.vue`, `BuildsPage.vue`, `EditorPage.vue` (the visual editor, decision website:0002,
@@ -408,7 +408,7 @@ Each through `@shadestack/module-sdk` ([Writing a module](https://docs.shadehq.d
 
 ### API
 
-Session routes under `/api/plugins/website`: `POST /theme/preview`, `POST /theme/google-fonts`,
+Session routes under `/api/packages/website`: `POST /theme/preview`, `POST /theme/google-fonts`,
 `GET`/`PUT /styles`, `POST /pages/:id/preview`, `POST /pages/:id/canvas` (a link to the page on
 the site's edit route, `/preview/canvas`), `GET /pages/overview`,
 `GET /pages/:id/accessibility`, `POST /pages/:id/accessibility/check`, `POST /parts/:id/accessibility/check`, `POST /parts/:id/canvas`, `POST /components/:name/canvas`, `POST /parts/:id/default`, `POST /parts/start`, `GET`/`POST /redirects`, `DELETE /redirects/:id`, `GET`/`POST /builds`; with the site's
@@ -597,7 +597,7 @@ Facts the guide used to give, kept here for developers.
   headers and footers with the node tools (`partId`), and the Navigation and Footer entries with core's entry tools.
 - The Footer's closing words (`copyright`, up to 1,000 characters, multi-line): `website.footer-info` gives one item
   per paragraph (a blank line between them), each split around its first `{year}`.
-- Theme live preview: on opening, the Theme screen asks for a canvas link (`POST /api/plugins/website/theme/preview`)
+- Theme live preview: on opening, the Theme screen asks for a canvas link (`POST /api/packages/website/theme/preview`)
   to the home page (else the most recently changed page) on the site's edit route `/preview/canvas` at the Preview
   address, default language (editor plan C9, decision website:0002); the iframe gets the page's draft tree, then, 150 ms after
   every form change, the canvas protocol's `styles` message (the web fonts as `@font-face` rules, the theme's variables
@@ -660,7 +660,7 @@ Facts the guide used to give, kept here for developers.
   non-2xx, with the status or message). The call is a `POST` to the webhook, no body, 10-second timeout, the URL read
   when the call fires, through SHADE's `moduleFetch` under the module's `network` capability; a `3xx` is not followed.
   Without a webhook URL requests are dropped: no row, no call. The builder reports at `POST
-  /api/plugins/website/builds/report` (`reportBuild`, the site's build token of kind `build`; a read token or a session
+  /api/packages/website/builds/report` (`reportBuild`, the site's build token of kind `build`; a read token or a session
   gets 403) with `{ ok, error?, startedAt }`, which marks every sent, unreported build from before the build started. A
   build still `pending` a minute after it started is settled as `failed` by SHADE's sweep of its build-hook log. Admin routes: the Builds screen is
   `/plugins/website/builds`; the build hook is the module's secret setting `buildHookUrl`, never sent back to the
@@ -686,7 +686,7 @@ pnpm package                                         # dist/website-<version>.sh
 pnpm exec shade-module sign dist/website-<version>.shade-plugin.json --name <key name> --key <private key file>
 ```
 
-Anyone can build this module from its source and sign it with a key of their own; an instance trusts the keys its operator sets in `SHADE_TRUSTED_PLUGIN_KEYS`, or an admin approves the package.
+Anyone can build this module from its source and sign it with a key of their own; an instance trusts the keys its operator sets in `SHADE_TRUSTED_MODULE_KEYS`, or an admin approves the package.
 
 ### npm
 

@@ -22,7 +22,7 @@ const UTooltip = resolveComponent('UTooltip')
 const RelativeTime = resolveComponent('RelativeTime')
 
 const search = ref('')
-const { list: data, page, error, refresh } = useApiList<Redirect>('/api/plugins/website/redirects', { query: () => ({ search: search.value }), perPage: 50 })
+const { list: data, page, error, refresh } = useApiList<Redirect>('/api/packages/website/redirects', { query: () => ({ search: search.value }), perPage: 50 })
 
 const createOpen = ref(false)
 /** The redirect being edited (its From path stays), or null for a new one. */
@@ -47,7 +47,7 @@ const statuses = computed(() => [
 
 async function onCreate(event: { data: CreateRedirectInput }) {
   try {
-    await $fetch('/api/plugins/website/redirects', { method: 'POST', body: event.data })
+    await $fetch('/api/packages/website/redirects', { method: 'POST', body: event.data })
     createOpen.value = false
     Object.assign(state, { from: undefined, to: undefined, status: 301, note: undefined })
     toast.add({ title: t('website.redirects.saved'), description: t('website.redirects.siteWillRebuild'), color: 'success' })
@@ -60,7 +60,7 @@ async function onCreate(event: { data: CreateRedirectInput }) {
 const { run: remove } = useConfirmedAction<Redirect>({
   confirm: redirect => ({ title: t('website.redirects.removeTitle', { from: redirect.from }), description: t('website.redirects.removeDescription'), confirmLabel: t('website.common.remove'), danger: true }),
   request: async (redirect) => {
-    await $fetch(`/api/plugins/website/redirects/${redirect.id}`, { method: 'DELETE' })
+    await $fetch(`/api/packages/website/redirects/${redirect.id}`, { method: 'DELETE' })
   },
   done: redirect => ({ title: t('website.redirects.removed', { from: redirect.from }), description: t('website.redirects.siteWillRebuild') }),
   failed: () => t('website.redirects.removeFailed'),

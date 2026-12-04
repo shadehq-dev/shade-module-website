@@ -6,7 +6,7 @@ import { openEditor, standIn } from './editor-helpers.ts'
  */
 
 test.beforeAll(async ({ request }) => {
-  expect((await request.put('/api/plugins/catalog/website/enabled', { data: { enabled: true } })).ok()).toBe(true)
+  expect((await request.put('/api/packages/catalog/website/enabled', { data: { enabled: true } })).ok()).toBe(true)
 })
 
 test('duplicates a page from the editor\'s menu into a new draft, and opens the copy', async ({ page }) => {

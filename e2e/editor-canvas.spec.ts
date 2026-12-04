@@ -12,7 +12,7 @@ import { settings, STAND_IN, openEditor, standIn } from './editor-helpers.ts'
  */
 
 test.beforeAll(async ({ request }) => {
-  expect((await request.put('/api/plugins/catalog/website/enabled', { data: { enabled: true } })).ok()).toBe(true)
+  expect((await request.put('/api/packages/catalog/website/enabled', { data: { enabled: true } })).ok()).toBe(true)
 })
 
 test('opens a page on the canvas from its form, at each breakpoint, and shows where the part clicked stands', async ({ page }) => {
@@ -125,11 +125,11 @@ test('compares, shows and restores versions in History, and publishes from the e
     await page.goto(`/collections/website-pages/${id}`)
     await expect(page.getByTestId('website-accessibility')).toContainText('Checked')
     // When that can't be read, the panel says so with a retry, not that the page was never checked.
-    await page.route('**/api/plugins/website/pages/*/accessibility', route => route.fulfill({ status: 500, json: { error: { code: 'INTERNAL', message: 'Down' } } }))
+    await page.route('**/api/packages/website/pages/*/accessibility', route => route.fulfill({ status: 500, json: { error: { code: 'INTERNAL', message: 'Down' } } }))
     await page.reload()
     await expect(page.getByTestId('website-accessibility').getByRole('alert')).toBeVisible()
     await expect(page.getByTestId('website-accessibility')).not.toContainText('Checked when the page is published')
-    await page.unroute('**/api/plugins/website/pages/*/accessibility')
+    await page.unroute('**/api/packages/website/pages/*/accessibility')
 
     // A page with an image without alt text: the publish is refused, Accessibility opens with what it said and the
     // check's errors, and one selects its image.

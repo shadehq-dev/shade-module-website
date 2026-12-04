@@ -8,16 +8,16 @@ import { expectAccessible } from '@shadestack/e2e/a11y'
  */
 
 test.beforeAll(async ({ request }) => {
-  expect((await request.put('/api/plugins/catalog/website/enabled', { data: { enabled: true } })).ok()).toBe(true)
+  expect((await request.put('/api/packages/catalog/website/enabled', { data: { enabled: true } })).ok()).toBe(true)
 })
 
 test('manages the site\'s breakpoints and variables, refusing to remove what is still used', async ({ page }) => {
   // The site's styles are shared by every test: put back as they were.
-  const before = await (await page.request.get('/api/plugins/website/styles')).json() as Record<string, unknown> & { classes: unknown[] }
+  const before = await (await page.request.get('/api/packages/website/styles')).json() as Record<string, unknown> & { classes: unknown[] }
   try {
     // A class styled at the tablet: the tablet breakpoint is used, and the starting point can't switch.
     const card = { id: 'e2e-card', name: 'E2E card', rules: [{ breakpoint: 'tablet', declarations: { color: { kind: 'var', name: 'color-primary' } } }] }
-    expect((await page.request.put('/api/plugins/website/styles', { data: { ...before, classes: [...before.classes, card] } })).ok()).toBe(true)
+    expect((await page.request.put('/api/packages/website/styles', { data: { ...before, classes: [...before.classes, card] } })).ok()).toBe(true)
 
     await page.goto('/plugins/website/styles')
     await expect(page.getByRole('heading', { name: 'Site styles' }).first()).toBeVisible()
@@ -59,10 +59,10 @@ test('manages the site\'s breakpoints and variables, refusing to remove what is 
 
     await page.getByTestId('website-styles-save').click()
     await expect(page.getByText('Site styles saved').first()).toBeVisible()
-    const stored = await (await page.request.get('/api/plugins/website/styles')).json() as { breakpoints: { id: string, width: number }[], variables: { id: string, modes: string[], variables: { name: string, values: Record<string, unknown> }[] }[] }
+    const stored = await (await page.request.get('/api/packages/website/styles')).json() as { breakpoints: { id: string, width: number }[], variables: { id: string, modes: string[], variables: { name: string, values: Record<string, unknown> }[] }[] }
     expect(stored.breakpoints).toContainEqual({ id: 'wide', label: 'Wide', width: 1440 })
     expect(stored.variables.find(collection => collection.id === 'brand')).toMatchObject({ modes: ['light', 'dark'], variables: [{ name: 'brand-accent', values: { light: { kind: 'color', hex: '#0b6e4f' } } }] })
   } finally {
-    await page.request.put('/api/plugins/website/styles', { data: { ...before, revision: ((await (await page.request.get('/api/plugins/website/styles')).json()) as { revision: string | null }).revision } })
+    await page.request.put('/api/packages/website/styles', { data: { ...before, revision: ((await (await page.request.get('/api/packages/website/styles')).json()) as { revision: string | null }).revision } })
   }
 })

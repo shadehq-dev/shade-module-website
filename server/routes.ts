@@ -37,7 +37,7 @@ const SampleQuery = z.object({
 
 /**
  * Thin: parse, call the service, return. The editors' routes (`auth: 'session'`, the default) are served at
- * /api/plugins/website/*, with the editor's own rights; the site builder's report (`auth: 'token'`) there too, with
+ * /api/packages/website/*, with the editor's own rights; the site builder's report (`auth: 'token'`) there too, with
  * its build token. The public routes (the generated social image) at /api/v1/account/website/*. The site's read
  * models are the read API's (`read` in the manifest, server/read.ts).
  */

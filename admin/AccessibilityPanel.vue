@@ -14,7 +14,7 @@ interface Warning {
   nodeId?: string
 }
 
-const { data, refresh, error } = await useFetch<{ warnings: Warning[], checkedAt: string | null }>(() => `/api/plugins/website/pages/${props.entry.id}/accessibility`, {
+const { data, refresh, error } = await useFetch<{ warnings: Warning[], checkedAt: string | null }>(() => `/api/packages/website/pages/${props.entry.id}/accessibility`, {
   default: () => ({ warnings: [], checkedAt: null })
 })
 watch(() => (props.entry.meta as { publishedVersionId?: string | null }).publishedVersionId, () => void refresh())

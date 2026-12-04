@@ -11,13 +11,13 @@ import { createTeamMember, signIn } from '@shadestack/e2e/helpers'
  * address, each on its own screen under /plugins/website.
  */
 
-const api = '/api/plugins/website'
+const api = '/api/packages/website'
 
 /** The module's settings, as the Modules screen saves them. */
-const settings = (request: APIRequestContext, values: Record<string, unknown>) => request.put('/api/plugins/catalog/website/settings', { data: { values } })
+const settings = (request: APIRequestContext, values: Record<string, unknown>) => request.put('/api/packages/catalog/website/settings', { data: { values } })
 
 test.beforeAll(async ({ request }) => {
-  expect((await request.put('/api/plugins/catalog/website/enabled', { data: { enabled: true } })).ok()).toBe(true)
+  expect((await request.put('/api/packages/catalog/website/enabled', { data: { enabled: true } })).ok()).toBe(true)
 })
 
 test('edits pages as entries of its collection, with the site\'s own paths kept free', async ({ page }) => {
@@ -261,7 +261,7 @@ test('rebuilds the site on request through its build hook, a secret setting, and
 
     expect((await settings(page.request, { previewUrl: 'http://localhost:4321', buildHookUrl: webhook.url })).ok()).toBe(true)
     // The webhook is a secret: shown masked, never sent back.
-    expect(JSON.stringify(await (await page.request.get('/api/plugins/catalog')).json())).not.toContain(webhook.url)
+    expect(JSON.stringify(await (await page.request.get('/api/packages/catalog')).json())).not.toContain(webhook.url)
     await page.getByRole('button', { name: 'Rebuild now' }).click()
     await expect(page.getByText('Rebuild requested').first()).toBeVisible()
     const log = page.getByTestId('build-log')

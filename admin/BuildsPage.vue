@@ -21,7 +21,7 @@ useSeoMeta({ title: () => t('website.builds.title') })
 const StatusBadge = resolveComponent('StatusBadge')
 const RelativeTime = resolveComponent('RelativeTime')
 
-const { list: data, page, refresh } = useApiList<Build>('/api/plugins/website/builds', { perPage: 25 })
+const { list: data, page, refresh } = useApiList<Build>('/api/packages/website/builds', { perPage: 25 })
 let timer: ReturnType<typeof setTimeout> | undefined
 function schedule() {
   if (timer) clearTimeout(timer)
@@ -31,7 +31,7 @@ onMounted(schedule)
 onBeforeUnmount(() => timer && clearTimeout(timer))
 
 const { busy: busy, run: rebuildNow } = useApiAction(async () => {
-  await $fetch('/api/plugins/website/builds', { method: 'POST' })
+  await $fetch('/api/packages/website/builds', { method: 'POST' })
   toast.add({ title: t('website.buildState.requested'), color: 'success' })
   await refresh()
   schedule()

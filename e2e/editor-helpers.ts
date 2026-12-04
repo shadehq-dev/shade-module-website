@@ -7,7 +7,7 @@ import { expect, type APIRequestContext, type Page } from '@playwright/test'
  * page in the editor against it.
  */
 
-export const settings = (request: APIRequestContext, values: Record<string, unknown>) => request.put('/api/plugins/catalog/website/settings', { data: { values } })
+export const settings = (request: APIRequestContext, values: Record<string, unknown>) => request.put('/api/packages/catalog/website/settings', { data: { values } })
 
 /**
  * The canvas's side of the protocol, enough for the editor: ready, rendered, and, on the first tree, a click on the

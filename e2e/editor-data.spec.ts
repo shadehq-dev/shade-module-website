@@ -8,7 +8,7 @@ import { settings, openEditor, standIn } from './editor-helpers.ts'
  */
 
 test.beforeAll(async ({ request }) => {
-  expect((await request.put('/api/plugins/catalog/website/enabled', { data: { enabled: true } })).ok()).toBe(true)
+  expect((await request.put('/api/packages/catalog/website/enabled', { data: { enabled: true } })).ok()).toBe(true)
 })
 
 test('binds a page to data: a text to its title, a list of posts, a condition, checked as typed (C4)', async ({ page }) => {
