@@ -21,7 +21,7 @@ test('duplicates a page from the editor\'s menu into a new draft, and opens the 
     await expect(page.getByTestId('website-duplicate-title')).toHaveValue(`Vergelijk ${stamp} (copy)`)
     await page.getByTestId('website-duplicate-submit').click()
     await expect(page).not.toHaveURL(new RegExp(id))
-    await expect(page).toHaveURL(/\/plugins\/website\/pages\/[0-9a-f-]{36}\/edit$/)
+    await expect(page).toHaveURL(/\/modules\/website\/pages\/[0-9a-f-]{36}\/edit$/)
     const copyId = page.url().match(/pages\/([0-9a-f-]{36})\/edit/)![1]!
     expect(copyId).not.toBe(id)
     const copy = await (await page.request.get(`/api/collections/website-pages/${copyId}`)).json() as { data: { title: string, slug: string, content: { nodes: { id: string }[] } }, meta: { status: string } }

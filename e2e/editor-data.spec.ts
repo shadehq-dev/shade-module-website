@@ -172,7 +172,7 @@ test('binds an item template to the item it is shown for, with the newest item a
     const { id } = await created.json() as { id: string }
     expect((await settings(page.request, { previewUrl: site })).ok()).toBe(true)
     await expect.poll(async () => (await page.request.get('/')).headers()['content-security-policy'], { timeout: 15_000, intervals: [500] }).toContain(site)
-    await page.goto(`/plugins/website/pages/${id}/edit`)
+    await page.goto(`/modules/website/pages/${id}/edit`)
 
     await page.getByTestId('website-structure').locator('[role="treeitem"][data-id="title-text"]').click()
     await page.getByRole('tab', { name: 'Data' }).click()

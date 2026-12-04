@@ -429,7 +429,7 @@ test('locks parts of a page as a designer, and holds a content editor to texts a
     await signIn(tess, email, password)
 
     // She sees her role, can't add, and finds the locked address read-only.
-    await tess.goto(`/plugins/website/pages/${id}/edit`)
+    await tess.goto(`/modules/website/pages/${id}/edit`)
     await expect(tess.getByTestId('website-editor-role')).toHaveText('Content editor: texts, media and properties')
     await expect(tess.getByRole('button', { name: 'Add', exact: true })).toHaveCount(0)
     const rowOf = (rowId: string) => tess.getByTestId('website-structure').locator(`[role="treeitem"][data-id="${rowId}"]`)

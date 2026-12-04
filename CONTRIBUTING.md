@@ -40,7 +40,7 @@ Use your real name. Forgot it on earlier commits? `git rebase --signoff main` ad
 
 CI does not run on pull requests yet, so run the checks yourself before you open one (Node 26 or later, pnpm and
 Docker). The module builds against SHADE's module SDK, which is not on npm yet: it installs in the SHADE workspace,
-with this repository at `plugins/website` (see the [README](README.md#working-on-it)). From `plugins/website`:
+with this repository at `modules/website` (see the [README](README.md#working-on-it)). From `modules/website`:
 
 ```sh
 pnpm typecheck

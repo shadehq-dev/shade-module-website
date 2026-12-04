@@ -17,7 +17,7 @@ test('keeps the site\'s headers and footers on their own screen: SHADE\'s to sta
   try {
     // A page first: a header is shown on one on the canvas.
     await openEditor(page, site, `Parts ${stamp}`, { version: 2, nodes: [{ id: 'sec', type: 'element', tag: 'section', children: [] }] })
-    await page.goto('/plugins/website/parts')
+    await page.goto('/modules/website/parts')
     await expect(page.getByRole('heading', { name: 'Header and footer' }).first()).toBeVisible()
     // Switching the module on made SHADE's own; a site without any starts from them here.
     if (await page.getByTestId('website-parts-empty').isVisible()) await page.getByRole('button', { name: 'Start from SHADE\'s header and footer' }).click()
@@ -29,7 +29,7 @@ test('keeps the site\'s headers and footers on their own screen: SHADE\'s to sta
     await page.getByTestId('website-parts-new-header').click()
     await page.getByTestId('website-part-title').fill(`Quiet ${stamp}`)
     await page.getByRole('button', { name: 'Make it' }).click()
-    await expect(page).toHaveURL(/\/plugins\/website\/parts\/[0-9a-f-]{36}\/edit$/)
+    await expect(page).toHaveURL(/\/modules\/website\/parts\/[0-9a-f-]{36}\/edit$/)
     await expect(page.getByTestId('website-canvas')).toHaveAttribute('src', new RegExp(`^${site}/preview/canvas\\?token=`))
     await expect(page.getByTestId('website-structure').locator('[role="treeitem"][data-id="header-root"]')).toHaveAttribute('aria-selected', 'true')
     await expect(page.getByRole('tab', { name: 'Style' })).toBeVisible()
@@ -53,7 +53,7 @@ test('keeps the site\'s headers and footers on their own screen: SHADE\'s to sta
 
     // Back on the screen, it becomes the default header in place of the other.
     await page.getByTestId('website-editor-back').click()
-    await expect(page).toHaveURL(/\/plugins\/website\/parts$/)
+    await expect(page).toHaveURL(/\/modules\/website\/parts$/)
     const quiet = headers.locator('li', { hasText: `Quiet ${stamp}` })
     await quiet.getByRole('button', { name: 'Make default' }).click()
     await expect(quiet.getByText('Default', { exact: true })).toBeVisible()

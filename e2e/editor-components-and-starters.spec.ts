@@ -21,11 +21,11 @@ test('builds components: made on the Components screen, used on a page with its 
     const { id, row } = await openEditor(page, site, `Components ${stamp}`, content)
 
     // A new component, opened in the visual editor.
-    await page.goto('/plugins/website/components')
+    await page.goto('/modules/website/components')
     await page.getByTestId('website-components-new').click()
     await page.getByTestId('website-component-label').fill(`Price card ${stamp}`)
     await page.getByRole('button', { name: 'Make it' }).click()
-    await expect(page).toHaveURL(new RegExp(`/plugins/website/components/price-card-${stamp}/edit$`))
+    await expect(page).toHaveURL(new RegExp(`/modules/website/components/price-card-${stamp}/edit$`))
     // Its own settings: shown while nothing is selected, and from the header's button (the stand-in canvas selects its
     // first element once it has the tree).
     const structure = page.getByTestId('website-structure')
@@ -60,7 +60,7 @@ test('builds components: made on the Components screen, used on a page with its 
     const fade = { id: 'fade', trigger: { on: 'load' }, targets: ['intro'], animation: { kind: 'keyframes', keyframes: [{ opacity: { kind: 'number', value: 0 } }, { opacity: { kind: 'number', value: 1 } }], timing: { duration: { kind: 'time', value: 300, unit: 'ms' } } } }
     expect((await page.request.put(`/api/packages/website/interactions/${id}`, { data: { interactions: [fade] } })).ok()).toBe(true)
     // On the page: from the picker's Components group, its property filled in Settings.
-    await page.goto(`/plugins/website/pages/${id}/edit`)
+    await page.goto(`/modules/website/pages/${id}/edit`)
     await row('sec').click()
     await page.getByRole('button', { name: 'Add element' }).click()
     await page.getByRole('button', { name: `Price card ${stamp}` }).click()
@@ -92,7 +92,7 @@ test('builds components: made on the Components screen, used on a page with its 
     ])
 
     // Still used: not removed, and the screen says where.
-    await page.goto('/plugins/website/components')
+    await page.goto('/modules/website/components')
     await expect(page.getByTestId(`website-component-price-card-${stamp}`)).toBeVisible()
     await expectAccessible(page)
     await page.getByTestId(`website-component-price-card-${stamp}`).getByRole('button', { name: 'Remove' }).click()
@@ -112,7 +112,7 @@ test('adds starter components from the Components screen, uses one on a page, an
     const { id, row } = await openEditor(page, site, `Starters ${stamp}`, content)
 
     // The Components screen: a starter added to the library, once.
-    await page.goto('/plugins/website/components')
+    await page.goto('/modules/website/components')
     const hero = page.getByTestId('website-starter-hero')
     await hero.getByRole('button', { name: 'Add Hero' }).click()
     await expect(hero.getByText('In the library')).toBeVisible()
@@ -128,7 +128,7 @@ test('adds starter components from the Components screen, uses one on a page, an
     await expectAccessible(page)
 
     // On the page: the hero from the picker, its headline filled in; then an embed.
-    await page.goto(`/plugins/website/pages/${id}/edit`)
+    await page.goto(`/modules/website/pages/${id}/edit`)
     await row('sec').click()
     await page.getByRole('button', { name: 'Add element' }).click()
     await page.getByRole('button', { name: 'Hero', exact: true }).click()
@@ -166,14 +166,14 @@ test('adds the Search starter, and offers searching in the Data tab (C5c)', asyn
     // A page, which a component is shown on in its editor.
     expect((await page.request.post('/api/collections/website-pages', { data: { data: { title: `Zoeken ${stamp}`, slug: `zoeken-${stamp}`, content: { version: 2, nodes: [] } } } })).status()).toBe(201)
 
-    await page.goto('/plugins/website/components')
+    await page.goto('/modules/website/components')
     const search = page.getByTestId('website-starter-search')
     await search.getByRole('button', { name: 'Add Search' }).click()
     await expect(search.getByText('In the library')).toBeVisible()
     await expectAccessible(page)
 
     // The search's form, in its own editor: its submit searches into a list of search results.
-    await page.goto('/plugins/website/components/search/edit')
+    await page.goto('/modules/website/components/search/edit')
     const formRow = page.getByTestId('website-structure').locator('[role="treeitem"][data-id="search-form"]')
     await expect(async () => {
       await formRow.click()
@@ -203,7 +203,7 @@ test('says a component was changed by someone else meanwhile, stores nothing ove
     // A page first: the component canvas shows the component on one.
     await openEditor(page, site, `Component conflict ${stamp}`, { version: 2, nodes: [] })
     expect((await page.request.post(api, { data: { label: `Note ${stamp}`, tree: { version: 2, nodes: [{ id: 'root', type: 'element', tag: 'section', children: [] }] } } })).ok()).toBe(true)
-    await page.goto(`/plugins/website/components/${name}/edit`)
+    await page.goto(`/modules/website/components/${name}/edit`)
     const structure = page.getByTestId('website-structure')
     await expect(structure.locator('[role="treeitem"][data-id="root"]')).toHaveAttribute('aria-selected', 'true')
 

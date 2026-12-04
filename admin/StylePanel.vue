@@ -315,7 +315,7 @@ function toggle(group: PropertyGroup, open: boolean) {
       <p class="text-xs text-muted">
         {{ styling === LOCAL ? t('website.styles.ownHint') : t('website.styles.classHint') }}
       </p>
-      <ULink to="/plugins/website/styles" class="text-xs text-primary underline" data-testid="website-style-site-styles">
+      <ULink to="/modules/website/styles" class="text-xs text-primary underline" data-testid="website-style-site-styles">
         {{ t('website.styles.siteStyles') }}
       </ULink>
       <template v-if="styling !== LOCAL">

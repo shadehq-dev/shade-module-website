@@ -67,7 +67,7 @@ const { busy: busy, run: rebuildNow } = useApiAction(async () => {
         variant="link"
         trailing-icon="i-lucide-arrow-right"
         class="px-0"
-        to="/plugins/website/builds"
+        to="/modules/website/builds"
         :label="t('website.buildState.log')"
       />
     </div>

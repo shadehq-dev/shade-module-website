@@ -28,7 +28,7 @@ test('opens a page on the canvas from its form, at each breakpoint, and shows wh
 
     // Without a Preview address there is no canvas, and the editor says so.
     expect((await settings(page.request, { previewUrl: null })).ok()).toBe(true)
-    await page.goto(`/plugins/website/pages/${id}/edit`)
+    await page.goto(`/modules/website/pages/${id}/edit`)
     await expect(page.getByText('The page can\'t be shown here')).toBeVisible()
 
     expect((await settings(page.request, { previewUrl: site })).ok()).toBe(true)
@@ -36,7 +36,7 @@ test('opens a page on the canvas from its form, at each breakpoint, and shows wh
 
     await page.goto(`/collections/website-pages/${id}`)
     await page.getByRole('link', { name: 'Open in the visual editor' }).click()
-    await expect(page).toHaveURL(new RegExp(`/plugins/website/pages/${id}/edit$`))
+    await expect(page).toHaveURL(new RegExp(`/modules/website/pages/${id}/edit$`))
     const canvas = page.getByTestId('website-canvas')
     await expect(canvas).toHaveAttribute('src', new RegExp(`^${site}/preview/canvas\\?token=`))
 

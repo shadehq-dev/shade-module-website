@@ -16,7 +16,7 @@ const { t } = useI18n()
     <UButton
       icon="i-lucide-panels-top-left"
       :label="t('website.panels.openEditor')"
-      :to="`/plugins/website/pages/${props.entry.id}/edit`"
+      :to="`/modules/website/pages/${props.entry.id}/edit`"
       class="self-start"
     />
   </div>

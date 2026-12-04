@@ -53,7 +53,7 @@ async function create() {
     const content = { version: 2, nodes: [{ id: `${kind.value}-root`, type: 'element', tag: kind.value, children: [] }] }
     const created = await $fetch<Part>(`/api/collections/${PARTS}`, { method: 'POST', body: { data: { title: title.value.trim(), kind: kind.value, default: false, content } } })
     createOpen.value = false
-    await navigateTo(`/plugins/website/parts/${created.id}/edit`)
+    await navigateTo(`/modules/website/parts/${created.id}/edit`)
   } catch (caught) {
     toast.add({ title: t('website.parts.createFailed'), description: apiErrorMessage(caught), color: 'error' })
   } finally {
@@ -144,7 +144,7 @@ async function remove(part: Part) {
               <UBadge v-else-if="part.meta.hasUnpublishedChanges" :label="t('website.parts.changed')" color="neutral" variant="subtle" size="sm" />
             </div>
             <div class="mt-auto flex flex-wrap gap-2">
-              <UButton :to="`/plugins/website/parts/${part.id}/edit`" :label="mayUpdate ? t('website.parts.edit') : t('website.parts.view')" icon="i-lucide-pencil-ruler" size="sm" color="neutral" variant="outline" />
+              <UButton :to="`/modules/website/parts/${part.id}/edit`" :label="mayUpdate ? t('website.parts.edit') : t('website.parts.view')" icon="i-lucide-pencil-ruler" size="sm" color="neutral" variant="outline" />
               <UButton
                 v-if="mayUpdate && !part.data.default"
                 :label="t('website.parts.makeDefault')"

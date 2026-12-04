@@ -194,28 +194,28 @@ export default defineModule({
   admin: {
     locales: 'admin/locales',
     pages: [
-      { path: '/plugins/website/theme', name: 'website-theme', file: 'admin/ThemePage.vue' },
-      { path: '/plugins/website/styles', name: 'website-styles', file: 'admin/StylesPage.vue' },
-      { path: '/plugins/website/redirects', name: 'website-redirects', file: 'admin/RedirectsPage.vue' },
-      { path: '/plugins/website/builds', name: 'website-builds', file: 'admin/BuildsPage.vue' },
-      { path: '/plugins/website/components', name: 'website-components', file: 'admin/ComponentsPage.vue' },
-      { path: '/plugins/website/parts', name: 'website-parts', file: 'admin/PartsPage.vue' },
+      { path: '/modules/website/theme', name: 'website-theme', file: 'admin/ThemePage.vue' },
+      { path: '/modules/website/styles', name: 'website-styles', file: 'admin/StylesPage.vue' },
+      { path: '/modules/website/redirects', name: 'website-redirects', file: 'admin/RedirectsPage.vue' },
+      { path: '/modules/website/builds', name: 'website-builds', file: 'admin/BuildsPage.vue' },
+      { path: '/modules/website/components', name: 'website-components', file: 'admin/ComponentsPage.vue' },
+      { path: '/modules/website/parts', name: 'website-parts', file: 'admin/PartsPage.vue' },
       // The visual editor takes the whole window, with its own header and a way back: for a page, a component, or a
       // header or footer.
-      { path: '/plugins/website/pages/:id/edit', name: 'website-editor', file: 'admin/EditorPage.vue', fullScreen: true },
-      { path: '/plugins/website/components/:name/edit', name: 'website-component-editor', file: 'admin/EditorPage.vue', fullScreen: true },
-      { path: '/plugins/website/parts/:id/edit', name: 'website-part-editor', file: 'admin/EditorPage.vue', fullScreen: true }
+      { path: '/modules/website/pages/:id/edit', name: 'website-editor', file: 'admin/EditorPage.vue', fullScreen: true },
+      { path: '/modules/website/components/:name/edit', name: 'website-component-editor', file: 'admin/EditorPage.vue', fullScreen: true },
+      { path: '/modules/website/parts/:id/edit', name: 'website-part-editor', file: 'admin/EditorPage.vue', fullScreen: true }
     ],
     // Its tools are in the sidebar's Website section, with its collections (pages, navigation, footer, posts…).
     sidebar: {
       group: { label: 'website.sidebar.group', icon: 'i-lucide-globe', section: 'website' },
       entries: [
-        { label: 'website.sidebar.redirects', icon: 'i-lucide-signpost', to: '/plugins/website/redirects', requires: 'website.redirects.read' },
-        { label: 'website.sidebar.theme', icon: 'i-lucide-palette', to: '/plugins/website/theme', requires: `collections.${THEME}.update` },
-        { label: 'website.sidebar.styles', icon: 'i-lucide-swatch-book', to: '/plugins/website/styles', requires: 'website.styles.read' },
-        { label: 'website.sidebar.components', icon: 'i-lucide-component', to: '/plugins/website/components', requires: 'website.components.read' },
-        { label: 'website.sidebar.parts', icon: 'i-lucide-panel-top', to: '/plugins/website/parts', requires: `collections.${PARTS}.read` },
-        { label: 'website.sidebar.builds', icon: 'i-lucide-rocket', to: '/plugins/website/builds', requires: 'website.builds.read' }
+        { label: 'website.sidebar.redirects', icon: 'i-lucide-signpost', to: '/modules/website/redirects', requires: 'website.redirects.read' },
+        { label: 'website.sidebar.theme', icon: 'i-lucide-palette', to: '/modules/website/theme', requires: `collections.${THEME}.update` },
+        { label: 'website.sidebar.styles', icon: 'i-lucide-swatch-book', to: '/modules/website/styles', requires: 'website.styles.read' },
+        { label: 'website.sidebar.components', icon: 'i-lucide-component', to: '/modules/website/components', requires: 'website.components.read' },
+        { label: 'website.sidebar.parts', icon: 'i-lucide-panel-top', to: '/modules/website/parts', requires: `collections.${PARTS}.read` },
+        { label: 'website.sidebar.builds', icon: 'i-lucide-rocket', to: '/modules/website/builds', requires: 'website.builds.read' }
       ]
     },
     widgets: [

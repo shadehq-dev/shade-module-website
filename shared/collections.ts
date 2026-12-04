@@ -271,7 +271,7 @@ export const theme = defineCollection({
   fields: [
     { kind: 'json', name: 'tokens', label: 'Tokens', check: 'website:theme', valueType: jsonValueType<ThemeTokens>('ThemeTokens', '../shared/theme.ts') }
   ],
-  admin: { section: 'website', group: 'Website', icon: 'i-lucide-palette', hidden: true, editorRoute: '/plugins/website/theme' },
+  admin: { section: 'website', group: 'Website', icon: 'i-lucide-palette', hidden: true, editorRoute: '/modules/website/theme' },
   // Public anyway through /theme.css: publishing it rebuilds the site, and previews and releases may hold it.
   publicApi: {},
   ai: false,
