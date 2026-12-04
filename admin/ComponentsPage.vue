@@ -21,7 +21,7 @@ const confirm = useConfirm()
 useSeoMeta({ title: () => t('website.components.title') })
 
 const manage = computed(() => can('website.components.manage'))
-const { data, error, refresh } = await useFetch<LibraryEntry[]>('/api/plugins/website/components', { default: () => [] })
+const { data, error, refresh } = await useFetch<LibraryEntry[]>('/api/packages/website/components', { default: () => [] })
 
 // ─── a new component ────────────────────────────────────────────────────────────────────────────
 
@@ -48,7 +48,7 @@ async function create() {
   creating.value = true
   try {
     const tree = { version: 2, nodes: [{ id: 'root', type: 'element', tag: 'div', children: [] }] }
-    await $fetch(`/api/plugins/website/components/${name.value}`, { method: 'POST', body: { label: label.value.trim(), tree } })
+    await $fetch(`/api/packages/website/components/${name.value}`, { method: 'POST', body: { label: label.value.trim(), tree } })
     createOpen.value = false
     await navigateTo(`/plugins/website/components/${name.value}/edit`)
   } catch (caught) {
@@ -63,14 +63,14 @@ async function create() {
 const uses = ref<{ component: LibraryEntry, list: ComponentUse[] } | null>(null)
 
 async function remove(component: LibraryEntry) {
-  const found = await $fetch<ComponentUse[]>(`/api/plugins/website/components/${component.name}/uses`).catch(() => null)
+  const found = await $fetch<ComponentUse[]>(`/api/packages/website/components/${component.name}/uses`).catch(() => null)
   if (found?.length) {
     uses.value = { component, list: found }
     return
   }
   if (!await confirm({ title: t('website.components.remove.title', { component: component.label }), description: t('website.components.remove.description'), confirmLabel: t('website.components.remove.confirm'), danger: true })) return
   try {
-    await $fetch(`/api/plugins/website/components/${component.name}`, { method: 'DELETE' })
+    await $fetch(`/api/packages/website/components/${component.name}`, { method: 'DELETE' })
     uses.value = null
     toast.add({ title: t('website.components.removed', { component: component.label }), color: 'success' })
     await refresh()
@@ -83,7 +83,7 @@ const countOf = (record: Record<string, unknown>) => Object.keys(record).length
 
 // ─── starter components ──────────────────────────────────────────────────────────────────────────
 
-const { data: starters, refresh: refreshStarters } = await useFetch<StarterInfo[]>('/api/plugins/website/components/starters', { query: { locale }, default: () => [] })
+const { data: starters, refresh: refreshStarters } = await useFetch<StarterInfo[]>('/api/packages/website/components/starters', { query: { locale }, default: () => [] })
 const labelOf = useLabel()
 const adding = ref<string | null>(null)
 const sourceFor = ref<StarterInfo | null>(null)
@@ -97,10 +97,10 @@ const sources = ref<{ label: string, value: string }[]>([])
 async function addStarter(starter: StarterInfo, chosen?: string) {
   if ((starter.source || starter.pick) && !chosen) {
     if (starter.pick) {
-      const items = await $fetch<{ id: string, title: string, added: boolean }[]>(`/api/plugins/website/components/starters/${starter.name}/pick`).catch(() => [])
+      const items = await $fetch<{ id: string, title: string, added: boolean }[]>(`/api/packages/website/components/starters/${starter.name}/pick`).catch(() => [])
       sources.value = items.filter(item => !item.added).map(item => ({ label: item.title, value: item.id }))
     } else {
-      const found = await $fetch<EditorData>('/api/plugins/website/data').catch(() => null)
+      const found = await $fetch<EditorData>('/api/packages/website/data').catch(() => null)
       sources.value = (found?.sources ?? []).map(item => ({ label: labelOf(item.label), value: item.name }))
     }
     source.value = sources.value[0]?.value
@@ -109,7 +109,7 @@ async function addStarter(starter: StarterInfo, chosen?: string) {
   }
   adding.value = starter.name
   try {
-    const added = await $fetch<LibraryEntry>(`/api/plugins/website/components/starters/${starter.name}`, { method: 'POST', body: { locale: locale.value, ...(chosen ? { [starter.pick ? 'item' : 'source']: chosen } : {}) } })
+    const added = await $fetch<LibraryEntry>(`/api/packages/website/components/starters/${starter.name}`, { method: 'POST', body: { locale: locale.value, ...(chosen ? { [starter.pick ? 'item' : 'source']: chosen } : {}) } })
     sourceFor.value = null
     toast.add({ title: t('website.starters.added', { component: added.label }), color: 'success' })
     await Promise.all([refresh(), refreshStarters()])

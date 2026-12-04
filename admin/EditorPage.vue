@@ -107,10 +107,10 @@ const localeItems = computed(() => codes.value.map(code => ({ label: nameOf(code
 
 
 const { data: entry, error: pageError, refresh: refreshEntry } = await useFetch<PageEntry>(() => `/api/collections/${collection.value}/${id.value}`, { immediate: !isComponent.value })
-const { data: component, error: componentError } = await useFetch<LibraryEntry>(() => `/api/plugins/website/components/${componentName.value}`, { immediate: isComponent.value })
+const { data: component, error: componentError } = await useFetch<LibraryEntry>(() => `/api/packages/website/components/${componentName.value}`, { immediate: isComponent.value })
 const entryError = computed(() => pageError.value ?? componentError.value)
 /** The component library: what the picker offers, what instances are, their slots and their properties. */
-const { data: library, refresh: refreshLibrary } = await useFetch<LibraryEntry[]>('/api/plugins/website/components', { default: () => [] })
+const { data: library, refresh: refreshLibrary } = await useFetch<LibraryEntry[]>('/api/packages/website/components', { default: () => [] })
 /** The library's components and SHADE's widgets (`shade:…`), by name. */
 const libraryByName = computed<Record<string, LibraryEntry>>(() => ({ ...widgetEntries(t), ...Object.fromEntries(library.value.map(item => [item.name, item])) }))
 /** A component's slots, by its name, for the structure panel. */
@@ -132,7 +132,7 @@ const rules = computed<TreeRules>(() => ({
     } as ComponentInterface
   }
 }))
-const { data: styles, error: stylesError } = await useFetch<SavedStyleSheet>('/api/plugins/website/styles', { default: () => ({ ...emptyStyleSheet(), revision: null }) })
+const { data: styles, error: stylesError } = await useFetch<SavedStyleSheet>('/api/packages/website/styles', { default: () => ({ ...emptyStyleSheet(), revision: null }) })
 /**
  * Styles may be changed only once they were read (saving an empty stand-in would replace the site's), and only by those
  * who may save them: the server refuses the rest, which would keep Save and Publish from ever finishing.
@@ -144,7 +144,7 @@ const subjectTitle = computed(() => (isComponent.value ? component.value?.label 
 useSeoMeta({ title: () => t('website.editor.title', { page: subjectTitle.value }) })
 
 /** What bindings may read (the types the save checks them with), the data sources and the site's values (editor plan C4). */
-const { data: editorData } = await useFetch<EditorData>('/api/plugins/website/data')
+const { data: editorData } = await useFetch<EditorData>('/api/packages/website/data')
 
 /** The tree as last saved (or read), and the editor's draft of it. */
 const saved = shallowRef<NodeTree>((isComponent.value ? component.value?.tree : entry.value?.data.content) ?? EMPTY)
@@ -158,7 +158,7 @@ const styleRevision = shallowRef<string | null>(initialStyles.revision)
 const treeDirty = computed(() => draft.value !== saved.value)
 const stylesDirty = computed(() => sheet.value !== savedSheet.value)
 /** The tree's interactions as last saved (or read), and the editor's draft of them (C7). */
-const { data: storedInteractions } = await useFetch<Interaction[]>(() => `/api/plugins/website/interactions/${treeId.value}`, { default: () => [] })
+const { data: storedInteractions } = await useFetch<Interaction[]>(() => `/api/packages/website/interactions/${treeId.value}`, { default: () => [] })
 const savedInteractions = shallowRef<readonly Interaction[]>(storedInteractions.value)
 const interactions = shallowRef<readonly Interaction[]>(savedInteractions.value)
 const interactionsDirty = computed(() => interactions.value !== savedInteractions.value)
@@ -492,7 +492,7 @@ async function makeComponent() {
     const name = makeName.value
     // The server makes the component of the nodes in the draft as it is now and gives back the tree with an instance.
     // The animations of the nodes go into the component with them: it stores those and gives back what the tree keeps.
-    const made = await $fetch<{ tree: NodeTree, instanceId: string, moved: string[], animations: Interaction[], dropped: string[], remaining: Interaction[] }>(`/api/plugins/website/components/${name}/make`, {
+    const made = await $fetch<{ tree: NodeTree, instanceId: string, moved: string[], animations: Interaction[], dropped: string[], remaining: Interaction[] }>(`/api/packages/website/components/${name}/make`, {
       method: 'POST',
       body: { label: makeLabel.value.trim(), tree: draft.value, nodeIds: chosen.nodes.map(node => node.id), ...(motionEditable.value ? { interactions: interactions.value } : {}) }
     })
@@ -542,7 +542,7 @@ async function duplicatePage() {
   if (!duplicateTitle.value.trim()) return
   duplicating.value = true
   try {
-    const copy = await $fetch<{ id: string }>(`/api/plugins/website/pages/${id.value}/duplicate`, {
+    const copy = await $fetch<{ id: string }>(`/api/packages/website/pages/${id.value}/duplicate`, {
       method: 'POST',
       body: { title: duplicateTitle.value.trim(), ...(duplicateSlug.value.trim() ? { slug: duplicateSlug.value.trim() } : {}) }
     })

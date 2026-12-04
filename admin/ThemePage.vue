@@ -185,7 +185,7 @@ const googleFont = ref({ family: '', italic: false })
 const googleFontValid = computed(() => GoogleFontInput.safeParse(googleFont.value).success)
 const { busy: importing, run: importGoogleFont } = useApiAction(async () => {
   if (!googleFontValid.value) return
-  const { fonts } = await $fetch<{ fonts: ThemeTokens['webFonts'] }>('/api/plugins/website/theme/google-fonts', { method: 'POST', body: googleFont.value })
+  const { fonts } = await $fetch<{ fonts: ThemeTokens['webFonts'] }>('/api/packages/website/theme/google-fonts', { method: 'POST', body: googleFont.value })
   state.value.webFonts.push(...fonts)
   const family = fonts[0]?.family ?? googleFont.value.family
   toast.add({ title: t('website.theme.webFonts.google.imported', { family }), description: t('website.theme.webFonts.google.use', { family }), color: 'success' })
@@ -213,11 +213,11 @@ const sheet = ref<StyleSheet>(emptyStyleSheet())
 
 onMounted(async () => {
   try {
-    link.value = await $fetch<PreviewLink & { pageId: string }>('/api/plugins/website/theme/preview', { method: 'POST' })
+    link.value = await $fetch<PreviewLink & { pageId: string }>('/api/packages/website/theme/preview', { method: 'POST' })
     const [page, styles] = await Promise.all([
       $fetch<{ data: { content?: NodeTree } }>(`/api/collections/website-pages/${link.value.pageId}`),
       // Without the styles' permission, the theme alone.
-      $fetch<StyleSheet>('/api/plugins/website/styles').catch(() => emptyStyleSheet())
+      $fetch<StyleSheet>('/api/packages/website/styles').catch(() => emptyStyleSheet())
     ])
     tree.value = page.data.content ?? null
     sheet.value = styles

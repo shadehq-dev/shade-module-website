@@ -8,7 +8,7 @@ import { settings, openEditor, standIn } from './editor-helpers.ts'
  */
 
 test.beforeAll(async ({ request }) => {
-  expect((await request.put('/api/plugins/catalog/website/enabled', { data: { enabled: true } })).ok()).toBe(true)
+  expect((await request.put('/api/packages/catalog/website/enabled', { data: { enabled: true } })).ok()).toBe(true)
 })
 
 test('builds components: made on the Components screen, used on a page with its property filled, made from a selection, kept while used (C5)', async ({ page }) => {
@@ -52,13 +52,13 @@ test('builds components: made on the Components screen, used on a page with its 
     await expectAccessible(page)
     await page.getByTestId('website-editor-save').click()
     await expect(page.getByText('Component saved').first()).toBeVisible()
-    const stored = await (await page.request.get(`/api/plugins/website/components/price-card-${stamp}`)).json() as { props: Record<string, unknown>, tree: { nodes: { children: { tag: string }[] }[] } }
+    const stored = await (await page.request.get(`/api/packages/website/components/price-card-${stamp}`)).json() as { props: Record<string, unknown>, tree: { nodes: { children: { tag: string }[] }[] } }
     expect(Object.keys(stored.props)).toEqual(['title'])
     expect(stored.tree.nodes[0]!.children.map(node => node.tag)).toEqual(['h2'])
 
     // The intro fades in; once it is a component the animation goes with it.
     const fade = { id: 'fade', trigger: { on: 'load' }, targets: ['intro'], animation: { kind: 'keyframes', keyframes: [{ opacity: { kind: 'number', value: 0 } }, { opacity: { kind: 'number', value: 1 } }], timing: { duration: { kind: 'time', value: 300, unit: 'ms' } } } }
-    expect((await page.request.put(`/api/plugins/website/interactions/${id}`, { data: { interactions: [fade] } })).ok()).toBe(true)
+    expect((await page.request.put(`/api/packages/website/interactions/${id}`, { data: { interactions: [fade] } })).ok()).toBe(true)
     // On the page: from the picker's Components group, its property filled in Settings.
     await page.goto(`/plugins/website/pages/${id}/edit`)
     await row('sec').click()
@@ -82,7 +82,7 @@ test('builds components: made on the Components screen, used on a page with its 
     await expectAccessible(page)
     await page.getByTestId('website-editor-save').click()
     await expect(page.getByText('Page saved as a new draft').first()).toBeVisible()
-    const animations = async (tree: string) => ((await (await page.request.get(`/api/plugins/website/interactions/${tree}`)).json()) as { id: string, targets: string[] }[]).map(item => [item.id, item.targets])
+    const animations = async (tree: string) => ((await (await page.request.get(`/api/packages/website/interactions/${tree}`)).json()) as { id: string, targets: string[] }[]).map(item => [item.id, item.targets])
     await expect.poll(() => animations(id)).toEqual([])
     expect(await animations(`component-intro-${stamp}`)).toEqual([['fade', ['intro']]])
     const saved = await (await page.request.get(`/api/collections/website-pages/${id}`)).json() as { data: { content: { nodes: { children: Record<string, unknown>[] }[] } } }
@@ -198,7 +198,7 @@ test('says a component was changed by someone else meanwhile, stores nothing ove
   const { site, server } = await standIn()
   const stamp = Date.now()
   const name = `note-${stamp}`
-  const api = `/api/plugins/website/components/${name}`
+  const api = `/api/packages/website/components/${name}`
   try {
     // A page first: the component canvas shows the component on one.
     await openEditor(page, site, `Component conflict ${stamp}`, { version: 2, nodes: [] })

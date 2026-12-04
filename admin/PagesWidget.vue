@@ -8,7 +8,7 @@ import type { PageSummary } from '../shared/pages'
 const { t } = useI18n()
 const can = useCan()
 
-const { data, status } = await useFetch<{ pending: PageSummary[], recent: PageSummary[] }>('/api/plugins/website/pages/overview', {
+const { data, status } = await useFetch<{ pending: PageSummary[], recent: PageSummary[] }>('/api/packages/website/pages/overview', {
   default: () => ({ pending: [], recent: [] })
 })
 const editorOf = (id: string) => `/collections/website-pages/${id}`

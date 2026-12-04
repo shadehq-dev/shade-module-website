@@ -26,7 +26,7 @@ const kinds = computed(() => (['header', 'footer'] as const).map(kind => ({ kind
 
 /** Creates SHADE's own header and footer, published as the defaults, on a site that has none. */
 const { busy: starting, run: start } = useApiAction(async () => {
-  await $fetch('/api/plugins/website/parts/start', { method: 'POST' })
+  await $fetch('/api/packages/website/parts/start', { method: 'POST' })
   toast.add({ title: t('website.parts.started'), color: 'success' })
   await refresh()
 }, { failed: 'website.parts.startFailed' })
@@ -68,7 +68,7 @@ const busy = ref<string | null>(null)
 async function makeDefault(part: Part) {
   busy.value = part.id
   try {
-    await $fetch(`/api/plugins/website/parts/${part.id}/default`, { method: 'POST' })
+    await $fetch(`/api/packages/website/parts/${part.id}/default`, { method: 'POST' })
     toast.add({ title: t('website.parts.madeDefault', { part: part.data.title ?? '' }), color: 'success' })
     await refresh()
   } catch (caught) {

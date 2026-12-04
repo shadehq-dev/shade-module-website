@@ -37,8 +37,8 @@ const seo = ref<SeoWarning[] | null>(null)
 
 const { busy: checking, run: check } = useApiAction(async () => {
   const [found, lint] = await Promise.all([
-    $fetch<AccessibilityCheck>(`/api/plugins/website/${props.part ? 'parts' : 'pages'}/${props.pageId}/accessibility/check`, { method: 'POST', body: { tree: props.tree } }),
-    props.part ? null : $fetch<{ warnings: SeoWarning[] }>(`/api/plugins/website/pages/${props.pageId}/seo`)
+    $fetch<AccessibilityCheck>(`/api/packages/website/${props.part ? 'parts' : 'pages'}/${props.pageId}/accessibility/check`, { method: 'POST', body: { tree: props.tree } }),
+    props.part ? null : $fetch<{ warnings: SeoWarning[] }>(`/api/packages/website/pages/${props.pageId}/seo`)
   ])
   result.value = found
   seo.value = lint?.warnings ?? null

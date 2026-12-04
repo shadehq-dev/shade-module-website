@@ -30,7 +30,7 @@ export function useLiveValues(options: LiveValuesOptions) {
   function sampleOf(source: { source: string, parameters?: Record<string, unknown> | undefined }): Promise<Record<string, unknown>[]> {
     const key = JSON.stringify([source.source, source.parameters ?? {}])
     if (!samples.has(key)) {
-      samples.set(key, $fetch<Record<string, unknown>[]>('/api/plugins/website/data/items', { query: { source: source.source, parameters: JSON.stringify(source.parameters ?? {}) } }).catch(() => []))
+      samples.set(key, $fetch<Record<string, unknown>[]>('/api/packages/website/data/items', { query: { source: source.source, parameters: JSON.stringify(source.parameters ?? {}) } }).catch(() => []))
     }
     return samples.get(key)!
   }

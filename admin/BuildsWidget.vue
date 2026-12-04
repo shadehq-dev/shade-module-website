@@ -19,7 +19,7 @@ let timer: ReturnType<typeof setTimeout> | undefined
 
 async function load() {
   try {
-    builds.value = (await $fetch<Paginated<Build>>('/api/plugins/website/builds', { query: { perPage: 1 } })).items
+    builds.value = (await $fetch<Paginated<Build>>('/api/packages/website/builds', { query: { perPage: 1 } })).items
   } catch {
     // The status is a convenience: keep the last known one.
   }
@@ -37,7 +37,7 @@ const status = computed(() => {
 })
 
 const { busy: busy, run: rebuildNow } = useApiAction(async () => {
-  await $fetch('/api/plugins/website/builds', { method: 'POST' })
+  await $fetch('/api/packages/website/builds', { method: 'POST' })
   toast.add({ title: t('website.buildState.requested'), color: 'success' })
   await load()
 }, { failed: 'website.buildState.requestFailed' })
