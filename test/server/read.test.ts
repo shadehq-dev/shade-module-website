@@ -357,7 +357,7 @@ describe('the website\'s read models', () => {
   })
 
   it('has no preview without a Preview address', async () => {
-    await site.test.owner.update(tables.plugins).set({ settings: {} })
+    await site.test.owner.update(tables.modules).set({ settings: {} })
     const page = await createEntry(admin(), PAGES, { data: { title: 'Concept', slug: 'concept', content: { version: 2, nodes: [] } } })
     await expect(createPreviewLink(admin(), page.id, undefined)).rejects.toMatchObject({ code: 'CONFLICT' })
   })

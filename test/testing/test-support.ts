@@ -77,7 +77,7 @@ export async function websiteTest(options: { settings?: Record<string, unknown>,
   const loaded = await loadModules([website, ...(options.plugins ?? []) as never[]], { db: test.db, migrate: true, moduleDirs })
   setInstalledModuleSwitch(loaded.plugins.map(plugin => plugin.name), loaded.plugins.map(plugin => plugin.name))
   await test.owner.insert(tables.settings).values({ id: 1, values: { ...SETTINGS, ...options.settings } as never })
-  await test.owner.insert(tables.plugins).values({ name: 'website', enabled: true, settings: { previewUrl: 'https://preview.example.org' } })
+  await test.owner.insert(tables.modules).values({ name: 'website', enabled: true, settings: { previewUrl: 'https://preview.example.org' } })
   const rebuilds: string[] = []
   const vault = createVault('a-test-secret-that-is-long-enough-to-use')
   const base = (actor: ServiceContext['actor'], extra: Partial<ServiceContext> = {}): ServiceContext => ({
