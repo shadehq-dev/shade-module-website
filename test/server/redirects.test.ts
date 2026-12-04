@@ -31,7 +31,7 @@ const deleteEntry: typeof deleteNow = async (...args) => {
 
 /*
  * Redirects (decision website:0001): kept by hand, following core's moves of addresses (`paths.addresses.moved`) and the
- * module switch (`modules.plugin.switched`). Moved from core's redirects/server/redirects.test.ts and paths.test.ts.
+ * module switch (`plugins.plugin.switched`). Moved from core's redirects/server/redirects.test.ts and paths.test.ts.
  */
 describe('redirects', () => {
   let site: WebsiteTest
@@ -175,7 +175,7 @@ describe('redirects', () => {
     expect(await keys()).not.toContain(`${gone.id}:nl`)
   })
 
-  // Decision website:0001: packages → redirects became an event the module hears (`modules.plugin.switched`).
+  // Decision website:0001: packages → redirects became an event the module hears (`plugins.plugin.switched`).
   it('redirects a switched-off plugin\'s item pages while it is off, and puts everything back when it is on', async () => {
     await createRedirect(context(), { from: '/oude-mok', to: '/winkel/mok' })
     await followModuleSwitch(context(), { plugin: 'shop', enabled: false, redirectItemsTo: '/winkel', itemPaths: ['/winkel/mok', '/en/shop/mug', '/winkel'] })
