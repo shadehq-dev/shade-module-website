@@ -48,7 +48,7 @@ export async function openEditor(page: Page, site: string, title: string, conten
   const { id } = await created.json() as { id: string }
   expect((await settings(page.request, { previewUrl: site })).ok()).toBe(true)
   await expect.poll(async () => (await page.request.get('/')).headers()['content-security-policy'], { timeout: 15_000, intervals: [500] }).toContain(site)
-  await page.goto(`/plugins/website/pages/${id}/edit`)
+  await page.goto(`/modules/website/pages/${id}/edit`)
   const panel = page.getByTestId('website-structure')
   const canvas = () => page.frames().find(frame => frame.url().startsWith(site))
   let clicked: string | null | undefined

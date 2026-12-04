@@ -17,7 +17,7 @@ test('keeps the site\'s headers and footers on their own screen: SHADE\'s to sta
   try {
     // A page first: a header is shown on one on the canvas.
     await openEditor(page, site, `Parts ${stamp}`, { version: 2, nodes: [{ id: 'sec', type: 'element', tag: 'section', children: [] }] })
-    await page.goto('/plugins/website/parts')
+    await page.goto('/modules/website/parts')
     await expect(page.getByRole('heading', { name: 'Header and footer' }).first()).toBeVisible()
     // Switching the module on made SHADE's own; a site without any starts from them here.
     if (await page.getByTestId('website-parts-empty').isVisible()) await page.getByRole('button', { name: 'Start from SHADE\'s header and footer' }).click()

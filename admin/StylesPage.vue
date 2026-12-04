@@ -408,7 +408,7 @@ const valueOf = (variable: Variable, mode: Mode): StyleValue => variable.values[
             :data-testid="`website-collection-${collection.id}`"
           >
             <template v-if="collection.id === THEME_COLLECTION">
-              <UButton to="/plugins/website/theme" icon="i-lucide-palette" :label="t('website.siteStyles.theme.open')" color="neutral" variant="outline" size="sm" class="self-start" />
+              <UButton to="/modules/website/theme" icon="i-lucide-palette" :label="t('website.siteStyles.theme.open')" color="neutral" variant="outline" size="sm" class="self-start" />
               <dl class="grid grid-cols-1 gap-x-4 gap-y-1 text-sm sm:grid-cols-2">
                 <div v-for="variable in collection.variables" :key="variable.name" class="flex min-w-0 justify-between gap-2">
                   <dt class="truncate font-mono text-xs">

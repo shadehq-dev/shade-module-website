@@ -8,7 +8,7 @@ import { createTeamMember, signIn } from '@shadestack/e2e/helpers'
 /*
  * The website module in the admin (decision website:0001), against SHADE's test instance with the module installed as a
  * package: switched on, its pages edited as entries, its theme and web fonts, redirects, builds and the Preview
- * address, each on its own screen under /plugins/website.
+ * address, each on its own screen under /modules/website.
  */
 
 const api = '/api/packages/website'
@@ -67,7 +67,7 @@ interface ThemeEntry { data: { tokens: { radius: number, containerWidth: number,
 const readTheme = async (request: APIRequestContext) => await (await request.get(`${themeApi}/singleton`)).json() as ThemeEntry
 
 test('saves the theme as a draft, publishes it, and keeps editors to reading it', async ({ page, browser, request }) => {
-  await page.goto('/plugins/website/theme')
+  await page.goto('/modules/website/theme')
   await expect(page.getByRole('heading', { name: 'Theme' }).first()).toBeVisible()
   const width = page.getByLabel('Container width')
   await width.fill('1100')
@@ -109,7 +109,7 @@ test('saves the theme as a draft, publishes it, and keeps editors to reading it'
 })
 
 test('says the theme was changed by someone else meanwhile, stores nothing over it, and reads it again (W7)', async ({ page }) => {
-  await page.goto('/plugins/website/theme')
+  await page.goto('/modules/website/theme')
   const width = page.getByLabel('Container width')
   await expect(width).toBeVisible()
   // Someone else saves the theme meanwhile, against the version they read.
@@ -162,7 +162,7 @@ test('lets an AI client draft the theme over MCP, never publish it, and a person
   expect([401, 403]).toContain(refused.status())
   expect((await readTheme(page.request)).meta).toMatchObject({ hasUnpublishedChanges: true })
 
-  await page.goto('/plugins/website/theme')
+  await page.goto('/modules/website/theme')
   await expect(page.getByTestId('website-theme-publish')).toHaveText('Publish changes')
   await page.getByTestId('website-theme-publish').click()
   await expect(page.getByText('Theme published').first()).toBeVisible()
@@ -170,7 +170,7 @@ test('lets an AI client draft the theme over MCP, never publish it, and a person
 })
 
 test('adds a self-hosted web font to the theme, which the library then keeps', async ({ page }) => {
-  await page.goto('/plugins/website/theme')
+  await page.goto('/modules/website/theme')
   const fonts = page.getByTestId('web-fonts')
   // A Google font is imported by its name: letters, digits and spaces only (the import itself would call Google).
   const google = page.getByTestId('google-fonts')
@@ -206,7 +206,7 @@ test('adds a self-hosted web font to the theme, which the library then keeps', a
 
 test('adds and removes a redirect', async ({ page }) => {
   const from = `/oud-${Date.now()}`
-  await page.goto('/plugins/website/redirects')
+  await page.goto('/modules/website/redirects')
   await page.getByRole('button', { name: 'New redirect' }).click()
   const modal = page.getByRole('dialog', { name: 'New redirect' })
   await modal.getByLabel('From').fill(`${from}/`)
@@ -229,7 +229,7 @@ test('lists a redirect to a page that is not published, marked offline', async (
   expect(created.ok()).toBe(true)
   const { id } = await created.json() as { id: string }
   try {
-    await page.goto('/plugins/website/redirects')
+    await page.goto('/modules/website/redirects')
     // The offline badge's tooltip once took the whole screen down with it.
     await expect(page.getByRole('row', { name: new RegExp(from) })).toContainText('No page here')
   } finally {
@@ -254,7 +254,7 @@ async function startWebhook(): Promise<{ server: Server, url: string, calls: () 
 test('rebuilds the site on request through its build hook, a secret setting, and keeps the log', async ({ page }) => {
   const webhook = await startWebhook()
   try {
-    await page.goto('/plugins/website/builds')
+    await page.goto('/modules/website/builds')
     // Without a build hook, Rebuild now is refused.
     await page.getByRole('button', { name: 'Rebuild now' }).click()
     await expect(page.getByText('Could not start a rebuild').first()).toBeVisible()

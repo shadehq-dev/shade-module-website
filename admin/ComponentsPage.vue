@@ -50,7 +50,7 @@ async function create() {
     const tree = { version: 2, nodes: [{ id: 'root', type: 'element', tag: 'div', children: [] }] }
     await $fetch(`/api/packages/website/components/${name.value}`, { method: 'POST', body: { label: label.value.trim(), tree } })
     createOpen.value = false
-    await navigateTo(`/plugins/website/components/${name.value}/edit`)
+    await navigateTo(`/modules/website/components/${name.value}/edit`)
   } catch (caught) {
     toast.add({ title: t('website.components.createFailed'), description: apiErrorMessage(caught), color: 'error' })
   } finally {
@@ -153,7 +153,7 @@ async function addStarter(starter: StarterInfo, chosen?: string) {
           </p>
           <div class="mt-auto flex gap-2">
             <UButton
-              :to="`/plugins/website/components/${component.name}/edit`"
+              :to="`/modules/website/components/${component.name}/edit`"
               :label="manage ? t('website.components.edit') : t('website.components.view')"
               icon="i-lucide-pencil-ruler"
               size="sm"
@@ -178,13 +178,13 @@ async function addStarter(starter: StarterInfo, chosen?: string) {
         <template #description>
           <ul class="mt-1 list-disc ps-5">
             <li v-for="use in uses.list" :key="`${use.kind}-${use.id}`">
-              <ULink v-if="use.kind === 'page'" :to="`/plugins/website/pages/${use.id}/edit`" class="underline">
+              <ULink v-if="use.kind === 'page'" :to="`/modules/website/pages/${use.id}/edit`" class="underline">
                 {{ t('website.components.usePage', { page: use.label || use.id }) }}
               </ULink>
-              <ULink v-else-if="use.kind === 'part'" :to="`/plugins/website/parts/${use.id}/edit`" class="underline">
+              <ULink v-else-if="use.kind === 'part'" :to="`/modules/website/parts/${use.id}/edit`" class="underline">
                 {{ t('website.components.usePart', { part: use.label || use.id }) }}
               </ULink>
-              <ULink v-else :to="`/plugins/website/components/${use.id}/edit`" class="underline">
+              <ULink v-else :to="`/modules/website/components/${use.id}/edit`" class="underline">
                 {{ t('website.components.useComponent', { component: use.label }) }}
               </ULink>
             </li>

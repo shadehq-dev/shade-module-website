@@ -60,13 +60,13 @@ pages, headers, footers and components are trees of HTML elements and components
   default and never (`admin/InstanceSettings.vue`, which also sets a component instance's classes and a widget's
   parts' classes, `website.builtins.<widget>.parts.<part>`). Tests:
   `test/server/navigation-folds.test.ts`.
-- **Theme** (`/plugins/website/theme`): colours, fonts, sizes and web fonts from the media library, previewed on the
+- **Theme** (`/modules/website/theme`): colours, fonts, sizes and web fonts from the media library, previewed on the
   home page in the canvas. It is the `website-theme` entry (a hidden singleton with drafts, its one json field
   `tokens` checked by `website:theme`), so a save keeps a draft and *Publish* puts it on the site, with the entry's
   history, schedule and release like any other. Its published tokens are the default variables of the site's styles;
   the Theme page, the visual editor and the canvas show the draft. A Google Fonts family is imported, never linked:
   its WOFF2 files are downloaded once into the media library (`server/google-fonts.ts`).
-- **Redirects** (`/plugins/website/redirects`): kept by hand, and made when a published page or item moves (SHADE's
+- **Redirects** (`/modules/website/redirects`): kept by hand, and made when a published page or item moves (SHADE's
   `paths.addresses.moved`) or a module with item pages is switched off (`packages.module.switched`); never chains or loops.
 - **Two changes at once** (concurrency pass, 13 November 2026): what is replaced whole carries the revision it was
   read at and is a CONFLICT when someone saved since: the styles (`revision`), the theme (its entry's
@@ -80,7 +80,7 @@ pages, headers, footers and components are trees of HTML elements and components
   published theme (W7), a page's, part's or component's row by a save of its animations (W2, W3), and the
   components a page or part places by its save (`treeComponentsSaveCheck`, `for key share`, W4). Not locked: a
   non-designer's styles save reads the pages' style locks unlocked (W9; locking them would deadlock with W8's publish).
-- **Builds** (`/plugins/website/builds`): every rebuild calls the site's build hook (a secret setting) and is
+- **Builds** (`/modules/website/builds`): every rebuild calls the site's build hook (a secret setting) and is
   logged; the site's builder reports back with its build token (`POST /api/packages/website/builds/report`). A build that `succeeded` purges the caches in front of the site (`purgeSiteCaches`, SHADE decision 0016 point 11.2); a failed one purges nothing. The Builds screen has **Clear cache now** beside **Rebuild now** (`rebuild.trigger`). Each call is kept in SHADE's one delivery log of build hooks, beside the other frontends' calls (`callBuildHook`, `listBuildHooks`, `reportBuildHooks`; SHADE decision 0016): SHADE settles a build still pending a minute later (SHADE stopped during the call) as failed, and deletes builds older than its retention kind `build-hook-deliveries` (90 days by default, at least 7), the newest always kept. Tests: `test/server/builds.test.ts`.
 - **The read API**, under the module's prefix `/api/v1/content/website`: `/pages`, `/pages/by-slug`, `/preview`,
   `/canvas`, `/layout`, `/redirects` (at most 10,000; more is refused with CONFLICT), `/theme.css`, `/styles.css` (`/api/v1/content/website/pages` …; no aliases at
@@ -110,10 +110,10 @@ pages, headers, footers and components are trees of HTML elements and components
 - **Settings** on the Modules screen: the Preview address and the build hook.
 
 ## Working on it
-In the SHADE workspace (`shade-workspace`, with this repository at `plugins/website`), SHADE's `.env` lists it:
+In the SHADE workspace (`shade-workspace`, with this repository at `modules/website`), SHADE's `.env` lists it:
 
 ```
-SHADE_DEV_MODULES=../plugins/website
+SHADE_DEV_MODULES=../modules/website
 ```
 
 `pnpm dev` in the workspace then loads it as if it were installed. Switch it on under *Modules* in the admin.
@@ -379,7 +379,7 @@ globals (the `/globals` screens, `/api/globals/*`, the globals service and the `
 - `server/components.ts`: `componentLookup` answers SHADE's widgets (`WIDGETS` from `@shadestack/tree`) by their
   `shade:` names.
 - `admin/PartsPage.vue`: the Header and footer screen; `admin/EditorPage.vue` edits a part at
-  `/plugins/website/parts/:id/edit` (`isPart`, the collection `website-parts`, its canvas link),
+  `/modules/website/parts/:id/edit` (`isPart`, the collection `website-parts`, its canvas link),
   `admin/HistoryPanel.vue` takes the collection and `admin/DraftAccessibility.vue` checks a part (`part`).
 - On the site, `Base.astro` renders the page's `header` and `footer` with `renderPart` (`src/lib/page.ts`), the
   defaults from `shade.layout()` on its own pages, none on the canvas. A page has one interactions script:
@@ -588,10 +588,10 @@ Facts the guide used to give, kept here for developers.
   (also among the live pages) is refused with CONFLICT naming the page that already is the template; a save whose base
   version is no longer the latest (someone else saved in between) is refused with CONFLICT and the editor offers to
   reload.
-- Admin routes: the visual editor is `/plugins/website/pages/<id>/edit` for a page and
-  `/plugins/website/components/<name>/edit` for a component (decision website:0002); the Header and footer screen is
-  `/plugins/website/parts` (a part's editor `/plugins/website/parts/<id>/edit`); the Navigation and Footer screens are the collection routes
-  `/collections/website-navigation` and `/collections/website-footer`; Site styles is `/plugins/website/styles`.
+- Admin routes: the visual editor is `/modules/website/pages/<id>/edit` for a page and
+  `/modules/website/components/<name>/edit` for a component (decision website:0002); the Header and footer screen is
+  `/modules/website/parts` (a part's editor `/modules/website/parts/<id>/edit`); the Navigation and Footer screens are the collection routes
+  `/collections/website-navigation` and `/collections/website-footer`; Site styles is `/modules/website/styles`.
 - Header and footer on the site: rendered on the same renderer as the page, with their own styles; `<main>` holds the
   page. AI clients read the published layout with the MCP tool `website_get_layout` (`content.read`), draft the
   headers and footers with the node tools (`partId`), and the Navigation and Footer entries with core's entry tools.
@@ -655,7 +655,7 @@ Facts the guide used to give, kept here for developers.
   transaction, and switching on removes them in its transaction. Automatic redirects come from SHADE's
   events `paths.addresses.moved` and `packages.module.switched`, which the module hears in `on` and SHADE delivers on
   its worker as the module itself (SHADE decision 0014): they write as the module and ask for the rebuild with `rebuild.request` in its `uses`; tested in
-  `redirects.test.ts` ("follows a switch and moved pages as the module itself, with a rebuild in its own name"). Route: `/plugins/website/redirects`.
+  `redirects.test.ts` ("follows a switch and moved pages as the module itself, with a rebuild in its own name"). Route: `/modules/website/redirects`.
 - Builds: statuses `pending` (webhook call under way), `sent` (2xx, with the response status), `failed` (error or
   non-2xx, with the status or message). The call is a `POST` to the webhook, no body, 10-second timeout, the URL read
   when the call fires, through SHADE's `moduleFetch` under the module's `network` capability; a `3xx` is not followed.
@@ -663,7 +663,7 @@ Facts the guide used to give, kept here for developers.
   /api/packages/website/builds/report` (`reportBuild`, the site's build token of kind `build`; a read token or a session
   gets 403) with `{ ok, error?, startedAt }`, which marks every sent, unreported build from before the build started. A
   build still `pending` a minute after it started is settled as `failed` by SHADE's sweep of its build-hook log. Admin routes: the Builds screen is
-  `/plugins/website/builds`; the build hook is the module's secret setting `buildHookUrl`, never sent back to the
+  `/modules/website/builds`; the build hook is the module's secret setting `buildHookUrl`, never sent back to the
   admin.
 
 ## Licence
@@ -682,8 +682,8 @@ An instance never installs modules from npm: it runs packages signed by a key it
 admin (SHADE decision 0011). The package is built and signed on the machine that holds the private key, never in CI:
 
 ```
-pnpm package                                         # dist/website-<version>.shade-plugin.json
-pnpm exec shade-module sign dist/website-<version>.shade-plugin.json --name <key name> --key <private key file>
+pnpm package                                         # dist/website-<version>.shade-module.json
+pnpm exec shade-module sign dist/website-<version>.shade-module.json --name <key name> --key <private key file>
 ```
 
 Anyone can build this module from its source and sign it with a key of their own; an instance trusts the keys its operator sets in `SHADE_TRUSTED_MODULE_KEYS`, or an admin approves the package.

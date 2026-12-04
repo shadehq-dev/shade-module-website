@@ -19,7 +19,7 @@ test('manages the site\'s breakpoints and variables, refusing to remove what is 
     const card = { id: 'e2e-card', name: 'E2E card', rules: [{ breakpoint: 'tablet', declarations: { color: { kind: 'var', name: 'color-primary' } } }] }
     expect((await page.request.put('/api/packages/website/styles', { data: { ...before, classes: [...before.classes, card] } })).ok()).toBe(true)
 
-    await page.goto('/plugins/website/styles')
+    await page.goto('/modules/website/styles')
     await expect(page.getByRole('heading', { name: 'Site styles' }).first()).toBeVisible()
     await expect(page.getByTestId('website-styles-base-locked')).toBeVisible()
 
@@ -35,7 +35,7 @@ test('manages the site\'s breakpoints and variables, refusing to remove what is 
     await expect(page.getByTestId('website-breakpoint-wide')).toBeVisible()
 
     // The theme's variables: shown, changed on the Theme screen.
-    await expect(page.getByTestId('website-collection-theme').getByRole('link', { name: 'Change them on the Theme screen' })).toHaveAttribute('href', '/plugins/website/theme')
+    await expect(page.getByTestId('website-collection-theme').getByRole('link', { name: 'Change them on the Theme screen' })).toHaveAttribute('href', '/modules/website/theme')
 
     // A collection with a dark mode, and a colour variable in it, renamed.
     await page.getByTestId('website-collection-new-name').fill('Brand')

@@ -48,7 +48,7 @@ import { islandStyleStates, LINK_CLASS, viewportsOf, withLinkClass } from './sty
  * meanwhile), then saves the site's styles, which go live when a page is next published. For those who may change
  * pages; others see the page, its structure and its styles. The canvas link needs the Preview address.
  *
- * The same editor builds a library component (editor plan C5, `/plugins/website/components/<name>/edit`, admins): its
+ * The same editor builds a library component (editor plan C5, `/modules/website/components/<name>/edit`, admins): its
  * own tree on the canvas, alone on a page that hosts it, with the Component tab (shown while nothing is selected) for its
  * properties, slots and variants, its formulas reading `props`, its local styles under `component-<name>`; Save keeps
  * the component. On a page, components come from the picker, their properties are filled in Settings (or from data),
@@ -87,7 +87,7 @@ const id = computed(() => String(route.params.id ?? ''))
 const componentName = computed(() => (route.params.name ? String(route.params.name) : null))
 const isComponent = computed(() => componentName.value !== null)
 /** A header or footer (the site's header and footer as trees), opened at its own route: an entry like a page. */
-const isPart = computed(() => !isComponent.value && route.path.startsWith('/plugins/website/parts/'))
+const isPart = computed(() => !isComponent.value && route.path.startsWith('/modules/website/parts/'))
 /** The collection of the entry being edited: pages, or headers and footers. */
 const collection = computed(() => (isPart.value ? PARTS : PAGES))
 /** The tree id its local styles are kept under (decision 0015): the page's id, `component-<name>` or `part-<id>`. */
@@ -548,7 +548,7 @@ async function duplicatePage() {
     })
     duplicateOpen.value = false
     toast.add({ title: t('website.editor.duplicatedPage'), color: 'success' })
-    await navigateTo(`/plugins/website/pages/${copy.id}/edit`)
+    await navigateTo(`/modules/website/pages/${copy.id}/edit`)
   } catch (error) {
     toast.add({ title: t('website.editor.duplicatePageFailed'), description: apiErrorMessage(error), color: 'error' })
   } finally {
@@ -762,7 +762,7 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
           variant="ghost"
           size="sm"
           :label="isComponent ? t('website.editor.backComponents') : isPart ? t('website.editor.backParts') : t('website.editor.back')"
-          :to="isComponent ? '/plugins/website/components' : isPart ? '/plugins/website/parts' : `/collections/${PAGES}`"
+          :to="isComponent ? '/modules/website/components' : isPart ? '/modules/website/parts' : `/collections/${PAGES}`"
           data-testid="website-editor-back"
         />
         <h1 class="min-w-0 truncate text-sm font-semibold" :title="subjectTitle">
