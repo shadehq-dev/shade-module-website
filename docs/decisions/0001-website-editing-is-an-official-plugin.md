@@ -340,7 +340,7 @@ Core's tests are cited by their path in the `shade` repository, the website plug
 
 Not covered here: a due schedule publishes in its own transaction and is marked done after it: a process that stops
 between the two publishes the same version again a minute later, which changes nothing. Redirects that fail to follow
-a plugin switched off: the website plugin hears `plugins.plugin.switched` after the switch's transaction, so when its
+a plugin switched off: the website plugin hears `packages.module.switched` after the switch's transaction, so when its
 redirects can't be written the plugin is off without them until a retry writes them; a delivery that keeps failing is
 listed among the failed deliveries ([0014](https://github.com/shadehq-dev/shade/blob/main/docs/decisions/0014-one-event-bus-and-realtime.md)).
 

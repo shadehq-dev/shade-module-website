@@ -31,7 +31,7 @@ const deleteEntry: typeof deleteNow = async (...args) => {
 
 /*
  * Redirects (decision website:0001): kept by hand, following core's moves of addresses (`paths.addresses.moved`) and the
- * module switch (`plugins.plugin.switched`). Moved from core's redirects/server/redirects.test.ts and paths.test.ts.
+ * module switch (`packages.module.switched`). Moved from core's redirects/server/redirects.test.ts and paths.test.ts.
  */
 describe('redirects', () => {
   let site: WebsiteTest
@@ -175,12 +175,12 @@ describe('redirects', () => {
     expect(await keys()).not.toContain(`${gone.id}:nl`)
   })
 
-  // Decision website:0001: packages → redirects became an event the module hears (`plugins.plugin.switched`).
+  // Decision website:0001: packages → redirects became an event the module hears (`packages.module.switched`).
   it('redirects a switched-off plugin\'s item pages while it is off, and puts everything back when it is on', async () => {
     await createRedirect(context(), { from: '/oude-mok', to: '/winkel/mok' })
     await followModuleSwitch(context(), { plugin: 'shop', enabled: false, redirectItemsTo: '/winkel', itemPaths: ['/winkel/mok', '/en/shop/mug', '/winkel'] })
     expect(await sorted()).toEqual(['/en/shop/mug → /winkel', '/oude-mok → /winkel', '/winkel/mok → /winkel'])
-    expect((await site.test.owner.select().from(websiteRedirects)).filter(row => row.source === 'plugin')).toHaveLength(2)
+    expect((await site.test.owner.select().from(websiteRedirects)).filter(row => row.source === 'package')).toHaveLength(2)
 
     // Switched on: its redirects go, and the earlier one points at the item page again.
     await followModuleSwitch(context(), { plugin: 'shop', enabled: true, redirectItemsTo: null, itemPaths: [] })

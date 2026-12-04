@@ -11,7 +11,7 @@ export { RedirectPath, RedirectTarget }
 
 export const RedirectStatus = z.union([z.literal(301), z.literal(302)])
 
-export const RedirectSource = z.enum(['manual', 'page', 'item', 'plugin'])
+export const RedirectSource = z.enum(['manual', 'page', 'item', 'package'])
 
 export const Redirect = z.object({
   id: Id,

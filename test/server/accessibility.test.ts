@@ -84,7 +84,7 @@ describe('the accessibility check on publish', () => {
     await expect(publishEntry(admin({ threadTasks: internal }), PAGES, created.id, {})).rejects.toMatchObject({ code: 'VALIDATION' })
     expect(await published(created.id)).toBe('draft')
     // One group in the error log (the same place in the module's code), seen three times.
-    expect(await errorLog()).toEqual([['plugin:website', 'accessibility check', 3]])
+    expect(await errorLog()).toEqual([['package:website', 'accessibility check', 3]])
   })
 
   it('holds nothing other publishes need while a page\'s check runs: another page publishes, the styles save', async () => {
@@ -243,6 +243,6 @@ describe('the accessibility check on publish', () => {
       issues: [expect.objectContaining({ message: expect.stringContaining('took longer than 30 seconds') })]
     })
     expect(await published(created.id)).toBe('draft')
-    expect(await errorLog()).toEqual([['plugin:website', 'accessibility check', 1]])
+    expect(await errorLog()).toEqual([['package:website', 'accessibility check', 1]])
   })
 })
