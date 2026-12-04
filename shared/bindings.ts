@@ -1,12 +1,12 @@
 import type { ExpressionType, ObjectType } from '@shadestack/expressions'
-import type { FieldDescriptor } from '@shadestack/plugin-sdk/shared'
+import type { FieldDescriptor } from '@shadestack/module-sdk/shared'
 
 /*
  * What a page's bindings may read (SHADE decision 0015, editor plan C4): an entry's fields, a data source's items, the
  * site and the visitor, as the expressions' type checker sees them. The page's own entry (`entry.title`), each item of
  * an Each (`post.title`) and `site.name` are typed from these, so a binding is checked when the page is saved, and the
  * editor offers the same names. In core until 7 November 2026 (step 7 of moving the editor's engine out of core);
- * part of `@shadestack/plugin-website/sdk`.
+ * part of `@shadestack/module-website/sdk`.
  */
 
 const scalar = (kind: 'text' | 'number' | 'boolean' | 'date' | 'url' | 'richtext' | 'link' | 'image'): ExpressionType => ({ kind })

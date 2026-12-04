@@ -1,12 +1,12 @@
 import { sql } from 'drizzle-orm'
 import { check, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core'
-import { createdAt, id, teamMemberReference } from '@shadestack/plugin-sdk/server'
+import { createdAt, id, teamMemberReference } from '@shadestack/module-sdk/server'
 import type { StyleSheet } from '@shadestack/styles'
 import type { ComponentInterface, NodeTree } from '@shadestack/tree'
 import { websitePages, websiteParts } from './collections.generated.sql.ts'
 
 /*
- * The website plugin's own tables (decision website:0001), beside its collections' generated ones (the theme is one): the site's
+ * The website module's own tables (decision website:0001), beside its collections' generated ones (the theme is one): the site's
  * styles (decision 0015) and the local styles of its trees, the component library (editor plan C5) and its components'
  * local styles, redirects
  * (decision website:0001), and the accessibility report of each published page (decision 0015).
@@ -127,12 +127,12 @@ export const websiteRedirects = pgTable('website_redirects', {
   fromPath: text('from_path').notNull().unique(),
   toPath: text('to_path').notNull(),
   status: integer('status').notNull().default(301),
-  /** `manual`, `page` (a moved page), `item` (a moved item page), `plugin` (item pages of a switched-off plugin). */
+  /** `manual`, `page` (a moved page), `item` (a moved item page), `plugin` (item pages of a switched-off module). */
   source: text('source').notNull().default('manual'),
   note: text('note'),
   /**
-   * Where this redirect pointed before a plugin was switched off and its item page (this path) was redirected too:
-   * re-pointed to keep redirects chain-free, and put back when the plugin is switched on again.
+   * Where this redirect pointed before a module was switched off and its item page (this path) was redirected too:
+   * re-pointed to keep redirects chain-free, and put back when the module is switched on again.
    */
   repointedFrom: text('repointed_from'),
   createdBy: teamMemberReference('created_by'),

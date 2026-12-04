@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Paginated } from '@shadestack/plugin-sdk/shared'
+import type { Paginated } from '@shadestack/module-sdk/shared'
 import type { Build } from '../shared/builds'
 import { onItsWay, STATE_STYLE, stateOf } from './build-state'
 

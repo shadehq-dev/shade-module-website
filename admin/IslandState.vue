@@ -6,7 +6,7 @@ import type { EditorData } from '../shared/data'
  * A client island's state (editor plan C4b): the values it keeps in the visitor's browser, each with a name, a type
  * (text, number, on/off, list, or search results that a search fills, C5c) and its first value. Its elements' actions change them; what it holds reads them
  * (`state.open`). Text, numbers and on/off may be kept in the browser, shared by every island of the site with a kept
- * value of that name (a cart's id); a route's answer keeps what a plugin's route answered, typed by what that route says
+ * value of that name (a cart's id); a route's answer keeps what a module's route answered, typed by what that route says
  * it answers (`routes`); an account keeps who is signed in, as the account action reads it. Text may have a fixed set of
  * options and a number a range, which the island's styles read (a rule while it is one option, a value that follows
  * the number); such a state is never kept. Each change is the whole state, made when a field is left or a choice made

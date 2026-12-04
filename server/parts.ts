@@ -17,7 +17,7 @@ import {
   type DbOrTx,
   type SaveCheck,
   type ServiceContext
-} from '@shadestack/plugin-sdk/server'
+} from '@shadestack/module-sdk/server'
 import { validateStyles } from '@shadestack/styles'
 import { asNodeTree, emptyTree, type NodeTree } from '@shadestack/tree'
 import { PARTS } from '../shared/collections.ts'
@@ -141,7 +141,7 @@ export async function shownPartTree(db: DbOrTx, kind: PartKind, layout: Layout |
 
 /**
  * Creates the starting header and footer (`layoutStarter`, as the old built-in ones looked), published as the defaults,
- * with their own styles: when the plugin is switched on, and from the Header and footer screen while there are none.
+ * with their own styles: when the module is switched on, and from the Header and footer screen while there are none.
  * It does nothing when the site has a header or footer already. Permission: creating and publishing the collection's
  * entries (`createEntry` and `publishEntry` check them).
  */

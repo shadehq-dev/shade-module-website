@@ -1,5 +1,5 @@
 import { and, desc, eq } from 'drizzle-orm'
-import { assertCan, conflict, createPreviewToken, getEntry, getEntryVersion, notFound, notInTrash, readPreviewToken, readSiteSettings, validation, type PreviewLink, type ServiceContext } from '@shadestack/plugin-sdk/server'
+import { assertCan, conflict, createPreviewToken, getEntry, getEntryVersion, notFound, notInTrash, readPreviewToken, readSiteSettings, validation, type PreviewLink, type ServiceContext } from '@shadestack/module-sdk/server'
 import { PAGES, PARTS, THEME } from '../shared/collections.ts'
 import { websitePages } from './collections.generated.sql.ts'
 import { websiteComponents } from './website.sql.ts'
@@ -7,8 +7,8 @@ import { siteAddresses } from './settings.ts'
 
 /*
  * Preview links (decision website:0001): a page version on the site's preview server, `<Preview address>/preview?token=…`,
- * with a token this plugin signs through core (`createPreviewToken`) and only this plugin reads back (the read API's
- * `/preview`). The Preview address is the plugin's setting; without one there is no live preview.
+ * with a token this module signs through core (`createPreviewToken`) and only this module reads back (the read API's
+ * `/preview`). The Preview address is the module's setting; without one there is no live preview.
  */
 
 /**

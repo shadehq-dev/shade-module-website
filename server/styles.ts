@@ -1,7 +1,7 @@
 import { and, eq, inArray } from 'drizzle-orm'
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import {
-  actAsPlugin,
+  actAsModule,
   assertCan,
   can,
   conflict,
@@ -17,7 +17,7 @@ import {
   type PublishCheck,
   type SaveCheck,
   type ServiceContext
-} from '@shadestack/plugin-sdk/server'
+} from '@shadestack/module-sdk/server'
 import { INTERACTIONS_VERSION, missingStyles, type Interaction, type SiteInteractions } from '@shadestack/interactions'
 import { navigationFoldCss } from '@shadestack/render/navigation-fold'
 import { compileStyles, consentContrastIssues, emptyStyleSheet, styleReferences, themeVariables, validateStyles, type LocalStyle, type StyleSheet } from '@shadestack/styles'
@@ -441,7 +441,7 @@ export const partLocalStylesSaveCheck: SaveCheck = async (tx, { id, data }) => {
  * that don't compile refuse the publish with their issues, and the CSS it gives is kept for the site. First the local
  * styles of the page's nodes that are in neither the version being published, its working copy nor a version waiting
  * to be published go. Background images
- * resolve to the media library's addresses, read as the plugin (its `uses` has `media.read`), so a publisher who may
+ * resolve to the media library's addresses, read as the module (its `uses` has `media.read`), so a publisher who may
  * not read the media library still gets them. It locks the styles' row before it reads the sheet (W8), so the CSS
  * kept is compiled from the sheet as it is, never from one a save replaced while it compiled; it runs last of the
  * page's checks, after the accessibility check's slow work (its precheck), so publishes wait on each other only for
@@ -497,7 +497,7 @@ async function compileInto(tx: DbOrTx, ctx: ServiceContext, publishing: Publishi
     if (key === 'mediaId' && typeof value === 'string') imageIds.add(value)
     return value
   })
-  const media = imageIds.size ? await getPublicMediaById(actAsPlugin(withDb(ctx, tx)), [...imageIds]) : {}
+  const media = imageIds.size ? await getPublicMediaById(actAsModule(withDb(ctx, tx)), [...imageIds]) : {}
   // The theme's variables are left out: the site writes them once, from the published theme (`themeToCss`).
   const result = compileStyles(sheet, { resolveMedia: id => (media as Record<string, { url: string }>)[id]?.url ?? null, omitCollections: [THEME_COLLECTION] })
   if (!result.ok) return result.issues.slice(0, 20).map(issue => ({ path: `styles.${issue.path}`, message: `The site's styles don't compile: ${issue.message}` }))

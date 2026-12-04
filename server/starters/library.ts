@@ -1,4 +1,4 @@
-import { messages, type DataSourceInfo, type ServiceContext } from '@shadestack/plugin-sdk/server'
+import { messages, type DataSourceInfo, type ServiceContext } from '@shadestack/module-sdk/server'
 import { t, bound, ch, columns, el, fit, formula, kw, literal, num, pct, px, radius, rem, row, show, sides, slot, stack, style, tree, use, v, when, words, themeBorder, themeHeading, introHead, themeIntroStyles } from '../../sdk/index.ts'
 import type { LocalStyle } from '@shadestack/styles'
 import type { Translated, TreeNode } from '@shadestack/tree'
@@ -18,7 +18,7 @@ import { SCENE_STARTERS } from './scene.ts'
  * own styles: the usual look is a default variant's class (`hero-centered`), and the others replace it.
  * Repeating items are components of their own in a slot (an FAQ holds FAQ questions); List and Cards loop over one
  * data source, chosen when they are added. C5c adds Search (a client island searching the site's index) and the
- * language switcher (the page in each language, `page.languages`). The Form starter is the forms plugin's (SHADE
+ * language switcher (the page in each language, `page.languages`). The Form starter is the forms module's (SHADE
  * decision 0012 point 26: a starter with a pick).
  */
 

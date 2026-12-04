@@ -6,7 +6,7 @@ import { DEFAULT_DARK_COLORS, DEFAULT_THEME } from '../../shared/theme.ts'
 import { rgbOf } from './colours.ts'
 
 /*
- * SHADE's built site on this plugin's content (e2e/site-seed.ts): its pages, built from elements, at their paths in
+ * SHADE's built site on this module's content (e2e/site-seed.ts): its pages, built from elements, at their paths in
  * both languages, the navigation and footer around them, its redirects in the site's rules, and the theme and styles. SHADE's site repository has the full tests of the site itself.
  */
 

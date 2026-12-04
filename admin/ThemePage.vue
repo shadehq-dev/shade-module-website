@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Its actions, for `useCan` (the ActionRegistry augmentation).
 import '../shared/actions'
-import type { PreviewLink } from '@shadestack/plugin-sdk/shared'
+import type { PreviewLink } from '@shadestack/module-sdk/shared'
 import type { NodeTree } from '@shadestack/tree'
 import { CANVAS_PROTOCOL_VERSION, CanvasToEditorMessage, type BridgePayload, type EditorToCanvasMessage } from '@shadestack/tree/canvas'
 import { compileStyles, emptyStyleSheet, fontFacesCss, themeToCss, themeVariables, type StyleSheet } from '@shadestack/styles'
@@ -19,7 +19,7 @@ import { DEFAULT_THEME, ThemeTokens } from '../shared/theme'
  * before it is saved: the site's styles compiled with the unsaved tokens as their theme variables, sent as the
  * canvas's `styles` message. Saving keeps a draft (against the version it was read at: CONFLICT when someone saved
  * since); Publish saves what is unsaved and puts the draft on the site, which rebuilds. History lists its versions,
- * and what other plugins add beside Publish (Schedule, Add to release: the editorial plugin) is SHADE's entry-action
+ * and what other modules add beside Publish (Schedule, Add to release: the editorial module) is SHADE's entry-action
  * slot. Admins change and publish it by default (the collection's update and publish actions); others read it.
  */
 const { t } = useI18n()
@@ -304,9 +304,9 @@ useEventListener(window, 'message', (event: MessageEvent) => {
             data-testid="website-theme-history"
             @click="historyOpen = true"
           />
-          <!-- What other plugins add next to Publish (SHADE's entry actions): Schedule and Add to release come from the
+          <!-- What other modules add next to Publish (SHADE's entry actions): Schedule and Add to release come from the
                editorial plugin. -->
-          <PluginEntrySlots
+          <ModuleEntrySlots
             v-if="entry"
             kind="entry-action"
             :collection="THEME"

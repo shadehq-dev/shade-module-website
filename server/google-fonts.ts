@@ -2,11 +2,11 @@ import {
   assertCan,
   listMedia,
   parseInput,
-  pluginFetch,
+  moduleFetch,
   uploadMedia,
   validation,
   type ServiceContext
-} from '@shadestack/plugin-sdk/server'
+} from '@shadestack/module-sdk/server'
 import { THEME } from '../shared/collections.ts'
 import { GoogleFontInput } from '../shared/google-fonts.ts'
 import type { ThemeTokens } from '../shared/theme.ts'
@@ -15,12 +15,12 @@ type WebFont = ThemeTokens['webFonts'][number]
 
 /*
  * Importing a Google font (7 November 2026): an admin names a Google Fonts family on the Theme screen; its WOFF2 files
- * (the latin subset) are downloaded once, through `pluginFetch` under the plugin's `network` capability
+ * (the latin subset) are downloaded once, through `moduleFetch` under the module's `network` capability
  * (fonts.googleapis.com, fonts.gstatic.com), into the media library, and given back as web fonts for the theme's draft.
  * The site serves the files itself: visitors never contact Google. Google Fonts are under the OFL or Apache licence.
  */
 
-/** A request as `pluginFetch` makes it: the tests pass their own. Never named `fetch`: a package the release job signs may not call the global one. */
+/** A request as `moduleFetch` makes it: the tests pass their own. Never named `fetch`: a package the release job signs may not call the global one. */
 export type FontFetch = (url: string, init: RequestInit) => Promise<Response>
 
 /** Google answers WOFF2 only to browsers that read it: a current browser's User-Agent. */
@@ -108,7 +108,7 @@ export function googleFontFilename(file: GoogleFontFile): string {
  * - A file imported before (the same name, a WOFF2 file) is used again, not downloaded twice.
  * - The files are checked as WOFF2 by the media library; nothing is stored when Google has no such family.
  */
-export async function importGoogleFont(ctx: ServiceContext, input: unknown, send: FontFetch = (url, init) => pluginFetch(ctx, url, init)): Promise<{ fonts: WebFont[] }> {
+export async function importGoogleFont(ctx: ServiceContext, input: unknown, send: FontFetch = (url, init) => moduleFetch(ctx, url, init)): Promise<{ fonts: WebFont[] }> {
   assertCan(ctx.actor, `collections.${THEME}.update`)
   const { family, italic } = parseInput(GoogleFontInput, input)
   const fonts: WebFont[] = []

@@ -1,15 +1,15 @@
-import { defineCollection, jsonValueType, type CollectionAction } from '@shadestack/plugin-sdk/shared'
+import { defineCollection, jsonValueType, type CollectionAction } from '@shadestack/module-sdk/shared'
 import type { NodeTree } from '@shadestack/tree'
 import type { ThemeTokens } from './theme.ts'
 
 /*
  * The website's content (decision website:0001): pages, the navigation and footer around them, and posts with pages of their
- * own. Collections like any plugin's, with generated tables (`pnpm collections`) in this plugin's migrations. A page's
+ * own. Collections like any module's, with generated tables (`pnpm collections`) in this module's migrations. A page's
  * content is a tree of HTML elements and text (editor plan C3), built in the website editor; its form keeps the rest.
  */
 
 /**
- * A page's or a header's or footer's content: a node tree in a json field, which the plugin's own check decides
+ * A page's or a header's or footer's content: a node tree in a json field, which the module's own check decides
  * (`website:tree`, server/trees.ts).
  */
 const content = { kind: 'json', name: 'content', label: 'Content', check: 'website:tree', valueType: jsonValueType<NodeTree>('NodeTree', '@shadestack/tree') } as const
@@ -106,7 +106,7 @@ export const pages = defineCollection({
         { kind: 'toggle', name: 'noFooter', label: 'No footer' }
       ]
     },
-    // Item templates (decision website:0001): checked by the plugin's save checks (server/pages.ts).
+    // Item templates (decision website:0001): checked by the module's save checks (server/pages.ts).
     { kind: 'text', name: 'templateFor', label: 'Template for', maxLength: 64, translatable: false, help: 'A collection with item pages; empty for a normal page.' },
     { kind: 'slug', name: 'itemPath', label: 'Address of the items', help: 'Items live at /<address>/<slug>.' }
   ],
@@ -261,7 +261,7 @@ export const footer = defineCollection({
 /**
  * The theme (decisions website:0001, 0015): the site's design tokens as the single entry of a collection with drafts, so it is
  * saved as a draft, published, kept in versions and scheduled like any entry. One json field holds every token, checked
- * by the plugin (`website:theme`, server/theme.ts) with `ThemeTokens`, whose hex and font patterns keep the CSS it
+ * by the module (`website:theme`, server/theme.ts) with `ThemeTokens`, whose hex and font patterns keep the CSS it
  * becomes injection-safe. Its published version is what the site shows; the Theme page is its editor.
  */
 export const theme = defineCollection({
@@ -327,7 +327,7 @@ export const THEME = theme.slug
 
 export const websiteCollections = [pages, navigation, footer, posts, parts, theme]
 
-declare module '@shadestack/plugin-sdk/shared' {
+declare module '@shadestack/module-sdk/shared' {
   // eslint-disable-next-line @typescript-eslint/no-empty-object-type
   interface ActionRegistry extends Record<CollectionAction<'website-pages' | 'website-navigation' | 'website-footer' | 'website-posts' | 'website-parts' | 'website-theme'>, true> {}
 }

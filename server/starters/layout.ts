@@ -1,7 +1,7 @@
 import { t, bound, columns, el, fit, formula, kw, literal, num, px, radius, rem, row, show, sides, stack, style, tree, v, when, words, themeBorder, themeHeading } from '../../sdk/index.ts'
 import type { LocalStyle } from '@shadestack/styles'
 import type { NodeTree, TreeNode } from '@shadestack/tree'
-import type { ServiceContext } from '@shadestack/plugin-sdk/server'
+import type { ServiceContext } from '@shadestack/module-sdk/server'
 import { wordsResolver } from './helpers.ts'
 
 // ─── the site's starting header and footer ──────────────────────────────────────────────────────────────────────

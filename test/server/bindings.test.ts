@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { findVisitorRoute, type FieldDescriptor } from '@shadestack/plugin-sdk/server'
+import { findVisitorRoute, type FieldDescriptor } from '@shadestack/module-sdk/server'
 import { sourceItemType } from '../../shared/bindings.ts'
 import { createExpressionChecker, validateTree, type NodeTree, type TreeNode } from '@shadestack/tree'
 import { posts } from '../../shared/collections.ts'
@@ -145,7 +145,7 @@ describe('bindings', () => {
     ]
     expect(treeIssues({ version: 2, nodes: [greeting, toggle(actions)] })).toEqual([])
     const refused = (nodes: unknown[]) => treeIssues({ version: 2, nodes })
-    // Nothing of the account but signed in, name and email; state no one declared; a route no plugin has.
+    // Nothing of the account but signed in, name and email; state no one declared; a route no module has.
     expect(refused([{ ...greeting, children: [text('phone', { kind: 'binding', expression: path('visitor', 'phone') })] }])).toEqual([expect.stringMatching(/^data\.body\.nodes\.0\.children\.0\.value/)])
     expect(refused([toggle([{ on: 'click', actions: [{ action: 'toggleState', state: 'closed' }] }])])).toEqual([expect.stringMatching(/^data\.body\.nodes\.0\.children\.0\.events\.0\.actions\.0\.state: The island has no state closed/)])
     expect(refused([toggle([{ on: 'click', actions: [{ action: 'callRoute', plugin: 'wishlist', method: 'POST', route: '/items' }] }])])).toEqual([expect.stringMatching(/route: The plugin wishlist has no visitor route POST \/items/)])

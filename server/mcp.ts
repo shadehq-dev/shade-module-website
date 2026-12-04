@@ -9,9 +9,9 @@ import {
   validation,
   defineMcpTool,
   inTransaction,
-  type PluginMcpTool,
+  type ModuleMcpTool,
   type ServiceContext
-} from '@shadestack/plugin-sdk/server'
+} from '@shadestack/module-sdk/server'
 import { PROPERTIES, type PropertySpec } from '@shadestack/styles'
 import { findNode, idsIn, insertNode, migrateTree, moveNode, removeNode, TreeOperationError, updateNode, walkNodes, NodeTree as NodeTreeSchema, WIDGETS, type NodePatch, type NodeTree, type Position, type TreeNode, type WidgetName } from '@shadestack/tree'
 import * as z from 'zod'
@@ -311,7 +311,7 @@ const VALUE_KINDS = 'Values are typed, never CSS text: { kind: "keyword", value 
 
 const TREE_FORMAT = 'Content (a page\'s, or a header\'s or footer\'s with partId in place of pageId) is a node tree { version: 2, nodes }. An element is { id, type: "element", tag, attributes?: { <name>: { kind: "literal", value } }, classes?: [class ids], children?: [nodes] }; a text is { id, type: "text", value: { kind: "literal", value: { <language>: "text" } } }, always with the site\'s default language (website_get_site names the languages). Ids are letters, digits, dashes and underscores, starting with a letter, unique in the page. Tags and attributes are HTML\'s, from an allow-list (no script, style, iframe or on* attributes); a link\'s href is a path on the site or an http(s), mailto or tel address. A component instance is { id, type: "component", component: <name from website_list_components>, props?: { <property>: { kind: "literal", value } }, variant?: <variant>, classes?: [class ids], parts?: { <part>: [class ids] }, slots?: { <slot>: [nodes] } }; text properties take { <language>: "text" } as their value. An instance\'s classes go on its component\'s top elements, or on a SHADE widget\'s (shade:…) outermost element. shade:navigation\'s foldAt is the id of a breakpoint from website_get_site, below which it folds behind its Menu button (at and below it on a desktop-first site), or "none" to never fold; without it, it folds below 48rem.'
 
-export const websiteTools: PluginMcpTool[] = [
+export const websiteTools: ModuleMcpTool[] = [
   defineMcpTool({
     name: 'website_list_pages',
     description: 'List the website\'s pages with title, slug, status and whether they have unpublished changes. Use search to filter by title.',

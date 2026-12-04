@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createEntry, setCustomRoles, tables } from '@shadestack/plugin-sdk/testing'
-import { getEntry, getPublicEntry, publishEntry, saveEntry, SYSTEM_ACTOR_ID, type ServiceContext, type ShadeError } from '@shadestack/plugin-sdk/server'
+import { createEntry, setCustomRoles, tables } from '@shadestack/module-sdk/testing'
+import { getEntry, getPublicEntry, publishEntry, saveEntry, SYSTEM_ACTOR_ID, type ServiceContext, type ShadeError } from '@shadestack/module-sdk/server'
 import { PAGES, PARTS } from '../../shared/collections.ts'
 import { createComponent } from '../../server/components.ts'
 import type { ComponentInput } from '../../shared/components.ts'

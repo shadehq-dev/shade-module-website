@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { listAudit, stubPluginNetwork, tables } from '@shadestack/plugin-sdk/testing'
+import { listAudit, stubModuleNetwork, tables } from '@shadestack/module-sdk/testing'
 import { findGoogleFontFiles, googleFontFilename, googleFontsCssUrls, importGoogleFont, parseGoogleFontsCss, type FontFetch } from '../../server/google-fonts.ts'
 import { saveThemeDraft } from '../testing/theme.ts'
 import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
@@ -101,7 +101,7 @@ describe('importing a Google font', () => {
     site = await websiteTest()
     calls = []
     const answer = google({ [CSS]: face('latin', 'normal', '100 900', 'upright') + face('latin', 'italic', '100 900', 'italic') }, calls)
-    restore = stubPluginNetwork({ resolve: async () => ['8.8.8.8'], send: async url => answer(url.href, {}) })
+    restore = stubModuleNetwork({ resolve: async () => ['8.8.8.8'], send: async url => answer(url.href, {}) })
   })
   afterEach(async () => {
     restore()

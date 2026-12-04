@@ -6,7 +6,7 @@ import {
   resolveDataSource,
   visitorRouteList,
   type ServiceContext
-} from '@shadestack/plugin-sdk/server'
+} from '@shadestack/module-sdk/server'
 import { fieldsExpressionType, SITE_EXPRESSION_TYPE, sourceItemType, VISITOR_EXPRESSION_TYPE } from '../shared/bindings.ts'
 import { PAGES, pages } from '../shared/collections.ts'
 import { SAMPLE_ITEMS, type EditorData } from '../shared/data.ts'

@@ -2,41 +2,41 @@
 
 # Website
 
-A SHADE plugin (`website`): a business's website, edited in SHADE's admin and read by the site over the read API.
+A SHADE module (`website`): a business's website, edited in SHADE's admin and read by the site over the read API.
 Pages, the navigation and footer around them, posts with pages of their own, the theme and the site's styles,
-redirects, the site's builds and its Preview address (decision website:0001). It uses SHADE through `@shadestack/plugin-sdk`
+redirects, the site's builds and its Preview address (decision website:0001). It uses SHADE through `@shadestack/module-sdk`
 and the website editor's packages (`@shadestack/tree`, `styles`, `expressions`, `render`, `interactions`, `a11y`, which
 core doesn't depend on), and works with SHADE `^0.1.0`. A new instance has none; install it for a business with a site.
 
-Its package, `@shadestack/plugin-website`, has a version line of its own (`versioning: 'own'`, `CHANGELOG.md`; SHADE
-decisions 0012 point 7 and website:0001 point 20). Besides the plugin itself (its entry, `./collections` and `./tables`), it
-gives other plugins the website editor's SDK:
-- `@shadestack/plugin-website/sdk` (`sdk/index.ts`): the tree and style builders (`el`, `words`, `show`, `when`,
+Its package, `@shadestack/module-website`, has a version line of its own (`versioning: 'own'`, `CHANGELOG.md`; SHADE
+decisions 0012 point 7 and website:0001 point 20). Besides the module itself (its entry, `./collections` and `./tables`), it
+gives other modules the website editor's SDK:
+- `@shadestack/module-website/sdk` (`sdk/index.ts`): the tree and style builders (`el`, `words`, `show`, `when`,
   `each`, `slot`, `use`, `on`, formulas; `v`, `rem`, `style`, `sides`, `radius`…), the starter helpers (`routeCall`,
   `stateIs`, `outcomes`, `labelledField`, `introHead`, `themeBorder`, `themeButton`, `themeControl`, `themeHeading`,
   `themeIntroStyles`, with `StarterWords`, `StarterExpression`, `StarterValue`, `StyleDeclarations`), `NodeTree` and
   `TreeNode`, and how a binding reads fields, a source's items, the site and the visitor (`shared/bindings.ts`:
   `fieldExpressionType`, `fieldsExpressionType`, `sourceItemType`, `bindableValues`, `SITE_EXPRESSION_TYPE`,
-  `VISITOR_EXPRESSION_TYPE`). The plugin's own starters are built with it.
-- `@shadestack/plugin-website/sdk/testing` (`sdk/testing.ts`): `checkComponent(starter, { uses })`, a starter checked
-  as the editor checks it when an admin adds it (the loaded plugins' data sources and visitor routes, the default
+  `VISITOR_EXPRESSION_TYPE`). The module's own starters are built with it.
+- `@shadestack/module-website/sdk/testing` (`sdk/testing.ts`): `checkComponent(starter, { uses })`, a starter checked
+  as the editor checks it when an admin adds it (the loaded modules' data sources and visitor routes, the default
   theme's variables), with `ComponentInCode` and `CheckComponentOptions`. For tests only.
-- (to be built) `@shadestack/plugin-website/server`: a server entry with `addRedirect`, through which SHADE's WordPress
-  importer makes a 301 redirect for each old permalink that changes, without touching the plugin's table.
+- (to be built) `@shadestack/module-website/server`: a server entry with `addRedirect`, through which SHADE's WordPress
+  importer makes a 301 redirect for each old permalink that changes, without touching the module's table.
 
-The SDK entry builds on `@shadestack/tree/build` and `@shadestack/styles/build`. A plugin that gives starters
+The SDK entry builds on `@shadestack/tree/build` and `@shadestack/styles/build`. A module that gives starters
 (`contributes: { website: { starters } }`: appointments, commerce) takes this package as
-an optional peer and a dev dependency, bundles the builders it uses, and works without this plugin installed (its
+an optional peer and a dev dependency, bundles the builders it uses, and works without this module installed (its
 components are then not registered). A starter's tree carries the tree format's schema version (`tree(…)` writes
-`{ version, nodes }` with the `@shadestack/tree` the giving plugin was built with); adding it checks the version with
+`{ version, nodes }` with the `@shadestack/tree` the giving module was built with); adding it checks the version with
 the rest (`validateComponent` in `server/components.ts`'s `checkedTree`), so a starter of another version is refused
 with the version's message and nothing is added. A release that changes the tree format says so in `CHANGELOG.md`.
-The two entries moved here from SHADE's plugin SDK on 7 November 2026 (step 7 of moving the
+The two entries moved here from SHADE's module SDK on 7 November 2026 (step 7 of moving the
 editor's code out of core). Tests: `test/sdk/index.test.ts`, `test/sdk/testing.test.ts`.
 
 Until October 2026 this was part of SHADE's core (`shade/features/pages`, `layout`, `redirects`, the theme in
-`settings`, the deploys in `content-delivery`); decision website:0001 made it a plugin. Core's migration `0008_site_tables_to_a_plugin` dropped the pages, navigation,
-footer and posts tables, redirects, theme and deploys, and this plugin's `0000_website` created its own (no instance
+`settings`, the deploys in `content-delivery`); decision website:0001 made it a module. Core's migration `0008_site_tables_to_a_plugin` dropped the pages, navigation,
+footer and posts tables, redirects, theme and deploys, and this module's `0000_website` created its own (no instance
 stored them). Earlier history is in SHADE's repository.
 The old visual editor was not moved; the new visual editor (SHADE's website editor plan, track C) is built here:
 pages, headers, footers and components are trees of HTML elements and components, edited over the real site.
@@ -67,13 +67,13 @@ pages, headers, footers and components are trees of HTML elements and components
   the Theme page, the visual editor and the canvas show the draft. A Google Fonts family is imported, never linked:
   its WOFF2 files are downloaded once into the media library (`server/google-fonts.ts`).
 - **Redirects** (`/plugins/website/redirects`): kept by hand, and made when a published page or item moves (SHADE's
-  `paths.addresses.moved`) or a plugin with item pages is switched off (`plugins.plugin.switched`); never chains or loops.
+  `paths.addresses.moved`) or a module with item pages is switched off (`plugins.plugin.switched`); never chains or loops.
 - **Two changes at once** (concurrency pass, 13 November 2026): what is replaced whole carries the revision it was
   read at and is a CONFLICT when someone saved since: the styles (`revision`), the theme (its entry's
   `baseVersionId`, W7: the Theme page's warning with *Reload the theme*), a component and its animations (`revision`, its `updatedAt`, W2:
   `website.errors.componentChanged`, the component editor's warning with *Reload the component*), a page's or part's
   animations (`baseVersionId`). Rules over several rows are held by the database or a lock taken first: one item
-  template per collection by a unique index, item paths and live templates by the plugin's `lockKey(ctx, 'item-paths')` (saves and template publishes),
+  template per collection by a unique index, item paths and live templates by the module's `lockKey(ctx, 'item-paths')` (saves and template publishes),
   redirects by `lockKey(ctx, 'redirects')` (W5, W6, W10). Rows are locked before they are read for a write: the styles'
   row by adding a starter (W1) and by the publish that compiles the CSS (W8, `lockStyleSheet`), the theme's row (by
   core) then the styles' row (shared, its publish check first) by a theme publish, while a styles save reads the
@@ -82,7 +82,7 @@ pages, headers, footers and components are trees of HTML elements and components
   non-designer's styles save reads the pages' style locks unlocked (W9; locking them would deadlock with W8's publish).
 - **Builds** (`/plugins/website/builds`): every rebuild calls the site's build hook (a secret setting) and is
   logged; the site's builder reports back with its build token (`POST /api/plugins/website/builds/report`). A build that `succeeded` purges the caches in front of the site (`purgeSiteCaches`, SHADE decision 0016 point 11.2); a failed one purges nothing. The Builds screen has **Clear cache now** beside **Rebuild now** (`rebuild.trigger`). Each call is kept in SHADE's one delivery log of build hooks, beside the other frontends' calls (`callBuildHook`, `listBuildHooks`, `reportBuildHooks`; SHADE decision 0016): SHADE settles a build still pending a minute later (SHADE stopped during the call) as failed, and deletes builds older than its retention kind `build-hook-deliveries` (90 days by default, at least 7), the newest always kept. Tests: `test/server/builds.test.ts`.
-- **The read API**, under the plugin's prefix `/api/v1/content/website`: `/pages`, `/pages/by-slug`, `/preview`,
+- **The read API**, under the module's prefix `/api/v1/content/website`: `/pages`, `/pages/by-slug`, `/preview`,
   `/canvas`, `/layout`, `/redirects` (at most 10,000; more is refused with CONFLICT), `/theme.css`, `/styles.css` (`/api/v1/content/website/pages` …; no aliases at
   the old unprefixed addresses, as nothing was released), and the site data's `theme`, `fontFaces`, `navigation`,
   `footer` and `links`, as SHADE's site and the framework packages read them. A published page gives `PublishedPage.tree`,
@@ -107,7 +107,7 @@ pages, headers, footers and components are trees of HTML elements and components
   `website_save_theme_draft` and those named below (structured data, copying, making a component). A node edit given the
   `version` from `website_get_page` is refused when the draft changed since; `dryRun` runs a save's checks in a
   transaction rolled back after them.
-- **Settings** on the Plugins screen: the Preview address and the build hook.
+- **Settings** on the Modules screen: the Preview address and the build hook.
 
 ## Working on it
 In the SHADE workspace (`shade-workspace`, with this repository at `plugins/website`), SHADE's `.env` lists it:
@@ -116,7 +116,7 @@ In the SHADE workspace (`shade-workspace`, with this repository at `plugins/webs
 SHADE_DEV_PLUGINS=../plugins/website
 ```
 
-`pnpm dev` in the workspace then loads it as if it were installed. Switch it on under *Plugins* in the admin.
+`pnpm dev` in the workspace then loads it as if it were installed. Switch it on under *Modules* in the admin.
 
 ```
 pnpm test         # its tests (the service tests need SHADE_TEST_DATABASE_URL)
@@ -128,19 +128,19 @@ pnpm test:site    # SHADE's built site on its content (e2e/site-seed.ts)
 ```
 
 The browser tests need SHADE built first (`pnpm --dir ../../shade build`), Postgres and Redis (SHADE's test Redis, which starts on its own while Docker runs; or `E2E_REDIS_URL`). SHADE's site and the other
-plugins' site tests install this plugin first (`siteE2eConfig(…, { plugins })`, `pluginSiteE2eConfig(…, { plugins })`), so its `e2e/site-seed.ts` is the
+modules' site tests install this module first (`siteE2eConfig(…, { plugins })`, `moduleSiteE2eConfig(…, { plugins })`), so its `e2e/site-seed.ts` is the
 content every site test builds on.
 
 ## Code and tests
 
 Keep this section true in the same pull request as the code it describes.
 
-What the [website plugin](https://docs.shadehq.dev/guide/website/website) in the docs is made of in the code: the
+What the [website module](https://docs.shadehq.dev/guide/website/website) in the docs is made of in the code: the
 manifest parts of SHADE it fills, its API and read models, and its tests. Paths are from this repository's root.
 
 ### Code
 
-- `plugin.ts`: the manifest. `uses` (`content.read`, `media.read`, its collections' `read`), settings `previewUrl` and
+- `module.ts`: the manifest. `uses` (`content.read`, `media.read`, its collections' `read`), settings `previewUrl` and
   `buildHookUrl` (a secret), its collections and their `db.collectionTables`, `saveChecks`, `publishChecks` and
   `publishPrechecks` (the accessibility check's run in a worker thread, before the publish's transaction) for
   pages, `threadTasks` (`accessibility`: that run, in its thread), `paths`, `read`, `rebuild`, `links` (its theme for SHADE's own page of a signed link), `mediaUsers`, `adminFrames`, `on` (`paths.addresses.moved`, `plugins.plugin.switched`, with the `subscribe` capability), the `cache` capability (the site data's navigation, footer and links), `mcp`,
@@ -241,28 +241,28 @@ manifest parts of SHADE it fills, its API and read models, and its tests. Paths 
   by `sourceShape` from their data source, C5c; the account
   starters `sign-in`, `sign-up`, `reset-password` and `my-account` with `ACCOUNT_WORDS` and `ACCOUNT_PAGES`, their link
   properties to each other's pages, layout plan step 2),
-  `starterList`, `starterKey` (`list-<source>`, so `list-website-posts`); the plugin's own: Section, Spacer, Columns, Grid,
+  `starterList`, `starterKey` (`list-<source>`, so `list-website-posts`); the module's own: Section, Spacer, Columns, Grid,
   Text, Hero, Call to action, Features with Feature, FAQ with Question, Download, List, Cards, Account, Search and the
   language switcher, and the account starters linking to `/account`, `/sign-up` and `/reset-password` by default; `shared/starters.ts` (`StarterInfo`, `AddStarterInput` with `source`
   and `item`). `server/starters/service.ts`'s `listStarters` and `addStarter` (with the components their slots take,
   their own styles and their variants' classes, checked by `validateStyles` as a whole, in one transaction), at
   `GET /components/starters` and `POST /components/starters/:name`. `editorData` gives `page` (`PAGE_TYPE`, the site's
-  languages as its sample). The Form starter is the forms plugin's, given with a pick (below).
-- Starters other plugins give (SHADE decision 0012, the plugins' starter components): the manifest's
+  languages as its sample). The Form starter is the forms module's, given with a pick (below).
+- Starters other modules give (SHADE decision 0012, the modules' starter components): the manifest's
   `accepts: { starters: ContributedStarters }` (`shared/starters.ts`: `ContributedStarter`, a component as data with
-  `{ $t: key }` texts (keys in the giving plugin's `locales/<language>.json`), its own styles and classes). `server/starters/given.ts`'s `givenStarters` (from `pluginContributions`;
-  a name not starting with its plugin's, or one of the website's own, is left out), `givenStarterInfo` and
-  `buildGivenStarter` (each `{ $t }` text in each of the site's languages from the giving plugin's catalogue, which falls back to the site's default language and English; labels in the admin's language).
+  `{ $t: key }` texts (keys in the giving module's `locales/<language>.json`), its own styles and classes). `server/starters/given.ts`'s `givenStarters` (from `moduleContributions`;
+  a name not starting with its module's, or one of the website's own, is left out), `givenStarterInfo` and
+  `buildGivenStarter` (each `{ $t }` text in each of the site's languages from the giving module's catalogue, which falls back to the site's default language and English; labels in the admin's language).
   `server/starters/service.ts`'s `listStarters` lists them with `plugin` and `description`; `addStarter` adds one with the
   ones it `requires` (`addGivenStarter`): its input parsed by `ComponentInput`, its tree checked as any component's
   with no embeds allowed, its styles refused as invalid (not a bug) when they don't pass. A component's client islands
-  call plugins' visitor routes, checked with `findVisitorRoute`. A given starter may declare one `pick` (SHADE decision
+  call modules' visitor routes, checked with `findVisitorRoute`. A given starter may declare one `pick` (SHADE decision
   0012 point 26): an item of one of its giver's data sources (`pick.source`), which `listStarterPicks` lists by title
   (`GET /components/starters/:name/pick`, with whether the library has it already) and `addStarter` takes as `item`:
   the item becomes the default of its source property `pick.prop` (`{ source, parameters: { [pick.parameter]: id } }`)
-  and the starter is added once per item, named by `pickedName` (`forms-form-contact`; this plugin's own Form starter
-  and `form: true` are gone). A given starter's name starts with its plugin's (`appointments-booking`); its plugin
-  checks it in tests with `checkComponent`. The forms plugin's Form starter
+  and the starter is added once per item, named by `pickedName` (`forms-form-contact`; this module's own Form starter
+  and `form: true` are gone). A given starter's name starts with its module's (`appointments-booking`); its module
+  checks it in tests with `checkComponent`. The forms module's Form starter
   is its first user; `editorData`'s `routes` carry each route's `answer`,
   and the editor types answer states with it (`statesOf`, `islandScope` and `scopeAt` take the routes).
   `IslandState.vue` edits a route's answer state (its route) and **Keep in the browser**; `ActionsEditor.vue` a route
@@ -279,7 +279,7 @@ manifest parts of SHADE it fills, its API and read models, and its tests. Paths 
   publish, none for another page's (read and publish speed RP3; `test/server/paths.test.ts`).
 - `server/read.ts`: the read models (a page with its node tree, `PublishedPage.tree`;
   `getCanvasPage`, the draft for the canvas) and the site data's parts (`siteParts`: the navigation and footer per
-  language and the paths they link to are kept in the plugin's cache, `pluginCache`, tagged with the site settings and
+  language and the paths they link to are kept in the module's cache, `moduleCache`, tagged with the site settings and
   every collection they were read from, so a save, publish or delete there clears them; the theme is read every time);
   `server/layout.ts` (the published navigation and footer, read by their published version only), `server/theme.ts` (the
   published and draft theme, its field, save and publish checks, its changes for the history, its media use), `server/styles.ts` (`saveStyles`,
@@ -289,9 +289,9 @@ manifest parts of SHADE it fills, its API and read models, and its tests. Paths 
   accessibility check's `heading-missing`), `server/accessibility.ts`
   (`accessibilityPrecheck`, `accessibilityPublishCheck`, `accessibilityTask` (the thread task: `validateTree`, then
   `@shadestack/a11y`'s `checkAccessibility`; a run that stops with `internal` publishes nothing), core calls each as the
-  plugin's code (`forPlugin`), `accessibilityBudget`; the check's input, which the publish compares with what the precheck checked, holds only the
-  styles the page reads: the sheet's global parts and the local styles of its own tree and its components'), `server/redirects.ts` (`followMoves`, `followPluginSwitch`), `server/builds.ts`
-  (`siteRebuild`; `callBuildHook`, the webhook POSTed with `pluginFetch` and `allowInternal: 'rebuild'`; `reportBuild`, `rebuildNow`), `server/preview.ts` (preview links, the canvas link `createCanvasLink`, `previewOrigins`),
+  module's code (`forModule`), `accessibilityBudget`; the check's input, which the publish compares with what the precheck checked, holds only the
+  styles the page reads: the sheet's global parts and the local styles of its own tree and its components'), `server/redirects.ts` (`followMoves`, `followModuleSwitch`), `server/builds.ts`
+  (`siteRebuild`; `callBuildHook`, the webhook POSTed with `moduleFetch` and `allowInternal: 'rebuild'`; `reportBuild`, `rebuildNow`), `server/preview.ts` (preview links, the canvas link `createCanvasLink`, `previewOrigins`),
   `server/mcp.ts` (its MCP tools: pages node by node, `website_add_node`, `website_update_node`, `website_move_node`,
   `website_remove_node_from_draft`, `website_translate_texts`, `website_set_structured_data`, `website_duplicate_node`, `website_duplicate_page`), `server/data.ts` (the editor's data, editor plan
   C4a: `editorData`, the types bindings are checked with (the visitor's too), the data sources, the site's values and
@@ -334,7 +334,7 @@ manifest parts of SHADE it fills, its API and read models, and its tests. Paths 
   of value and their starting values; no Vue), `editor.ts` (the panel's rows, the selection, keyboard moves, what the
   canvas is sent, the history, the clipboard's format, new ids for pasted nodes, the picker's elements with If and
   Each, a tag's family and attributes, an If's and an Each's lists as rows; no Vue),
-  `PagesWidget.vue`, `BuildsWidget.vue`, `EditorPanel.vue`, `AccessibilityPanel.vue`, `admin/locales/{en,nl,labels.nl,errors.nl}.json`. Like every plugin's screens they use the
+  `PagesWidget.vue`, `BuildsWidget.vue`, `EditorPanel.vue`, `AccessibilityPanel.vue`, `admin/locales/{en,nl,labels.nl,errors.nl}.json`. Like every module's screens they use the
   admin's auto-imports and their own types, never the admin's packages.
 
 ### Header and footer
@@ -387,7 +387,7 @@ globals (the `/globals` screens, `/api/globals/*`, the globals service and the `
 
 ### What SHADE gives it
 
-Each through `@shadestack/plugin-sdk` ([Writing a plugin](https://docs.shadehq.dev/developers/plugins)):
+Each through `@shadestack/module-sdk` ([Writing a module](https://docs.shadehq.dev/developers/plugins)):
 
 | Manifest part or service | In SHADE | Used for |
 | --- | --- | --- |
@@ -397,13 +397,13 @@ Each through `@shadestack/plugin-sdk` ([Writing a plugin](https://docs.shadehq.d
 | `saveChecks`, `publishChecks`, `publishPrechecks` | `shade/features/entries/server/save-checks.ts`, `publish-checks.ts` | page rules, local styles, compiling styles, accessibility (its worker run before the transaction) |
 | `versionsAwaitingPublish` | `shade/features/content-delivery/server/waiting.ts` | keeping the local styles of versions in a release, a schedule or a review |
 | `rebuild`, `requestRebuild` | `shade/features/content-delivery/server/rebuild.ts`, `rebuild-trigger.ts` | the site's webhook and builds |
-| `callBuildHook`, `listBuildHooks`, `reportBuildHooks` | `shade/features/plugin-manager/server/build-hooks.ts`, `shade/features/content-delivery/server/build-hooks.ts` | the site's builds, in SHADE's one log of build hooks |
+| `callBuildHook`, `listBuildHooks`, `reportBuildHooks` | `shade/features/packages/server/build-hooks.ts`, `shade/features/content-delivery/server/build-hooks.ts` | the site's builds, in SHADE's one log of build hooks |
 | `createPreviewToken`, `readPreviewToken` | `shade/features/preview/server/preview.ts` | preview links of pages, the theme and the layout |
-| `adminFrames` | `shade/features/plugin-manager/server/admin-parts.ts` | framing the Preview address |
+| `adminFrames` | `shade/features/packages/server/admin-parts.ts` | framing the Preview address |
 | `mediaUsers` | `shade/features/media/server/manifest.ts` | the theme's web fonts |
 | `links` | `shade/business/codes/server/manifest.ts` | the theme of SHADE's link page (`themeStyles`, as `/theme.css` gives it) |
-| `plugins.plugin.switched` | `shade/features/plugin-manager/server/plugins.ts` | redirects of a switched-off plugin's item pages |
-| `threadTasks`, `runThreadTask`, `reportError` | `shade/kernel/plugins/thread-tasks.ts`, the API's thread entry (`apps/api/src/threads/task-thread.ts`) | the accessibility check (`@shadestack/a11y`) in a worker thread with its budget |
+| `plugins.plugin.switched` | `shade/features/packages/server/modules.ts` | redirects of a switched-off module's item pages |
+| `threadTasks`, `runThreadTask`, `reportError` | `shade/kernel/modules/thread-tasks.ts`, the API's thread entry (`apps/api/src/threads/task-thread.ts`) | the accessibility check (`@shadestack/a11y`) in a worker thread with its budget |
 | `mcp` | `shade/features/ai/server/mcp` | its page tools |
 
 ### API
@@ -416,12 +416,12 @@ build token, `POST /builds/report`. Public, under `/api/v1/account/website`: `GE
 /social-image/:locale/:page/:key` and `GET /social-image/:locale/:page/:item/:key` (a page's generated social image,
 PNG). Its pages, navigation, footer, posts and theme use the collection routes
 (`/api/collections/website-pages`, `/api/collections/website-theme/singleton`, …): admins change and publish the
-theme, editors read it. Read models under the plugin's prefix, `/api/v1/content/website`: `/pages`,
+theme, editors read it. Read models under the module's prefix, `/api/v1/content/website`: `/pages`,
 `/pages/by-slug`, `/layout` (the default header and footer), `/preview`, `/canvas` (the draft, for the edit route), `/redirects`, `/theme.css`, `/styles.css` (so `GET /api/v1/content/website/pages`).
 
 ### Tests
 
-- `test/plugin.test.ts`: the manifest passes SHADE's checks, its texts in both languages.
+- `test/module.test.ts`: the manifest passes SHADE's checks, its texts in both languages.
 - Two writes at once (W1-W8, W10): the SDK testing entry's `holdLock` holds a lock (a `lock table audit_log`) so one
   write stops before it commits while another runs (`untilWaiting`), in `starters`, `styles`, `theme`, `components`,
   `interactions`, `items` and `redirects` tests; `e2e/website.spec.ts` and `e2e/editor-components-and-starters.spec.ts`
@@ -462,29 +462,29 @@ theme, editors read it. Read models under the plugin's prefix, `/api/v1/content/
   List and Cards per data source; every one on a page with an embed, saved, published and passing the accessibility
   check).
 - `e2e/site-seed.ts` builds the site's account pages from the account starters: `/account` (Sign in and My account,
-  with My appointments and My orders when the appointments and commerce plugins are on), `/sign-up` and
+  with My appointments and My orders when the appointments and commerce modules are on), `/sign-up` and
   `/reset-password`, in Dutch and English, hidden from search engines.
-- `e2e/site-seed.ts` adds every starter other plugins give and puts each on a page of its own at `/<name>`, with its
-  defaults, published, for those plugins' site tests (`/appointments-booking`, `/appointments-host`).
-- `test/server/given-starters.test.ts`: starters other plugins give (listed with their plugin, in the admin's language,
-  none from a plugin that is off or named otherwise; added as ordinary components with their texts in the site's
+- `e2e/site-seed.ts` adds every starter other modules give and puts each on a page of its own at `/<name>`, with its
+  defaults, published, for those modules' site tests (`/appointments-booking`, `/appointments-host`).
+- `test/server/given-starters.test.ts`: starters other modules give (listed with their module, in the admin's language,
+  none from a module that is off or named otherwise; added as ordinary components with their texts in the site's
   languages, their variant classes and their route calls checked; never with an embed; not while the route they call
   is gone; with a pick, asking for one of the giver's items, added once per item, the item as its property's default).
 - `test/server/items.test.ts`: item templates and item pages; a template bound to its item (the item page's `entry`, a
   page's field refused on a template and an item's on a page).
-- `test/server/redirects.test.ts`: hand-made redirects, no chains or loops, moved pages and items, a switched-off plugin's
+- `test/server/redirects.test.ts`: hand-made redirects, no chains or loops, moved pages and items, a switched-off module's
   item pages.
-- `test/server/builds.test.ts`: the webhook per rebuild through `pluginFetch` (the network stubbed with
-  `stubPluginNetwork`), internal addresses and http only for the site runner's `/rebuild`, a redirect (301, 302 or
+- `test/server/builds.test.ts`: the webhook per rebuild through `moduleFetch` (the network stubbed with
+  `stubModuleNetwork`), internal addresses and http only for the site runner's `/rebuild`, a redirect (301, 302 or
   307) failing with the words SHADE's frontends use (scheme and host only; none or an unreadable `Location` says "a
-  redirect"), Rebuild now, build reports and their purge, only the plugin's own calls in its list. The sweep and the
+  redirect"), Rebuild now, build reports and their purge, only the module's own calls in its list. The sweep and the
   retention are SHADE's (its `build-hooks.test.ts`).
 - `test/server/theme.test.ts`: the draft and the published theme, admins' and editors' rights, the schema, a stale
   save, WOFF2 and the consent banner's contrast at save and publish, media use, a theme publish beside a styles save
   (W7), the changes the history lists.
 - `test/server/google-fonts.test.ts`: the Google Fonts CSS addresses asked in order, the latin WOFF2 files read from
   the answer (variable, regular, bold; only on fonts.gstatic.com), an unknown family refused, and the import through
-  `pluginFetch` (the network stubbed): admins only, stored once in the media library, reused on a second import.
+  `moduleFetch` (the network stubbed): admins only, stored once in the media library, reused on a second import.
 - `test/server/styles.test.ts`: saving validated styles, local styles removed with their nodes (once neither the draft, the
   live page nor a version waiting in a review, a release or a schedule has them) and their page, a stale sheet's
   styles of nodes that are gone, compiling on publish, background images whatever the publisher may read, the starting
@@ -503,7 +503,7 @@ theme, editors read it. Read models under the plugin's prefix, `/api/v1/content/
 - `test/server/bindings.test.ts`: what a tree's bindings and loops may name, moved from SHADE's `sources.test.ts`
   (7 November 2026): an Each's and a component instance's source and its settings, bindings to the entry, the site
   and a source's items (an item template's item), and islands (the visitor in a server island, state and actions in a
-  client island, a route no plugin has).
+  client island, a route no module has).
 - `test/server/trees.test.ts`: the content check, moved from SHADE's `tree-field.test.ts` (7 November 2026): elements and
   text in the site's languages, saved and published as checked, empty and migrated trees, scripts and unknown
   components and bindings refused, the library's components, embeds and who may add them, builders and content
@@ -613,8 +613,8 @@ Facts the guide used to give, kept here for developers.
   `--text-xs`..`--text-5xl` each `base × ratio^step` in `rem`, `--text-3xl` and larger use `clamp()`; spacing
   `--space-N` each N × spacing unit in `rem`; `--radius` and `--container` in px. `site/src/styles/base.css` and the
   site's styles (`themeVariables`, the theme as their default variables) use these variables.
-- Theme rules: `ThemeTokens` in `shared/theme.ts`, the plugin's own (core keeps no theme: a frontend without this
-  plugin gets none from SHADE and styles itself), with `WebFont` and `DEFAULT_THEME` (the plugin's own default tokens,
+- Theme rules: `ThemeTokens` in `shared/theme.ts`, the module's own (core keeps no theme: a frontend without this
+  module gets none from SHADE and styles itself), with `WebFont` and `DEFAULT_THEME` (the module's own default tokens,
   read with the schema; `@shadestack/styles` carries no theme); the site data's `theme` and `fontFaces` are `@shadestack/render`'s `PublishedTheme`; font
   defaults are system-ui / ui-monospace stacks; the colour and font patterns are what keep the generated CSS safe from
   injection and the code says never to relax them; the Theme page always saves the whole tokens; a stored theme
@@ -628,9 +628,9 @@ Facts the guide used to give, kept here for developers.
   `font-display: swap`; families and addresses that could end the rule are left out; the build copies font files into
   the site under `/media/…`, and the site preloads the first three files in each page's head; the preview loads them
   from SHADE's `/uploads` (CORS) and the Content-Security-Policy allows fonts from the site and the media address
-  (`font-src`). Tests: the plugin's `theme.test.ts` (refusing an
+  (`font-src`). Tests: the module's `theme.test.ts` (refusing an
   image, media use), `read.test.ts` (`fontFaces`), `e2e/website.spec.ts` (adding, saving, removing a font), core's
-  `media.test.ts` (WOFF2 uploads, a plugin's use), `packages/styles/test/theme.test.ts` (`fontFacesCss`), the plugin's `test/shared/theme.test.ts` (the schema),
+  `media.test.ts` (WOFF2 uploads, a module's use), `packages/styles/test/theme.test.ts` (`fontFacesCss`), the module's `test/shared/theme.test.ts` (the schema),
   `site/e2e/site.spec.ts` (the built site serves the font), `e2e/site/canvas.spec.ts` (the canvas takes the styles the
   screen sends).
 - Redirects on the site: the site build (`site/src/pages/[...slug].astro`) fetches every redirect through the SDK
@@ -647,23 +647,23 @@ Facts the guide used to give, kept here for developers.
   SHADE keeps); the New redirect form checks input in the browser with the same schema as the server. `%` is refused
   because the site build decodes the path it renders, so an encoded path stopped the whole build; the site skips any
   old row with `%` (both the redirect page and the Caddy rule). `putRedirect` refuses a self-redirect (VALIDATION) and
-  a loop (CONFLICT); a redirect pointed further because a plugin was switched off remembers its old target in
+  a loop (CONFLICT); a redirect pointed further because a module was switched off remembers its old target in
   `repointed_from`; deleting a page or item forgets its `public_paths`; automatic redirects are tracked per
-  `<id>:<locale>`; a hand-made redirect from a published page's path is VALIDATION. Plugin redirects have source
+  `<id>:<locale>`; a hand-made redirect from a published page's path is VALIDATION. Module redirects have source
   `plugin`; switching on removes those with that source and note; the turn-off field is normalised like any target so
   the skip of the target's own item page compares normalised paths; the redirects are written in the switch's own
   transaction, and switching on removes them in its transaction. Automatic redirects come from SHADE's
-  events `paths.addresses.moved` and `plugins.plugin.switched`, which the plugin hears in `on` and SHADE delivers on
-  its worker as the plugin itself (SHADE decision 0014): they write as the plugin and ask for the rebuild with `rebuild.request` in its `uses`; tested in
-  `redirects.test.ts` ("follows a switch and moved pages as the plugin itself, with a rebuild in its own name"). Route: `/plugins/website/redirects`.
+  events `paths.addresses.moved` and `plugins.plugin.switched`, which the module hears in `on` and SHADE delivers on
+  its worker as the module itself (SHADE decision 0014): they write as the module and ask for the rebuild with `rebuild.request` in its `uses`; tested in
+  `redirects.test.ts` ("follows a switch and moved pages as the module itself, with a rebuild in its own name"). Route: `/plugins/website/redirects`.
 - Builds: statuses `pending` (webhook call under way), `sent` (2xx, with the response status), `failed` (error or
   non-2xx, with the status or message). The call is a `POST` to the webhook, no body, 10-second timeout, the URL read
-  when the call fires, through SHADE's `pluginFetch` under the plugin's `network` capability; a `3xx` is not followed.
+  when the call fires, through SHADE's `moduleFetch` under the module's `network` capability; a `3xx` is not followed.
   Without a webhook URL requests are dropped: no row, no call. The builder reports at `POST
   /api/plugins/website/builds/report` (`reportBuild`, the site's build token of kind `build`; a read token or a session
   gets 403) with `{ ok, error?, startedAt }`, which marks every sent, unreported build from before the build started. A
   build still `pending` a minute after it started is settled as `failed` by SHADE's sweep of its build-hook log. Admin routes: the Builds screen is
-  `/plugins/website/builds`; the build hook is the plugin's secret setting `buildHookUrl`, never sent back to the
+  `/plugins/website/builds`; the build hook is the module's secret setting `buildHookUrl`, never sent back to the
   admin.
 
 ## Licence
@@ -674,24 +674,24 @@ RG Digital made the name SHADE and its logo. See [BRAND.md](https://github.com/s
 
 ## Releasing
 
-A release has two parts: the signed package an instance installs, and the npm package for plugin authors.
+A release has two parts: the signed package an instance installs, and the npm package for module authors.
 
 ### The signed package
 
-An instance never installs plugins from npm: it runs packages signed by a key its operator trusts, or approved by an
+An instance never installs modules from npm: it runs packages signed by a key its operator trusts, or approved by an
 admin (SHADE decision 0011). The package is built and signed on the machine that holds the private key, never in CI:
 
 ```
 pnpm package                                         # dist/website-<version>.shade-plugin.json
-pnpm exec shade-plugin sign dist/website-<version>.shade-plugin.json --name <key name> --key <private key file>
+pnpm exec shade-module sign dist/website-<version>.shade-plugin.json --name <key name> --key <private key file>
 ```
 
-Anyone can build this plugin from its source and sign it with a key of their own; an instance trusts the keys its operator sets in `SHADE_TRUSTED_PLUGIN_KEYS`, or an admin approves the package.
+Anyone can build this module from its source and sign it with a key of their own; an instance trusts the keys its operator sets in `SHADE_TRUSTED_PLUGIN_KEYS`, or an admin approves the package.
 
 ### npm
 
-The package, `@shadestack/plugin-website`, goes to npm, public, with its own version line (SHADE decisions 0005, 0012
-point 7 and website:0001 point 20): the whole plugin, with the editor's SDK for plugin authors (`./sdk`, `./sdk/testing`). Its
+The package, `@shadestack/module-website`, goes to npm, public, with its own version line (SHADE decisions 0005, 0012
+point 7 and website:0001 point 20): the whole module, with the editor's SDK for module authors (`./sdk`, `./sdk/testing`). Its
 `files` say what goes out; tests, browser tests, scripts and configuration stay here. The signed package an instance
 installs is made separately (above).
 
@@ -701,7 +701,7 @@ pnpm release --publish    # the same, then publishes it with npm provenance (the
 ```
 
 `scripts/release.ts` holds the package to the rules SHADE's `pnpm release:packages` holds a framework adapter to: a
-`## <version>` section in `CHANGELOG.md`; the plugin SDK as a peer with one caret range that holds the workspace's SDK
+`## <version>` section in `CHANGELOG.md`; the module SDK as a peer with one caret range that holds the workspace's SDK
 and equals the manifest's `shade`; `access: public`, `license: Apache-2.0`, and `LICENSE` and `NOTICE` in the tarball;
 `workspace:` ranges published as the linked package's version, none left; every export target in the tarball, nothing of
 `test/`, `e2e/` or the repository's configuration, and every import inside the package or declared. Publishing also

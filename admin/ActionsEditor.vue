@@ -9,7 +9,7 @@ import { fromSelect, toSelect, withNone } from './select-none'
  * What an element inside a client island does (editor plan C4b, decision 0015): for each event its tag answers (a
  * button's click, a field's input, a form's submit, the island starting), the actions it runs, in order:
  * set or switch one of the island's values, go to an address, submit one of the island's forms, search the site (C5c),
- * call a plugin's route (a form of the forms plugin is sent this way), or use the visitor's account
+ * call a module's route (a form of the forms module is sent this way), or use the visitor's account
  * (a step of SHADE's own account routes, layout plan step 2). Formulas here also read the element (`event.value`, `event.checked`). Each change is the element's whole
  * list of events (`change`); the save checks them again. The data picker puts a name into the formula used last here
  * (`insert`).

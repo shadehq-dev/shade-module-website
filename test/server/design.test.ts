@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createEntry, publishEntry } from '@shadestack/plugin-sdk/testing'
-import { getEntry } from '@shadestack/plugin-sdk/server'
+import { createEntry, publishEntry } from '@shadestack/module-sdk/testing'
+import { getEntry } from '@shadestack/module-sdk/server'
 import type { StyleSheet } from '@shadestack/styles'
 import { PAGES, PARTS } from '../../shared/collections.ts'
 import { designCheck } from '../../server/design.ts'

@@ -3,8 +3,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { ServiceContext } from '@shadestack/plugin-sdk/server'
-import { setPluginLocales } from '@shadestack/plugin-sdk/testing'
+import type { ServiceContext } from '@shadestack/module-sdk/server'
+import { setModuleLocales } from '@shadestack/module-sdk/testing'
 import { addStarter, listStarters } from '../../server/starters/index.ts'
 import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
 
@@ -45,10 +45,10 @@ describe('a third language for the website\'s own starters', () => {
     const dir = mkdtempSync(join(tmpdir(), 'website-locales-'))
     cpSync(LOCALES, dir, { recursive: true })
     writeFileSync(join(dir, 'de.json'), `${JSON.stringify({ starters: { hero: { 'label': 'Aufmacher', 'a-headline-that-says-what-you-do': 'Eine Überschrift, die sagt, was Sie tun' } } }, null, 2)}\n`)
-    setPluginLocales('website', dir)
+    setModuleLocales('website', dir)
   })
   afterEach(async () => {
-    setPluginLocales('website', LOCALES)
+    setModuleLocales('website', LOCALES)
     await site.drop()
   })
 

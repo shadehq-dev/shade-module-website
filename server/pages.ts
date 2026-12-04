@@ -20,7 +20,7 @@ import {
   type PublishCheck,
   type SaveCheck,
   type ServiceContext
-} from '@shadestack/plugin-sdk/server'
+} from '@shadestack/module-sdk/server'
 import { asNodeTree, emptyTree, findNode, TreeOperationError, updateNode, walkNodes, type NodeTree, type TreeNode } from '@shadestack/tree'
 import type * as z from 'zod'
 import { PAGES } from '../shared/collections.ts'
@@ -31,7 +31,7 @@ import { websitePages, websitePagesVersions } from './collections.generated.sql.
 /*
  * Pages are the `website-pages` collection (decision website:0001), written through the collection service like any entries,
  * so every route keeps the page rules below (save and publish checks). These functions are typed views for the
- * plugin's MCP tools. A page's content is a tree of elements and text (editor plan C3), its text in every language.
+ * module's MCP tools. A page's content is a tree of elements and text (editor plan C3), its text in every language.
  */
 
 /** A page version's content as stored: a node tree (its check, `website:tree`, gave it). */
@@ -270,7 +270,7 @@ export function itemPathsOverlap(a: string, b: string): boolean {
  * template is for a collection with item pages, and each collection has one template (CONFLICT when another page
  * already is; the database's unique index holds it too, W5).
  * A save that the item paths concern (a template's, or a page's whose slug has more than one segment) first takes the
- * plugin's lock `item-paths` (`lockKey`, W5): two such saves at once wait for each other, so the second sees the first.
+ * module's lock `item-paths` (`lockKey`, W5): two such saves at once wait for each other, so the second sees the first.
  */
 export const pageSaveCheck: SaveCheck = async (tx, { id, data }, ctx) => {
   const issues: { path: string, message: string }[] = []
@@ -322,7 +322,7 @@ export const pageSaveCheck: SaveCheck = async (tx, { id, data }, ctx) => {
 /**
  * And among the live pages: a page that stopped being the template in a draft is still the live one until that draft
  * is published, so another page may not go live as a second template for the same items. A template's publish takes
- * the plugin's lock `item-paths` first, as its save does (W5): two templates going live at once wait for each other,
+ * the module's lock `item-paths` first, as its save does (W5): two templates going live at once wait for each other,
  * so the second sees the first.
  */
 export const templatePublishCheck: PublishCheck = async (tx: DbOrTx, { id, data }, ctx) => {

@@ -1,15 +1,15 @@
 /*
- * `@shadestack/plugin-website/sdk/testing`: for the tests of a plugin that gives this one starter components
- * (`contributes: { website: { starters } }`; in the plugin SDK's testing entry until 7 November 2026, step 7 of moving
- * the editor's engine out of core). For tests only: a plugin's shipped code never imports it.
+ * `@shadestack/module-website/sdk/testing`: for the tests of a module that gives this one starter components
+ * (`contributes: { website: { starters } }`; in the module SDK's testing entry until 7 November 2026, step 7 of moving
+ * the editor's engine out of core). For tests only: a module's shipped code never imports it.
  */
-import { findVisitorRoute, findVisitorSocket } from '@shadestack/plugin-sdk/server'
+import { findVisitorRoute, findVisitorSocket } from '@shadestack/module-sdk/server'
 import { emptyStyleSheet, themeVariables, validateStyles, type LocalStyle, type StyleSheet } from '@shadestack/styles'
 import { describeComponent, validateComponent, WIDGETS, type ComponentDefinition, type ComponentInterface, type ComponentRules, type TypeEnvironment, type WidgetName } from '@shadestack/tree'
 import { treeTypes } from '../server/bindings.ts'
 import { DEFAULT_THEME } from '../shared/theme.ts'
 
-/** A component as a plugin writes one in code (a starter it gives the website editor): its definition and its elements' own styles. */
+/** A component as a module writes one in code (a starter it gives the website editor): its definition and its elements' own styles. */
 export interface ComponentInCode {
   name: string
   /** Its definition; properties, slots and variants may carry labels and more, which this check leaves be. */
@@ -25,16 +25,16 @@ export interface CheckComponentOptions {
   uses?: readonly ComponentInCode[]
   /** The types its bindings read besides its own properties (the site, the page, data sources' items). */
   types?: TypeEnvironment
-  /** The plugins' visitor routes its islands call, and what they answer. */
+  /** The modules' visitor routes its islands call, and what they answer. */
   visitorRoutes?: ComponentRules['visitorRoutes']
-  /** The plugins' sockets for visitors its islands listen to. */
+  /** The modules' sockets for visitors its islands listen to. */
   visitorSockets?: ComponentRules['visitorSockets']
   /** The site's styles its own styles are checked in (the variables they read); default an empty sheet. */
   styles?: StyleSheet
 }
 
 /**
- * `component` with every `{ $t: key }` text (a starter's words, batch ES2) as the website plugin builds them: the text in
+ * `component` with every `{ $t: key }` text (a starter's words, batch ES2) as the website module builds them: the text in
  * each of the site's languages, a label as one text. A test has no catalogue to read synchronously, so the key itself
  * stands for the text, which is all the check needs of it.
  */
@@ -101,11 +101,11 @@ function checkInCode(given: ComponentInCode, options: CheckComponentOptions): st
 }
 
 /**
- * What is wrong with a component written in code (a starter a plugin gives the website editor), as the editor would
+ * What is wrong with a component written in code (a starter a module gives the website editor), as the editor would
  * refuse it when an admin adds it (SHADE's review rendering 3): `expect(checkComponent(starter, { uses: STARTERS
- * })).toEqual([])`. It reads what the loaded plugins give, as the editor does: their data sources' items and their
+ * })).toEqual([])`. It reads what the loaded modules give, as the editor does: their data sources' items and their
  * visitor routes' answers, with the site and the page (`treeTypes` of a page without fields of its own), so load the
- * plugin first (`loadPlugins([plugin])` from `@shadestack/plugin-sdk/testing`); its styles read the default theme's
+ * module first (`loadModules([module])` from `@shadestack/module-sdk/testing`); its styles read the default theme's
  * variables, as a new site has them.
  */
 export function checkComponent(component: ComponentInCode, options: CheckComponentOptions = {}): string[] {

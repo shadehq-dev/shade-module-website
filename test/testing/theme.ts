@@ -1,7 +1,7 @@
 // Test-only helpers: the theme is the `website-theme` entry, saved against the version it was read at (CONFLICT
 // otherwise), so a test that only wants its tokens stored reads the latest version first.
 import { eq } from 'drizzle-orm'
-import { publishEntry, saveEntry, type ServiceContext } from '@shadestack/plugin-sdk/server'
+import { publishEntry, saveEntry, type ServiceContext } from '@shadestack/module-sdk/server'
 import { THEME } from '../../shared/collections.ts'
 import { websiteTheme } from '../../server/collections.generated.sql.ts'
 import type { ThemeTokens } from '../../shared/theme.ts'

@@ -1,13 +1,13 @@
 import { sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createEntry, createTestDatabase, followPublicPaths, publishEntry, resolveDataSource, runQueuedJobs } from '@shadestack/plugin-sdk/testing'
-import { deleteEntry, getEntry, languagesOf, readSiteSettings, saveEntry, unpublishEntry, type PublishedPageSummary, type ShadeError } from '@shadestack/plugin-sdk/server'
+import { createEntry, createTestDatabase, followPublicPaths, publishEntry, resolveDataSource, runQueuedJobs } from '@shadestack/module-sdk/testing'
+import { deleteEntry, getEntry, languagesOf, readSiteSettings, saveEntry, unpublishEntry, type PublishedPageSummary, type ShadeError } from '@shadestack/module-sdk/server'
 import { pathIndex } from '../../server/paths.ts'
 import { linksIn } from '../../server/read.ts'
 import { PAGES, POSTS } from '../../shared/collections.ts'
 import { createPreviewLink } from '../../server/preview.ts'
 import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
-import { holdLock, outcomeOf, untilWaiting } from '@shadestack/plugin-sdk/testing'
+import { holdLock, outcomeOf, untilWaiting } from '@shadestack/module-sdk/testing'
 import type { PublishedPage } from '@shadestack/render/published'
 
 /*

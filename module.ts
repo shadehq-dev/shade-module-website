@@ -1,4 +1,4 @@
-import { definePlugin, type PublishCheck, type SaveCheck } from '@shadestack/plugin-sdk/server'
+import { defineModule, type PublishCheck, type SaveCheck } from '@shadestack/module-sdk/server'
 import * as z from 'zod'
 import { WEBSITE_ACTIONS } from './shared/actions.ts'
 import { FOOTER, NAVIGATION, PAGES, PARTS, POSTS, THEME, websiteCollections } from './shared/collections.ts'
@@ -15,7 +15,7 @@ import { pageSaveCheck, templatePublishCheck } from './server/pages.ts'
 import { itemAddresses, itemPaths, pageAddresses } from './server/paths.ts'
 import { previewOrigins } from './server/preview.ts'
 import { getCanvasPage, getPreviewPage, getPublicLayout, getPublicPage, listPublicPages, listPublicRedirects, siteParts, stylesCss, themeCss, themeStyles } from './server/read.ts'
-import { followMoves, followPluginSwitch } from './server/redirects.ts'
+import { followMoves, followModuleSwitch } from './server/redirects.ts'
 import { routes } from './server/routes.ts'
 import { LAYOUT_SOURCES } from './server/layout-sources.ts'
 import { designCheck } from './server/design.ts'
@@ -45,19 +45,19 @@ const PreviewQuery = z.object({ token: z.string().min(1).max(2000) })
 const LayoutQuery = z.object({ locale: z.string().max(10).optional() })
 
 /**
- * Website editing as an official plugin (decision website:0001): pages, navigation, footer and posts as its collections, the
+ * Website editing as an official module (decision website:0001): pages, navigation, footer and posts as its collections, the
  * theme, the site's styles, redirects, item templates and item pages (decision website:0001), previews and the site's builds.
- * Its part of the read API serves the site under the plugin's prefix, where SHADE's site and the framework packages
+ * Its part of the read API serves the site under the module's prefix, where SHADE's site and the framework packages
  * read it (`/api/v1/content/website/pages` …). Install it for clients with a site; an instance without one has none of it.
  */
-export default definePlugin({
+export default defineModule({
   name: 'website',
   version: '0.1.0',
   shade: '^0.1.0',
   description: 'Pages, navigation, footer, posts, the theme, redirects, previews and the site\'s builds.',
   // What it may do (SHADE decision 0011): its admin and token routes, serving its read models and the site data
   // (content), taking part in every rebuild, calling the build hook its admin sets (network, from the buildHookUrl
-  // setting), downloading a Google font an admin imports into the media library (network: Google Fonts), framing the Preview address in the admin (allowedSources), its places in the admin, hearing moved addresses and other plugins switched (subscribe), and keeping the site data's navigation, footer and links between publishes (cache).
+  // setting), downloading a Google font an admin imports into the media library (network: Google Fonts), framing the Preview address in the admin (allowedSources), its places in the admin, hearing moved addresses and other modules switched (subscribe), and keeping the site data's navigation, footer and links between publishes (cache).
   capabilities: {
     http: {},
     content: {},
@@ -75,12 +75,12 @@ export default definePlugin({
   allowedSources: { site: { frame: EMBED_CONSENT_CATEGORIES.flatMap(category => category.hosts) } },
   consent: { categories: EMBED_CONSENT_CATEGORIES },
 
-  // What other plugins may give the editor (SHADE decision 0012): starter components, added to the library when an admin
-  // chooses (the booking form, the cart). Only while they and this plugin are on; never a requirement either way.
+  // What other modules may give the editor (SHADE decision 0012): starter components, added to the library when an admin
+  // chooses (the booking form, the cart). Only while they and this module are on; never a requirement either way.
   accepts: { starters: ContributedStarters },
 
-  // What the plugin's own reader reads for the read API (decision 0011): its collections, drafts included for previews
-  // (signed preview tokens only), the published site (other plugins' public collections' published entries, for their
+  // What the module's own reader reads for the read API (decision 0011): its collections, drafts included for previews
+  // (signed preview tokens only), the published site (other modules' public collections' published entries, for their
   // item pages) and media.
   uses: [
     'content.read',
@@ -91,7 +91,7 @@ export default definePlugin({
     'collections.website-posts.read',
     'collections.website-parts.read',
     'collections.website-theme.read',
-    // The events it hears (moved addresses, another plugin switched) are handled as the plugin itself (SHADE decision
+    // The events it hears (moved addresses, another module switched) are handled as the module itself (SHADE decision
     // 0014) and ask for the rebuild that publishes the redirects they made.
     'rebuild.request'
   ],
@@ -179,12 +179,12 @@ export default definePlugin({
   mediaUsers: themeMediaUses,
   adminFrames: previewOrigins,
 
-  // Its redirects follow core's moved addresses and other plugins' switches (SHADE decisions website:0001 and 0014).
+  // Its redirects follow core's moved addresses and other modules' switches (SHADE decisions website:0001 and 0014).
   on: {
     'paths.addresses.moved': async (ctx, event) => {
       await followMoves(ctx, event.data.moves, event.data.live)
     },
-    'plugins.plugin.switched': (ctx, event) => followPluginSwitch(ctx, event.data)
+    'plugins.plugin.switched': (ctx, event) => followModuleSwitch(ctx, event.data)
   },
 
   mcp: { tools: websiteTools },

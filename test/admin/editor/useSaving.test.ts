@@ -7,7 +7,7 @@ import type { PageEntry, SavingOptions } from '../../../admin/editor/useSaving.t
 /*
  * Saving in the website editor (SHADE state machines audit, S1): what is typed while a save is on its way stays, a
  * save in conflict sends nothing, and reading the page again starts the undo history over. Nuxt's auto-imports (`ref`,
- * `watch`, `useTemplateRef`) are plain stand-ins here (the plugin has no Vue of its own); `$fetch` answers what each test says.
+ * `watch`, `useTemplateRef`) are plain stand-ins here (the module has no Vue of its own); `$fetch` answers what each test says.
  */
 
 const ref = <T>(value: T) => ({ value })

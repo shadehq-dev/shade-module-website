@@ -1,10 +1,10 @@
 import { asNodeTree, summarizeChanges, type TreeChange, type TreeNode } from '@shadestack/tree'
-import type { ChangeText, ValueChange, ValueChanges } from '@shadestack/plugin-sdk/server'
+import type { ChangeText, ValueChange, ValueChanges } from '@shadestack/module-sdk/server'
 
 /*
  * What changed between two versions of a page's tree, for SHADE's version history, reviews and AI changes (the
  * `changes` of the json field check `website:tree`, SHADE decision 0008): node by node (`summarizeChanges`, editor plan
- * C8), as plain data SHADE shows as it is. Each text is said by the plugin's admin text (`website.…`) where there is one.
+ * C8), as plain data SHADE shows as it is. Each text is said by the module's admin text (`website.…`) where there is one.
  */
 
 /** A node's kind in words (`website.history.nodes.*`, as the editor's History panel says it). */

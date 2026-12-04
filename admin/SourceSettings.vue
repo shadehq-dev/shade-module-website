@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { DataSourceInfo } from '@shadestack/plugin-sdk/shared'
+import type { DataSourceInfo } from '@shadestack/module-sdk/shared'
 import type { SourceLiteral } from '@shadestack/tree'
 
 /**

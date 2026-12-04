@@ -1,5 +1,5 @@
 import { and, ne, sql } from 'drizzle-orm'
-import { assertCan, getEntry, languagesOf, pathOf, readSiteSettings, type ServiceContext } from '@shadestack/plugin-sdk/server'
+import { assertCan, getEntry, languagesOf, pathOf, readSiteSettings, type ServiceContext } from '@shadestack/module-sdk/server'
 import { PAGES } from '../shared/collections.ts'
 import type { SeoWarning } from '../shared/seo.ts'
 import { websitePages } from './collections.generated.sql.ts'

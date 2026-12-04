@@ -1,10 +1,10 @@
-import type { DataSourceInfo } from '@shadestack/plugin-sdk/shared'
+import type { DataSourceInfo } from '@shadestack/module-sdk/shared'
 import type { RouteMethod, ScopeState } from '@shadestack/tree'
 import type { TypeEnvironment } from '@shadestack/tree'
 
 /*
  * What the website editor's Data tab needs to bind a page to data (editor plan C4): what its bindings may read, as
- * the save checks it (`treeTypes`), the data sources an Each may loop over, the site's values, and the plugins'
+ * the save checks it (`treeTypes`), the data sources an Each may loop over, the site's values, and the modules'
  * routes a client island may call (C4b).
  */
 
@@ -26,7 +26,7 @@ export interface EditorData {
    */
   page: { language: string, languages: { code: string, name: string, url: string, current: boolean }[] }
   /**
-   * The user and public routes of the plugins that are on, which a client island may call, with what each says it
+   * The user and public routes of the modules that are on, which a client island may call, with what each says it
    * answers (`answer`), which an answer state keeps.
    */
   routes: { plugin: string, method: RouteMethod, path: string, auth: 'account' | 'public', answer?: ScopeState['answer'] }[]

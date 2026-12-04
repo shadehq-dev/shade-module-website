@@ -1,5 +1,5 @@
 /**
- * Permissions of the website plugin (decision website:0001). Pages, the navigation, the footer, posts and the theme have their
+ * Permissions of the website module (decision website:0001). Pages, the navigation, the footer, posts and the theme have their
  * collections' own (`collections.website-pages.*` …); these are the rest of the website.
  *
  * The editor's roles (editor plan C6, decision website:0003) on pages: a designer (`website.pages.design`) changes anything,
@@ -37,7 +37,7 @@ export const WEBSITE_ACTIONS = {
   'website.embeds.manage': []
 } as const
 
-declare module '@shadestack/plugin-sdk/shared' {
+declare module '@shadestack/module-sdk/shared' {
   interface ActionRegistry {
     'website.pages.design': true
     'website.pages.build': true

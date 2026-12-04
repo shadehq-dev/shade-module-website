@@ -3,7 +3,7 @@ import * as sdk from '../../sdk/index.ts'
 import { asFlag, binary, call, el, lit, not, path, show, when, words, introHead, labelledField, t, outcomes, routeCall, stateIs, themeBorder, themeButton, themeControl, themeHeading, themeIntroStyles } from '../../sdk/index.ts'
 
 /*
- * The starter helpers (`@shadestack/plugin-website/sdk`) make what the shop's and the booking plugin's starters wrote
+ * The starter helpers (`@shadestack/module-website/sdk`) make what the shop's and the booking module's starters wrote
  * themselves: each case below states the tree or the declarations they produced, so a change shows here first.
  */
 describe('the starter helpers', () => {

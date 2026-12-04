@@ -17,7 +17,7 @@ import {
   versionsAwaitingPublish,
   type DbOrTx,
   type ServiceContext
-} from '@shadestack/plugin-sdk/server'
+} from '@shadestack/module-sdk/server'
 import {
   asNodeTree,
   childLists,
@@ -272,7 +272,7 @@ function embedRule(ctx: ServiceContext, stored: NodeTree | null): 'any' | Readon
 
 /**
  * Checks `input` as component `name` with the tree's `validateComponent` (its properties, defaults, variants, tree and
- * slots), given what the site holds (its languages, the library's other components, the plugins' visitor routes and
+ * slots), given what the site holds (its languages, the library's other components, the modules' visitor routes and
  * the data sources' types), and the embeds `embeds` lets it hold. Returns the tree as checked.
  */
 export async function checkedTree(db: DbOrTx, name: string, input: ComponentInput, embeds: 'any' | ReadonlyMap<string, string>): Promise<NodeTree> {
@@ -283,7 +283,7 @@ export async function checkedTree(db: DbOrTx, name: string, input: ComponentInpu
     languages: { default: languages.default, others: languages.others.map(other => other.code) },
     components: library,
     embeds: true,
-    // Its client islands call plugins' visitor routes that are on, and keep what those say they answer.
+    // Its client islands call modules' visitor routes that are on, and keep what those say they answer.
     visitorRoutes: findVisitorRoute,
     visitorSockets: findVisitorSocket,
     types: treeTypes(pages.fields)

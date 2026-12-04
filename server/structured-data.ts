@@ -1,5 +1,5 @@
 import type { PlainValue } from '@shadestack/expressions'
-import { pathOf } from '@shadestack/plugin-sdk/server'
+import { pathOf } from '@shadestack/module-sdk/server'
 import { pathIn, type PathIndex } from './paths.ts'
 import { presetsOf, type StructuredDataGroup } from '../shared/structured-data.ts'
 

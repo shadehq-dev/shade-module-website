@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { createEntry, followPublicPaths, getPublicSite, listPublicEntries, publishEntry, readPluginModel, tables, updateSettings } from '@shadestack/plugin-sdk/testing'
-import { actAsPlugin, deleteEntry, getEntry, saveEntry, type PreviewLink, type PublishedPageSummary, type ServiceContext } from '@shadestack/plugin-sdk/server'
-import website from '../../plugin.ts'
+import { createEntry, followPublicPaths, getPublicSite, listPublicEntries, publishEntry, readModuleModel, tables, updateSettings } from '@shadestack/module-sdk/testing'
+import { actAsModule, deleteEntry, getEntry, saveEntry, type PreviewLink, type PublishedPageSummary, type ServiceContext } from '@shadestack/module-sdk/server'
+import website from '../../module.ts'
 import { FOOTER, NAVIGATION, PAGES, POSTS } from '../../shared/collections.ts'
 import { itemPathsOverlap } from '../../server/pages.ts'
 import { createCanvasLink, createPreviewLink, createThemePreviewLink } from '../../server/preview.ts'
@@ -17,7 +17,7 @@ import type { PublishedPage } from '@shadestack/render/published'
 
 /*
  * The website's read models (decision website:0001): the pages, the site data's layout and theme, previews; read as the read
- * API serves them (a read token, the plugin's reader). Moved from core's content-delivery/server/public.test.ts.
+ * API serves them (a read token, the module's reader). Moved from core's content-delivery/server/public.test.ts.
  */
 describe('the website\'s read models', () => {
   let site: WebsiteTest
@@ -168,7 +168,7 @@ describe('the website\'s read models', () => {
   })
 
   it('gives SHADE\'s link page the site\'s theme, read as the plugin itself', async () => {
-    const css = await website.links!.theme!(actAsPlugin(site.ctx()))
+    const css = await website.links!.theme!(actAsModule(site.ctx()))
     expect(css).toBe(await (await site.read<Response>('/theme.css')).text())
     expect(css).toContain('--color-primary:#171717')
     expect(css).toContain('--radius:16px')
@@ -221,10 +221,10 @@ describe('the website\'s read models', () => {
       // The files port with the font in it, and SHADE's own address, as an instance gives them.
       const stored = { ...files, get: async (key: string) => (key === 'geist.woff2' ? geist : null) }
       const reader = () => site.token({ apiUrl: API, files: stored })
-      const published = async (slug: string) => await readPluginModel(reader(), '/website/pages/by-slug', { slug }) as PublishedPage
+      const published = async (slug: string) => await readModuleModel(reader(), '/website/pages/by-slug', { slug }) as PublishedPage
       const route = (path: string) => routes.find(candidate => candidate.path === path && candidate.auth === 'public')!
       const draw = (params: Record<string, string>) => route(params.item ? '/social-image/:locale/:page/:item/:key' : '/social-image/:locale/:page/:key')
-        .handler(actAsPlugin(site.ctx('admin', { apiUrl: API, files: stored })), { params, query: {}, body: null, headers: {}, ip: '203.0.113.1' }) as Promise<Response>
+        .handler(actAsModule(site.ctx('admin', { apiUrl: API, files: stored })), { params, query: {}, body: null, headers: {}, ip: '203.0.113.1' }) as Promise<Response>
       /** The route's parts of an image's address. */
       const partsOf = (url: string) => {
         const [locale, page, ...rest] = url.slice(`${API}/api/v1/account/website/social-image/`.length).split('/')
@@ -297,7 +297,7 @@ describe('the website\'s read models', () => {
       it('is not given to a preview, nor drawn for a draft, a hidden language or a page that isn\'t there', async () => {
         const draft = await createEntry(admin(), PAGES, { data: { title: 'Concept', slug: 'concept', content: { version: 2, nodes: [] } } })
         const link = await createPreviewLink(admin(), draft.id, undefined)
-        expect((await readPluginModel(reader(), '/website/preview', { token: link.token }) as PublishedPage).seo.image).toBeNull()
+        expect((await readModuleModel(reader(), '/website/preview', { token: link.token }) as PublishedPage).seo.image).toBeNull()
         await expect(draw({ locale: 'nl', page: draft.id, key: 'x' })).rejects.toMatchObject({ code: 'NOT_FOUND' })
         const live = await shared('gepubliceerd', {})
         await expect(draw({ locale: 'de', page: live.id, key: 'x' })).rejects.toMatchObject({ code: 'NOT_FOUND' })
@@ -306,7 +306,7 @@ describe('the website\'s read models', () => {
 
       it('has none while SHADE\'s own address is unknown', async () => {
         await shared('zonder-adres', {})
-        expect((await readPluginModel(site.token({ files: stored }), '/website/pages/by-slug', { slug: 'zonder-adres' }) as PublishedPage).seo.image).toBeNull()
+        expect((await readModuleModel(site.token({ files: stored }), '/website/pages/by-slug', { slug: 'zonder-adres' }) as PublishedPage).seo.image).toBeNull()
       })
     })
   })
@@ -399,7 +399,7 @@ describe('the website\'s read models', () => {
 /*
  * The site data's reads (`GET /api/v1/content/site`): the site build and every server island read it, so its
  * statements are counted, on a site whose navigation and footer link to pages and an item, with a web font. The
- * navigation, footer and links come from the plugin's cache between publishes; the theme is read every time.
+ * navigation, footer and links come from the module's cache between publishes; the theme is read every time.
  */
 describe('the site data\'s reads', () => {
   let site: WebsiteTest

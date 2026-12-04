@@ -1,4 +1,4 @@
-import { assertCan, getEntryVersion, type ServiceContext } from '@shadestack/plugin-sdk/server'
+import { assertCan, getEntryVersion, type ServiceContext } from '@shadestack/module-sdk/server'
 import { eq } from 'drizzle-orm'
 import type * as z from 'zod'
 import { FOOTER, NAVIGATION } from '../shared/collections.ts'
@@ -6,7 +6,7 @@ import { websiteFooter, websiteNavigation } from './collections.generated.sql.ts
 import { FooterContent, NavigationContent } from '../shared/layout.ts'
 
 /*
- * The site layout: header navigation and footer, stored as the plugin's singleton collections `website-navigation`
+ * The site layout: header navigation and footer, stored as the module's singleton collections `website-navigation`
  * and `website-footer` (decision website:0001), edited like any entry. This reads the published layout for the read API's site
  * data and the MCP tools, in its own shapes (`NavigationContent`, `FooterContent`, `shared/layout.ts`).
  *
@@ -41,7 +41,7 @@ export function toLayoutContent<K extends LayoutPart>(part: K, data: Data): Layo
 
 /**
  * Published navigation or footer.
- * - Permission: the collection's read action (the plugin's reader has it).
+ * - Permission: the collection's read action (the module's reader has it).
  * - Never published (or never saved) → the schema's defaults, so the site always renders.
  * - `locale`: another language than the default (the caller checked it); untranslated text falls back.
  */

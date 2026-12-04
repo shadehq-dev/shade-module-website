@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { and, eq } from 'drizzle-orm'
-import { createEntry, publishEntry, tables } from '@shadestack/plugin-sdk/testing'
-import { getEntry, publishMany, saveEntry, type ServiceContext } from '@shadestack/plugin-sdk/server'
+import { createEntry, publishEntry, tables } from '@shadestack/module-sdk/testing'
+import { getEntry, publishMany, saveEntry, type ServiceContext } from '@shadestack/module-sdk/server'
 import { emptyStyleSheet } from '@shadestack/styles'
 import { PAGES } from '../../shared/collections.ts'
 import { accessibilityPrecheck, accessibilityPublishCheck, accessibilityWarnings, checkDraftAccessibility } from '../../server/accessibility.ts'
@@ -12,7 +12,7 @@ import { websitePagesVersions } from '../../server/collections.generated.sql.ts'
 
 /*
  * The accessibility check on publish (decisions website:0001, 0015): the page, built from elements (editor plan C3), checked
- * by `checkAccessibility` on the server, as the plugin's thread task with its budget. Errors refuse the publish,
+ * by `checkAccessibility` on the server, as the module's thread task with its budget. Errors refuse the publish,
  * whichever way it is asked for; warnings are kept beside the page; a run past the budget or one that failed refuses
  * and goes to the error log.
  */
@@ -83,7 +83,7 @@ describe('the accessibility check on publish', () => {
     const internal = { run: async () => ({ status: 'done' as const, result: { errors: [{ rule: 'internal', severity: 'error', message: 'The check stopped' }], warnings: [] } }) }
     await expect(publishEntry(admin({ threadTasks: internal }), PAGES, created.id, {})).rejects.toMatchObject({ code: 'VALIDATION' })
     expect(await published(created.id)).toBe('draft')
-    // One group in the error log (the same place in the plugin's code), seen three times.
+    // One group in the error log (the same place in the module's code), seen three times.
     expect(await errorLog()).toEqual([['plugin:website', 'accessibility check', 3]])
   })
 
@@ -170,7 +170,7 @@ describe('the accessibility check on publish', () => {
     const done = { status: 'done' as const, report: { errors: [], warnings: [] } }
     // A result for another input (other styles, another library).
     await expect(accessibilityPublishCheck(site.ctx().db, { ...entry, prechecked: { input: '{}', result: done } }, admin())).rejects.toMatchObject({ code: 'CONFLICT' })
-    // The precheck's own result for this page, as it is: no second run. Each run is the plugin's thread task
+    // The precheck's own result for this page, as it is: no second run. Each run is the module's thread task
     // `accessibility`, with the 30-second budget (SHADE decision 0013 point 21).
     const ran: unknown[] = []
     const counting = { run: async (run: unknown) => {
@@ -235,7 +235,7 @@ describe('the accessibility check on publish', () => {
   })
 
   it('refuses with VALIDATION and writes the error log when core\'s own route publishes, not only the plugin\'s code', async () => {
-    // The entry routes and other plugins' publishes (publishMany) run with core's context, never one made for the plugin.
+    // The entry routes and other modules' publishes (publishMany) run with core's context, never one made for the module.
     const created = await page()
     const timeout = { run: async () => ({ status: 'timeout' as const, timeoutMs: 30_000 }) }
     await expect(publishEntry(site.core('editor', { threadTasks: timeout }), PAGES, created.id, {})).rejects.toMatchObject({

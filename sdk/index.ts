@@ -1,13 +1,13 @@
 /**
- * `@shadestack/plugin-website/sdk`: for a plugin that gives this one starter components (in the plugin SDK, as its
+ * `@shadestack/module-website/sdk`: for a module that gives this one starter components (in the module SDK, as its
  * `build` entry and shared field types, until 7 November 2026, step 7 of moving the editor's engine out of core).
- * Builders for what a plugin writes in code for the website editor (SHADE's review rendering 3): node trees
+ * Builders for what a module writes in code for the website editor (SHADE's review rendering 3): node trees
  * (`@shadestack/tree/build`: `el`, `words`, `show`, `when`, `each`, `slot`, `use`, `on`, formulas) and styles
- * (`@shadestack/styles/build`: `v`, `rem`, `style`, `sides`, `radius`…), as the starter components a plugin gives this
+ * (`@shadestack/styles/build`: `v`, `rem`, `style`, `sides`, `radius`…), as the starter components a module gives this
  * one (`contributes: { website: { starters } }`), and the building blocks starters share (`routeCall`, `stateIs`,
  * `outcomes`, `introHead`, `themeBorder`, `themeButton`…), the formulas, nodes and theme styles they all write the same
- * way. The plugin's own starters are built with it too. A plugin that gives starters bundles what it uses of it, so it
- * runs without this plugin installed; `checkComponent` (`@shadestack/plugin-website/sdk/testing`) checks what
+ * way. The module's own starters are built with it too. A module that gives starters bundles what it uses of it, so it
+ * runs without this module installed; `checkComponent` (`@shadestack/module-website/sdk/testing`) checks what
  * was built, as the editor would. And how a page's bindings read fields, data sources' items, the site and the visitor
  * (`fieldsExpressionType`, `sourceItemType`, `SITE_EXPRESSION_TYPE`, `VISITOR_EXPRESSION_TYPE`, `bindableValues`).
  */
@@ -16,27 +16,27 @@ import type { bound, literal } from '@shadestack/tree/build'
 import { binary, call, el, lit, not, path, show, when, words } from '@shadestack/tree/build'
 import { kw, num, px, radius, rem, sides, stack, style, v } from '@shadestack/styles/build'
 
-// What plugins, starters and docs import, as named lists (step 4, F6): a name is added when something outside this
+// What modules, starters and docs import, as named lists (step 4, F6): a name is added when something outside this
 // package imports it from here or the SDK docs name it, not before.
 export { binary, bound, call, each, el, formula, lit, literal, not, on, path, show, slot, tree, use, when, words } from '@shadestack/tree/build'
 export { ch, columns, fit, kw, num, pct, px, radius, rem, row, sides, stack, style, v } from '@shadestack/styles/build'
-/** A node tree, as this plugin keeps one in a json field (SHADE decision 0015), and one of its nodes. */
+/** A node tree, as this module keeps one in a json field (SHADE decision 0015), and one of its nodes. */
 export type { NodeTree, TreeNode } from '@shadestack/tree'
 /**
  * Whether a bound control name may be rendered (SHADE decision 0015, the tree's `html.ts`): key-shaped and never a
- * property of the page or a form, which would shadow it (DOM clobbering). A plugin whose starter names controls from
+ * property of the page or a form, which would shadow it (DOM clobbering). A module whose starter names controls from
  * its data refuses other names where they are made, as the renderer would leave them out.
  */
 export { isBoundNameAllowed } from '@shadestack/tree/html'
 export { bindableValues, fieldExpressionType, fieldsExpressionType, SITE_EXPRESSION_TYPE, sourceItemType, VISITOR_EXPRESSION_TYPE } from '../shared/bindings.ts'
 
 /**
- * A starter's text: a key in the locale files of the plugin that gives it (`locales/<language>.json`, SHADE batch ES2),
- * written `t('starters.cart.title')`. The website plugin reads it in every language of the site (the words on a page)
+ * A starter's text: a key in the locale files of the module that gives it (`locales/<language>.json`, SHADE batch ES2),
+ * written `t('starters.cart.title')`. The website module reads it in every language of the site (the words on a page)
  * or in the admin's (a label or a description), so a language is one more file, never code.
  */
 export type StarterWords = { $t: string }
-/** A starter's text by its key in the giving plugin's locale files. */
+/** A starter's text by its key in the giving module's locale files. */
 export const t = (key: string): StarterWords => ({ $t: key })
 /** What a formula builder takes as an operand. */
 export type StarterExpression = Parameters<typeof binary>[1]

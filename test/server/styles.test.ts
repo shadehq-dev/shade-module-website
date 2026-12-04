@@ -1,13 +1,13 @@
 import { eq, sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createEntry, publishEntry, setCustomRoles, tables } from '@shadestack/plugin-sdk/testing'
-import { definePlugin, deleteEntry, getEntry, saveEntry, SYSTEM_ACTOR_ID } from '@shadestack/plugin-sdk/server'
+import { createEntry, publishEntry, setCustomRoles, tables } from '@shadestack/module-sdk/testing'
+import { defineModule, deleteEntry, getEntry, saveEntry, SYSTEM_ACTOR_ID } from '@shadestack/module-sdk/server'
 import { emptyStyleSheet, treeHook, type StyleSheet } from '@shadestack/styles'
 import { PAGES, PARTS } from '../../shared/collections.ts'
 import { saveTreeInteractions } from '../../server/interactions.ts'
 import { compileStylesPublishCheck, getStyles, saveStyles } from '../../server/styles.ts'
 import { saveLatestStyles } from '../testing/styles.ts'
-import { holdLock, outcomeOf, untilWaiting } from '@shadestack/plugin-sdk/testing'
+import { holdLock, outcomeOf, untilWaiting } from '@shadestack/module-sdk/testing'
 import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
 import { websiteLocalStyles, websitePartStyles, websiteStyles } from '../../server/website.sql.ts'
 import { websitePages } from '../../server/collections.generated.sql.ts'
@@ -121,9 +121,9 @@ describe('the site\'s styles', () => {
   })
 
   it('keeps the local styles of a node a version waiting to be published has (another plugin keeps it: a review, a release, a schedule), until nothing holds it', async () => {
-    // What waits is another plugin's (the editorial plugin's reviews, releases and schedules); a fixture holds it here.
+    // What waits is another module's (the editorial module's reviews, releases and schedules); a fixture holds it here.
     const held = new Set<string>()
-    const holder = definePlugin({
+    const holder = defineModule({
       name: 'holder',
       version: '0.1.0',
       shade: '^0.1.0',

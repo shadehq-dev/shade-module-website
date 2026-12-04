@@ -9,7 +9,7 @@ import {
   saveEntry,
   validation,
   type ServiceContext
-} from '@shadestack/plugin-sdk/server'
+} from '@shadestack/module-sdk/server'
 import type { Interaction } from '@shadestack/interactions'
 import type { TreeNode } from '@shadestack/tree'
 import * as z from 'zod'

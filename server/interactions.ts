@@ -12,7 +12,7 @@ import {
   type PublishCheck,
   type SaveCheck,
   type ServiceContext
-} from '@shadestack/plugin-sdk/server'
+} from '@shadestack/module-sdk/server'
 import {
   INTERACTIONS_VERSION,
   interactionLookup,

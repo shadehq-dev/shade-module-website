@@ -1,14 +1,14 @@
 import { sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createEntry, publishEntry as publishNow, runQueuedJobs, tables } from '@shadestack/plugin-sdk/testing'
-import { actAsPlugin, SYSTEM_ACTOR_ID, deleteEntry as deleteNow, getEntry, isSitePath, saveEntry, unpublishEntry as unpublishNow, type ServiceContext } from '@shadestack/plugin-sdk/server'
+import { createEntry, publishEntry as publishNow, runQueuedJobs, tables } from '@shadestack/module-sdk/testing'
+import { actAsModule, SYSTEM_ACTOR_ID, deleteEntry as deleteNow, getEntry, isSitePath, saveEntry, unpublishEntry as unpublishNow, type ServiceContext } from '@shadestack/module-sdk/server'
 import { PAGES, POSTS } from '../../shared/collections.ts'
-import { createRedirect, deleteRedirect, followMoves, followPluginSwitch, listPublicRedirects, listRedirects } from '../../server/redirects.ts'
+import { createRedirect, deleteRedirect, followMoves, followModuleSwitch, listPublicRedirects, listRedirects } from '../../server/redirects.ts'
 import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
-import { holdLock, outcomeOf, untilWaiting } from '@shadestack/plugin-sdk/testing'
+import { holdLock, outcomeOf, untilWaiting } from '@shadestack/module-sdk/testing'
 import { websiteRedirects } from '../../server/website.sql.ts'
 
-// SHADE follows moved addresses as a durable subscriber of the publish, unpublish and delete events, and the plugin hears the
+// SHADE follows moved addresses as a durable subscriber of the publish, unpublish and delete events, and the module hears the
 // moves the same way (decision 0014): on the worker, after the change. These run the deliveries as the worker would,
 // round after round while one writes more, so the redirects follow at once.
 const deliver = async (ctx: ServiceContext) => {
@@ -31,7 +31,7 @@ const deleteEntry: typeof deleteNow = async (...args) => {
 
 /*
  * Redirects (decision website:0001): kept by hand, following core's moves of addresses (`paths.addresses.moved`) and the
- * plugin switch (`plugins.plugin.switched`). Moved from core's redirects/server/redirects.test.ts and paths.test.ts.
+ * module switch (`modules.plugin.switched`). Moved from core's redirects/server/redirects.test.ts and paths.test.ts.
  */
 describe('redirects', () => {
   let site: WebsiteTest
@@ -44,7 +44,7 @@ describe('redirects', () => {
   })
 
   const context = (role: 'admin' | 'editor' | 'ai' = 'admin'): ServiceContext => site.ctx(role)
-  /** The build's read token, as the plugin: its list of redirects is the plugin's own code. */
+  /** The build's read token, as the module: its list of redirects is the module's own code. */
   const reader = (): ServiceContext => site.ctx('admin', { via: 'api', actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Site build', token: { kind: 'read', actions: [] } } })
   const paths = async () => (await listPublicRedirects(reader())).map(redirect => `${redirect.from} → ${redirect.to}`)
   const sorted = async () => (await paths()).sort()
@@ -175,44 +175,44 @@ describe('redirects', () => {
     expect(await keys()).not.toContain(`${gone.id}:nl`)
   })
 
-  // Decision website:0001: plugin-manager → redirects became an event the plugin hears (`plugins.plugin.switched`).
+  // Decision website:0001: packages → redirects became an event the module hears (`modules.plugin.switched`).
   it('redirects a switched-off plugin\'s item pages while it is off, and puts everything back when it is on', async () => {
     await createRedirect(context(), { from: '/oude-mok', to: '/winkel/mok' })
-    await followPluginSwitch(context(), { plugin: 'shop', enabled: false, redirectItemsTo: '/winkel', itemPaths: ['/winkel/mok', '/en/shop/mug', '/winkel'] })
+    await followModuleSwitch(context(), { plugin: 'shop', enabled: false, redirectItemsTo: '/winkel', itemPaths: ['/winkel/mok', '/en/shop/mug', '/winkel'] })
     expect(await sorted()).toEqual(['/en/shop/mug → /winkel', '/oude-mok → /winkel', '/winkel/mok → /winkel'])
     expect((await site.test.owner.select().from(websiteRedirects)).filter(row => row.source === 'plugin')).toHaveLength(2)
 
     // Switched on: its redirects go, and the earlier one points at the item page again.
-    await followPluginSwitch(context(), { plugin: 'shop', enabled: true, redirectItemsTo: null, itemPaths: [] })
+    await followModuleSwitch(context(), { plugin: 'shop', enabled: true, redirectItemsTo: null, itemPaths: [] })
     expect(await sorted()).toEqual(['/oude-mok → /winkel/mok'])
     // Without a target nothing is redirected.
-    await followPluginSwitch(context(), { plugin: 'shop', enabled: false, redirectItemsTo: null, itemPaths: ['/winkel/mok'] })
+    await followModuleSwitch(context(), { plugin: 'shop', enabled: false, redirectItemsTo: null, itemPaths: ['/winkel/mok'] })
     expect(await sorted()).toEqual(['/oude-mok → /winkel/mok'])
   })
 
-  // SHADE delivers the event on the worker as the plugin itself, never as the admin who switched (decision 0014): its
+  // SHADE delivers the event on the worker as the module itself, never as the admin who switched (decision 0014): its
   // `uses` carry what it does there, asking for a rebuild among it.
   it('follows a switch and moved pages as the plugin itself, with a rebuild in its own name', async () => {
-    const asWebsite = actAsPlugin(context())
+    const asWebsite = actAsModule(context())
     site.rebuilds.length = 0
-    await followPluginSwitch(asWebsite, { plugin: 'shop', enabled: false, redirectItemsTo: '/winkel', itemPaths: ['/winkel/mok'] })
+    await followModuleSwitch(asWebsite, { plugin: 'shop', enabled: false, redirectItemsTo: '/winkel', itemPaths: ['/winkel/mok'] })
     expect(await sorted()).toEqual(['/winkel/mok → /winkel'])
     await followMoves(asWebsite, [{ collection: PAGES, id: '6d7f9a10-0000-4000-8000-000000000001', locale: 'nl', title: 'Over', from: '/over', to: '/over-ons' }], ['/over-ons'])
     expect(await sorted()).toEqual(['/over → /over-ons', '/winkel/mok → /winkel'])
-    expect(site.rebuilds).toEqual(['website: Plugin shop switched off', 'website: Redirects for moved pages'])
+    expect(site.rebuilds).toEqual(['website: Module shop switched off', 'website: Redirects for moved pages'])
   })
 
   it('keeps a redirect an admin edited while the plugin was off', async () => {
     await createRedirect(context(), { from: '/oude-mok', to: '/winkel/mok' })
-    await followPluginSwitch(context(), { plugin: 'shop', enabled: false, redirectItemsTo: '/winkel', itemPaths: ['/winkel/mok'] })
+    await followModuleSwitch(context(), { plugin: 'shop', enabled: false, redirectItemsTo: '/winkel', itemPaths: ['/winkel/mok'] })
     await createRedirect(context(), { from: '/oude-mok', to: '/zomer' })
-    await followPluginSwitch(context(), { plugin: 'shop', enabled: true, redirectItemsTo: null, itemPaths: [] })
+    await followModuleSwitch(context(), { plugin: 'shop', enabled: true, redirectItemsTo: null, itemPaths: [] })
     expect(await sorted()).toEqual(['/oude-mok → /zomer'])
   })
 
   it('redirects the other item pages when the target already redirects to one of them', async () => {
     await createRedirect(context(), { from: '/winkel', to: '/winkel/mok' })
-    await followPluginSwitch(context(), { plugin: 'shop', enabled: false, redirectItemsTo: '/winkel', itemPaths: ['/winkel/mok', '/winkel/kan'] })
+    await followModuleSwitch(context(), { plugin: 'shop', enabled: false, redirectItemsTo: '/winkel', itemPaths: ['/winkel/mok', '/winkel/kan'] })
     expect(await sorted()).toEqual(['/winkel → /winkel/mok', '/winkel/kan → /winkel/mok'])
   })
 
