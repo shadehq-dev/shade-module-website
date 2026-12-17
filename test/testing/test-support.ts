@@ -1,30 +1,20 @@
-// What the module's Postgres tests share: a test database with the module loaded and migrated, switched on, and the
+// What the module's Postgres tests share: a test instance with the module loaded and migrated, switched on, and the
 // contexts core gives its code (an editor's on its routes, a read token's for its read models). Not part of
 // the package: only tests import it.
 import { fileURLToPath } from 'node:url'
 import {
-  builtinCollections,
-  clearCollections,
   createPreviewTokens,
-  createTestDatabase,
   createVault,
   getPublicSite,
-  loadModules,
   log,
-  trace,
-  moduleContext,
   readModuleModel,
-  registerCollectionActions,
-  registerCollections,
-  resetPermissions,
-  setInstalledModuleSwitch,
-  tables,
-  type TestDatabase
+  testInstance,
+  trace,
+  type TestInstance
 } from '@shadestack/module-sdk/testing'
 import { SYSTEM_ACTOR_ID, type PublishedSiteData, type ServiceContext } from '@shadestack/module-sdk/server'
 import type { PublishedTheme } from '@shadestack/render/published'
 import website from '../../module.ts'
-import { websiteCollections } from '../../shared/collections.ts'
 import type { SiteLayoutData } from '../../shared/layout.ts'
 
 export const PREVIEW_SECRET = 'a-preview-secret-that-is-long-enough-for-tests'
@@ -32,7 +22,7 @@ export const PREVIEW_SECRET = 'a-preview-secret-that-is-long-enough-for-tests'
 const moduleDirs = { website: fileURLToPath(new URL('../..', import.meta.url)) }
 
 export interface WebsiteTest {
-  test: TestDatabase
+  test: TestInstance
   /** Rebuild requests made so far (reasons). */
   rebuilds: string[]
   /** An editor's (or admin's, ai's) context as core gives it to the module's routes. */
@@ -67,34 +57,45 @@ export const SETTINGS = {
 }
 
 /**
- * A fresh test database with the website module loaded (its migrations run), switched on, its settings (the Preview
+ * A fresh test instance with the website module loaded (its migrations run), switched on, its settings (the Preview
  * address) set, and the site's settings.
+ *
+ * RS10f (shade#638): the service ports are no fields of a context, so the harness registers them with the kernel for
+ * every context the instance makes — the files driver, the rebuild trigger that records its requests, the preview
+ * tokens — the way shade's own test context does (`registerServicePortsFor` under the SDK's `testInstance`): the
+ * module's contexts read them as the lazy getters over the registered ports, and a port named in a context's `extra`
+ * (`site.ctx('admin', { files: … })`) is registered for that context instead.
  */
 export async function websiteTest(options: { settings?: Record<string, unknown>, plugins?: readonly unknown[] } = {}): Promise<WebsiteTest> {
-  registerCollections([...builtinCollections, ...websiteCollections])
-  registerCollectionActions([...builtinCollections, ...websiteCollections])
-  const test = await createTestDatabase()
-  const loaded = await loadModules([website, ...(options.plugins ?? []) as never[]], { db: test.db, migrate: true, moduleDirs })
-  setInstalledModuleSwitch(loaded.plugins.map(plugin => plugin.name), loaded.plugins.map(plugin => plugin.name))
-  await test.owner.insert(tables.settings).values({ id: 1, values: { ...SETTINGS, ...options.settings } as never })
-  await test.owner.insert(tables.modules).values({ name: 'website', enabled: true, settings: { previewUrl: 'https://preview.example.org' } })
   const rebuilds: string[] = []
+  const test = await testInstance([website, ...(options.plugins ?? []) as never[]], {
+    moduleDirs,
+    site: { ...SETTINGS, ...options.settings } as Record<string, unknown>,
+    settings: { website: { previewUrl: 'https://preview.example.org' } },
+    // Registered with the kernel for every context the instance makes (RS10f): read through the ports' front doors.
+    context: () => ({
+      files,
+      rebuild: { request: reason => void rebuilds.push(reason), flush: async () => {} },
+      previews: createPreviewTokens(PREVIEW_SECRET)
+    })
+  })
   const vault = createVault('a-test-secret-that-is-long-enough-to-use')
-  const base = (actor: ServiceContext['actor'], extra: Partial<ServiceContext> = {}): ServiceContext => ({
+  // As core's own routes have it: a context not made for the module, on the instance's database.
+  const core: WebsiteTest['core'] = (role = 'admin', extra = {}) => ({
     db: test.db,
-    actor,
+    actor: role ? { id: SYSTEM_ACTOR_ID, role, name: role } : null,
     via: 'admin',
-    files,
-    rebuild: { request: reason => void rebuilds.push(reason), flush: async () => {} },
     log,
     trace,
     vault,
-    previews: createPreviewTokens(PREVIEW_SECRET),
     ...extra
   })
-  const core: WebsiteTest['core'] = (role = 'admin', extra = {}) => base(role ? { id: SYSTEM_ACTOR_ID, role, name: role } : null, extra)
-  const ctx: WebsiteTest['ctx'] = (role = 'admin', extra = {}) => moduleContext(core(role, extra), 'website')
-  const token: WebsiteTest['token'] = (extra = {}) => base({ id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Site build', token: { kind: 'read', actions: [] } }, { via: 'api', ...extra })
+  // SHADE's own address stays unknown unless a test gives it (`extra: { apiUrl: … }`): the instance sets one, the
+  // harness the tests were written against did not.
+  const ctx: WebsiteTest['ctx'] = (role = 'admin', extra = {}) => test.ctx(role, { extra: { apiUrl: undefined, ...extra } })
+  const token: WebsiteTest['token'] = (extra = {}) => test.ctx('admin', {
+    extra: { apiUrl: undefined, actor: { id: SYSTEM_ACTOR_ID, role: 'admin', name: 'Site build', token: { kind: 'read', actions: [] } }, via: 'api', ...extra }
+  })
   return {
     test,
     rebuilds,
@@ -104,10 +105,7 @@ export async function websiteTest(options: { settings?: Record<string, unknown>,
     // As the read API serves them: under the module's prefix, /api/v1/content/website/….
     read: async <T>(path: string, query: Record<string, string> = {}) => await readModuleModel(token(), `/website${path}`, query) as T,
     drop: async () => {
-      setInstalledModuleSwitch([], [])
-      clearCollections()
-      resetPermissions()
-      await test.drop()
+      await test.close()
     }
   }
 }
