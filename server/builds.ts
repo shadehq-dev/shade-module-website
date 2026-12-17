@@ -15,6 +15,7 @@ import {
 } from '@shadestack/module-sdk/server'
 import type * as z from 'zod'
 import type { Build, ReportBuildInput } from '../shared/builds.ts'
+import { rebuildPortOf } from './ports.ts'
 import { siteAddresses } from './settings.ts'
 
 /*
@@ -71,5 +72,7 @@ export async function rebuildNow(ctx: ServiceContext): Promise<void> {
   if (!(await siteAddresses(ctx)).buildHookUrl) throw validation('No build hook configured', [{ path: 'buildHookUrl', message: 'Add the site\'s build hook in the plugin\'s settings first' }])
   await inTransaction(ctx, inTx => recordAudit(inTx.db, ctx, { action: 'website.builds.trigger', targetType: 'build', summary: 'Asked for a rebuild of the site' }))
   requestRebuild(ctx, 'manual rebuild')
-  await ctx.rebuild.flush()
+  // RS10f: the kernel's context names no module; the trigger is the port registered with the kernel, read on the
+  // module's context (the delivery module's front door reads the same port).
+  await rebuildPortOf(ctx).flush()
 }

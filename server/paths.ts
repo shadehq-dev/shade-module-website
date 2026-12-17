@@ -128,12 +128,27 @@ function noindexField(collection: string): string[] {
 }
 
 /**
- * Published items of a collection in a language, without their content (core's light read, one query): all of them,
- * or the `ids` asked for.
+ * Every page of a paged read (RS5i): the first page and each `next` after it, until the last, in the list's order.
+ * Exported for the tests.
+ */
+export async function allPages<T>(read: (page: number) => Promise<{ items: T[], next?: number }>): Promise<T[]> {
+  const all: T[] = []
+  for (let page = 1;;) {
+    const result = await read(page)
+    all.push(...result.items)
+    if (!result.next) return all
+    page = result.next
+  }
+}
+
+/**
+ * Published items of a collection in a language, without their content (core's light read): all of them, or the `ids`
+ * asked for. RS5i pages the read, so the biggest page the API allows is asked for and `next` is followed until the
+ * last page.
  */
 function items(ctx: ServiceContext, collection: string, locale: string, languages: PublishedLanguages, ids?: string[]): Promise<PublishedSummary[]> {
   const other = locale === languages.default ? undefined : locale
-  return listPublishedSummaries(ctx, collection, { ...(other ? { locale: other } : {}), ...(ids ? { ids } : {}), fields: noindexField(collection) })
+  return allPages(page => listPublishedSummaries(ctx, collection, { ...(other ? { locale: other } : {}), ...(ids ? { ids } : {}), fields: noindexField(collection), perPage: 500, page }))
 }
 
 /**

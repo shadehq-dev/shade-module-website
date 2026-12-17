@@ -1,9 +1,42 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createEntry, followPublicPaths, publishEntry } from '@shadestack/module-sdk/testing'
 import { getEntry, saveEntry } from '@shadestack/module-sdk/server'
-import { itemAddresses } from '../../server/paths.ts'
+import { allPages, itemAddresses } from '../../server/paths.ts'
 import { PAGES, POSTS } from '../../shared/collections.ts'
 import { websiteTest, type WebsiteTest } from '../testing/test-support.ts'
+
+/*
+ * The paged light read (RS5i): `allPages` asks for the first page and follows `next` until the last, so a list of
+ * addresses gets every published summary, not just the first page's.
+ */
+describe('following a paged read', () => {
+  it('reads the first page and every next until the last, in order', async () => {
+    const asked: number[] = []
+    const pages = new Map<number, { items: string[], next?: number }>([
+      [1, { items: ['a', 'b'], next: 2 }],
+      [2, { items: ['c'], next: 7 }],
+      [7, { items: ['d', 'e'] }]
+    ])
+    const all = await allPages(async page => {
+      asked.push(page)
+      const found = pages.get(page)
+      if (!found) throw new Error(`page ${page} asked for that does not exist`)
+      return found
+    })
+    expect(all).toEqual(['a', 'b', 'c', 'd', 'e'])
+    expect(asked).toEqual([1, 2, 7])
+  })
+
+  it('reads a single page when no next follows', async () => {
+    const asked: number[] = []
+    const all = await allPages(async page => {
+      asked.push(page)
+      return { items: ['a', 'b', 'c'] }
+    })
+    expect(all).toEqual(['a', 'b', 'c'])
+    expect(asked).toEqual([1])
+  })
+})
 
 /*
  * Following only what a publish moved (read and publish speed RP3): an item's publish reads that item's addresses, a
