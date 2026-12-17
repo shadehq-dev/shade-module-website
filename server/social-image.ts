@@ -2,6 +2,7 @@
 import { createHash } from 'node:crypto'
 import { getMedia, svgToPng, type ServiceContext } from '@shadestack/module-sdk/server'
 import type { ThemeTokens } from '../shared/theme.ts'
+import { filesPortOf } from './ports.ts'
 
 /*
  * The generated social image: a page without an image of its own (nor the site's default) is shared with its title
@@ -145,7 +146,9 @@ const fonts = keptValues<Uint8Array>(KEPT_FONTS)
 /** The bytes of a web font in the media library as TrueType or OpenType (a WOFF2 file is decompressed). */
 async function fontFile(ctx: ServiceContext, mediaId: string): Promise<Uint8Array> {
   const media = await getMedia(ctx, mediaId)
-  const file = await ctx.files.get(media.storageKey)
+  // RS10f: the kernel's context names no module; the driver is the port registered with the kernel, read on the
+  // module's context (the files module's front door reads the same port).
+  const file = await filesPortOf(ctx).get(media.storageKey)
   if (!file) throw new Error(`The font file of media ${mediaId} is missing from the file storage`)
   if (file.byteLength > MAX_FONT_BYTES) throw new Error(`The font file of media ${mediaId} is larger than ${MAX_FONT_BYTES} bytes`)
   const woff2 = file.byteLength > 4 && new TextDecoder('latin1').decode(file.subarray(0, 4)) === 'wOF2'
