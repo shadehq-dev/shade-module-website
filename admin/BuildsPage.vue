@@ -87,18 +87,26 @@ const columns = computed(() => [
 
     <template #body>
       <PageHeader :lead="t('website.builds.intro')" />
-      <UTable :data="data.items" :columns="columns" data-testid="build-log">
-        <template #empty>
-          <UEmpty icon="i-lucide-rocket" :title="t('website.buildState.empty')" :description="t('website.buildState.emptyHelp')" variant="naked" :actions="[{ label: t('website.buildState.openModules'), to: '/modules', color: 'neutral', variant: 'outline' }]" />
-        </template>
-      </UTable>
-      <UPagination
-        v-if="data.total > data.perPage"
-        v-model:page="page"
+      <DataTable
+        :data="data.items"
+        :columns="columns"
         :total="data.total"
-        :items-per-page="data.perPage"
-        class="self-center"
-      />
+        :per-page="data.perPage"
+        v-model:page="page"
+        empty-icon="i-lucide-rocket"
+        :empty-title="t('website.buildState.empty')"
+        :empty-description="t('website.buildState.emptyHelp')"
+        data-testid="build-log"
+      >
+        <template #empty-actions>
+          <UButton
+            :label="t('website.buildState.openModules')"
+            to="/modules"
+            color="neutral"
+            variant="outline"
+          />
+        </template>
+      </DataTable>
     </template>
   </UDashboardPanel>
 </template>
