@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createEntry, setCustomRoles, tables } from '@shadestack/module-sdk/testing'
-import { getEntry, getPublicEntry, publishEntry, saveEntry, SYSTEM_ACTOR_ID, type ServiceContext, type ShadeError } from '@shadestack/module-sdk/server'
+import { getEntry, getPublicEntry, isShadeError, publishEntry, saveEntry, SYSTEM_ACTOR_ID, type ServiceContext } from '@shadestack/module-sdk/server'
 import { PAGES, PARTS } from '../../shared/collections.ts'
 import { createComponent } from '../../server/components.ts'
 import type { ComponentInput } from '../../shared/components.ts'
@@ -40,16 +40,24 @@ describe('the content check', () => {
   let pages = 0
   const page = (ctx: ServiceContext, content: unknown) => createEntry(ctx, PAGES, { data: { title: 'Pagina', slug: `pagina-${++pages}`, content } })
 
-  /** The issues of a refused write, as `{ path, message }`. */
+  /** The issues of a refused write, as `{ path, message }`. Throws when the write saved, or the error isn't a ShadeError. */
   const refused = async (write: Promise<unknown>) => {
     try {
       await write
     } catch (error) {
-      return (error as ShadeError).issues ?? []
+      if (!isShadeError(error)) throw error
+      return error.issues ?? []
     }
     throw new Error('saved')
   }
-  const messages = async (write: Promise<unknown>) => (await refused(write).catch(() => [])).map(issue => issue.message)
+  const messages = async (write: Promise<unknown>) => {
+    try {
+      return (await refused(write)).map(issue => issue.message)
+    } catch (error) {
+      if (error instanceof Error && error.message === 'saved') return []
+      throw error
+    }
+  }
 
   /** A card: a required title. */
   const card: ComponentInput = {
