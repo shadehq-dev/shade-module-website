@@ -285,7 +285,7 @@ useEventListener(window, 'message', (event: MessageEvent) => {
 <template>
   <UDashboardPanel id="website-theme" :ui="{ body: 'p-0 sm:p-0' }">
     <template #header>
-      <AdminTopBar :title="t('website.theme.title')">
+      <DashTopBar :title="t('website.theme.title')">
         <template #right>
           <UBadge v-if="dirty" :label="t('website.theme.unsaved')" color="warning" variant="subtle" data-testid="website-theme-unsaved" />
           <UButton
@@ -336,7 +336,7 @@ useEventListener(window, 'message', (event: MessageEvent) => {
             @click="publish()"
           />
         </template>
-      </AdminTopBar>
+      </DashTopBar>
     </template>
 
     <template #body>

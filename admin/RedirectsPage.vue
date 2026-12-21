@@ -124,7 +124,7 @@ const columns = computed(() => [
 <template>
   <UDashboardPanel id="website-redirects">
     <template #header>
-      <AdminTopBar :title="t('website.redirects.title')">
+      <DashTopBar :title="t('website.redirects.title')">
         <template #right>
           <UButton
             v-if="can('website.redirects.manage')"
@@ -133,7 +133,7 @@ const columns = computed(() => [
             @click="openNew"
           />
         </template>
-      </AdminTopBar>
+      </DashTopBar>
       <UDashboardToolbar>
         <template #left>
           <UInput

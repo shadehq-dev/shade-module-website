@@ -204,7 +204,7 @@ const valueOf = (variable: Variable, mode: Mode): StyleValue => variable.values[
 <template>
   <UDashboardPanel id="website-styles" :ui="{ body: 'p-0 sm:p-0' }">
     <template #header>
-      <AdminTopBar :title="t('website.siteStyles.title')">
+      <DashTopBar :title="t('website.siteStyles.title')">
         <template #right>
           <UButton
             v-if="changeable"
@@ -215,7 +215,7 @@ const valueOf = (variable: Variable, mode: Mode): StyleValue => variable.values[
             @click="save"
           />
         </template>
-      </AdminTopBar>
+      </DashTopBar>
     </template>
 
     <template #body>
@@ -251,7 +251,7 @@ const valueOf = (variable: Variable, mode: Mode): StyleValue => variable.values[
           </template>
         </UAlert>
 
-        <AdminFormGrid>
+        <DashFormGrid>
           <UPageCard :title="t('website.siteStyles.base.title')" :description="t('website.siteStyles.base.description')" variant="subtle">
             <div class="flex max-w-sm items-center gap-2">
               <SegmentedButtons
@@ -536,7 +536,7 @@ const valueOf = (variable: Variable, mode: Mode): StyleValue => variable.values[
               <UButton type="submit" icon="i-lucide-plus" :label="t('website.siteStyles.collections.add')" size="sm" :disabled="!newCollection.label.trim()" />
             </form>
           </UPageCard>
-        </AdminFormGrid>
+        </DashFormGrid>
       </div>
     </template>
   </UDashboardPanel>

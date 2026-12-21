@@ -97,7 +97,7 @@ async function remove(part: Part) {
 <template>
   <UDashboardPanel id="website-parts">
     <template #header>
-      <AdminTopBar :title="t('website.parts.title')" />
+      <DashTopBar :title="t('website.parts.title')" />
     </template>
 
     <template #body>
