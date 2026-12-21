@@ -104,7 +104,7 @@ export async function createThemePreviewLink(ctx: ServiceContext): Promise<Previ
   return { ...await createCanvasLink(ctx, latest.id), pageId: latest.id }
 }
 
-/** The Preview address's origin, for the admin's Content-Security-Policy (the manifest's `adminFrames`). */
+/** The Preview address's origin, for the admin's Content-Security-Policy (the manifest's `dashFrames`). */
 export async function previewOrigins(ctx: ServiceContext): Promise<string[]> {
   const { previewUrl } = await siteAddresses(ctx)
   const url = previewUrl ? URL.parse(previewUrl) : null
