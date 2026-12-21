@@ -124,11 +124,11 @@ async function addStarter(starter: StarterInfo, chosen?: string) {
 <template>
   <UDashboardPanel id="website-components">
     <template #header>
-      <AdminTopBar :title="t('website.components.title')">
+      <DashTopBar :title="t('website.components.title')">
         <template #right>
           <UButton v-if="manage" icon="i-lucide-plus" :label="t('website.components.new')" data-testid="website-components-new" @click="openNew" />
         </template>
-      </AdminTopBar>
+      </DashTopBar>
     </template>
 
     <template #body>
