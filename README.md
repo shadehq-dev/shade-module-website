@@ -143,7 +143,7 @@ manifest parts of SHADE it fills, its API and read models, and its tests. Paths 
 - `module.ts`: the manifest. `uses` (`content.read`, `media.read`, its collections' `read`), settings `previewUrl` and
   `buildHookUrl` (a secret), its collections and their `db.collectionTables`, `saveChecks`, `publishChecks` and
   `publishPrechecks` (the accessibility check's run in a worker thread, before the publish's transaction) for
-  pages, `threadTasks` (`accessibility`: that run, in its thread), `paths`, `read`, `rebuild`, `links` (its theme for SHADE's own page of a signed link), `mediaUsers`, `adminFrames`, `on` (`paths.addresses.moved`, `packages.module.switched`, with the `subscribe` capability), the `cache` capability (the site data's navigation, footer and links), `mcp`,
+  pages, `threadTasks` (`accessibility`: that run, in its thread), `paths`, `read`, `rebuild`, `links` (its theme for SHADE's own page of a signed link), `mediaUsers`, `dashFrames`, `on` (`paths.addresses.moved`, `packages.module.switched`, with the `subscribe` capability), the `cache` capability (the site data's navigation, footer and links), `mcp`,
   `server.routes`, `admin` (pages, the visual editor's page, its sidebar group, two dashboard widgets, the editor's and
   the accessibility panel) and its
   `permissions` (`WEBSITE_ACTIONS` in `shared/actions.ts`: `website.pages.design`, `website.pages.build`,
@@ -399,7 +399,7 @@ Each through `@shadestack/module-sdk` ([Writing a module](https://docs.shadehq.d
 | `rebuild`, `requestRebuild` | `shade/features/content-delivery/server/rebuild.ts`, `rebuild-trigger.ts` | the site's webhook and builds |
 | `callBuildHook`, `listBuildHooks`, `reportBuildHooks` | `shade/features/packages/server/build-hooks.ts`, `shade/features/content-delivery/server/build-hooks.ts` | the site's builds, in SHADE's one log of build hooks |
 | `createPreviewToken`, `readPreviewToken` | `shade/features/preview/server/preview.ts` | preview links of pages, the theme and the layout |
-| `adminFrames` | `shade/features/packages/server/admin-parts.ts` | framing the Preview address |
+| `dashFrames` | `shade/features/packages/server/admin-parts.ts` | framing the Preview address |
 | `mediaUsers` | `shade/features/media/server/manifest.ts` | the theme's web fonts |
 | `links` | `shade/business/codes/server/manifest.ts` | the theme of SHADE's link page (`themeStyles`, as `/theme.css` gives it) |
 | `packages.module.switched` | `shade/features/packages/server/modules.ts` | redirects of a switched-off module's item pages |

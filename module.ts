@@ -64,7 +64,7 @@ export default defineModule({
     rebuild: {},
     network: { hosts: ['fonts.googleapis.com', 'fonts.gstatic.com'], fromSettings: ['buildHookUrl'] },
     allowedSources: {},
-    adminPlaces: {},
+    dashPlaces: {},
     consent: {},
     subscribe: {},
     cache: {}
@@ -177,7 +177,7 @@ export default defineModule({
   // SHADE's own page for a signed link (an appointment's cancel link) takes the site's theme, so it looks like the site.
   links: { theme: ctx => themeStyles(ctx) },
   mediaUsers: themeMediaUses,
-  adminFrames: previewOrigins,
+  dashFrames: previewOrigins,
 
   // Its redirects follow core's moved addresses and other modules' switches (SHADE decisions website:0001 and 0014).
   on: {
