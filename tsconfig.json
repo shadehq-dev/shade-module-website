@@ -15,5 +15,5 @@
     "types": ["node"]
   },
   "include": ["**/*.ts"],
-  "exclude": ["node_modules", "dist", "admin/editor", "test/admin/editor"]
+  "exclude": ["node_modules", "dist", "dash/editor", "test/dash/editor"]
 }

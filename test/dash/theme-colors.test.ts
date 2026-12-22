@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { contrastRatio, parseHex } from '@shadestack/styles'
-import { contrastOf, startingDarkColors } from '../../admin/theme-colors.ts'
+import { contrastOf, startingDarkColors } from '../../dash/theme-colors.ts'
 import { DEFAULT_DARK_COLORS, DEFAULT_THEME } from '../../shared/theme.ts'
 
 const ratio = (foreground: string, background: string) => contrastRatio(parseHex(foreground)!, parseHex(background)!)

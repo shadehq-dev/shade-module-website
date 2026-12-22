@@ -1,8 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { TAGS } from '@shadestack/tree/html'
 import { describe, expect, it } from 'vitest'
-import { attributesOf } from '../../admin/editor.ts'
-import { attributeItems, fromSelect, NONE, toSelect, withNone } from '../../admin/select-none.ts'
+import { attributesOf } from '../../dash/editor.ts'
+import { attributeItems, fromSelect, NONE, toSelect, withNone } from '../../dash/select-none.ts'
 
 // Nuxt UI's select throws when an item's value is '' (it keeps '' for clearing to the placeholder).
 describe('the "none" choice of a select', () => {
@@ -31,7 +31,7 @@ describe('the "none" choice of a select', () => {
   })
 
   it('leaves no item with an empty value in the admin\'s components', () => {
-    const dir = new URL('../../admin/', import.meta.url)
+    const dir = new URL('../../dash/', import.meta.url)
     const offenders = readdirSync(dir).filter(file => file.endsWith('.vue')).filter(file => /\{\s*label:[^{}]*value:\s*''\s*\}/.test(readFileSync(new URL(file, dir), 'utf8')))
     expect(offenders).toEqual([])
   })

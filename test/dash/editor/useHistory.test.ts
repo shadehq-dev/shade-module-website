@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { SCHEMA_VERSION, type NodeTree } from '@shadestack/tree'
 import type { Interaction } from '@shadestack/interactions'
 import { emptyStyleSheet, type StyleSheet } from '@shadestack/styles'
-import type { HistoryOptions } from '../../../admin/editor/useHistory.ts'
+import type { HistoryOptions } from '../../../dash/editor/useHistory.ts'
 
 /*
  * Undo and redo in the website editor. Nuxt's auto-imports (`ref`, `computed`) are plain stand-ins here, as in
@@ -12,11 +12,11 @@ import type { HistoryOptions } from '../../../admin/editor/useHistory.ts'
 const ref = <T>(value: T) => ({ value })
 const computed = <T>(get: () => T) => ({ get value() { return get() } })
 
-let useHistory: typeof import('../../../admin/editor/useHistory.ts').useHistory
+let useHistory: typeof import('../../../dash/editor/useHistory.ts').useHistory
 beforeAll(async () => {
   vi.stubGlobal('ref', ref)
   vi.stubGlobal('computed', computed)
-  useHistory = (await import('../../../admin/editor/useHistory.ts')).useHistory
+  useHistory = (await import('../../../dash/editor/useHistory.ts')).useHistory
 })
 
 const treeOf = (text: string): NodeTree => ({ version: SCHEMA_VERSION, nodes: [{ id: 'p', type: 'element', tag: 'p', children: [{ id: 't', type: 'text', value: { kind: 'literal', value: { en: text } } }] }] } as NodeTree)

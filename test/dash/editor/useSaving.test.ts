@@ -2,7 +2,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { SCHEMA_VERSION, type NodeTree } from '@shadestack/tree'
 import type { Interaction } from '@shadestack/interactions'
 import { emptyStyleSheet, type StyleSheet } from '@shadestack/styles'
-import type { PageEntry, SavingOptions } from '../../../admin/editor/useSaving.ts'
+import type { PageEntry, SavingOptions } from '../../../dash/editor/useSaving.ts'
 
 /*
  * Saving in the website editor (SHADE state machines audit, S1): what is typed while a save is on its way stays, a
@@ -14,12 +14,12 @@ const ref = <T>(value: T) => ({ value })
 const watch = () => {}
 const computed = <T>(get: () => T) => ({ get value() { return get() } })
 
-let useSaving: typeof import('../../../admin/editor/useSaving.ts').useSaving
+let useSaving: typeof import('../../../dash/editor/useSaving.ts').useSaving
 beforeAll(async () => {
   vi.stubGlobal('ref', ref)
   vi.stubGlobal('watch', watch)
   vi.stubGlobal('useTemplateRef', () => ref(null))
-  useSaving = (await import('../../../admin/editor/useSaving.ts')).useSaving
+  useSaving = (await import('../../../dash/editor/useSaving.ts')).useSaving
 })
 afterEach(() => {
   vi.unstubAllGlobals()

@@ -191,20 +191,20 @@ export default defineModule({
 
   server: { routes },
 
-  admin: {
-    locales: 'admin/locales',
+  dash: {
+    locales: 'dash/locales',
     pages: [
-      { path: '/modules/website/theme', name: 'website-theme', file: 'admin/ThemePage.vue' },
-      { path: '/modules/website/styles', name: 'website-styles', file: 'admin/StylesPage.vue' },
-      { path: '/modules/website/redirects', name: 'website-redirects', file: 'admin/RedirectsPage.vue' },
-      { path: '/modules/website/builds', name: 'website-builds', file: 'admin/BuildsPage.vue' },
-      { path: '/modules/website/components', name: 'website-components', file: 'admin/ComponentsPage.vue' },
-      { path: '/modules/website/parts', name: 'website-parts', file: 'admin/PartsPage.vue' },
+      { path: '/modules/website/theme', name: 'website-theme', file: 'dash/ThemePage.vue' },
+      { path: '/modules/website/styles', name: 'website-styles', file: 'dash/StylesPage.vue' },
+      { path: '/modules/website/redirects', name: 'website-redirects', file: 'dash/RedirectsPage.vue' },
+      { path: '/modules/website/builds', name: 'website-builds', file: 'dash/BuildsPage.vue' },
+      { path: '/modules/website/components', name: 'website-components', file: 'dash/ComponentsPage.vue' },
+      { path: '/modules/website/parts', name: 'website-parts', file: 'dash/PartsPage.vue' },
       // The visual editor takes the whole window, with its own header and a way back: for a page, a component, or a
       // header or footer.
-      { path: '/modules/website/pages/:id/edit', name: 'website-editor', file: 'admin/EditorPage.vue', fullScreen: true },
-      { path: '/modules/website/components/:name/edit', name: 'website-component-editor', file: 'admin/EditorPage.vue', fullScreen: true },
-      { path: '/modules/website/parts/:id/edit', name: 'website-part-editor', file: 'admin/EditorPage.vue', fullScreen: true }
+      { path: '/modules/website/pages/:id/edit', name: 'website-editor', file: 'dash/EditorPage.vue', fullScreen: true },
+      { path: '/modules/website/components/:name/edit', name: 'website-component-editor', file: 'dash/EditorPage.vue', fullScreen: true },
+      { path: '/modules/website/parts/:id/edit', name: 'website-part-editor', file: 'dash/EditorPage.vue', fullScreen: true }
     ],
     // Its tools are in the sidebar's Website section, with its collections (pages, navigation, footer, posts…).
     sidebar: {
@@ -219,12 +219,12 @@ export default defineModule({
       ]
     },
     widgets: [
-      { id: 'pages', label: 'website.widgets.pages', file: 'admin/PagesWidget.vue', requires: `collections.${PAGES}.read`, size: 'wide' },
-      { id: 'builds', label: 'website.widgets.builds', file: 'admin/BuildsWidget.vue', requires: 'website.builds.read', size: 'medium' }
+      { id: 'pages', label: 'website.widgets.pages', file: 'dash/PagesWidget.vue', requires: `collections.${PAGES}.read`, size: 'wide' },
+      { id: 'builds', label: 'website.widgets.builds', file: 'dash/BuildsWidget.vue', requires: 'website.builds.read', size: 'medium' }
     ],
     panels: [
-      { id: 'editor', label: 'website.panels.editor', file: 'admin/EditorPanel.vue', requires: `collections.${PAGES}.read`, collections: [PAGES] },
-      { id: 'accessibility', label: 'website.panels.accessibility', file: 'admin/AccessibilityPanel.vue', requires: `collections.${PAGES}.read`, collections: [PAGES] }
+      { id: 'editor', label: 'website.panels.editor', file: 'dash/EditorPanel.vue', requires: `collections.${PAGES}.read`, collections: [PAGES] },
+      { id: 'accessibility', label: 'website.panels.accessibility', file: 'dash/AccessibilityPanel.vue', requires: `collections.${PAGES}.read`, collections: [PAGES] }
     ]
   },
 

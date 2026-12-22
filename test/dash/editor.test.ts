@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { emptyStyleSheet } from '@shadestack/styles'
 import { createExpressionChecker, findNode, insertNode, SCHEMA_VERSION, updateNode, validateTree, WIDGETS, type NodeTree, type TreeNode, type WidgetName } from '@shadestack/tree'
-import { animationsFromClipboard, attributesOf, clipboardText, ELEMENT_KINDS, flagOf, History, insertOperation, listOfRow, moveOperation, moveTarget, nodesFromClipboard, outline, stylesFromClipboard, rangeOf, rowIcon, rowSummary, settingSection, tagChoices, textOf, topSelected, updateOperation, widgetEntries, withNewIds } from '../../admin/editor.ts'
+import { animationsFromClipboard, attributesOf, clipboardText, ELEMENT_KINDS, flagOf, History, insertOperation, listOfRow, moveOperation, moveTarget, nodesFromClipboard, outline, stylesFromClipboard, rangeOf, rowIcon, rowSummary, settingSection, tagChoices, textOf, topSelected, updateOperation, widgetEntries, withNewIds } from '../../dash/editor.ts'
 import { ownStylesOf, withCopiedStyles } from '../../shared/copying.ts'
-import en from '../../admin/locales/en.json'
-import nl from '../../admin/locales/nl.json'
+import en from '../../dash/locales/en.json'
+import nl from '../../dash/locales/nl.json'
 
 /*
  * The website editor's structure (editor plan C2, C3) without Vue: the panel's rows, the selection, keyboard moves, what

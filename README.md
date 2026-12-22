@@ -51,13 +51,13 @@ pages, headers, footers and components are trees of HTML elements and components
   compiled styles end with the fold rules (`navigationFoldCss`) of the breakpoints the live navigations fold at (their
   `foldAt`: published pages, headers and footers, the one being published and the components), after a marker so a
   component save whose fold changed writes them again alone (`refreshFoldRules`: a component is live once saved, the
-  rest of the styles only with a publish); the canvas's have every breakpoint's (`admin/editor/useCanvas.ts`).
+  rest of the styles only with a publish); the canvas's have every breakpoint's (`dash/editor/useCanvas.ts`).
 - **Where navigations fold** (`server/navigation-folds.ts`): a navigation's `foldAt` is one of the styles'
   breakpoints or `none`. A page, header or footer save (`navigationFoldSaveCheck`, the styles' row locked for share)
   and a component save (`assertComponentFolds`) refuse another; a styles save refuses taking away a breakpoint one
   folds at, in a draft, live or in a version waiting to be published (`assertFoldBreakpointsKept`, naming where); a
   `foldAt` bound to a component's property isn't checked; the editor offers the breakpoints, the
-  default and never (`admin/InstanceSettings.vue`, which also sets a component instance's classes and a widget's
+  default and never (`dash/InstanceSettings.vue`, which also sets a component instance's classes and a widget's
   parts' classes, `website.builtins.<widget>.parts.<part>`). Tests:
   `test/server/navigation-folds.test.ts`.
 - **Theme** (`/modules/website/theme`): colours, fonts, sizes and web fonts from the media library, previewed on the
@@ -144,14 +144,14 @@ manifest parts of SHADE it fills, its API and read models, and its tests. Paths 
   `buildHookUrl` (a secret), its collections and their `db.collectionTables`, `saveChecks`, `publishChecks` and
   `publishPrechecks` (the accessibility check's run in a worker thread, before the publish's transaction) for
   pages, `threadTasks` (`accessibility`: that run, in its thread), `paths`, `read`, `rebuild`, `links` (its theme for SHADE's own page of a signed link), `mediaUsers`, `dashFrames`, `on` (`paths.addresses.moved`, `packages.module.switched`, with the `subscribe` capability), the `cache` capability (the site data's navigation, footer and links), `mcp`,
-  `server.routes`, `admin` (pages, the visual editor's page, its sidebar group, two dashboard widgets, the editor's and
+  `server.routes`, `dash` (pages, the visual editor's page, its sidebar group, two dashboard widgets, the editor's and
   the accessibility panel) and its
   `permissions` (`WEBSITE_ACTIONS` in `shared/actions.ts`: `website.pages.design`, `website.pages.build`,
   `website.styles.read`, `website.styles.update`, `website.components.read`, `website.components.manage`,
   `website.embeds.manage`, `website.redirects.read`, `website.redirects.manage`, `website.builds.read` and
   `website.builds.trigger`; the collections keep their own, `collections.website-pages.read`, `.publish`, …; the
   `editor` and `ai` roles' grants, decision website:0001 point 2). The Theme screen is the theme entry's editor
-  (`admin.editorRoute`).
+  (`dash.editorRoute`).
 - `shared/collections.ts`: `website-pages` (its `content` a json field checked by `website:tree`, editor plan C3; `linkable`, `templates`,
   `ai: false` with `access.ai` for its page tools), `website-navigation` and `website-footer` (singletons, read by the ai role), `website-theme` (a hidden singleton,
   `tokens` checked by `website:theme`, `ai: false` with `access.ai` read and update, the Theme page its editor), `website-posts` (item
@@ -229,7 +229,7 @@ manifest parts of SHADE it fills, its API and read models, and its tests. Paths 
   components' (`website_published_interactions`), which the read model gives as `interactions` (a preview's from the
   draft); `pageInteractionLookup` is what the content check (and the accessibility check) plays from, and the styles
   save refuses removing a breakpoint or colour an animation uses (`missingStyles`). Tests: `test/server/interactions.test.ts`,
-  `test/admin/motion.test.ts`, the editor's "animates an element in the Motion tab" and the site's "plays a page's
+  `test/dash/motion.test.ts`, the editor's "animates an element in the Motion tab" and the site's "plays a page's
   animations" and "plays the animation the editor previews".
   Roles and locks (C6, decision website:0003): `website.pages.design` and `website.pages.build` (both granted to editors
   and the AI); the content check (`server/trees.ts`) holds builders and content editors to `editProblems` (against `stored()`,
@@ -299,7 +299,7 @@ manifest parts of SHADE it fills, its API and read models, and its tests. Paths 
   source's first items as live values; `GET /api/packages/website/data` and `/data/items`; `shared/data.ts`),
   `server/routes.ts`. A page's read model gives its own field values (`PublishedPage.entry`; an item page its item's,
   `@shadestack/render`'s `sourceItemValue`), and the publish check checks its bindings with `treeTypes` (a template's against its item).
-- `admin/`: `ThemePage.vue`, `RedirectsPage.vue`, `BuildsPage.vue`, `EditorPage.vue` (the visual editor, decision website:0002,
+- `dash/`: `ThemePage.vue`, `RedirectsPage.vue`, `BuildsPage.vue`, `EditorPage.vue` (the visual editor, decision website:0002,
   a `fullScreen` page with its own header: the site's edit route in an iframe at each breakpoint, the colour modes,
   the selected node's path; editor plan C2 and C3: the page's elements and texts, changed with `@shadestack/tree`'s
   operations and sent to the canvas as patches, the styles compiled with `compileStyles` and sent as `styles`, one
@@ -334,7 +334,7 @@ manifest parts of SHADE it fills, its API and read models, and its tests. Paths 
   of value and their starting values; no Vue), `editor.ts` (the panel's rows, the selection, keyboard moves, what the
   canvas is sent, the history, the clipboard's format, new ids for pasted nodes, the picker's elements with If and
   Each, a tag's family and attributes, an If's and an Each's lists as rows; no Vue),
-  `PagesWidget.vue`, `BuildsWidget.vue`, `EditorPanel.vue`, `AccessibilityPanel.vue`, `admin/locales/{en,nl,labels.nl,errors.nl}.json`. Like every module's screens they use the
+  `PagesWidget.vue`, `BuildsWidget.vue`, `EditorPanel.vue`, `AccessibilityPanel.vue`, `dash/locales/{en,nl,labels.nl,errors.nl}.json`. Like every module's screens they use the
   admin's auto-imports and their own types, never the admin's packages.
 
 ### Header and footer
@@ -378,9 +378,9 @@ globals (the `/globals` screens, `/api/globals/*`, the globals service and the `
   plays from).
 - `server/components.ts`: `componentLookup` answers SHADE's widgets (`WIDGETS` from `@shadestack/tree`) by their
   `shade:` names.
-- `admin/PartsPage.vue`: the Header and footer screen; `admin/EditorPage.vue` edits a part at
+- `dash/PartsPage.vue`: the Header and footer screen; `dash/EditorPage.vue` edits a part at
   `/modules/website/parts/:id/edit` (`isPart`, the collection `website-parts`, its canvas link),
-  `admin/HistoryPanel.vue` takes the collection and `admin/DraftAccessibility.vue` checks a part (`part`).
+  `dash/HistoryPanel.vue` takes the collection and `dash/DraftAccessibility.vue` checks a part (`part`).
 - On the site, `Base.astro` renders the page's `header` and `footer` with `renderPart` (`src/lib/page.ts`), the
   defaults from `shade.layout()` on its own pages, none on the canvas. A page has one interactions script:
   `Base.astro` takes the page's (`interactions`) and writes them with the header's and footer's (`allInteractions`).
@@ -399,7 +399,7 @@ Each through `@shadestack/module-sdk` ([Writing a module](https://docs.shadehq.d
 | `rebuild`, `requestRebuild` | `shade/features/content-delivery/server/rebuild.ts`, `rebuild-trigger.ts` | the site's webhook and builds |
 | `callBuildHook`, `listBuildHooks`, `reportBuildHooks` | `shade/features/packages/server/build-hooks.ts`, `shade/features/content-delivery/server/build-hooks.ts` | the site's builds, in SHADE's one log of build hooks |
 | `createPreviewToken`, `readPreviewToken` | `shade/features/preview/server/preview.ts` | preview links of pages, the theme and the layout |
-| `dashFrames` | `shade/features/packages/server/admin-parts.ts` | framing the Preview address |
+| `dashFrames` | `shade/modules/packages/packages/server/dash-parts.ts` | framing the Preview address |
 | `mediaUsers` | `shade/features/media/server/manifest.ts` | the theme's web fonts |
 | `links` | `shade/business/codes/server/manifest.ts` | the theme of SHADE's link page (`themeStyles`, as `/theme.css` gives it) |
 | `packages.module.switched` | `shade/features/packages/server/modules.ts` | redirects of a switched-off module's item pages |
@@ -426,20 +426,20 @@ theme, editors read it. Read models under the module's prefix, `/api/v1/content/
   write stops before it commits while another runs (`untilWaiting`), in `starters`, `styles`, `theme`, `components`,
   `interactions`, `items` and `redirects` tests; `e2e/website.spec.ts` and `e2e/editor-components-and-starters.spec.ts`
   show the Theme page's and the component editor's CONFLICT and their Reload.
-- `test/admin/editor.test.ts`: the structure panel's rows (an If's and an Each's lists too), the selection, keyboard moves
+- `test/dash/editor.test.ts`: the structure panel's rows (an If's and an Each's lists too), the selection, keyboard moves
   (within, out of and into those lists), the canvas's operations, undo and redo, the clipboard and new ids for pasted
   nodes, every element the picker makes a page saves (If and Each with their bindings), tags and their attributes.
-- `test/admin/editor/useHistory.test.ts`: undo and redo, and neither while a version is shown.
-- `test/admin/bindings.test.ts`: the scope where a node stands (not an Each's item in its "none" list; the visitor in a
+- `test/dash/editor/useHistory.test.ts`: undo and redo, and neither while a version is shown.
+- `test/dash/bindings.test.ts`: the scope where a node stands (not an Each's item in its "none" list; the visitor in a
   server island, the state in a client island, the event in an action), the data picker's
   tree with live values, formulas checked as the save does with the part to mark, what a formula shows now,
   autocomplete, which attributes may be bound.
 - `test/server/data.test.ts`: the editor's types, sources and live items (editors only), a page bound to its title and the
   posts saved, published and given with its own values, bindings to fields that aren't there refused with where.
-- `test/admin/site-styles.test.ts`: collections with a dark mode and a variable of every type, a rename rewriting every
+- `test/dash/site-styles.test.ts`: collections with a dark mode and a variable of every type, a rename rewriting every
   reference, nothing removed while used (the theme's never), dark values dropped and restored, breakpoints and
   container queries changed and removed, the starting point locked by rules at breakpoints, ids from names.
-- `test/admin/styles.test.ts`: a declaration changed in a node's local styles and a class (rules and local styles made and
+- `test/dash/styles.test.ts`: a declaration changed in a node's local styles and a class (rules and local styles made and
   removed), class ids from names, renaming and containers, the screens previewed desktop-first and mobile-first, every
   allowed property in a section and named in both languages, every kind of value it takes starting valid, a typed
   number kept within its property's limits.
@@ -540,7 +540,7 @@ new header built in the editor, faded in from its Motion tab, checked in Accessi
   the workspace: SHADE's built site on its content (`e2e/site-seed.ts`).
 - In SHADE: `read-api.test.ts`, `moves.test.ts`, `save-checks.test.ts`, `publish-prechecks.test.ts`, `waiting.test.ts`,
   `rebuild.test.ts`, `frontends.test.ts`, `accessibility.test.ts`, `preview.test.ts`, `turn-off.test.ts`,
-  `admin-parts.test.ts`, the API's `plugin-read.test.ts` and the architecture test (no website part in core) test the
+  `dash-parts.test.ts`, the API's `plugin-read.test.ts` and the architecture test (no website part in core) test the
   manifest parts it uses, on the `entry-probe` fixture.
 
 ## Behaviour in detail
