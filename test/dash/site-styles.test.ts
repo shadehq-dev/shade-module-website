@@ -20,7 +20,7 @@ import {
   withoutVariable,
   withVariableName,
   withVariableValue
-} from '../../admin/site-styles.ts'
+} from '../../dash/site-styles.ts'
 
 const valid = (sheet: StyleSheet) => {
   const result = validateStyles(sheet)

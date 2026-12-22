@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { emptyStyleSheet, PROPERTIES, propertySpec, STATES, validateStyles, type StyleSheet, type StyleSource, type StyleValue } from '@shadestack/styles'
-import en from '../../admin/locales/en.json'
-import nl from '../../admin/locales/nl.json'
-import { applies, areaNameOf, choicesOf, classIdFor, describeValue, entriesOf, GROUPS, islandStyleStates, itemSpecOf, KEYWORD_ICONS, nextItem, propertiesIn, ruleFor, segmentedKeywords, SIDE_SETS, startingList, startingStateNumber, startingValue, stepped, typedNumber, unitGroups, valueChoices, viewportsOf, withClassName, withContainer, withDeclaration, withLinkClass, withNewClass, LINK_CLASS, type RuleContext } from '../../admin/styles.ts'
+import en from '../../dash/locales/en.json'
+import nl from '../../dash/locales/nl.json'
+import { applies, areaNameOf, choicesOf, classIdFor, describeValue, entriesOf, GROUPS, islandStyleStates, itemSpecOf, KEYWORD_ICONS, nextItem, propertiesIn, ruleFor, segmentedKeywords, SIDE_SETS, startingList, startingStateNumber, startingValue, stepped, typedNumber, unitGroups, valueChoices, viewportsOf, withClassName, withContainer, withDeclaration, withLinkClass, withNewClass, LINK_CLASS, type RuleContext } from '../../dash/styles.ts'
 import { variablesFor } from '../testing/style-variables.ts'
 
 const base: RuleContext = { breakpoint: null, container: null, media: null, supports: null, island: null, state: null, pseudo: null }

@@ -110,7 +110,7 @@ export const pages = defineCollection({
     { kind: 'text', name: 'templateFor', label: 'Template for', maxLength: 64, translatable: false, help: 'A collection with item pages; empty for a normal page.' },
     { kind: 'slug', name: 'itemPath', label: 'Address of the items', help: 'Items live at /<address>/<slug>.' }
   ],
-  admin: {
+  dash: {
     section: 'website',
     group: 'Website',
     icon: 'i-lucide-file-text',
@@ -154,7 +154,7 @@ export const parts = defineCollection({
   // One default header and one default footer, held by the database (partSaveCheck says which one it is first).
   indexes: [{ fields: ['kind'], unique: true, where: { default: true } }],
   // Their own screen (Header and footer), not the generic collection list.
-  admin: { section: 'website', group: 'Website', icon: 'i-lucide-panels-top-left', hidden: true },
+  dash: { section: 'website', group: 'Website', icon: 'i-lucide-panels-top-left', hidden: true },
   // Not core's entry tools: the AI makes and changes a header's or footer's tree with the website's tools (partId), as a
   // page's (website:0001's amendment of 27 November 2026). It drafts and makes one; a person publishes it.
   ai: false,
@@ -200,7 +200,7 @@ export const navigation = defineCollection({
       ]
     }
   ],
-  admin: { icon: 'i-lucide-menu', section: 'website', group: 'Website' },
+  dash: { icon: 'i-lucide-menu', section: 'website', group: 'Website' },
   publicApi: {},
   // The AI drafts the menu with core's entry tools (website:0001's amendment of 27 November 2026); a person publishes.
   ai: { read: true, write: true },
@@ -251,7 +251,7 @@ export const footer = defineCollection({
     },
     { kind: 'textarea', name: 'copyright', label: 'Closing words', help: 'The copyright and anything after it, such as the licence. {year} is replaced with the current year; a blank line starts a new paragraph.', maxLength: 1000 }
   ],
-  admin: { icon: 'i-lucide-panel-bottom', section: 'website', group: 'Website' },
+  dash: { icon: 'i-lucide-panel-bottom', section: 'website', group: 'Website' },
   publicApi: {},
   // The AI drafts the footer's columns and closing words with core's entry tools, as the menu; a person publishes.
   ai: { read: true, write: true },
@@ -271,7 +271,7 @@ export const theme = defineCollection({
   fields: [
     { kind: 'json', name: 'tokens', label: 'Tokens', check: 'website:theme', valueType: jsonValueType<ThemeTokens>('ThemeTokens', '../shared/theme.ts') }
   ],
-  admin: { section: 'website', group: 'Website', icon: 'i-lucide-palette', hidden: true, editorRoute: '/modules/website/theme' },
+  dash: { section: 'website', group: 'Website', icon: 'i-lucide-palette', hidden: true, editorRoute: '/modules/website/theme' },
   // Public anyway through /theme.css: publishing it rebuilds the site, and previews and releases may hold it.
   publicApi: {},
   ai: false,
@@ -306,7 +306,7 @@ export const posts = defineCollection({
       ]
     }
   ],
-  admin: { section: 'website', group: 'Website', icon: 'i-lucide-newspaper', listColumns: ['title', 'date', 'status', 'updatedAt'], defaultSort: '-date' },
+  dash: { section: 'website', group: 'Website', icon: 'i-lucide-newspaper', listColumns: ['title', 'date', 'status', 'updatedAt'], defaultSort: '-date' },
   publicApi: {},
   itemPages: true,
   // AI clients may draft posts (MCP); a person publishes. `access.ai` grants the permissions the `ai` option needs.
